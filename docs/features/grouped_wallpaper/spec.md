@@ -137,18 +137,21 @@ conditions of the group's visibility pool, not as a base slot: the source sectio
 is a union, and Home/Lock mark each condition independently.
 
 WHEN a source base tile is tapped, THE SYSTEM SHALL toggle only that source's
-mark on the lamped surface; 「All images」 SHALL clear that surface's marks and
-keep the sources in the pool.
+mark on the lamped surface. A group SHALL NOT start with an implicit 「All images」
+or 「Unrestricted」 source: WHEN its base has no source, THE SYSTEM SHALL show one
+internal empty-filter placeholder with a zero count. A user who wants every image
+SHALL pin the image filter into that group's base, and that source SHALL appear
+like any other source.
 
 WHEN the pool's base header is titled, THE SYSTEM SHALL count the sources marked
-on the lamped surface over all its sources; 「All images」 SHALL NOT be counted,
-and a pool without sources SHALL show no count.
+on the lamped surface over all its sources, and a pool without sources SHALL show
+no count.
 
 WHEN a group is created from the bundled definitions, THE SYSTEM SHALL start its
 source on Home; the first split SHALL also mark it for Lock so the two surfaces
 start identical.
 
-Rules: `MOD-2`, `MOD-10`, `STO-2`, `MIG-5`, `POOL-1`, `POOL-4`.
+Rules: `MOD-2`, `MOD-10`, `STO-2`, `MIG-5`, `POOL-1`, `POOL-2`, `POOL-3`, `POOL-4`.
 
 ### FR-14 — An unseeded marker is re-seeded before the next pick
 
@@ -178,3 +181,14 @@ WHEN the viewed group's auto-advance changes while the page is open, THE SYSTEM
 SHALL update its summary without requiring the page to be reopened.
 
 Rules: `SET-1`, `SET-2`, `SET-3`, `SET-4`, `SET-5`.
+
+### FR-16 — An empty group or a failed sync keeps the picture
+
+WHEN a group resolves to no image, or reading, querying, baking or writing fails,
+THE SYSTEM SHALL leave the wallpaper on the picture already showing and SHALL NOT
+replace it with a placeholder. The new group SHALL still be recorded so the page
+and the notification describe the group the user selected. WHEN there is no
+picture to keep, THE SYSTEM SHALL show its placeholder. The page SHALL explain a
+kept picture once per no-change episode.
+
+Rules: `NOP-1`, `NOP-2`, `NOP-3`.

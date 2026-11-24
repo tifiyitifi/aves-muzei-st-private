@@ -76,15 +76,16 @@ void main() {
     expect(groupTargets.map((target) => target.rangeId), isNot(contains(wallpaperGroupLockRangeId('a'))));
   });
 
-  test('a parked restriction lands in the pool unmarked and does not reach a surface', () async {
+  test('a parked all-images source lands in the base unmarked and does not reach a surface', () async {
     final result = await ranges.pinFilters(request(injection: VisibleRangeInjectionMode.park));
 
     expect(result.pinned, 1);
     final pool = await groups.groupPool('a');
     final rule = pool.rules.single;
+    expect(rule.kind, VisibleRangeRuleKind.source);
     expect(rule.filters, {MimeFilter.image});
     expect(rule.surfaces, 0);
-    expect(pool.baseFilters, isEmpty);
+    expect(pool.baseFilters, {MimeFilter.image});
     // Neither projection uses it until the user marks a surface.
     expect((await groups.groupRange('a')).rules, isEmpty);
     expect((await groups.groupRange('a', surface: WallpaperSurface.lock)).rules, isEmpty);
@@ -113,22 +114,22 @@ void main() {
     // A parked condition is stored but inert until the user marks a surface.
     await ranges.pinFilters(request(name: 'Base one', injection: VisibleRangeInjectionMode.park));
     var pool = await groups.groupPool('a');
-    expect(pool.rulesOf(VisibleRangeRuleKind.restriction).single.filters, {MimeFilter.image});
-    expect(pool.rulesOf(VisibleRangeRuleKind.restriction).single.surfaces, 0);
+    expect(pool.rulesOf(VisibleRangeRuleKind.source).single.filters, {MimeFilter.image});
+    expect(pool.rulesOf(VisibleRangeRuleKind.source).single.surfaces, 0);
 
     // Once Home uses it, re-pinning the same filters keeps that mark.
     await groups.saveGroupPool(
       pool.copyWith(
         rules: [
-          for (final rule in pool.rules) rule.kind == VisibleRangeRuleKind.restriction ? rule.copyWith(surfaces: WallpaperConditionSurfaces.home) : rule,
+          for (final rule in pool.rules) rule.kind == VisibleRangeRuleKind.source ? rule.copyWith(surfaces: WallpaperConditionSurfaces.home) : rule,
         ],
       ),
     );
     await ranges.pinFilters(request(name: 'Base one', injection: VisibleRangeInjectionMode.park));
 
     pool = await groups.groupPool('a');
-    expect(pool.rulesOf(VisibleRangeRuleKind.restriction).single.label, 'Base one');
-    expect(pool.rulesOf(VisibleRangeRuleKind.restriction).single.surfaces, WallpaperConditionSurfaces.home);
+    expect(pool.rulesOf(VisibleRangeRuleKind.source).single.label, 'Base one');
+    expect(pool.rulesOf(VisibleRangeRuleKind.source).single.surfaces, WallpaperConditionSurfaces.home);
   });
 
   test('a historical lock range id resolves and saves as the pool', () async {

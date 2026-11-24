@@ -39,12 +39,6 @@
       "nameKey": "wallpaperGroupDefaultDcim",
       "enabled": true,
       "filters": [{"type": "path", "standard": "dcim"}]
-    },
-    {
-      "id": "wallpaper.group.all",
-      "nameKey": "wallpaperGroupDefaultAll",
-      "enabled": true,
-      "filters": []
     }
   ]
 }

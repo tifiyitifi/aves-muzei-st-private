@@ -1,32 +1,38 @@
 import 'package:flutter/foundation.dart';
 
-/// Surfaces "the wallpaper group has no photo" inside the app.
+/// Surfaces "the wallpaper did not change" inside the app.
 ///
-/// The engine keeps the frame already on screen instead of replacing it with the
-/// placeholder, so a switch to an empty group is intentionally invisible on the
-/// wallpaper. Without an explanation the action looks broken; this notice is what
-/// lets the wallpaper page say once why nothing changed.
+/// The engine keeps the frame already on screen for an empty group or a failed
+/// sync, so neither is visible on the wallpaper. Without an explanation the
+/// action looks broken; this notice lets the wallpaper page say once why nothing
+/// changed.
 ///
-/// The dedupe is per **empty episode**: every empty group is reported once, and a
+/// The dedupe is per **no-change episode**: every group is reported once, and a
 /// sync loop, an interval run or switching back to a group already explained in
 /// this episode stays quiet. A successful bake ends the episode, so the next
-/// empty group — or a group that was fixed and emptied again — is explained again.
+/// empty or failed group — or a group that was fixed and regressed — is explained
+/// again.
 class GroupedWallpaperEmptyNotice extends ChangeNotifier {
   final Set<String> _reportedGroupIds = {};
   String? _groupId;
   String? _groupName;
+  bool _failed = false;
 
   /// Whether a dialog is waiting to be shown.
   bool get isPending => _groupId != null;
 
-  /// The name of the empty group to show in the dialog, or null when none waits.
+  /// The name of the group to show in the dialog, or null when none waits.
   String? get groupName => _groupId == null ? null : _groupName;
 
-  /// Records that [groupId] resolved to no photo.
-  void report({required String groupId, required String groupName}) {
+  /// Whether this episode was a sync failure rather than an empty group.
+  bool get isFailure => _failed;
+
+  /// Records that [groupId] produced no new photo, empty or failed.
+  void report({required String groupId, required String groupName, bool failed = false}) {
     if (!_reportedGroupIds.add(groupId)) return;
     _groupId = groupId;
     _groupName = groupName;
+    _failed = failed;
     notifyListeners();
   }
 
@@ -35,6 +41,7 @@ class GroupedWallpaperEmptyNotice extends ChangeNotifier {
     if (_groupId == null) return;
     _groupId = null;
     _groupName = null;
+    _failed = false;
     notifyListeners();
   }
 
@@ -44,6 +51,7 @@ class GroupedWallpaperEmptyNotice extends ChangeNotifier {
     if (_groupId == null) return;
     _groupId = null;
     _groupName = null;
+    _failed = false;
     notifyListeners();
   }
 }

@@ -281,7 +281,7 @@ class GroupedWallpaperDbEntrySource implements GroupedWallpaperEntrySource {
   /// never leak into the wallpaper. Hidden filters and locked vaults are applied
   /// exactly like the browse views apply them.
   CollectionWindowPredicate? _predicateFor(VisibleRange? range) => predicateForFilters(
-    {?wallpaperMediaSetFilter(range)},
+    {wallpaperMediaSetFilter(range)},
     hidden: settings.hiddenFilters,
     lockedVaultDirs: vaults.vaultDirectories.where(vaults.isLocked).toSet(),
   );

@@ -28,12 +28,16 @@ void main() {
         rules: rules,
       );
 
-  test('a group without a range uses every image', () {
-    expect(wallpaperMediaSetFilter(null), MimeFilter.image);
+  test('a group without a range keeps no image', () {
+    final filter = wallpaperMediaSetFilter(null);
+    expect(filter, isA<SetAndFilter>());
+    expect((filter as SetAndFilter).innerFilters, containsAll({MimeFilter.image, wallpaperDenyAllFilter()}));
   });
 
-  test('an unrestricted range still uses every image', () {
-    expect(wallpaperMediaSetFilter(range()), MimeFilter.image);
+  test('an unrestricted base keeps no image instead of defaulting to everything', () {
+    final filter = wallpaperMediaSetFilter(range());
+    expect(filter, isA<SetAndFilter>());
+    expect((filter as SetAndFilter).innerFilters, containsAll({MimeFilter.image, wallpaperDenyAllFilter()}));
   });
 
   test('a range narrows the images to its result', () {
@@ -46,7 +50,7 @@ void main() {
 
   test('a fail-closed range keeps no image at all', () {
     final closed = range(baseFilters: {wallpaperDenyAllFilter()});
-    final filter = wallpaperMediaSetFilter(closed)!;
+    final filter = wallpaperMediaSetFilter(closed);
 
     expect(closed.isRestricted(), isTrue);
     expect(filter, isA<SetAndFilter>());

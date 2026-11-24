@@ -5,7 +5,6 @@ import 'package:aves/features/visible_range/model/visible_range.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/filters.dart';
-import 'package:aves/model/filters/mime.dart';
 
 /// Whether the "previous photo" control would do anything.
 ///
@@ -82,6 +81,6 @@ GroupedWallpaperGalleryTarget? groupedWallpaperAlbumTarget(AvesEntry? entry, {re
 /// collection page still joins the gallery's visible range, because browsing says
 /// so everywhere else too.
 GroupedWallpaperGalleryTarget groupedWallpaperWholeGroupTarget(VisibleRange? range, {required AvesEntry? entry}) => (
-  filters: {wallpaperMediaSetFilter(range) ?? MimeFilter.image},
+  filters: {wallpaperMediaSetFilter(range)},
   locateUri: entry?.uri,
 );

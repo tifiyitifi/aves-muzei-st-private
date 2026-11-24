@@ -1,26 +1,11 @@
+import 'package:aves/features/grouped_wallpaper/data/default_groups.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_condition_pool.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
 import 'package:aves/features/visible_range/model/visible_range.dart';
 import 'package:aves/features/visible_range/model/visible_range_candidate.dart';
-import 'package:aves/model/filters/mime.dart';
 
-/// Candidate id prefix of an empty restriction/supplement section.
+/// Candidate id prefix of an empty section placeholder.
 const String wallpaperGroupSectionNoneIdPrefix = 'wallpaper.group.sectionNone.';
-
-/// The wallpaper page's source choice: every image.
-///
-/// It is the same choice as 「Unrestricted」 on the gallery page — the group's
-/// source union narrows nothing — so it keeps that id and stays non-applicable.
-/// Its filter set is images only, because a wallpaper never shows videos, and
-/// that is also what makes its cover and count agree with the group cards (both
-/// count images).
-VisibleRangeCandidate wallpaperGroupAllImagesCandidate({required bool active}) => VisibleRangeCandidate(
-  id: VisibleRangeCandidate.unrestrictedId,
-  kind: VisibleRangeCandidateKind.base,
-  filters: {MimeFilter.image},
-  labelKey: 'wallpaperGroupAllImages',
-  active: active,
-);
 
 VisibleRangeCandidate _sectionNone(VisibleRangeCandidateKind kind) => VisibleRangeCandidate(
   id: '$wallpaperGroupSectionNoneIdPrefix${kind.name}',
@@ -30,21 +15,30 @@ VisibleRangeCandidate _sectionNone(VisibleRangeCandidateKind kind) => VisibleRan
   placeholder: true,
 );
 
-/// Whether [candidate] is one of the group's own source conditions, as opposed
-/// to the 「All images」 choice or a section placeholder.
-bool isWallpaperGroupBaseCandidate(VisibleRangeCandidate candidate) => candidate.kind == VisibleRangeCandidateKind.base && !candidate.placeholder && candidate.id != VisibleRangeCandidate.unrestrictedId;
+/// The base placeholder: an internal empty filter that matches nothing.
+///
+/// A group without an explicit source has no wallpaper material. The tile says
+/// so with a zero count instead of standing for 「all images」.
+VisibleRangeCandidate _emptyBase() => VisibleRangeCandidate(
+  id: '${wallpaperGroupSectionNoneIdPrefix}base',
+  kind: VisibleRangeCandidateKind.base,
+  filters: {wallpaperDenyAllFilter()},
+  labelKey: 'wallpaperGroupBaseEmpty',
+  placeholder: true,
+);
+
+/// Whether [candidate] is one of the group's own base sources.
+bool isWallpaperGroupBaseCandidate(VisibleRangeCandidate candidate) => candidate.kind == VisibleRangeCandidateKind.base && !candidate.placeholder;
 
 /// What tapping a base tile asks the pool to do.
 ///
-/// The base section is a union, so a source tile toggles only its own mark on the
-/// lamped surface. 「All images」 is the absence of a base and clears that
-/// surface's marks at once, keeping the conditions in the pool for the other
-/// surface or a later re-mark.
-enum WallpaperBaseTap { none, clearSurface, toggleRule }
+/// The base is a union, so a source tile toggles only its own mark on the lamped
+/// surface. There is no 「all images」 shortcut: a user who wants every image
+/// pins that filter into the base explicitly.
+enum WallpaperBaseTap { none, toggleRule }
 
 WallpaperBaseTap wallpaperBaseTap(VisibleRangeCandidate candidate) {
   if (candidate.placeholder || candidate.readOnly) return WallpaperBaseTap.none;
-  if (candidate.isUnrestricted) return WallpaperBaseTap.clearSurface;
   if (candidate.rule != null) return WallpaperBaseTap.toggleRule;
   return WallpaperBaseTap.none;
 }
@@ -58,25 +52,18 @@ WallpaperBaseTap wallpaperBaseTap(VisibleRangeCandidate candidate) {
 ///
 /// The gallery's group list never enters this builder: a wallpaper group owns
 /// its sources and rules, and conditions are added by pinning from a media set.
-/// An empty rule section keeps one 「None」 slot so the page shows that the
-/// section exists instead of hiding it.
+/// An empty base or rule section keeps one placeholder slot so the page shows
+/// that the section exists instead of hiding it.
 List<VisibleRangeCandidateSection> buildWallpaperGroupPoolSections({required VisibleRange pool, required WallpaperSurface active}) {
   final mask = WallpaperConditionSurfaces.of(active);
-  final sources = pool.rulesOf(VisibleRangeRuleKind.source);
-  final anySourceMarked = sources.any((rule) => rule.surfaces & mask != 0);
-  final base = <VisibleRangeCandidate>[
-    wallpaperGroupAllImagesCandidate(active: !anySourceMarked),
-    for (final rule in sources)
-      VisibleRangeCandidate.fromRule(rule).copyWithSurfaceMarks(
-        surfaces: rule.surfaces,
-        active: rule.surfaces & mask != 0,
-      ),
-  ];
 
   VisibleRangeCandidate fromRule(VisibleRangeRule rule) => VisibleRangeCandidate.fromRule(rule).copyWithSurfaceMarks(
     surfaces: rule.surfaces,
     active: rule.surfaces & mask != 0,
   );
+
+  final sources = pool.rulesOf(VisibleRangeRuleKind.source);
+  final base = sources.isEmpty ? <VisibleRangeCandidate>[_emptyBase()] : [for (final rule in sources) fromRule(rule)];
 
   List<VisibleRangeCandidate> rulesOf(VisibleRangeRuleKind kind) {
     final rules = pool.rulesOf(kind);

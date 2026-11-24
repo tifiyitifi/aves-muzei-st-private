@@ -2106,6 +2106,10 @@
   },
   "wallpaperGroupAllImages": "All images",
   "wallpaperGroupSectionNone": "None",
+  "wallpaperGroupBaseEmpty": "No images",
+  "@wallpaperGroupBaseEmpty": {
+    "description": "Label of the base placeholder when a wallpaper group has no source"
+  },
   "wallpaperGroupDraftUnsaved": "Unsaved changes",
   "wallpaperGroupSaveChanges": "Save changes",
   "wallpaperGroupSaved": "Changes saved.",
@@ -2168,6 +2172,14 @@
   "wallpaperGroupEmptyTitle": "No matching photos",
   "wallpaperGroupEmptyMessage": "{group} has no photo, so the wallpaper keeps the picture it is already showing instead of a placeholder. Adjust the conditions or choose another group.",
   "@wallpaperGroupEmptyMessage": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "wallpaperGroupFailedMessage": "The wallpaper could not be updated for {group}, so the previous picture stays on screen. Try syncing again.",
+  "@wallpaperGroupFailedMessage": {
     "placeholders": {
       "group": {
         "type": "String"

@@ -1,6 +1,7 @@
 import 'package:aves/features/visible_range/model/visible_range_candidate.dart';
 import 'package:aves/features/visible_range/view/visible_range_section_key.dart';
 import 'package:aves/l10n/l10n.dart';
+import 'package:aves/theme/icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -54,6 +55,16 @@ void main() {
 
   testWidgets('a header without a count stays a bare group name', (tester) async {
     expect((await keyFor(tester, VisibleRangeCandidateKind.base)).title, 'base sources');
+  });
+
+  testWidgets('the base header icon shows switchable sources', (tester) async {
+    final base = (await keyFor(tester, VisibleRangeCandidateKind.base)).leading as Icon;
+    final restriction = (await keyFor(tester, VisibleRangeCandidateKind.restriction)).leading as Icon;
+    final supplement = (await keyFor(tester, VisibleRangeCandidateKind.supplement)).leading as Icon;
+    expect(base.icon, AIcons.visibleRangeBase);
+    expect(base.icon, isNot(AIcons.visibleRangeRestriction));
+    expect(restriction.icon, AIcons.visibleRangeRestriction);
+    expect(supplement.icon, AIcons.visibleRangeSupplement);
   });
 
   testWidgets('the Chinese base header names the role without an exclusivity note', (tester) async {

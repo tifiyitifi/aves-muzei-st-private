@@ -15,3 +15,5 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0008](0008-the-drawer-entry-opens-the-ranges-wallpaper-page.md) | The drawer's wallpaper-groups entry opens the same destination as the range's action |
 | [0009](0009-a-marker-carries-its-seeded-flag.md) | A new-photo marker carries its seeded flag |
 | [0010](0010-reading-the-marker-may-burn-an-entry-id.md) | Reading the marker may burn one entry id — accepted |
+| [0011](0011-the-base-has-no-implicit-all-images.md) | The wallpaper base has no implicit 「all images」; an empty base fails closed and the user pins the image filter |
+| [0012](0012-a-fault-keeps-the-picture.md) | A failed sync keeps the picture already on screen and reports once |

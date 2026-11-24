@@ -181,7 +181,7 @@ void main() {
       expect(source.ranges[groupRangeId]!.rules, isEmpty);
     });
 
-    test('a source pinned to a group is stored on the range, not in the preset catalog', () async {
+    test('a whole-image filter pinned to a group becomes a base source, not a restriction', () async {
       final result = await controller.pinFilters(
         VisibleRangePinRequest(
           filters: {image},
@@ -193,9 +193,10 @@ void main() {
 
       expect(result.pinned, 1);
       final range = source.ranges[groupRangeId]!;
-      expect(range.rulesOf(VisibleRangeRuleKind.restriction).single.filters, {image});
+      expect(range.rulesOf(VisibleRangeRuleKind.source).single.filters, {image});
+      expect(range.rulesOf(VisibleRangeRuleKind.restriction), isEmpty);
       // The group's first pin is enabled.
-      expect(range.rulesOf(VisibleRangeRuleKind.restriction).single.active, isTrue);
+      expect(range.rulesOf(VisibleRangeRuleKind.source).single.active, isTrue);
       // The gallery's preset catalog is not involved at all.
       expect(controller.presets, isEmpty);
       expect(controller.gallery.rules, isEmpty);

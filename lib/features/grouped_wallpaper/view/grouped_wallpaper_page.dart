@@ -358,8 +358,12 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     // A notification switch or a background run can leave the wallpaper on an
     // empty group before this page is opened; the state is then the only record
     // of why nothing changed.
-    if (state != null && state.status == GroupedWallpaperStatus.emptyGroup) {
-      groupedWallpaperEmptyNotice.report(groupId: state.groupId, groupName: state.groupName);
+    if (state != null && (state.status == GroupedWallpaperStatus.emptyGroup || (state.status == GroupedWallpaperStatus.unavailable && state.hasPhoto))) {
+      groupedWallpaperEmptyNotice.report(
+        groupId: state.groupId,
+        groupName: state.groupName,
+        failed: state.status == GroupedWallpaperStatus.unavailable,
+      );
     }
     await _warnIfOverwritten(state, active: active);
     await _alignFrameWidth(state);
@@ -477,25 +481,26 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     }
   }
 
-  /// Explains once why switching to an empty group changed nothing.
+  /// Explains once why an empty group or a failed sync changed nothing.
   ///
-  /// The engine keeps the frame already on screen instead of replacing it with
-  /// the placeholder, so without this the switch looks broken. The notice dedupes
-  /// per empty episode, so a sync loop does not make the dialog reappear.
+  /// The engine keeps the frame already on screen in both cases, so without this
+  /// the action looks broken. The notice dedupes per no-change episode, so a sync
+  /// loop does not make the dialog reappear.
   void _onEmptyNotice() {
     if (!mounted || _emptyDialogScheduled || !groupedWallpaperEmptyNotice.isPending) return;
     _emptyDialogScheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _emptyDialogScheduled = false;
       if (!mounted) return;
-      final groupName = groupedWallpaperEmptyNotice.groupName;
+      final notice = groupedWallpaperEmptyNotice;
+      final groupName = notice.groupName;
       if (groupName == null) return;
       final l10n = context.l10n;
       await showDialog<void>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(l10n.wallpaperGroupEmptyTitle),
-          content: Text(l10n.wallpaperGroupEmptyMessage(groupName)),
+          content: Text(notice.isFailure ? l10n.wallpaperGroupFailedMessage(groupName) : l10n.wallpaperGroupEmptyMessage(groupName)),
           actions: [
             TextButton(onPressed: () => Navigator.pop(context), child: Text(MaterialLocalizations.of(context).okButtonLabel)),
           ],
@@ -634,8 +639,7 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     final ranges = <String, VisibleRange?>{wallpaperGroupNoneId: null};
     for (final group in _controller.groups) {
       final range = await _controller.groupController.groupRange(group.id);
-      final filter = wallpaperMediaSetFilter(range);
-      next[group.id] = filter == null ? {MimeFilter.image} : {filter};
+      next[group.id] = {wallpaperMediaSetFilter(range)};
       ranges[group.id] = range;
     }
     if (!mounted) return;
@@ -654,10 +658,10 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     if (pool != null) {
       for (final section in buildWallpaperGroupPoolSections(pool: pool, active: _controller.surface)) {
         for (final candidate in section.candidates) {
-          // Empty-section slots are not conditions: querying the whole library
-          // for them would be noise. 「All images」 is a real candidate, so it
-          // keeps the images' cover and count the base section shows.
-          if (candidate.placeholder) continue;
+          // Rule-section slots are not conditions: querying the whole library
+          // for them would be noise. The empty base slot carries a deny-all
+          // filter, so its count is a real zero rather than an absent count.
+          if (candidate.placeholder && candidate.kind != VisibleRangeCandidateKind.base) continue;
           filtersByKey.putIfAbsent(candidate.statsKey, () => candidate.filters);
         }
       }
@@ -1103,8 +1107,8 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     }
     final candidateFilter = filter as VisibleRangeCandidateFilter;
     final candidate = candidateFilter.candidate;
-    // `All images` is a base slot, not a condition, so it must not be selectable;
-    // the group cards above are another selection scope entirely.
+    // The empty base placeholder is a control, not a condition; the group cards
+    // above are another selection scope entirely.
     final selectable = !candidateFilter.summary && _isSelectable(candidate) && wallpaperPageItemInScope(_scope, isGroup: false);
     return MetaData(
       metaData: ScalerMetadata(item),
@@ -1112,15 +1116,15 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
         listenable: _selection,
         builder: (context, _) => VisibleRangeTile(
           gridItem: FilterGridItem(candidateFilter, item.entry),
-          // Controls are not conditions: an empty-section slot shares the empty
-          // filter set with 「Unrestricted」, so it must not inherit its cover and
-          // count.
-          stats: candidate.placeholder ? null : (candidate.isGallery ? _resultStats : _stats[candidate.statsKey]),
+          // Rule-section slots are controls, not conditions, so they carry no
+          // cover or count. The empty base slot is a real deny-all filter and
+          // shows its zero count.
+          stats: candidate.placeholder && candidate.kind != VisibleRangeCandidateKind.base ? null : (candidate.isGallery ? _resultStats : _stats[candidate.statsKey]),
           tileLayout: settings.getTileLayout(GroupedWallpaperPage.routeName),
           tileSize: tileSize,
           summary: candidateFilter.summary,
-          // The result preview and the empty-section slots carry no state; the
-          // base and rule tiles do, including 「Unrestricted」.
+          // The result preview and the placeholders carry no state; the base
+          // sources and rule tiles do.
           showStateIcon: !candidate.isGallery && !candidate.placeholder,
           selectable: selectable,
           // The shared selector resolves the pressed row from the layout, not
@@ -1151,8 +1155,15 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
   /// Cover chips have no room for long text, so the empty-section slots use the
   /// short label in every layout.
   String _labelOverride(BuildContext context, VisibleRangeCandidate candidate) {
-    if (!candidate.placeholder) return '';
-    return context.l10n.wallpaperGroupSectionNone;
+    if (candidate.placeholder) {
+      return candidate.kind == VisibleRangeCandidateKind.base ? context.l10n.wallpaperGroupBaseEmpty : context.l10n.wallpaperGroupSectionNone;
+    }
+    // A pinned whole-image source reads as 「All images」 rather than the MIME
+    // filter's short technical label.
+    if (candidate.kind == VisibleRangeCandidateKind.base && candidate.filters.length == 1 && candidate.filters.first == MimeFilter.image) {
+      return context.l10n.wallpaperGroupAllImages;
+    }
+    return '';
   }
 
   Widget _buildFooter(BuildContext context) {
@@ -1255,13 +1266,6 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
         switch (wallpaperBaseTap(candidate)) {
           case WallpaperBaseTap.none:
             break;
-          case WallpaperBaseTap.clearSurface:
-            // 「All images」 clears this surface's marks; the filters stay in the
-            // pool for the other surface, so nothing is lost.
-            final pool = _controller.pool;
-            if (pool != null && pool.rulesOf(VisibleRangeRuleKind.source).any((rule) => WallpaperConditionSurfaces.contains(rule.surfaces, surface))) {
-              unawaited(_controller.setBaseSurface(surface, false));
-            }
           case WallpaperBaseTap.toggleRule:
             // The base is a union: a source tile toggles only its own mark, so
             // the user can keep several sources on at once.

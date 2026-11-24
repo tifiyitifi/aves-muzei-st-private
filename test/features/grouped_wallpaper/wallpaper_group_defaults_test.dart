@@ -71,25 +71,25 @@ void main() {
     expect(definition.filters, isNotEmpty);
   });
 
-  test('the shipped bundle declares pictures, dcim and all in that order', () async {
+  test('the shipped bundle declares pictures and dcim in that order', () async {
     final definitions = await loadWallpaperGroupDefinitions(standardPath: (standard) => '/standard/$standard');
 
     expect(definitions.map((definition) => definition.id), [
       'wallpaper.group.pictures',
       'wallpaper.group.dcim',
-      'wallpaper.group.all',
     ]);
     expect(definitions.map((definition) => definition.nameKey), [
       'wallpaperGroupDefaultPictures',
       'wallpaperGroupDefaultDcim',
-      'wallpaperGroupDefaultAll',
     ]);
     expect(definitions.map((definition) => definition.id).toSet(), hasLength(definitions.length));
     // Group 1 (Pictures) is the only current one; every default joins the rotation.
-    expect(definitions.map((definition) => definition.current), [true, false, false]);
+    expect(definitions.map((definition) => definition.current), [true, false]);
     expect(definitions.every((definition) => definition.enabled), isTrue);
-    expect(definitions.last.filters, isEmpty);
-    expect(definitions.take(2).every((definition) => definition.filters.single is PathFilter), isTrue);
+    // No group is seeded with an implicit all-images base: a user pins that
+    // filter into a group only when the group should use every image.
+    expect(definitions.every((definition) => definition.filters.isNotEmpty), isTrue);
+    expect(definitions.every((definition) => definition.filters.single is PathFilter), isTrue);
   });
 
   test('the shipped bundle shares the orientation restrictions with every group', () async {

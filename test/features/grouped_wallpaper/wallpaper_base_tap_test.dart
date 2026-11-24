@@ -4,8 +4,8 @@ import 'package:aves/features/visible_range/model/visible_range_candidate.dart';
 import 'package:aves/model/filters/mime.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The base section is a union, so a tap names one source; only 「All images」
-/// speaks for the whole surface.
+/// The base section is a union, so a tap names one source; there is no sentinel
+/// that clears the whole surface.
 void main() {
   VisibleRangeRule source() => VisibleRangeRule(id: 'source.1', rangeId: 'r', kind: VisibleRangeRuleKind.source, filters: {MimeFilter.image});
 
@@ -14,8 +14,8 @@ void main() {
     expect(wallpaperBaseTap(candidate), WallpaperBaseTap.toggleRule);
   });
 
-  test('All images clears the surface instead of picking a source', () {
-    expect(wallpaperBaseTap(VisibleRangeCandidate.unrestricted), WallpaperBaseTap.clearSurface);
+  test('the unrestricted sentinel asks for nothing in a wallpaper pool', () {
+    expect(wallpaperBaseTap(VisibleRangeCandidate.unrestricted), WallpaperBaseTap.none);
   });
 
   test('a placeholder or a surface summary asks for nothing', () {

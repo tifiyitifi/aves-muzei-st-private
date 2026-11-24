@@ -18,6 +18,7 @@ package deckers.thibault.aves.features.grouped_wallpaper
 
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -69,6 +70,20 @@ class GroupedWallpaperFileStateTest {
         )
         assertNotNull(kept.currentSlot)
         assertFalse(kept.canPromote)
+    }
+
+    @Test
+    fun `a failed sync keeps the slot the previous group baked`() {
+        val kept = state(GroupedWallpaperFileState.STATUS_UNAVAILABLE).copy(
+            slots = listOf(GroupedWallpaperSlotFile(id = 0, entryId = 1, photo = "slots/0.png")),
+        )
+        assertNotNull(kept.currentSlot)
+        assertFalse(kept.canPromote)
+    }
+
+    @Test
+    fun `a first-run failure without a slot draws nothing`() {
+        assertNull(state(GroupedWallpaperFileState.STATUS_UNAVAILABLE).currentSlot)
     }
 
     @Test

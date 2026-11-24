@@ -685,8 +685,10 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     GroupedWallpaperPlan? plan;
     GroupedWallpaperState? previous;
     try {
-      plan = await planStore.load();
+      // Read the frame first: if the plan cannot be read, the failure path must
+      // still know what to keep on screen.
       previous = await store.readState();
+      plan = await planStore.load();
       // Turning the wallpaper on with no group selected must not leave the
       // placeholder: land on the first enabled group instead.
       if (activation && plan.isNone && !plan.disabled) {
@@ -2130,57 +2132,68 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     return GroupedWallpaperSyncResult.empty;
   }
 
-  /// A failed sync leaves the placeholder, never the previous photo: a stale
-  /// image would claim the wallpaper is still following the group.
+  /// A failed sync keeps the frame already on screen.
+  ///
+  /// A fault must not blank the wallpaper or look like the group changed: the new
+  /// group is recorded for the notification and the page, while the slots, the
+  /// current slot and the decoy stay as they were. The notice explains the no-op
+  /// once. Only a first-run failure, with no frame to keep, shows the placeholder.
   Future<void> _recordFailure(GroupedWallpaperStateStore store, GroupedWallpaperPlan? plan, GroupedWallpaperState? previous) async {
+    final groupId = plan?.group.id ?? previous?.groupId ?? '';
+    final groupName = plan == null ? (previous?.groupName ?? '') : _resolveName(plan.group);
+    // A repeated failure for the group already recorded needs no second write;
+    // only the one-time notice may be reported again (it dedupes itself).
+    if (previous != null && previous.status == GroupedWallpaperStatus.unavailable && previous.groupId == groupId) {
+      if (groupId.isNotEmpty) groupedWallpaperEmptyNotice.report(groupId: groupId, groupName: groupName, failed: true);
+      return;
+    }
+    GroupedWallpaperState? written;
     try {
-      final lock = previous?.lock;
-      await store.clearSlots(keep: {if (lock != null) lock.photo});
-      final state = plan != null
+      written = previous == null
           ? GroupedWallpaperState(
-              generation: (previous?.generation ?? 0) + 1,
+              generation: 1,
               status: GroupedWallpaperStatus.unavailable,
-              groupId: plan.group.id,
-              groupNumber: plan.group.number,
-              groupName: _resolveName(plan.group),
-              gestures: plan.gestures,
-              notification: plan.notification,
-              notificationActions: plan.notificationActions,
-              historyLimit: plan.historyLimit,
-              transitionMs: plan.transition.durationMs,
-              frameRetention: plan.frameRetention,
+              groupId: plan?.group.id ?? '',
+              groupNumber: plan?.group.number ?? 0,
+              groupName: plan == null ? '' : _resolveName(plan.group),
+              gestures: plan?.gestures ?? const GroupedWallpaperGestures(),
+              notification: plan?.notification ?? true,
+              notificationActions: plan?.notificationActions ?? GroupedWallpaperNotificationActions.defaultActions,
+              historyLimit: plan?.historyLimit ?? GroupedWallpaperHistoryLimit.defaultLimit,
+              transitionMs: plan?.transition.durationMs ?? GroupedWallpaperTransition.defaultTransition.durationMs,
+              frameRetention: plan?.frameRetention ?? GroupedWallpaperFrameRetention.defaultRetention,
               switchLocked: _groupSwitchLocked(),
               switchLockedGroupId: wallpaperLockService.groupSwitchLockedGroupId ?? '',
-              groups: _groupSnapshot(plan),
-              lock: lock,
-              lockRangeId: previous?.lockRangeId ?? '',
+              groups: plan == null ? const [] : _groupSnapshot(plan),
               bakedAt: now(),
             )
-          : GroupedWallpaperState(
-              generation: (previous?.generation ?? 0) + 1,
+          : previous.copyWith(
+              generation: previous.generation + 1,
               status: GroupedWallpaperStatus.unavailable,
-              groupId: previous?.groupId ?? '',
-              groupNumber: previous?.groupNumber ?? 0,
-              groupName: previous?.groupName ?? '',
-              gestures: previous?.gestures ?? const GroupedWallpaperGestures(),
-              notification: previous?.notification ?? true,
-              historyLimit: previous?.historyLimit ?? GroupedWallpaperHistoryLimit.defaultLimit,
-              transitionMs: previous?.transitionMs ?? GroupedWallpaperTransition.defaultTransition.durationMs,
-              frameRetention: previous?.frameRetention ?? GroupedWallpaperFrameRetention.defaultRetention,
+              groupId: plan?.group.id ?? previous.groupId,
+              groupNumber: plan?.group.number ?? previous.groupNumber,
+              groupName: plan == null ? previous.groupName : _resolveName(plan.group),
+              needsUpgrade: false,
+              ordering: plan?.ordering ?? previous.ordering,
+              gestures: plan?.gestures ?? previous.gestures,
+              notification: plan?.notification ?? previous.notification,
+              notificationActions: plan?.notificationActions ?? previous.notificationActions,
+              historyLimit: plan?.historyLimit ?? previous.historyLimit,
+              transitionMs: plan?.transition.durationMs ?? previous.transitionMs,
+              frameRetention: plan?.frameRetention ?? previous.frameRetention,
               switchLocked: _groupSwitchLocked(),
               switchLockedGroupId: wallpaperLockService.groupSwitchLockedGroupId ?? '',
-              groups: previous?.groups ?? const [],
-              lock: lock,
-              lockRangeId: previous?.lockRangeId ?? '',
+              groups: plan == null ? previous.groups : _groupSnapshot(plan),
               bakedAt: now(),
             );
-      await store.writeState(state);
+      await store.writeState(written);
       await platform.reload();
+      groupedWallpaperLog.w('sync.failure id=${written.groupId} keptCurrent=${written.current}');
     } catch (error, stack) {
-      // The renderer still has no state file to read, which already shows the
-      // placeholder: a second failure must not escape either.
+      // A failure recording a failure must not escape either.
       groupedWallpaperLog.e('failed to record the sync failure', error, stack);
     }
+    if (groupId.isNotEmpty) groupedWallpaperEmptyNotice.report(groupId: groupId, groupName: groupName, failed: true);
   }
 
   /// Keeps the native interval in step with the group that is playing.

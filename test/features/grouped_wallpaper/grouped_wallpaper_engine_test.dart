@@ -1483,16 +1483,29 @@ void main() {
     expect(state.groupId, dcimGroup.id);
   });
 
-  test('a plan read failure still leaves the placeholder, not the old frame', () async {
+  test('a plan read failure keeps the frame already on screen and reports once', () async {
     serve(entries(2));
     await engine.prepare();
+    final before = (await store.readState())!;
+    final keptEntry = before.entryId;
+    final keptFrame = before.currentSlot!.photo;
     planStore.error = StateError('database is gone');
 
     expect(await engine.syncNow(), GroupedWallpaperSyncResult.failed);
 
     final state = (await store.readState())!;
     expect(state.status, GroupedWallpaperStatus.unavailable);
-    expect(await store.slotsDir.exists(), isFalse);
+    expect(state.current, before.current);
+    expect(state.entryId, keptEntry);
+    expect(state.currentSlot!.photo, keptFrame);
+    expect(groupedWallpaperEmptyNotice.isPending, isTrue);
+    expect(groupedWallpaperEmptyNotice.isFailure, isTrue);
+
+    // A repeated failed sync does not rewrite the state or re-report the notice.
+    final generation = state.generation;
+    expect(await engine.syncNow(), GroupedWallpaperSyncResult.failed);
+    expect((await store.readState())!.generation, generation);
+    expect(groupedWallpaperEmptyNotice.isPending, isTrue);
   });
 
   test('concurrent runs are serialized instead of writing at the same time', () async {

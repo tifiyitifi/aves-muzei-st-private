@@ -36,7 +36,7 @@ class WallpaperGroupController extends ChangeNotifier {
   /// no longer ship, while a renamed or narrowed group keeps what the user made
   /// of it. Seeded rule candidates are pruned on every start instead, so an
   /// older database cannot resurrect them.
-  static const defaultsVersion = 4;
+  static const defaultsVersion = 5;
 
   /// Prefix of the built-in group ids, so a bundle bump can tell them apart from
   /// the user's own groups.

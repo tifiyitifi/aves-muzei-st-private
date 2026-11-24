@@ -1,3 +1,4 @@
+import 'package:aves/features/grouped_wallpaper/data/default_groups.dart';
 import 'package:aves/features/visible_range/model/visible_range.dart';
 import 'package:aves/model/filters/container/set_and.dart';
 import 'package:aves/model/filters/filters.dart';
@@ -11,13 +12,12 @@ import 'package:aves/model/filters/mime.dart';
 /// Muzei) and the fail-closed behaviour stay in one place and cannot differ
 /// between the engine, the page and the tests.
 ///
-/// A null (or unrestricted) range still means "all images". A range whose
-/// bundled folder could not be resolved carries a deny-all base, so the result is
-/// empty rather than everything — see `wallpaperDenyAllFilter`.
-CollectionFilter? wallpaperMediaSetFilter(VisibleRange? range) {
-  final resolved = range?.resolve();
-  if (resolved == null) return MimeFilter.image;
-  return SetAndFilter({MimeFilter.image, resolved});
+/// A range without an explicit base source matches nothing. The wallpaper never
+/// defaults to "all images": a user who wants that pins the image filter into a
+/// group's base. A bundled folder that could not be resolved is closed the same
+/// way — see `wallpaperDenyAllFilter`.
+CollectionFilter wallpaperMediaSetFilter(VisibleRange? range) {
+  return SetAndFilter({MimeFilter.image, range?.resolve() ?? wallpaperDenyAllFilter()});
 }
 
 /// Whether a base filter set only allows videos.

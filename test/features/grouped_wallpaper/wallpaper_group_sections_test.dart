@@ -1,3 +1,4 @@
+import 'package:aves/features/grouped_wallpaper/data/default_groups.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_condition_pool.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_group_sections.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
@@ -56,36 +57,44 @@ void main() {
     surfaces: surfaces,
   );
 
-  test('the source section starts with All images and never shows a gallery preset', () {
+  test('the source section lists only real sources and never shows a gallery preset', () {
     final sections = buildWallpaperGroupPoolSections(
       pool: pool(source: {PathFilter('/dcim')}),
       active: WallpaperSurface.home,
     );
     final base = sections.first;
     expect(base.kind, VisibleRangeCandidateKind.base);
-    expect(base.candidates.map((candidate) => candidate.id), [VisibleRangeCandidate.unrestrictedId, sourceId]);
-    final allImages = base.candidates.first;
-    expect(allImages.placeholder, isFalse);
-    expect(allImages.labelKey, 'wallpaperGroupAllImages');
-    expect(allImages.active, isFalse);
-    // A wallpaper only ever shows images, so the tile previews the image set:
-    // that is what makes its cover and count agree with the group cards.
-    expect(allImages.filters, {MimeFilter.image});
-    expect(allImages.statsKey, filterFingerprint({MimeFilter.image}));
-    expect(allImages.isApplicable, isFalse);
-    // The source tile carries the surfaces that use it.
-    expect(base.candidates.last.active, isTrue);
-    expect(base.candidates.last.surfaces, WallpaperConditionSurfaces.all);
-    expect(base.candidates.last.labelKey, 'wallpaperGroupDefaultDcim');
+    expect(base.candidates.map((candidate) => candidate.id), [sourceId]);
+    final source = base.candidates.single;
+    expect(source.placeholder, isFalse);
+    expect(source.labelKey, 'wallpaperGroupDefaultDcim');
+    expect(source.active, isTrue);
+    expect(source.filters, {PathFilter('/dcim')});
+    expect(source.surfaces, WallpaperConditionSurfaces.all);
     // No gallery preset catalogue ever enters a group.
     expect(sections.expand((section) => section.candidates).where((candidate) => candidate.preset != null), isEmpty);
     expect(sections.expand((section) => section.candidates).where((candidate) => candidate.isBuiltinRule), isEmpty);
   });
 
-  test('an empty group shows All images as active', () {
+  test('an empty group keeps one internal empty base placeholder', () {
     final base = buildWallpaperGroupPoolSections(pool: pool(), active: WallpaperSurface.home).first;
-    expect(base.candidates.single.id, VisibleRangeCandidate.unrestrictedId);
-    expect(base.candidates.single.active, isTrue);
+    final placeholder = base.candidates.single;
+    expect(placeholder.id, '${wallpaperGroupSectionNoneIdPrefix}base');
+    expect(placeholder.placeholder, isTrue);
+    expect(placeholder.labelKey, 'wallpaperGroupBaseEmpty');
+    expect(placeholder.filters, {wallpaperDenyAllFilter()});
+    expect(placeholder.isApplicable, isFalse);
+  });
+
+  test('a pinned whole-image filter appears as a base source', () {
+    final base = buildWallpaperGroupPoolSections(
+      pool: pool(source: {MimeFilter.image}),
+      active: WallpaperSurface.home,
+    ).first;
+    expect(base.candidates.map((candidate) => candidate.id), [sourceId]);
+    expect(base.candidates.single.filters, {MimeFilter.image});
+    expect(base.candidates.single.placeholder, isFalse);
+    expect(base.candidates.single.isApplicable, isTrue);
   });
 
   test('the base header counts the sources marked on the lamped surface', () {
@@ -95,14 +104,14 @@ void main() {
       return visibleRangeSectionCountText(base.kind, base.candidates);
     }
 
-    // All images is not a source, so the count has the source as its only member.
+    // The source is the base's only real member.
     expect(countFor(WallpaperSurface.home), '0/1');
     expect(countFor(WallpaperSurface.lock), '1/1');
   });
 
-  test('an empty base has no count while its All images tile stays', () {
+  test('an empty base has no count while its placeholder stays', () {
     final base = buildWallpaperGroupPoolSections(pool: pool(), active: WallpaperSurface.home).first;
-    expect(base.candidates.single.id, VisibleRangeCandidate.unrestrictedId);
+    expect(base.candidates.single.placeholder, isTrue);
     expect(visibleRangeSectionCountText(base.kind, base.candidates), isEmpty);
   });
 

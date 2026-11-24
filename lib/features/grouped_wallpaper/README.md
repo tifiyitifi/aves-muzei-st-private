@@ -1193,11 +1193,13 @@ skipped the run as "the page is listening", and the tap landed in the gap.
 ## Defaults
 
 `assets/wallpaper_groups.json` declares the bundled groups, in display order:
-`pictures` → `dcim` → `all`, so group 1 is the Pictures path, group 2 DCIM and
-group 3 the unrestricted one, which is also the current group on a fresh
-install. Names are ARB keys (`@wallpaperGroupDefault*`) and follow the app
-language; once the user renames a group the stored name is plain text and no
-seeding pass overwrites it.
+`pictures` → `dcim`, so group 1 is the Pictures path and group 2 DCIM; group 1 is
+current on a fresh install. There is no bundled 「all」 group: a group that should
+use every image gets that source when the user pins the image filter into it.
+Names are ARB keys (`@wallpaperGroupDefault*`) and follow the app language; once
+the user renames a group the stored name is plain text and no seeding pass
+overwrites it. A defaults bump deletes a bundled group the bundle dropped, and a
+group that followed the old default moves to the new one.
 
 **Failure is closed.** A group is a privacy tool, so when a bundled `standard`
 path cannot be resolved the group's base range becomes a deny-all filter
@@ -1205,6 +1207,14 @@ path cannot be resolved the group's base range becomes a deny-all filter
 falling back to "everything". The same principle is stated in the About page and
 in the visible-range preset parser, which simply does not offer a candidate whose
 path is unknown.
+
+**Failure keeps the picture.** An empty group and a failed sync both leave the
+frame already on screen: the engine records the group but keeps its slots, and
+the native `currentSlot` accepts `emptyGroup` and `unavailable` when a slot
+exists. Only a first run, with nothing to keep, draws the placeholder. The
+page explains the no-op once per episode — the empty case and the failure case
+share the notice with different copy. A repeated failure for the same group does
+not rewrite the state, so a sync loop cannot churn generations.
 
 A group owns its range only. It never shows the gallery's preset catalogue or
 its default restriction/supplement candidates: those belong to the visible-range
@@ -1229,13 +1239,15 @@ conditions instead of copying the home marks; `separateLockRange` itself is left
 alone. The ids are `<groupId>.rule.default.<key>`, which is also what keeps the
 prune pass from deleting the unmarked pair.
 
-Each group range starts with the 「All images」 tile, the wallpaper counterpart of
-the gallery page's 「Unrestricted」. It is not a condition: its image filter set is
-what gives it the images' cover and count (the same count the group cards show),
-and tapping it switches the group's base off without deleting anything. A base
-keeps its filters when switched off (`baseActive`), so it can be switched back
-on. Rules are a separate section and keep their own switches. An empty rules
-section keeps one 「None」 slot so the page still shows the section exists.
+The base section lists only the group's own `source` rules. There is no synthetic
+「All images」 tile and no implicit「Unrestricted」 choice: an empty base shows one
+placeholder carrying the internal deny-all filter (`SetOrFilter({})`), labelled
+「No images」 with count 0. `wallpaperMediaSetFilter` fails closed too, so an empty
+or unrestricted base matches nothing. A user who wants every image pins the
+image filter into the group's base; the pin is forced into the source role and the
+tile reads 「All images」. Rules are a separate section and keep their own
+switches. An empty rule section keeps one 「None」 slot so the page still shows the
+section exists.
 
 ## The page's draft
 

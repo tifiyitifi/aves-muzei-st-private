@@ -1,3 +1,4 @@
+import 'package:aves/features/grouped_wallpaper/data/default_groups.dart';
 import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_state.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_view_actions.dart';
 import 'package:aves/features/visible_range/model/visible_range.dart';
@@ -206,10 +207,11 @@ void main() {
       expect(target.locateUri, entry.uri);
     });
 
-    test('an unresolved photo locates nothing in the whole group', () {
+    test('an unresolved group opens an empty media set and locates nothing', () {
       final target = groupedWallpaperWholeGroupTarget(null, entry: null);
 
-      expect(target.filters, {MimeFilter.image});
+      final filter = target.filters.single as SetAndFilter;
+      expect(filter.innerFilters, containsAll({MimeFilter.image, wallpaperDenyAllFilter()}));
       expect(target.locateUri, isNull);
     });
   });

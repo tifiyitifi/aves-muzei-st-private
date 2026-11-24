@@ -11,12 +11,11 @@ import 'package:flutter/foundation.dart';
 
 /// What the grouped wallpaper is showing, and why.
 ///
-/// [disabled] keeps the frame on screen: the feature is turned off, so the last
-/// photo stays instead of blanking. [locked] is a legacy value no build writes
-/// any more: the range lock protects editing and browsing, not the photos, so an
-/// old `state.json` carrying it still draws and navigates like [ready]. The other
-/// states mean "no photo", so the native renderer draws its placeholder instead
-/// of a stale image.
+/// [disabled], [emptyGroup] and [unavailable] keep the frame on screen: the
+/// feature stays installed but did not choose a new photo, so the last one is
+/// left untouched instead of blanking. [locked] is a legacy value no build
+/// writes any more: the range lock protects editing and browsing, not the photos,
+/// so an old `state.json` carrying it still draws and navigates like [ready].
 enum GroupedWallpaperStatus {
   /// A baked photo is on screen.
   ready,
@@ -38,10 +37,14 @@ enum GroupedWallpaperStatus {
   emptyGroup,
 
   /// Reading, querying, baking or writing failed.
+  ///
+  /// The frame already on screen is kept when there is one (see the engine's
+  /// failure path): a fault must not blank the wallpaper or claim the group
+  /// changed. Only a first-run failure, with no frame to keep, has no photo.
   unavailable;
 
   /// Whether the renderer must keep showing the photo it already has.
-  bool get keepsFrame => this == locked || this == disabled;
+  bool get keepsFrame => this == locked || this == disabled || this == emptyGroup || this == unavailable;
 
   static GroupedWallpaperStatus? tryParse(Object? value) {
     for (final status in values) {
@@ -68,7 +71,7 @@ enum GroupedWallpaperSyncResult {
   /// The grouped wallpaper is not the system wallpaper: nothing was written.
   notActive,
 
-  /// Reading, querying, baking or writing failed: the placeholder is on screen.
+  /// Reading, querying, baking or writing failed: the previous frame is kept.
   failed,
 }
 

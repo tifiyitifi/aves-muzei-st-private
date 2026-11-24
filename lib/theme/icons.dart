@@ -55,7 +55,7 @@ class AIcons {
   // The visible-range destination keeps the shield of the old Aves-ST scenario
   // page, so the far-right bottom-bar item reads the same as it used to.
   static const visibleRange = Symbols.security;
-  static const visibleRangeBase = Symbols.remove_done;
+  static const visibleRangeBase = Symbols.checklist;
   static const visibleRangeRestriction = Symbols.rule;
   static const visibleRangeSupplement = Symbols.add_task;
   static const visibleRangeActive = Symbols.lightbulb;

@@ -105,6 +105,9 @@ immediately (it is not a draft).
   conjunctive source, and the rest becomes restrictions.
 - WHEN a filter is reversed or mixes a source with a narrowing filter, THE SYSTEM
   SHALL keep it a restriction.
+- WHEN a whole-library image filter is pinned to a wallpaper group, THE SYSTEM
+  SHALL write it as a source even though the automatic split would call it a
+  restriction: only the base union gives it the meaning 「all images」.
 - WHEN the user forces a role, THE SYSTEM SHALL override the automatic split and
   SHALL NOT promise equivalence with the media set.
 - WHEN a group has no conditions yet, THE SYSTEM SHALL enable the first pinned
@@ -144,7 +147,9 @@ immediately (it is not a draft).
 ## Candidates and the page
 
 - WHEN a section header is titled, THE SYSTEM SHALL name its role — base
-  sources, restrictions or supplements — without an exclusivity note.
+  sources, restrictions or supplements — without an exclusivity note, and SHALL
+  lead the base with a checklist icon that reads as independently switchable
+  sources rather than an exclusive pick.
 - WHEN a section header shows a count, THE SYSTEM SHALL show the active
   conditions over the total, excluding the unrestricted choice from both.
 - WHEN a section has no condition, THE SYSTEM SHALL show its header without a

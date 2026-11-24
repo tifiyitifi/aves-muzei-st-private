@@ -11,6 +11,7 @@ import 'package:aves/features/visible_range/model/visible_range_usage.dart';
 import 'package:aves/features/visible_range/model/visible_range_write_back.dart';
 import 'package:aves/features/visible_range/services/visible_range_target_source.dart';
 import 'package:aves/model/filters/filters.dart';
+import 'package:aves/model/filters/mime.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/utils/android_file_utils.dart';
 import 'package:collection/collection.dart';
@@ -822,7 +823,13 @@ class VisibleRangeController extends ChangeNotifier {
       return range.copyWith(rules: rules, updatedAt: _now);
     }
 
-    final split = splitVisibleRangePin(request.filters, forcedRole: request.forcedRole);
+    // A whole-library image filter is 「All images」 on a wallpaper group: the
+    // generic split would file it as an AND restriction, which narrows nothing.
+    // It belongs in the base union, where the user explicitly adds it to the
+    // groups that should use every image.
+    final split = isWallpaper && request.filters.length == 1 && request.filters.first == MimeFilter.image
+        ? VisibleRangePinSplit(sources: [request.filters])
+        : splitVisibleRangePin(request.filters, forcedRole: request.forcedRole);
     final oneRule = split.sources.length + split.restrictions.length + split.supplements.length == 1;
     for (final source in split.sources) {
       upsert(VisibleRangeRuleKind.source, source, label: oneRule ? name : '');

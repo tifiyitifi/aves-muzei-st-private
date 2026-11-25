@@ -31,6 +31,7 @@ class BatchRunController extends ChangeNotifier {
   int _total = 0;
   int _done = 0;
   int _failed = 0;
+  int _skipped = 0;
   String? _lastOutputUri;
   String? _error;
 
@@ -44,6 +45,7 @@ class BatchRunController extends ChangeNotifier {
   int get total => _total;
   int get done => _done;
   int get failed => _failed;
+  int get skipped => _skipped;
   String? get lastOutputUri => _lastOutputUri;
   String? get error => _error;
   bool get isRunning => _state == BatchRunState.running;
@@ -91,6 +93,7 @@ class BatchRunController extends ChangeNotifier {
     _total = _items.length;
     _done = 0;
     _failed = 0;
+    _skipped = 0;
     _lastOutputUri = null;
     _error = null;
     _state = BatchRunState.running;
@@ -139,9 +142,13 @@ class BatchRunController extends ChangeNotifier {
       case BatchEventType.itemFailed:
         _failed++;
         batchLog.w('batch item ${event.index} failed: ${event.message}');
+      case BatchEventType.itemSkipped:
+        _skipped++;
+        batchLog.i('batch item ${event.index} skipped: ${event.message}');
       case BatchEventType.jobDone:
         _done = event.done ?? _done;
         _failed = event.failed ?? _failed;
+        _skipped = event.skipped ?? _skipped;
         _finish(event.cancelled ? BatchRunState.cancelled : BatchRunState.done);
         return;
     }

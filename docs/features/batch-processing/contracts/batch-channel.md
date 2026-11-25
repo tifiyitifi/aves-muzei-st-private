@@ -57,8 +57,9 @@ places: the Dart enum, the native registry, and the view catalog.
 | `refra.crop` | `rect`: `[left, top, right, bottom]`, normalised 0..1 |
 | `image.resize` | `maxLongEdge` (px) or `percent` (1..100) |
 | `image.convert` | `format`, `quality` |
-| `decorate.footer` | `text`, `bandHeightPercent`, `textSizePercent`, `atTop`; native also reads `background`, `foreground` |
-| `file.time` | `enabled` |
+| `decorate.footer` | `text`, `bandHeightPercent`, `textSizePercent`, `atTop`, `includeExtension`; native also reads `background`, `foreground` |
+| `decorate.footer.trim` | `edge` (`bottom`/`top`/`both`), `autoDetect`, `heightPercent` (manual), `tolerancePercent` |
+| `file.time` | `enabled` (defaults true) |
 
 Unknown settings keys are ignored. Unknown tool ids are skipped (`RUN-6`).
 
@@ -74,6 +75,11 @@ include a ` (1)` suffix.
 
 Copy & share has no supersede pass, so it always dates its copies; a plain name
 would collide between two runs on the same source.
+
+When the chain is only `file.time` and the output format is kept, the native
+side copies the source bytes instead of re-encoding and derives the copy's
+extension from the source name; `copyExifToUri` is skipped because the bytes
+already carry their EXIF (`0017`).
 
 ### Job kinds
 
@@ -93,8 +99,9 @@ The Dart reader still gates recording on the batch root, so a share job's
 | `itemStarted` | `index`, `entryId` | an item is about to be processed |
 | `itemProgress` | — | reserved; the executor does not emit it |
 | `itemDone` | `index`, `entryId`, `uri`, `path`, `name`, `size`, `mimeType` | the result was written |
+| `itemSkipped` | `index`, `entryId`, `message` | the tool decided the item needs no output (a footer removal with no band) |
 | `itemFailed` | `index`, `entryId`, `message` | the item did not produce a file |
-| `jobDone` | `jobId`, `done`, `failed`, `cancelled` | terminal event |
+| `jobDone` | `jobId`, `done`, `failed`, `skipped`, `cancelled` | terminal event |
 
 `itemDone` carries the facts read back from the MediaStore row the job just
 wrote, not the requested name. The recorder stores them as-is (`REC-3`).
@@ -104,7 +111,8 @@ Rules for the Dart reader:
 - an unknown `type` is dropped, not an error;
 - a missing numeric field falls back to the current value;
 - `jobDone` is always the last event;
-- recording happens on `itemDone` only (`REC-1`, `REC-2`).
+- recording happens on `itemDone` only (`REC-1`, `REC-2`);
+- an `itemSkipped` writes no row and is counted separately (`RUN-17`).
 
 ## Control channel
 

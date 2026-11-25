@@ -12,6 +12,7 @@ register in `rules.md` maps every requirement to the test that holds it.
 | **Run** | One job: an ordered tool chain over a selection. |
 | **Result record** | The database row that says which source a result came from. |
 | **Profile** | A saved, named action chain. |
+| **Preset** | A built-in action chain offered by the run sheet; it becomes a profile only when saved. |
 | **Results folder** | `Pictures/aves_batch_results`, an app-owned album. |
 | **Share copy** | A file a copy & share run produced, always below the share folder. |
 | **Share folder** | `Pictures/aves_share`, an app-owned temporary folder. |
@@ -211,6 +212,62 @@ WHEN a share run finishes, THE SYSTEM SHALL offer to open the share album and
 SHALL NOT open a system share sheet automatically.
 
 Rules: `SHR-19`.
+
+### FR-25 — Refresh time targets other apps' pickers
+
+WHEN the refresh-time tool is enabled, THE SYSTEM SHALL write the current
+modified time on the result and SHALL NOT change its capture time or EXIF, so a
+picker in another app lists the copy as its newest item.
+
+Rules: `RUN-16`, `PRF-9`.
+
+### FR-26 — A chain with no pixel work copies the bytes
+
+WHEN the only enabled tool is refresh time and the output format is kept, THE
+SYSTEM SHALL copy the source bytes unchanged into a new result and SHALL apply
+the refresh-time tool afterwards.
+
+Rules: `RUN-16`.
+
+### FR-27 — A filename footer can be removed
+
+WHEN the footer-removal tool is enabled, THE SYSTEM SHALL detect the solid band
+photo by photo, crop it from the chosen edge, and SHALL NOT crop a photo whose
+band has no centred text signature. WHEN a photo has no detected band, THE SYSTEM
+SHALL skip it instead of writing an unchanged result.
+
+Rules: `RUN-14`, `RUN-15`, `RUN-17`.
+
+### FR-28 — The footer label can include the extension
+
+WHEN the automatic footer label is used, THE SYSTEM SHALL show the file name
+without its extension by default and SHALL include it only when the setting asks
+for it.
+
+Rules: `RUN-13`.
+
+### FR-29 — Results are reachable from the album and from the viewer
+
+WHEN the user asks to open the results folder, THE SYSTEM SHALL open it as a
+collection. WHEN the user asks to show a photo in its album from the viewer, THE
+SYSTEM SHALL open that photo's stored album and highlight the photo.
+
+Rules: `UI-5`, `UI-6`.
+
+### FR-30 — The waiting card can be reopened
+
+WHEN the user hides the waiting card, THE SYSTEM SHALL collapse it and keep a
+one-tap way back to its decisions; the rows stay pending.
+
+Rules: `UI-7`.
+
+### FR-31 — Built-in presets fill the sheet
+
+WHEN the user picks a built-in preset, THE SYSTEM SHALL fill the run sheet with
+that chain and disable the other rows. A preset becomes persistent only when the
+user saves it as a profile.
+
+Rules: `PRF-8`.
 
 ## Non-goals
 

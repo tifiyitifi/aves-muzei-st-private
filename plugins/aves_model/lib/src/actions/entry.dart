@@ -1,5 +1,6 @@
 enum EntryAction {
   info,
+  openAlbum,
   addShortcut,
   copyToClipboard,
   delete,
@@ -62,6 +63,7 @@ enum EntryAction {
 class EntryActions {
   static const topLevel = <EntryAction>[
     .info,
+    .openAlbum,
     .share,
     .batchProcess,
     .batchShare,

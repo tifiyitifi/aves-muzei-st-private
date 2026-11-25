@@ -88,4 +88,30 @@ void main() {
     final runButton = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Run'));
     expect(runButton.onPressed, isNotNull, reason: 'the rest of the chain still runs');
   });
+
+  testWidgets('a preset fills the sheet and leaves the other rows off', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Copy with fresh dates'));
+    await tester.pumpAndSettle();
+
+    Switch switchFor(String title) => tester.widget<Switch>(
+          find.descendant(of: find.widgetWithText(ListTile, title), matching: find.byType(Switch)),
+        );
+
+    expect(switchFor('Refresh time').value, isTrue);
+    expect(switchFor('Filename footer').value, isFalse);
+    expect(switchFor('Resize').value, isFalse);
+
+    await tester.tap(find.text('Filename footer (bottom)'));
+    await tester.pumpAndSettle();
+
+    expect(switchFor('Filename footer').value, isTrue);
+    expect(switchFor('Refresh time').value, isFalse, reason: 'the footer preset does not change dates');
+  });
 }

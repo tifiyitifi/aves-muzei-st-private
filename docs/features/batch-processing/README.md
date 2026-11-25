@@ -15,8 +15,12 @@ In scope:
 - per-item isolation, partial completion and cancellation;
 - a durable result record, and three decisions on a result: replace the
   original, move it back to the source folder, or leave it pending;
-- saved action chains (profiles) reusable by a later run;
-- a results folder that behaves like an app album;
+- saved action chains (profiles) reusable by a later run, plus built-in starter
+  presets that fill the sheet without being stored;
+- removing the filename footer a previous run (or another app) added, detected
+  per image;
+- a results folder that behaves like an app album, reachable from the results
+  page and the settings page, with a "show in album" action in the viewer;
 - copy & share: the same chain into a temporary share folder, with its own
   retention and profiles, and no batch record.
 
@@ -71,7 +75,7 @@ says where the change belongs.
 | Dart views | `lib/features/batch_ops/view/` |
 | Native engine | `android/app/src/main/kotlin/deckers/thibault/aves/features/batch/` |
 | Schema | `lib/features/drift_db/migration/migration_v17.dart` |
-| Tests | `test/features/batch_ops/`, `test/features/drift_db/migration_v17_test.dart`, `test/utils/android_file_utils_test.dart` |
+| Tests | `test/features/batch_ops/`, `test/features/drift_db/migration_v17_test.dart`, `test/utils/android_file_utils_test.dart`, `android/app/src/test/kotlin/deckers/thibault/aves/features/batch/` |
 | L10n keys | `lib/l10n/app_en.arb` (`batch*`, `batchShare*`, `settingsBatch*`, `aboutKnownIssues5..7`) |
 
 The feature is a self-contained slice: upstream trees only gain the action

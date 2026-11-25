@@ -4,12 +4,14 @@ import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
 import 'package:aves/features/batch_ops/model/batch_paths.dart';
+import 'package:aves/features/batch_ops/model/batch_presets.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_run_controller.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/services/batch_share_service.dart';
 import 'package:aves/features/batch_ops/view/batch_action_editor.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_catalog.dart';
 import 'package:aves/features/batch_ops/view/batch_progress_dialog.dart';
 import 'package:aves/features/batch_ops/view/batch_results_page.dart';
 import 'package:aves/features/batch_ops/view/batch_share_done_snack_bar.dart';
@@ -131,6 +133,7 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
   late final List<BatchAction> _actions = batchRunnableCatalog.map((info) => info.createDefault().copyWith(enabled: false)).toList();
   List<BatchProfile>? _profiles;
   String? _selectedProfileId;
+  BatchPreset? _selectedPreset;
 
   List<BatchAction> get _enabledActions => _actions.where((action) => action.enabled).toList();
 
@@ -159,7 +162,28 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
   Future<void> _edit(int index) async {
     final edited = await showBatchActionEditor(context, _actions[index]);
     if (edited == null || !mounted) return;
-    setState(() => _actions[index] = edited.copyWith(enabled: true));
+    setState(() {
+      _actions[index] = edited.copyWith(enabled: true);
+      _selectedPreset = null;
+    });
+  }
+
+  /// Fills the sheet from a built-in preset.
+  ///
+  /// Unlike a profile, a preset is a starting point: every other row goes back
+  /// to its default and is disabled, so two presets never blend by accident.
+  void _applyPreset(BatchPreset preset) {
+    final saved = {for (final action in batchPresetActions(preset)) action.kind: action};
+    final defaults = {for (final info in batchRunnableCatalog) info.kind: info.createDefault()};
+    setState(() {
+      _selectedPreset = preset;
+      _selectedProfileId = null;
+      for (var index = 0; index < _actions.length; index++) {
+        final kind = _actions[index].kind;
+        final presetAction = saved[kind];
+        _actions[index] = presetAction != null ? presetAction.copyWith(enabled: true) : defaults[kind]!.copyWith(enabled: false);
+      }
+    });
   }
 
   /// Applies a saved chain to the sheet's fixed catalog.
@@ -171,6 +195,7 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     final saved = {for (final action in profile.actions) action.kind: action};
     setState(() {
       _selectedProfileId = profile.id;
+      _selectedPreset = null;
       for (var index = 0; index < _actions.length; index++) {
         final action = saved[_actions[index].kind];
         if (action == null) continue;
@@ -237,6 +262,34 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.batchPresetsSectionTitle, style: Theme.of(context).textTheme.labelLarge),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final info in batchPresetCatalog)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(info.title(context)),
+                          tooltip: info.description(context),
+                          selected: _selectedPreset == info.preset,
+                          onSelected: (_) => _applyPreset(info.preset),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
         if (profiles != null && profiles.isNotEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -279,7 +332,10 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
                 subtitle: Text(info.description(context)),
                 trailing: Switch(
                   value: action.enabled,
-                  onChanged: (value) => setState(() => _actions[index] = action.copyWith(enabled: value)),
+                  onChanged: (value) => setState(() {
+                    _actions[index] = action.copyWith(enabled: value);
+                    _selectedPreset = null;
+                  }),
                 ),
                 onTap: () => _edit(index),
               );

@@ -13,6 +13,7 @@ import android.graphics.Rect
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
+import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import androidx.exifinterface.media.ExifInterface
@@ -46,9 +47,18 @@ import kotlin.math.roundToInt
  */
 class RefraBakeRunner(private val context: Context) {
 
-    suspend fun run(item: BatchItem, pipeline: BatchPipeline, output: BatchOutputSpec): BatchOutputFile? {
-        val sourceUri = item.uri.toUri()
-        val writeFormat = resolveFormat(pipeline.format ?: output.format, item.mimeType, item.displayName)
+    suspend fun run(item: BatchItem, pipeline: BatchPipeline, output: BatchOutputSpec): BatchItemOutcome {
+        val requestedFormat = (pipeline.format ?: output.format).ifBlank { "keep" }
+        // A chain with no pixel work is a copy. Re-encoding it would throw away
+        // quality for nothing; copying the bytes is both lossless and fast.
+        if (canCopyBytes(pipeline, output)) {
+            copyBytes(item, output)?.let { copied ->
+                if (pipeline.refreshTime) refreshModifiedTime(copied.uri)
+                return BatchItemOutcome.Done(describe(copied.uri, copied.displayName))
+            }
+        }
+
+        val writeFormat = resolveFormat(requestedFormat, item.mimeType, item.displayName)
         val config = ImageReencoder.ReencodeConfig(
             mode = ImageReencoder.QualityMode.MANUAL,
             lossyQuality = (pipeline.quality ?: output.quality).coerceIn(1, 100),
@@ -60,24 +70,94 @@ class RefraBakeRunner(private val context: Context) {
 
         val canStream = pipeline.resize == null &&
             pipeline.footer == null &&
+            pipeline.footerTrim == null &&
             !hasGeometry &&
             (writeFormat == ImageReencoder.ImageWriteFormat.JPEG || writeFormat == ImageReencoder.ImageWriteFormat.PNG) &&
-            runCatching { TiledBakeEngine.isStreamEligible(context, sourceUri, adjustments) }.getOrDefault(false)
+            runCatching { TiledBakeEngine.isStreamEligible(context, item.uri.toUri(), adjustments) }.getOrDefault(false)
 
-        val uri = (if (canStream) streamBake(sourceUri, adjustments, writeFormat, config, relativePath, displayName) else null)
-            ?: bitmapBake(sourceUri, pipeline, writeFormat, config, relativePath, displayName)
-            ?: return null
+        val written = (if (canStream) streamBake(item.uri.toUri(), adjustments, writeFormat, config, relativePath, displayName)?.let { WriteOutcome.Written(it) } else null)
+            ?: bitmapBake(item.uri.toUri(), pipeline, writeFormat, config, relativePath, displayName)
 
-        // The re-encode dropped the source's EXIF; a result must still carry its
-        // capture time, camera and location, whether it stays here or replaces
-        // the original later.
-        runCatching { context.contentResolver.copyExifToUri(sourceUri, uri) }
-
-        if (pipeline.refreshTime) {
-            refreshModifiedTime(uri)
+        return when (written) {
+            is WriteOutcome.Written -> {
+                // The re-encode dropped the source's EXIF; a result must still
+                // carry its capture time, camera and location, whether it stays
+                // here or replaces the original later.
+                runCatching { context.contentResolver.copyExifToUri(item.uri.toUri(), written.uri) }
+                if (pipeline.refreshTime) {
+                    refreshModifiedTime(written.uri)
+                }
+                BatchItemOutcome.Done(describe(written.uri, displayName))
+            }
+            WriteOutcome.NoFooter -> BatchItemOutcome.Skipped("no footer band detected")
+            WriteOutcome.Failed -> BatchItemOutcome.Failed("failed to write the processed image")
         }
-        return describe(uri, displayName)
     }
+
+    private sealed interface WriteOutcome {
+        data class Written(val uri: Uri) : WriteOutcome
+
+        object NoFooter : WriteOutcome
+
+        object Failed : WriteOutcome
+    }
+
+    /**
+     * A run whose only job is the timestamp still writes a real file, so the
+     * bytes are copied instead of re-encoded. An explicit convert tool defeats
+     * this path even when it says "keep": the user may have chosen a quality, and
+     * that requires the encoder.
+     */
+    private fun canCopyBytes(pipeline: BatchPipeline, output: BatchOutputSpec): Boolean {
+        val keepOutput = output.format.isBlank() || output.format.equals("keep", ignoreCase = true)
+        return keepOutput && pipeline.format == null && pipeline.quality == null && !pipeline.needsPixels
+    }
+
+    /**
+     * Copies [item]'s bytes into a new MediaStore row and returns its intended
+     * name. `null` means the provider or the source name made a byte copy
+     * impossible, so the caller can retry through the encoder.
+     */
+    private suspend fun copyBytes(item: BatchItem, output: BatchOutputSpec): CopiedFile? {
+        val sourceName = item.displayName
+        val extension = sourceName.substringAfterLast('.', "")
+        val mimeType = item.mimeType
+        if (extension.isEmpty() || mimeType.isNullOrBlank()) return null
+        if (KNOWN_EXTENSIONS.none { extension.equals(it, ignoreCase = true) }) return null
+
+        val displayName = buildCopyName(output.namePattern, sourceName, extension)
+        val sourceUri = item.uri.toUri()
+        val uri = runCatching {
+            context.contentResolver.saveImageStreaming(
+                mimeType = mimeType,
+                relativePath = output.relativePath.ifBlank { BatchJobParser.DEFAULT_RELATIVE_PATH },
+                displayName = displayName,
+            ) { fd ->
+                runCatching {
+                    // `fd` belongs to `saveImageStreaming`, which closes it after
+                    // this callback. Write through a duplicate so closing the
+                    // stream does not close the caller's descriptor.
+                    val wrapper = ParcelFileDescriptor.fromFd(fd)
+                    val dup = try {
+                        wrapper.dup()
+                    } finally {
+                        wrapper.detachFd()
+                    }
+                    ParcelFileDescriptor.AutoCloseOutputStream(dup).use { out ->
+                        context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                            input.copyTo(out)
+                        } ?: return@runCatching false
+                        out.flush()
+                        out.fd.sync()
+                    }
+                    true
+                }.getOrDefault(false)
+            }
+        }.getOrNull()
+        return uri?.let { CopiedFile(it, displayName) }
+    }
+
+    private data class CopiedFile(val uri: Uri, val displayName: String)
 
     private suspend fun streamBake(
         sourceUri: Uri,
@@ -117,23 +197,43 @@ class RefraBakeRunner(private val context: Context) {
         config: ImageReencoder.ReencodeConfig,
         relativePath: String,
         displayName: String,
-    ): Uri? {
-        val source = decode(sourceUri) ?: return null
+    ): WriteOutcome {
+        val source = decode(sourceUri) ?: return WriteOutcome.Failed
         var current = source
         return try {
-            current = runCatching { EditReplay.replay(source, pipeline.adjustments) }.getOrNull() ?: return null
+            // A footer removal has to happen on the decoded, orientation-normal
+            // pixels and before any user adjustment, so the rest of the chain
+            // works on the body the removal left.
+            pipeline.footerTrim?.let { spec ->
+                val trimmed = trimFooter(current, spec)
+                if (trimmed.bitmap !== current) {
+                    if (!current.isRecycled) current.recycle()
+                    current = trimmed.bitmap
+                }
+                if (spec.autoDetect && trimmed.removed == 0) {
+                    return WriteOutcome.NoFooter
+                }
+            }
+
+            val replayed = runCatching { EditReplay.replay(current, pipeline.adjustments) }.getOrNull() ?: return WriteOutcome.Failed
+            if (replayed !== current) {
+                if (!current.isRecycled) current.recycle()
+                current = replayed
+            }
+
             pipeline.resize?.let { spec -> current = resize(current, spec) }
             pipeline.footer?.let { spec -> current = compositeFooter(current, spec, displayName) }
-            context.contentResolver.saveImageEncoded(
+            val uri = context.contentResolver.saveImageEncoded(
                 bitmap = current,
                 writeFormat = writeFormat,
                 config = config,
                 mimeType = writeFormat.mimeType,
                 relativePath = relativePath,
                 displayName = displayName,
-            )
+            ) ?: return WriteOutcome.Failed
+            WriteOutcome.Written(uri)
         } catch (_: Throwable) {
-            null
+            WriteOutcome.Failed
         } finally {
             if (current !== source && !current.isRecycled) current.recycle()
             if (!source.isRecycled) source.recycle()
@@ -251,7 +351,8 @@ class RefraBakeRunner(private val context: Context) {
         }
         canvas.drawRect(Rect(0, bandTop, source.width, bandTop + bandHeight), bandPaint)
 
-        val label = spec.text?.takeIf { it.isNotBlank() } ?: fileName
+        val label = spec.text?.takeIf { it.isNotBlank() }
+            ?: if (spec.includeExtension) fileName else stripKnownExtension(fileName)
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = spec.foreground
             textAlign = Paint.Align.CENTER
@@ -272,6 +373,58 @@ class RefraBakeRunner(private val context: Context) {
         return output
     }
 
+    private fun stripKnownExtension(name: String): String {
+        val dot = name.lastIndexOf('.')
+        if (dot <= 0 || dot == name.length - 1) return name
+        val extension = name.substring(dot + 1).lowercase(Locale.US)
+        return if (KNOWN_EXTENSIONS.contains(extension)) name.substring(0, dot) else name
+    }
+
+    // -- footer removal ---------------------------------------------------------
+
+    private data class TrimResult(val bitmap: Bitmap, val removed: Int)
+
+    /**
+     * Crops the solid band a footer left. Each image is measured on its own, so
+     * a batch with different band heights and colours is handled image by image;
+     * an image whose band is not detected is reported as skipped instead of
+     * being written again unchanged.
+     */
+    private fun trimFooter(source: Bitmap, spec: FooterTrimSpec): TrimResult {
+        var current = source
+        var removed = 0
+        val edges = when (spec.edge) {
+            FooterTrimEdge.BOTTOM -> listOf(false)
+            FooterTrimEdge.TOP -> listOf(true)
+            FooterTrimEdge.BOTH -> listOf(false, true)
+        }
+        for (atTop in edges) {
+            val band = if (spec.autoDetect) {
+                FooterBandDetector.detect(
+                    width = current.width,
+                    height = current.height,
+                    readRow = { y, out -> current.getPixels(out, 0, current.width, 0, y, current.width, 1) },
+                    atTop = atTop,
+                    tolerancePercent = spec.tolerancePercent,
+                )
+            } else {
+                FooterBandDetector.fixedBand(current.height, spec.heightPercent)
+            }
+            if (band == null || band <= 0 || band >= current.height - 1) continue
+            val cropped = runCatching {
+                if (atTop) {
+                    Bitmap.createBitmap(current, 0, band, current.width, current.height - band)
+                } else {
+                    Bitmap.createBitmap(current, 0, 0, current.width, current.height - band)
+                }
+            }.getOrNull() ?: continue
+            if (cropped !== current) current.recycle()
+            current = cropped
+            removed++
+        }
+        return TrimResult(current, removed)
+    }
+
     // -- output -----------------------------------------------------------------
 
     private fun resolveFormat(requested: String, mimeType: String?, displayName: String): ImageReencoder.ImageWriteFormat {
@@ -286,14 +439,25 @@ class RefraBakeRunner(private val context: Context) {
         }
     }
 
+    private fun applyNamePattern(pattern: String, base: String): String {
+        val date = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        return pattern.replace("{name}", base).replace("{date}", date).ifBlank { base }
+    }
+
     private fun buildDisplayName(pattern: String, sourceName: String, format: ImageReencoder.ImageWriteFormat): String {
         val base = sourceName.substringBeforeLast('.', sourceName).ifBlank { "batch" }
-        val date = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
-        val name = pattern.replace("{name}", base).replace("{date}", date).ifBlank { base }
+        val name = applyNamePattern(pattern, base)
         // A dot anywhere is not an extension: `2024.05.vacation` used to be left
         // without one. Only a known image extension at the end counts.
         val lower = name.lowercase(Locale.US)
         return if (KNOWN_EXTENSIONS.any { lower.endsWith(".$it") }) name else "$name.${format.fileExtension}"
+    }
+
+    private fun buildCopyName(pattern: String, sourceName: String, extension: String): String {
+        val base = sourceName.substringBeforeLast('.', sourceName).ifBlank { "batch" }
+        val name = applyNamePattern(pattern, base)
+        val lower = name.lowercase(Locale.US)
+        return if (KNOWN_EXTENSIONS.any { lower.endsWith(".$it") }) name else "$name.$extension"
     }
 
     /**
@@ -342,12 +506,14 @@ class RefraBakeRunner(private val context: Context) {
     }
 
     /**
-     * Makes the processed copy look "new" to other apps.
+     * Makes the copy the newest file in the MediaStore, for other apps.
      *
-     * Only the MediaStore timestamp is touched; EXIF capture time is left alone so
-     * a batch never rewrites the user's provenance. A file this app just created
-     * already carries the current timestamp, so this is only meaningful when a
-     * future tool writes in place.
+     * A wallpaper, chat or avatar picker that lists the newest page first then
+     * shows the copy without scrolling, even when the photo itself is old. Only
+     * the modified column is touched: the capture date and EXIF stay as they
+     * were, so provenance is intact. Some providers inherit the source's dates
+     * when bytes are streamed into a new row, so the timestamp is written
+     * explicitly rather than assumed.
      */
     private fun refreshModifiedTime(uri: Uri) {
         val now = System.currentTimeMillis() / 1000L

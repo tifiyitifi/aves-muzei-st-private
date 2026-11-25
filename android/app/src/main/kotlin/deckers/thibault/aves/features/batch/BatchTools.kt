@@ -31,6 +31,7 @@ object BatchToolRegistry {
         ImageResizeTool,
         ImageConvertTool,
         FooterLabelTool,
+        FooterTrimTool,
         FileTimeTool,
     ).associateBy { it.id }
 
@@ -137,10 +138,39 @@ private object FooterLabelTool : BatchTool {
             background = (settings["background"] as? Number)?.toInt() ?: Color.WHITE,
             foreground = (settings["foreground"] as? Number)?.toInt() ?: Color.BLACK,
             atTop = settings["atTop"] == true,
+            includeExtension = settings["includeExtension"] == true,
         )
     }
 }
 
+private object FooterTrimTool : BatchTool {
+    override val id = "decorate.footer.trim"
+
+    override fun apply(pipeline: BatchPipeline, settings: Map<String, Any?>) {
+        val edge = when ((settings["edge"] as? String)?.lowercase()) {
+            "top" -> FooterTrimEdge.TOP
+            "both" -> FooterTrimEdge.BOTH
+            else -> FooterTrimEdge.BOTTOM
+        }
+        pipeline.footerTrim = FooterTrimSpec(
+            edge = edge,
+            autoDetect = settings["autoDetect"] != false,
+            heightPercent = ((settings["heightPercent"] as? Number)?.toInt() ?: 8).coerceIn(1, 40),
+            tolerancePercent = ((settings["tolerancePercent"] as? Number)?.toInt() ?: 8).coerceIn(0, 50),
+        )
+    }
+}
+
+/**
+ * Marks the copy as the newest file in the MediaStore.
+ *
+ * This is for other apps, not for Aves: a wallpaper, chat or avatar picker that
+ * lists the newest page first then shows a fresh copy without scrolling, even
+ * when the photo itself is old. It intentionally leaves the capture date and
+ * EXIF alone, so the result still says when the picture was taken; only the
+ * modified column moves. Some providers inherit the source's dates when a file
+ * is streamed in, so the timestamp is written explicitly instead of assumed.
+ */
 private object FileTimeTool : BatchTool {
     override val id = "file.time"
 

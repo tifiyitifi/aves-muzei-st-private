@@ -55,6 +55,22 @@ data class BatchOutputFile(
     val mimeType: String,
 )
 
+/**
+ * What happened to one item.
+ *
+ * A conditional tool can decide an image needs no work (a footer removal that
+ * finds no band), and that is neither a success with a pointless copy nor a
+ * failure: it is a skip. The executor reports it separately so a mixed batch
+ * does not look like a wall of errors.
+ */
+sealed interface BatchItemOutcome {
+    data class Done(val file: BatchOutputFile) : BatchItemOutcome
+
+    data class Skipped(val reason: String) : BatchItemOutcome
+
+    data class Failed(val reason: String) : BatchItemOutcome
+}
+
 object BatchJobParser {
     const val DEFAULT_RELATIVE_PATH = "Pictures/aves_batch_results"
 

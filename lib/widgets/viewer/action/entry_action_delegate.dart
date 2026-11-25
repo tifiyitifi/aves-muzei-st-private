@@ -12,6 +12,7 @@ import 'package:aves/model/entry/extensions/metadata_edition.dart';
 import 'package:aves/model/entry/extensions/multipage.dart';
 import 'package:aves/model/entry/extensions/props.dart';
 import 'package:aves/model/filters/filters.dart';
+import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_lens.dart';
 import 'package:aves/model/source/collection_source.dart';
@@ -138,6 +139,10 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
           return !settings.useTvLayout;
         case .info:
           return true;
+        case .openAlbum:
+          // Only a real stored folder can be opened: synthetic browse rows,
+          // stacks of pages and trashed entries have nowhere to land.
+          return targetEntry.directory != null;
         case .share:
           return VisibleRangeGate.allows(VisibleRangeMutation.share);
         case .batchProcess:
@@ -192,6 +197,8 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
       case .copy:
       case .move:
         return !availability.isLocked;
+      case .openAlbum:
+        return targetEntry.directory != null;
       default:
         return true;
     }
@@ -218,6 +225,11 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
     switch (action) {
       case .info:
         ShowInfoPageNotification().dispatch(context);
+      case .openAlbum:
+        final directory = targetEntry.directory;
+        if (directory != null) {
+          SelectFilterNotification(StoredAlbumFilter(directory, null)).dispatch(context);
+        }
       case .addShortcut:
         _addShortcut(context, targetEntry);
       case .copyToClipboard:

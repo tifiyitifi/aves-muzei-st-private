@@ -9,6 +9,7 @@ extension ExtraEntryActionView on EntryAction {
     final l10n = context.l10n;
     return switch (this) {
       .info => l10n.entryActionInfo,
+      .openAlbum => l10n.entryActionOpenAlbum,
       .addShortcut => l10n.collectionActionAddShortcut,
       .copyToClipboard => l10n.entryActionCopyToClipboard,
       .delete => l10n.entryActionDelete,
@@ -90,6 +91,7 @@ extension ExtraEntryActionView on EntryAction {
   IconData getIconData() {
     return switch (this) {
       .info => AIcons.info,
+      .openAlbum => AIcons.album,
       .addShortcut => AIcons.addShortcut,
       .copyToClipboard => AIcons.clipboard,
       .delete => AIcons.delete,

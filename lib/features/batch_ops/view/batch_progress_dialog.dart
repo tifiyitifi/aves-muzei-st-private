@@ -25,7 +25,7 @@ class BatchProgressDialog extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            LinearProgressIndicator(value: controller.total > 0 ? (controller.done + controller.failed) / controller.total : null),
+            LinearProgressIndicator(value: controller.total > 0 ? (controller.done + controller.failed + controller.skipped) / controller.total : null),
             const SizedBox(height: 12),
             Text(
               switch (controller.state) {
@@ -34,6 +34,10 @@ class BatchProgressDialog extends StatelessWidget {
                 _ => l10n.batchProgressSummary(controller.done, controller.total, controller.failed),
               },
             ),
+            if (controller.skipped > 0) ...[
+              const SizedBox(height: 4),
+              Text(l10n.batchSkippedSummary(controller.skipped)),
+            ],
           ],
         ),
         actions: [

@@ -2,15 +2,19 @@ import 'dart:async';
 
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
+import 'package:aves/features/batch_ops/view/batch_results_navigation.dart';
 import 'package:aves/features/batch_ops/view/batch_results_page.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:material_ui/material_ui.dart';
 
+enum _BannerAction { manage, openAlbum, hide }
+
 /// The decisions offered while browsing the batch results folder.
 ///
 /// It only appears when the folder itself is the current view, so the actions
-/// are always about the files the user is looking at. "Not now" keeps every row
-/// pending; nothing is applied without an explicit tap.
+/// are always about the files the user is looking at. "Not now" collapses the
+/// card instead of removing it: the waiting count stays one tap away, because
+/// hiding a reminder is not a decision.
 class BatchResultsBannerSliver extends StatefulWidget {
   final BatchResultsService service;
 
@@ -22,7 +26,7 @@ class BatchResultsBannerSliver extends StatefulWidget {
 
 class _BatchResultsBannerSliverState extends State<BatchResultsBannerSliver> {
   List<BatchResult>? _pending;
-  bool _dismissed = false;
+  bool _collapsed = false;
   bool _busy = false;
 
   @override
@@ -107,16 +111,44 @@ class _BatchResultsBannerSliverState extends State<BatchResultsBannerSliver> {
     await _load();
   }
 
+  Future<void> _onMenu(_BannerAction action) async {
+    switch (action) {
+      case _BannerAction.manage:
+        await _manage();
+      case _BannerAction.openAlbum:
+        await openBatchResultsAlbum(context, service: widget.service);
+      case _BannerAction.hide:
+        setState(() => _collapsed = true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final pending = _pending;
-    if (_dismissed || pending == null || pending.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
+    if (pending == null || pending.isEmpty) return const SliverToBoxAdapter(child: SizedBox.shrink());
 
     final theme = Theme.of(context);
+    const margin = EdgeInsets.fromLTRB(12, 8, 12, 4);
+    if (_collapsed) {
+      return SliverToBoxAdapter(
+        child: Card(
+          margin: margin,
+          child: ListTile(
+            leading: Icon(Icons.auto_awesome_motion, color: theme.colorScheme.primary),
+            title: Text(l10n.batchResultsWaitingCount(pending.length), style: theme.textTheme.titleMedium),
+            trailing: TextButton(
+              onPressed: () => setState(() => _collapsed = false),
+              child: Text(l10n.batchResultsReview),
+            ),
+          ),
+        ),
+      );
+    }
+
     return SliverToBoxAdapter(
       child: Card(
-        margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+        margin: margin,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
           child: Column(
@@ -130,10 +162,25 @@ class _BatchResultsBannerSliverState extends State<BatchResultsBannerSliver> {
                   if (_busy)
                     const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                   else
-                    IconButton(
-                      icon: const Icon(Icons.tune),
-                      tooltip: l10n.batchResultsManage,
-                      onPressed: _manage,
+                    PopupMenuButton<_BannerAction>(
+                      icon: const Icon(Icons.more_vert),
+                      tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+                      onSelected: (action) => unawaited(_onMenu(action)),
+                      itemBuilder: (context) => [
+                        PopupMenuItem(
+                          value: _BannerAction.manage,
+                          child: _menuRow(Icons.tune, l10n.batchResultsManage),
+                        ),
+                        PopupMenuItem(
+                          value: _BannerAction.openAlbum,
+                          child: _menuRow(Icons.photo_album_outlined, l10n.batchResultsOpenAlbum),
+                        ),
+                        const PopupMenuDivider(),
+                        PopupMenuItem(
+                          value: _BannerAction.hide,
+                          child: _menuRow(Icons.visibility_off_outlined, l10n.batchResultsNotNow),
+                        ),
+                      ],
                     ),
                 ],
               ),
@@ -144,7 +191,7 @@ class _BatchResultsBannerSliverState extends State<BatchResultsBannerSliver> {
                   FilledButton.tonal(onPressed: _busy ? null : _replace, child: Text(l10n.batchResultsReplace)),
                   OutlinedButton(onPressed: _busy ? null : _moveBack, child: Text(l10n.batchResultsMoveBack)),
                   TextButton(
-                    onPressed: () => setState(() => _dismissed = true),
+                    onPressed: () => setState(() => _collapsed = true),
                     child: Text(l10n.batchResultsNotNow),
                   ),
                 ],
@@ -155,4 +202,12 @@ class _BatchResultsBannerSliverState extends State<BatchResultsBannerSliver> {
       ),
     );
   }
+
+  Widget _menuRow(IconData icon, String text) => Row(
+    children: [
+      Icon(icon, size: 20),
+      const SizedBox(width: 12),
+      Flexible(child: Text(text, overflow: TextOverflow.ellipsis)),
+    ],
+  );
 }

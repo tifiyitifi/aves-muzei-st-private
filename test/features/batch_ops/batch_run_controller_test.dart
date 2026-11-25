@@ -57,6 +57,24 @@ void main() {
     expect(controller.failed, 1);
   });
 
+  test('a skipped item is counted but never recorded', () async {
+    await controller.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: [BatchActions.footerTrim()]);
+
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemSkipped, index: 0, entryId: 1, message: 'no footer band detected'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 0, skipped: 1));
+
+    await controller.settled;
+
+    // A photo without a footer was not rewritten, so it has no result row and is
+    // not an error either.
+    expect(recorder.recorded, isEmpty);
+    expect(controller.skipped, 1);
+    expect(controller.done, 0);
+    expect(controller.failed, 0);
+    expect(controller.state, BatchRunState.done);
+  });
+
   test('runs only on standard images, skipping videos and RAW', () async {
     final entries = {
       _entry(1, 'IMG_0001.jpg'),

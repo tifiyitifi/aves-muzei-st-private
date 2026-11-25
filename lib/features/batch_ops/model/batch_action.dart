@@ -15,6 +15,7 @@ enum BatchToolKind {
   resize('image.resize'),
   convert('image.convert'),
   footer('decorate.footer'),
+  footerTrim('decorate.footer.trim'),
   refreshTime('file.time');
 
   final String id;
@@ -68,6 +69,22 @@ class BatchAction {
   );
 }
 
+/// Which edge a footer removal scans.
+///
+/// The value is stored by name, so a profile stays readable across builds.
+enum FooterTrimEdge {
+  bottom,
+  top,
+  both;
+
+  static FooterTrimEdge parse(String? value) {
+    for (final edge in values) {
+      if (edge.name == value) return edge;
+    }
+    return bottom;
+  }
+}
+
 /// Factories for the actions the run sheet can add.
 abstract final class BatchActions {
   static BatchAction recipe(List<Map<String, Object?>> ops) => BatchAction(kind: BatchToolKind.recipe, settings: {'ops': ops});
@@ -94,13 +111,41 @@ abstract final class BatchActions {
 
   static BatchAction convert({String format = 'keep', int quality = 100}) => BatchAction(kind: BatchToolKind.convert, settings: {'format': format, 'quality': quality});
 
-  static BatchAction footer({String? text, int bandHeightPercent = 8, int textSizePercent = 55, bool atTop = false}) => BatchAction(
+  /// Adds the filename footer.
+  ///
+  /// [includeExtension] is off by default: the band shows the file's stem, so
+  /// `IMG_1234.jpg` reads as `IMG_1234`. Only a known image extension is
+  /// dropped, so a name like `2024.05.vacation` stays intact.
+  static BatchAction footer({String? text, int bandHeightPercent = 8, int textSizePercent = 55, bool atTop = false, bool includeExtension = false}) => BatchAction(
     kind: BatchToolKind.footer,
     settings: {
       if (text != null && text.isNotEmpty) 'text': text,
       'bandHeightPercent': bandHeightPercent,
       'textSizePercent': textSizePercent,
       'atTop': atTop,
+      'includeExtension': includeExtension,
+    },
+  );
+
+  /// Crops the solid band a filename footer left.
+  ///
+  /// Detection is per image by default, because a batch mixes bands of different
+  /// colours and heights. [heightPercent] only applies when [autoDetect] is off,
+  /// and has the same meaning as [footer]'s band height so the two are inverses.
+  /// [tolerancePercent] absorbs the softening of a footer that was uploaded and
+  /// saved again.
+  static BatchAction footerTrim({
+    FooterTrimEdge edge = FooterTrimEdge.bottom,
+    bool autoDetect = true,
+    int heightPercent = 8,
+    int tolerancePercent = 8,
+  }) => BatchAction(
+    kind: BatchToolKind.footerTrim,
+    settings: {
+      'edge': edge.name,
+      'autoDetect': autoDetect,
+      'heightPercent': heightPercent,
+      'tolerancePercent': tolerancePercent,
     },
   );
 

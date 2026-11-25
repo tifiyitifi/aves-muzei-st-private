@@ -33,15 +33,26 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
       profile list (`SHR-17`) under `test/features/batch_ops/view/`.
 - [x] Batch views import the app's Material library, so their dialogs, sheet and
       snackbars use the app theme and messenger (`C13`).
+- [x] Footer controls: optional extension in the automatic label (`RUN-13`) and
+      per-image band removal with a tolerance (`RUN-14`, `RUN-15`, `RUN-17`).
+- [x] No-pixel runs copy the bytes and refresh the modified time for other apps'
+      pickers (`RUN-16`, `PRF-9`, `0014`, `0017`).
+- [x] Built-in presets fill the run sheet without becoming rows (`PRF-8`, `0016`).
+- [x] Results navigation: open the results album, show a photo in its album from
+      the viewer, and reopen the collapsed waiting card (`UI-5` … `UI-7`).
+- [x] Native detector fixtures under
+      `android/app/src/test/kotlin/.../features/batch/`.
 
 ## Accepted gaps
 
 - The native executor has no host test; `RUN-4`, `RUN-5` and `APP-3` are `M` or
   `-:` in the register.
+- The byte-copy path and the skip event are native and were verified on a device;
+  their register rows stay `-:`/`M` until a harness exists.
 - `status` keeps `applied` and `discarded` for a future tombstone, but v1 never
   writes them (`design.md` §11).
-- The banner's "not now" is not persisted; the rows stay pending, which is the
-  part that matters.
+- The banner's "not now" collapse is not persisted; the rows stay pending and the
+  reminder can always be reopened, which is the part that matters.
 - Retention only sees share copies the scanner already imported. A copy written
   seconds ago has no row yet and is picked up by the next prune.
 - Copy & share has no results page and no pin: the share album is the surface,

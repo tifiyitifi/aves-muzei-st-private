@@ -7,13 +7,13 @@ itself is specified in `spec.md`; the testable cases are in `rules.md`.
 
 ```
 lib/features/batch_ops/
-  model/     batch_action, batch_job, batch_paths, batch_result
+  model/     batch_action, batch_job, batch_paths, batch_presets, batch_result
   db/        batch_result_store, batch_profile_store, batch_result_tables
   services/  batch_service (channel), batch_run_controller, batch_results_service,
              batch_result_recorder, batch_settings, batch_share_service
   view/      run sheet, action editor, progress dialog, results page,
              results banner, settings pages, share flow, share explainer,
-             tool catalog
+             tool catalog, preset catalog, results navigation
 ```
 
 The Dart side owns selection, configuration, progress and every database write.
@@ -32,11 +32,12 @@ collection/viewer action
   -> BatchStreamHandler                parses, launches on the IO scope
   -> BatchExecutor                     one item at a time, cancellation between items
   -> BatchToolRegistry                 tools describe work, they never touch pixels
-  -> BatchPipeline                     accumulated adjustments/resize/footer/format
-  -> RefraBakeRunner                   one decode, full replay, optional composite, one encode
+  -> BatchPipeline                     adjustments/resize/footer/footerTrim/format
+  -> RefraBakeRunner                   no-pixel chain: byte copy
+                                       otherwise: one decode, trim, replay, composite, one encode
   -> MediaStore insert                 relative path + name pattern + format
-  -> copyExifToUri                     source capture metadata onto the result
-  -> itemDone event                    uri, path, name, size, mimeType
+  -> copyExifToUri                     only when the pixels were re-encoded
+  -> itemDone/itemSkipped event        uri, path, name, size, mimeType, or a skip reason
   -> BatchResultsService.record()      gate on the output path, insert the row
 ```
 
@@ -50,6 +51,11 @@ once.
 `BatchExecutor` checks cancellation before each item and never in the middle of
 a write. An exception is caught per item and reported as `itemFailed`. This is
 what makes "partial completion" true rather than aspirational.
+
+A conditional tool can also decide an image needs nothing: removing a footer
+answers "no band" for a photo that has none. That is neither a success (it would
+write an unchanged copy) nor a failure (a mixed batch would look broken), so it
+is `itemSkipped`, counted separately and never recorded.
 
 ## 3. Data model
 
@@ -117,6 +123,33 @@ Copy & share always uses `{name}_{date}` and writes below
 `batchShareRelativeRoot` (`Pictures/aves_share`). It has no supersede pass, so
 the dated name is what keeps two runs on the same source apart. The two roots
 are siblings, and neither predicate matches the other's folder.
+
+### Footers and their removal
+
+`decorate.footer` appends a solid band carrying the result file name (or a custom
+label). The automatic label drops a known image extension unless
+`includeExtension` is set, so `IMG_1234.jpg` reads as `IMG_1234` while
+`2024.05.vacation` is left alone.
+
+`decorate.footer.trim` reverses it. A fixed height uses the same percentage
+meaning as the footer's band height, so 8% in both directions returns the
+original size. Automatic mode measures every image on its own: it reads the band
+colour from the outermost rows, scans inward while rows are almost entirely that
+colour, and requires a centred text signature before cropping. A plain white
+border, a letterbox or a white wall has no such signature and is skipped. The
+tolerance absorbs the softened edges of a footer that was uploaded and saved
+again. Detection is capped at 40% of the height, and the crop happens right after
+decode (orientation already normal) and before the adjustment replay.
+
+### A chain with no pixel work
+
+When the only tool is `file.time` and the output format is kept, the runner
+copies the source bytes into a new MediaStore row instead of decoding and
+encoding. EXIF is already in those bytes, so the copy step is skipped; only the
+modified time is written. An explicit convert tool defeats this path even when it
+says "keep", because the user may have chosen a quality. A provider or a name the
+copy path cannot handle falls back to the stream/bitmap path, so the item still
+finishes.
 
 ## 6. Applying a result
 
@@ -246,8 +279,11 @@ drive them against an in-memory database instead of the app's singletons.
 
 - `BatchResultStatus.applied` and `.discarded` are rendered but never written;
   v1 deletes the row instead.
-- The banner's "not now" dismissal is per widget instance, not persisted. The
-  rows stay pending, which is the part that matters.
+- The banner's "not now" now collapses the card instead of removing it; the
+  collapse is per widget instance, not persisted. The rows stay pending, which is
+  the part that matters, and the reminder is one tap away.
+- A photo whose footer band is not detected is reported as skipped: the native
+  side emits `itemSkipped`, the controller counts it, and no row is written.
 - `pruneSupersededFiles` only finds parked files the app's table already knows.
   A parked file the scanner never imported survives until the scanner sees it.
 - Applying a profile writes only the rows the profile holds; a row the user

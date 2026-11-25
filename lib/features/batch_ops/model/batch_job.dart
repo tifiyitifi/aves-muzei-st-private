@@ -81,6 +81,7 @@ enum BatchEventType {
   itemProgress,
   itemDone,
   itemFailed,
+  itemSkipped,
   jobDone;
 
   static BatchEventType? tryParse(String? value) {
@@ -103,6 +104,7 @@ class BatchEvent {
   final int? itemCount;
   final int? done;
   final int? failed;
+  final int? skipped;
   final bool cancelled;
 
   /// Result file facts carried by `itemDone`, read back from the MediaStore row
@@ -122,6 +124,7 @@ class BatchEvent {
     this.itemCount,
     this.done,
     this.failed,
+    this.skipped,
     this.cancelled = false,
     this.path,
     this.name,
@@ -143,6 +146,7 @@ class BatchEvent {
       itemCount: asInt(map['itemCount']),
       done: asInt(map['done']),
       failed: asInt(map['failed']),
+      skipped: asInt(map['skipped']),
       cancelled: map['cancelled'] == true,
       path: map['path'] as String?,
       name: map['name'] as String?,

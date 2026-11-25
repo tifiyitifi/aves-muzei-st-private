@@ -42,6 +42,23 @@ void main() {
       expect(action.settings['bandHeightPercent'], 8);
       expect(action.settings['atTop'], isFalse);
     });
+
+    test('footer drops the extension unless it is asked for', () {
+      expect(BatchActions.footer().settings['includeExtension'], isFalse);
+
+      final restored = BatchAction.tryFromJson(BatchActions.footer(includeExtension: true).toJson());
+      expect(restored, isNotNull);
+      expect(restored!.settings['includeExtension'], isTrue);
+    });
+
+    test('footer trim defaults to per-image detection', () {
+      final action = BatchActions.footerTrim();
+      expect(action.kind, BatchToolKind.footerTrim);
+      expect(action.settings['edge'], 'bottom');
+      expect(action.settings['autoDetect'], isTrue);
+      expect(action.settings['tolerancePercent'], 8);
+      expect(action.toToolSpec()['id'], 'decorate.footer.trim');
+    });
   });
 
   group('BatchJob', () {

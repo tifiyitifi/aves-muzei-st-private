@@ -83,6 +83,13 @@ final List<BatchToolInfo> batchToolCatalog = [
     createDefault: BatchActions.footer,
   ),
   BatchToolInfo(
+    kind: BatchToolKind.footerTrim,
+    title: (context) => context.l10n.batchToolFooterTrim,
+    description: (context) => context.l10n.batchToolFooterTrimDescription,
+    icon: AIcons.aspectRatioFree,
+    createDefault: BatchActions.footerTrim,
+  ),
+  BatchToolInfo(
     kind: BatchToolKind.refreshTime,
     title: (context) => context.l10n.batchToolRefreshTime,
     description: (context) => context.l10n.batchToolRefreshTimeDescription,

@@ -124,6 +124,8 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
         return _buildConvert(l10n);
       case BatchToolKind.footer:
         return _buildFooter(l10n);
+      case BatchToolKind.footerTrim:
+        return _buildFooterTrim(l10n);
       case BatchToolKind.refreshTime:
         return const SizedBox.shrink();
       case BatchToolKind.recipe:
@@ -332,6 +334,8 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
     final bandHeight = (_action.settings['bandHeightPercent'] as num?)?.toInt() ?? 8;
     final textSize = (_action.settings['textSizePercent'] as num?)?.toInt() ?? 55;
     final atTop = _action.settings['atTop'] == true;
+    final text = _action.settings['text'] as String? ?? '';
+    final includeExtension = _action.settings['includeExtension'] == true;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -375,6 +379,74 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
           value: atTop,
           onChanged: (value) => _update({..._action.settings, 'atTop': value}),
         ),
+        // An explicit label has no file extension to include, so the switch only
+        // applies to the automatic file-name mode.
+        if (text.isEmpty)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(l10n.batchEditorFooterIncludeExtension),
+            subtitle: Text(l10n.batchEditorFooterIncludeExtensionDescription),
+            value: includeExtension,
+            onChanged: (value) => _update({..._action.settings, 'includeExtension': value}),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildFooterTrim(AppLocalizations l10n) {
+    final edge = FooterTrimEdge.parse(_action.settings['edge'] as String?);
+    final autoDetect = _action.settings['autoDetect'] != false;
+    final height = (_action.settings['heightPercent'] as num?)?.toInt() ?? 8;
+    final tolerance = (_action.settings['tolerancePercent'] as num?)?.toInt() ?? 8;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButton<FooterTrimEdge>(
+          isExpanded: true,
+          value: edge,
+          items: [
+            for (final value in FooterTrimEdge.values)
+              DropdownMenuItem(
+                value: value,
+                child: Text(switch (value) {
+                  FooterTrimEdge.bottom => l10n.batchEditorFooterTrimBottom,
+                  FooterTrimEdge.top => l10n.batchEditorFooterTrimTop,
+                  FooterTrimEdge.both => l10n.batchEditorFooterTrimBoth,
+                }),
+              ),
+          ],
+          onChanged: (value) {
+            if (value != null) _update({..._action.settings, 'edge': value.name});
+          },
+        ),
+        const SizedBox(height: 8),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.batchEditorFooterTrimAuto),
+          subtitle: Text(l10n.batchEditorFooterTrimAutoDescription),
+          value: autoDetect,
+          onChanged: (value) => _update({..._action.settings, 'autoDetect': value}),
+        ),
+        if (!autoDetect) ...[
+          Text(l10n.batchEditorPercent(l10n.batchEditorFooterTrimHeight, height)),
+          Slider(
+            value: height.clamp(2, 30).toDouble(),
+            min: 2,
+            max: 30,
+            divisions: 28,
+            onChanged: (value) => _update({..._action.settings, 'heightPercent': value.round()}),
+          ),
+        ],
+        Text(l10n.batchEditorPercent(l10n.batchEditorFooterTrimTolerance, tolerance)),
+        Slider(
+          value: tolerance.clamp(0, 30).toDouble(),
+          min: 0,
+          max: 30,
+          divisions: 30,
+          onChanged: (value) => _update({..._action.settings, 'tolerancePercent': value.round()}),
+        ),
+        Text(l10n.batchEditorFooterTrimToleranceDescription, style: Theme.of(context).textTheme.bodySmall),
       ],
     );
   }

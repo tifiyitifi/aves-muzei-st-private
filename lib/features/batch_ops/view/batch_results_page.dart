@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
+import 'package:aves/features/batch_ops/view/batch_results_navigation.dart';
 import 'package:aves/features/selection_xor/selection_xor.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/selection.dart';
@@ -30,7 +31,7 @@ class BatchResultsPage extends StatefulWidget {
   State<BatchResultsPage> createState() => _BatchResultsPageState();
 }
 
-enum _ResultsAction { selectAll, selectNone, replace, moveBack, keep }
+enum _ResultsAction { selectAll, selectNone, replace, moveBack, keep, openAlbum }
 
 class _BatchResultsPageState extends State<BatchResultsPage> {
   final Selection<BatchResult> _selection = Selection(toSelectableItems: null, keyOf: (result) => result.id);
@@ -93,6 +94,8 @@ class _BatchResultsPageState extends State<BatchResultsPage> {
         await _moveBack();
       case _ResultsAction.keep:
         _selection.browse();
+      case _ResultsAction.openAlbum:
+        await openBatchResultsAlbum(context, service: widget.service);
     }
   }
 
@@ -207,6 +210,11 @@ class _BatchResultsPageState extends State<BatchResultsPage> {
                   value: _ResultsAction.moveBack,
                   enabled: _targets.any((result) => result.canMoveBack),
                   child: _menuRow(Icons.drive_file_move_outline, l10n.batchResultsMoveBack),
+                ),
+                const PopupMenuDivider(),
+                PopupMenuItem(
+                  value: _ResultsAction.openAlbum,
+                  child: _menuRow(Icons.photo_album_outlined, l10n.batchResultsOpenAlbum),
                 ),
                 if (selecting)
                   PopupMenuItem(value: _ResultsAction.keep, child: _menuRow(Icons.visibility_outlined, l10n.batchResultsNotNow)),

@@ -5,6 +5,7 @@ import 'package:aves/features/batch_ops/db/batch_result_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/view/batch_results_navigation.dart';
 import 'package:aves/features/batch_ops/view/batch_results_page.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
@@ -108,6 +109,12 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
               leading: const Icon(AIcons.folder),
               title: Text(l10n.settingsBatchOutputFolder),
               subtitle: Text(batchResultsService.resultsDirectory),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_album_outlined),
+              title: Text(l10n.batchResultsOpenAlbum),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => unawaited(openBatchResultsAlbum(context)),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),

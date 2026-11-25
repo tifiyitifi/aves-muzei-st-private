@@ -14,6 +14,7 @@ import 'package:aves/model/highlight.dart';
 import 'package:aves/model/settings/enums/accessibility_timeout.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_lens.dart';
+import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/widgets/aves_app.dart';
@@ -699,7 +700,10 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
     if (!isMainMode) return;
 
     final baseCollection = collection;
-    if (baseCollection == null) return;
+    // A viewer opened from the batch results page has no collection: it still
+    // has the app's source, so "show in album" can open the file's folder.
+    final source = baseCollection?.source ?? context.read<CollectionSource>();
+    final baseFilters = baseCollection?.filters ?? const <CollectionFilter>{};
 
     await _onLeave();
     final uri = entryNotifier.value?.uri;
@@ -708,8 +712,8 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
         MaterialPageRoute(
           settings: const RouteSettings(name: CollectionPage.routeName),
           builder: (context) => CollectionPage(
-            source: baseCollection.source,
-            filters: {...baseCollection.filters, filter},
+            source: source,
+            filters: {...baseFilters, filter},
             highlightTest: uri != null ? (entry) => entry.uri == uri : null,
           ),
         ),

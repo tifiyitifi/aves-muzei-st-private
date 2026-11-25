@@ -8,6 +8,7 @@ questions and none replaces another.
 | `analyze` | does the code type-check under the repo's lints | seconds |
 | `test` | does every named rule still hold | minutes |
 | `compileCustomDebugKotlin` | does the Android side still build | minutes |
+| `testCustomDebugUnitTest` | do the native band/tool decisions still hold | minutes |
 | Rule register check | does every `F:` token still resolve | seconds |
 | Device checklist | does it work where the files really are | one run |
 | Privacy gate | does the change leak a local path | seconds |
@@ -38,21 +39,23 @@ Which file holds which rule family:
 
 | File | Rule families |
 | --- | --- |
-| `test/features/batch_ops/batch_action_test.dart` | `RUN-1`, `RUN-3`, `RUN-7`, `RUN-8`, `PRF-6`, `PRF-7` |
+| `test/features/batch_ops/batch_action_test.dart` | `RUN-1`, `RUN-3`, `RUN-7`, `RUN-8`, `RUN-13`, `PRF-6`, `PRF-7` |
+| `test/features/batch_ops/batch_presets_test.dart` | `PRF-8`, `PRF-9` |
 | `test/features/batch_ops/batch_paths_test.dart` | `CLS-1` … `CLS-4`, `SHR-1` … `SHR-5` |
 | `test/features/batch_ops/batch_view_scope_test.dart` | `CLS-5` |
-| `test/features/batch_ops/batch_run_controller_test.dart` | `RUN-2`, `REC-1`, `REC-2`, `REC-6` |
+| `test/features/batch_ops/batch_run_controller_test.dart` | `RUN-2`, `RUN-17`, `REC-1`, `REC-2`, `REC-6` |
 | `test/features/batch_ops/batch_result_store_test.dart` | `REC-7` … `REC-9`, `REP-4`, `PRF-1` … `PRF-4`, `SHR-17` |
 | `test/features/batch_ops/batch_results_service_test.dart` | `REC-3` … `REC-5`, `REP-1`, `REP-2`, `REP-3`, `APP-1`, `APP-2`, `APP-4`, `APP-5`, `HOU-1` … `HOU-3`, `SHR-6` |
 | `test/features/batch_ops/batch_settings_test.dart` | `SHR-15`, `SHR-16`, `SHR-18` |
 | `test/features/batch_ops/batch_share_service_test.dart` | `SHR-9` … `SHR-14` |
-| `test/features/batch_ops/view/batch_results_view_test.dart` | `UI-1`, `UI-2` |
-| `test/features/batch_ops/view/batch_run_sheet_test.dart` | `PRF-5` |
+| `test/features/batch_ops/view/batch_results_view_test.dart` | `UI-1`, `UI-2`, `UI-5`, `UI-7` |
+| `test/features/batch_ops/view/batch_run_sheet_test.dart` | `PRF-5`, `PRF-8` |
 | `test/features/batch_ops/view/batch_share_intro_dialog_test.dart` | `SHR-20` |
 | `test/features/batch_ops/view/batch_share_done_snack_bar_test.dart` | `SHR-19` |
 | `test/features/batch_ops/view/batch_share_settings_page_test.dart` | `SHR-15`, `SHR-16`, `SHR-17` |
 | `test/features/drift_db/migration_v17_test.dart` | `SCH-1`, `SCH-2` |
 | `test/utils/android_file_utils_test.dart` | `SHR-7` |
+| `android/app/src/test/kotlin/.../features/batch/FooterBandDetectorTest.kt` | `RUN-14`, `RUN-15` |
 
 Database tests need a full native sqlite3 on a Windows host; see `AGENTS.md`
 (`AVES_SQLITE3_DLL`). The Microsoft `winsqlite3.dll` is not a substitute.
@@ -72,6 +75,13 @@ cd android
 
 JDK 21 is required. The target property matters: without it Gradle looks for
 `lib/main.dart`, which this app does not have.
+
+The native decisions (footer detection, band geometry) have JVM unit tests:
+
+```sh
+cd android
+./gradlew :app:testCustomDebugUnitTest --tests "deckers.thibault.aves.features.batch.*" "-Ptarget=lib/main_custom.dart"
+```
 
 ## 4. Rule register check
 
@@ -131,6 +141,22 @@ file name.
 16. With a dark theme, open the run sheet, an action editor and the progress
     dialog: they follow the app theme, and the snackbar after a run shows.
     (`UI-4`)
+17. Pick each built-in preset: the sheet shows exactly its rows, and picking a
+    second preset clears the first. (`PRF-8`, `PRF-9`)
+18. Add the filename footer with a custom text and again without one: the band
+    shows the text, or the file name without its extension; the extension only
+    appears when the switch is on. (`RUN-13`)
+19. Run the footer preset on a mixed album (some photos with a footer, some
+    without, both edges). Expect the bands cropped, and the untouched photos
+    reported as skipped rather than as failures. (`RUN-14` … `RUN-17`)
+20. Run "Copy with fresh dates" on an old photo, then open a wallpaper or chat
+    picker: the copy is on its first page, and its capture date is unchanged.
+    (`RUN-16`)
+21. From the results page, use Open results album; from a photo opened by tapping
+    a result, use Show in album. Both land on the folder with the photo
+    highlighted. (`UI-5`, `UI-6`)
+22. Choose Not now on the waiting card, then Review: the decisions come back and
+    the rows are still pending. (`UI-7`)
 
 ## 6. Privacy gate
 

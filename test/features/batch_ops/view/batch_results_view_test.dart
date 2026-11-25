@@ -95,7 +95,7 @@ void main() {
         home: Scaffold(body: child),
       );
 
-  testWidgets('not now hides the banner and keeps the rows pending', (tester) async {
+  testWidgets('not now collapses the banner and keeps the rows pending', (tester) async {
     await seedPendingResult();
     await tester.pumpWidget(wrap(CustomScrollView(slivers: [BatchResultsBannerSliver(service: service)])));
     await tester.pumpAndSettle();
@@ -105,9 +105,38 @@ void main() {
     await tester.tap(find.text('Not now'));
     await tester.pumpAndSettle();
 
-    // Hiding is not a decision: nothing was applied and the row is still there.
-    expect(find.text('1 result waiting'), findsNothing);
+    // Hiding is not a decision: nothing was applied, the row is still there and
+    // the reminder stays one tap away instead of disappearing.
+    expect(find.text('1 result waiting'), findsOneWidget);
+    expect(find.text('Replace original'), findsNothing);
+    expect(find.text('Review'), findsOneWidget);
     expect(await (await service.store()).getPending(), hasLength(1));
+
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Replace original'), findsOneWidget);
+  });
+
+  testWidgets('the banner menu opens the results album', (tester) async {
+    await seedPendingResult();
+    await tester.pumpWidget(wrap(CustomScrollView(slivers: [BatchResultsBannerSliver(service: service)])));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open results album'), findsOneWidget);
+  });
+
+  testWidgets('the menu opens the results album', (tester) async {
+    await seedPendingResult();
+    await tester.pumpWidget(wrap(BatchResultsPage(service: service)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Open results album'), findsOneWidget);
   });
 
   testWidgets('the menu offers no delete action', (tester) async {
@@ -120,6 +149,7 @@ void main() {
 
     expect(find.text('Replace original'), findsOneWidget);
     expect(find.text('Move to source folder'), findsOneWidget);
+    expect(find.text('Open results album'), findsOneWidget);
     expect(find.text('DELETE'), findsNothing);
     expect(find.byIcon(Icons.delete_outline), findsNothing);
   });

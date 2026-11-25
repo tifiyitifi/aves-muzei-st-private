@@ -21,6 +21,7 @@ class BatchExecutor(
         emit(mapOf("type" to "jobStarted", "jobId" to job.jobId, "itemCount" to job.items.size))
         var done = 0
         var failed = 0
+        var skipped = 0
         var cancelled = false
 
         for ((index, item) in job.items.withIndex()) {
@@ -34,31 +35,44 @@ class BatchExecutor(
                 for (tool in job.tools) {
                     BatchToolRegistry.get(tool.id)?.apply(pipeline, tool.settings)
                 }
-                val output = RefraBakeRunner(context).run(item, pipeline, job.output)
-                if (output != null) {
-                    done++
-                    emit(
-                        mapOf(
-                            "type" to "itemDone",
-                            "index" to index,
-                            "entryId" to item.entryId,
-                            "uri" to output.uri,
-                            "path" to output.path,
-                            "name" to output.displayName,
-                            "size" to output.sizeBytes,
-                            "mimeType" to output.mimeType,
-                        ),
-                    )
-                } else {
-                    failed++
-                    emit(
-                        mapOf(
-                            "type" to "itemFailed",
-                            "index" to index,
-                            "entryId" to item.entryId,
-                            "message" to "failed to write the processed image",
-                        ),
-                    )
+                when (val outcome = RefraBakeRunner(context).run(item, pipeline, job.output)) {
+                    is BatchItemOutcome.Done -> {
+                        done++
+                        emit(
+                            mapOf(
+                                "type" to "itemDone",
+                                "index" to index,
+                                "entryId" to item.entryId,
+                                "uri" to outcome.file.uri,
+                                "path" to outcome.file.path,
+                                "name" to outcome.file.displayName,
+                                "size" to outcome.file.sizeBytes,
+                                "mimeType" to outcome.file.mimeType,
+                            ),
+                        )
+                    }
+                    is BatchItemOutcome.Skipped -> {
+                        skipped++
+                        emit(
+                            mapOf(
+                                "type" to "itemSkipped",
+                                "index" to index,
+                                "entryId" to item.entryId,
+                                "message" to outcome.reason,
+                            ),
+                        )
+                    }
+                    is BatchItemOutcome.Failed -> {
+                        failed++
+                        emit(
+                            mapOf(
+                                "type" to "itemFailed",
+                                "index" to index,
+                                "entryId" to item.entryId,
+                                "message" to outcome.reason,
+                            ),
+                        )
+                    }
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -81,6 +95,7 @@ class BatchExecutor(
                 "jobId" to job.jobId,
                 "done" to done,
                 "failed" to failed,
+                "skipped" to skipped,
                 "cancelled" to (cancelled || isCancelled()),
             ),
         )

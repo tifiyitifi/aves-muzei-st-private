@@ -18,3 +18,7 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0011](0011-record-on-item-done.md) | Record on `itemDone`, not at the end of the job |
 | [0012](0012-share-output-is-temporary.md) | Share output is temporary and lives in its own folder |
 | [0013](0013-no-auto-share-sheet.md) | A share run does not open the share sheet |
+| [0014](0014-refresh-time-is-for-other-apps-pickers.md) | Refresh time is for other apps' pickers |
+| [0015](0015-footer-removal-is-per-image-detection.md) | Footer removal is per-image detection |
+| [0016](0016-starter-presets-are-code-not-rows.md) | Starter presets are code, not rows |
+| [0017](0017-a-no-op-run-copies-bytes.md) | A run with no pixel work copies the bytes |

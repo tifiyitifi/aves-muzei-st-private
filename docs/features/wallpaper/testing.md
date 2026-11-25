@@ -44,8 +44,12 @@ because the host register checker only resolves Dart test names.
 6. Lock the group switch with a PIN, restart the app, then try to leave the
    group. Expect the PIN prompt and the group to stay on a wrong PIN. (`LCK-4`,
    `LCK-6`)
-7. Leave the grouped wallpaper while a video plays for longer than its interval.
-   Expect no bakes, and one advance when the home screen returns. (`AUT-9`)
+7. Set a short interval on a split group. Stay in another app for three cycles:
+   expect at most one change per surface, then none until that surface is seen.
+   Return home and expect one frame, not a change on top of it. Stay on the lock
+   screen for three cycles: expect the decoy to change and the home photo to
+   stay. Turn the screen off across a cycle: expect no bake. (`AUT-13`, `AUT-14`,
+   `AUT-15`)
 
 ## Privacy
 

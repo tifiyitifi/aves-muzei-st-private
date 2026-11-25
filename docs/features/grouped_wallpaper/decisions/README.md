@@ -18,3 +18,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0011](0011-the-base-has-no-implicit-all-images.md) | The wallpaper base has no implicit 「all images」; an empty base fails closed and the user pins the image filter |
 | [0012](0012-a-fault-keeps-the-picture.md) | A failed sync keeps the picture already on screen and reports once |
 | [0013](0013-an-external-group-write-joins-the-draft.md) | An external group write is saved immediately and joined into the page draft |
+| [0014](0014-the-interval-waits-for-the-photo-to-be-seen.md) | A boundary moves only a surface whose photo has been seen; no catch-up on show |

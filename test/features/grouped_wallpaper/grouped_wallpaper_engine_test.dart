@@ -1336,6 +1336,35 @@ void main() {
     expect(joined.lockRangeId, isEmpty);
   });
 
+  test('a scheduled refill advances only the surfaces it was given and leaves the cadence to native', () async {
+    final homeRange = VisibleRange(id: wallpaperGroupRangeId('group.1'), scope: VisibleRangeScope.wallpaper, ownerId: 'group.1', updatedAt: 1);
+    final lockRange = VisibleRange(id: wallpaperGroupLockRangeId('group.1'), scope: VisibleRangeScope.wallpaper, ownerId: 'group.1', updatedAt: 1);
+    planStore.plan = GroupedWallpaperPlan(
+      group: dcimGroup.copyWith(separateLockRange: true),
+      range: homeRange,
+      lockRange: lockRange,
+      interval: const WallpaperAdvanceInterval(15 * 60),
+    );
+    serve(entries(10));
+    await engine.prepare();
+    final first = (await store.readState())!;
+    platform.restartedSeconds.clear();
+
+    await engine.refill(advance: true, advanceLock: false);
+    final homeOnly = (await store.readState())!;
+    expect(homeOnly.currentSlot!.entryId, isNot(first.currentSlot!.entryId));
+    expect(homeOnly.lock!.entryId, first.lock!.entryId);
+
+    await engine.refill(advance: false, advanceLock: true);
+    final lockOnly = (await store.readState())!;
+    expect(lockOnly.currentSlot!.entryId, homeOnly.currentSlot!.entryId);
+    expect(lockOnly.lock!.entryId, isNot(homeOnly.lock!.entryId));
+
+    // The worker re-arms the interval; a second restart from Dart would queue a
+    // second advance and make two photos change at the same boundary.
+    expect(platform.restartedSeconds, isEmpty);
+  });
+
   test('a home step never changes the lock photo', () async {
     final homeRange = VisibleRange(id: wallpaperGroupRangeId('group.1'), scope: VisibleRangeScope.wallpaper, ownerId: 'group.1', updatedAt: 1);
     final lockRange = VisibleRange(id: wallpaperGroupLockRangeId('group.1'), scope: VisibleRangeScope.wallpaper, ownerId: wallpaperGroupLockOwnerId('group.1'), updatedAt: 1);

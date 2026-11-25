@@ -130,13 +130,19 @@ object LiveWallpaperRefillEngine {
     }
 
     /** Runs one refill, reusing the engine of the previous run when possible. */
-    suspend fun refill(context: Context, target: LiveWallpaperTarget, advance: Boolean, command: String? = null): Boolean = mutex.withLock {
+    suspend fun refill(
+        context: Context,
+        target: LiveWallpaperTarget,
+        advance: Boolean,
+        advanceLock: Boolean = false,
+        command: String? = null,
+    ): Boolean = mutex.withLock {
         inUse = true
         mainHandler.removeCallbacks(idleStop)
         try {
             ensureEngine(context)
             val current = engine ?: throw IllegalStateException("the refill engine is not initialized")
-            withTimeout(REFILL_TIMEOUT_MS) { invokeRefill(current, target, advance, command) }
+            withTimeout(REFILL_TIMEOUT_MS) { invokeRefill(current, target, advance, advanceLock, command) }
         } finally {
             inUse = false
             mainHandler.postDelayed(idleStop, idleTimeoutMs())
@@ -191,7 +197,13 @@ object LiveWallpaperRefillEngine {
         }
     }
 
-    private suspend fun invokeRefill(engine: FlutterEngine, target: LiveWallpaperTarget, advance: Boolean, command: String?): Boolean =
+    private suspend fun invokeRefill(
+        engine: FlutterEngine,
+        target: LiveWallpaperTarget,
+        advance: Boolean,
+        advanceLock: Boolean,
+        command: String?,
+    ): Boolean =
         suspendCancellableCoroutine { cont ->
             // Platform messages may only be sent from the main thread.
             val channel = MethodChannel(engine.dartExecutor, LiveWallpaperRefillScheduler.CHANNEL)
@@ -202,6 +214,7 @@ object LiveWallpaperRefillEngine {
                         mapOf(
                             LiveWallpaperRefillWorker.KEY_TARGET to target.id,
                             LiveWallpaperRefillWorker.KEY_ADVANCE to advance,
+                            LiveWallpaperRefillWorker.KEY_ADVANCE_LOCK to advanceLock,
                             LiveWallpaperRefillWorker.KEY_COMMAND to command,
                         ),
                         object : MethodChannel.Result {

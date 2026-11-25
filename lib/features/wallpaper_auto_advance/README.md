@@ -34,16 +34,17 @@ WallpaperIntervalCatalog  (defaultInterval, shippedDefaults, defaults, customs)
   unreadable document seeds the shipped list; an intentional
   `{"defaults":[],"customs":[]}` is never re-seeded.
 
-## Visibility gate (grouped wallpaper)
+## Seen gate (grouped wallpaper)
 
-A due grouped advance is only baked while its surface can be seen: the screen is
-interactive and `GroupedLiveWallpaperService.wallpaperVisible` is true (home or
-lock). Otherwise the worker records `auto_pending_advance_<target>` in the
-shared scheduler preferences, re-arms the countdown, and returns without waking
-the Dart engine. When the surface becomes visible again, the service consumes
-the flag and enqueues one advance refill. The interval is therefore wall-clock
-time, applied at the next moment it is observable: two hours of video cost zero
-bakes, and returning to the home screen costs one. Muzei is unchanged.
+A grouped interval is a wall-clock boundary. The worker reads two persisted
+flags, `auto_seen_home_<target>` and `auto_seen_lock_<target>`: a boundary moves
+only a surface whose current photo has been seen, and re-arms the same interval
+when neither is due. A screen that is off bakes nothing; a covered but
+interactive device may move a seen surface once, after which it stays unseen
+until the user looks at it. Showing a surface later only marks it seen — there
+is no catch-up bake, so returning to the home screen draws one frame. A joined
+group shares one flag (either surface counts); a split group gates home and lock
+independently. Muzei is unchanged.
 
 ## Actions
 

@@ -14,7 +14,10 @@ WallpaperController? _controller;
 /// A wallpaper tap promotes the prefetched slot natively, so something has to
 /// bake the freed slot again even when neither the page nor the app process is
 /// alive; auto-advance uses the same run with `advance: true`.
-Future<void> muzeiWallpaperRefill({required bool advance, String? command}) async {
+///
+/// [advanceLock] belongs to the shared worker contract; Muzei has one queue, so
+/// the grouped surface's gate has no meaning here.
+Future<void> muzeiWallpaperRefill({required bool advance, bool advanceLock = false, String? command}) async {
   WallpaperController? controller;
   try {
     // Kept for the engine's lifetime: the worker reuses a warm engine across a

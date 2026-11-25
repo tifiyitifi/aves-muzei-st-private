@@ -495,13 +495,22 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     return _enqueue(() => _run(advance: true, requireActive: true, activation: false));
   }
 
-  /// One run driven by the background worker or an auto-advance interval.
+  /// One run driven by the background worker.
   ///
-  /// An interval is time passing for both surfaces, so it advances the decoy
-  /// too; the page's explicit "next photo" does not, because it targets the
-  /// home wallpaper the user is looking at.
-  Future<GroupedWallpaperSyncResult> refill({required bool advance}) {
-    return _enqueue(() => _run(advance: advance, requireActive: false, activation: false, advanceLock: advance));
+  /// The worker gates each surface on whether the user has seen its current
+  /// photo, so it names both flags instead of this method deriving them. A
+  /// scheduled run leaves the countdown to the native scheduler: [scheduled]
+  /// suppresses Dart's restart, which would queue a second advance.
+  Future<GroupedWallpaperSyncResult> refill({required bool advance, bool? advanceLock}) {
+    return _enqueue(
+      () => _run(
+        advance: advance,
+        advanceLock: advanceLock ?? advance,
+        requireActive: false,
+        activation: false,
+        scheduled: true,
+      ),
+    );
   }
 
   /// Freezes or resumes the wallpaper without baking anything.
@@ -673,6 +682,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     required bool requireActive,
     required bool activation,
     bool advanceLock = false,
+    bool scheduled = false,
   }) async {
     final store = _store;
     if (store == null) return GroupedWallpaperSyncResult.notActive;
@@ -697,7 +707,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       // An interval run is already on the countdown, so only the runs the page or
       // the service start schedule it, and an unchanged interval keeps its
       // pending run instead of restarting.
-      if (!advance) await _scheduleAutoAdvance(plan);
+      if (!advance && !advanceLock && !scheduled) await _scheduleAutoAdvance(plan);
       if (plan.disabled) {
         await _recordDisabled(store, previous);
         return GroupedWallpaperSyncResult.disabled;
@@ -722,7 +732,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       // records its own failure.
       GroupedWallpaperSyncResult homeResult;
       try {
-        homeResult = await _runHome(store, plan, previous, surface: surface, advance: advance);
+        homeResult = await _runHome(store, plan, previous, surface: surface, advance: advance, scheduled: scheduled);
       } catch (error, stack) {
         groupedWallpaperLog.e('sync failed', error, stack);
         await _recordFailure(store, plan, previous);
@@ -765,6 +775,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     GroupedWallpaperState? previous, {
     required Size surface,
     required bool advance,
+    bool scheduled = false,
   }) async {
     // The renderer may have promoted a slot on its own; adopt it before
     // deciding what to bake, or the freed slot would never be refilled. The
@@ -816,7 +827,9 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
         newPhoto: move.newPhoto,
         navigated: true,
       );
-      if (result == GroupedWallpaperSyncResult.baked) await _restartAutoAdvance(plan);
+      // A scheduled run is re-armed by the native worker once, after the whole
+      // run. Restarting here too would append a second advance to the chain.
+      if (result == GroupedWallpaperSyncResult.baked && !scheduled) await _restartAutoAdvance(plan);
       return result;
     }
 

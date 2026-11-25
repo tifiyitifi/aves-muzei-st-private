@@ -32,13 +32,18 @@ class LiveWallpaperRefillWorker(context: Context, parameters: WorkerParameters) 
     companion object {
         const val KEY_TARGET = "target"
         const val KEY_ADVANCE = "advance"
+
+        /** The grouped wallpaper's second surface; Muzei has no use for it. */
+        const val KEY_ADVANCE_LOCK = "advanceLock"
+
         const val KEY_COMMAND = "command"
     }
 
     override suspend fun doWork(): Result {
         val target = LiveWallpaperTarget.fromId(inputData.getString(KEY_TARGET))
         val advance = inputData.getBoolean(KEY_ADVANCE, true)
+        val advanceLock = inputData.getBoolean(KEY_ADVANCE_LOCK, false)
         val command = inputData.getString(KEY_COMMAND)
-        return LiveWallpaperRefillTargets.run(applicationContext, target, advance, command)
+        return LiveWallpaperRefillTargets.run(applicationContext, target, advance, advanceLock, command)
     }
 }

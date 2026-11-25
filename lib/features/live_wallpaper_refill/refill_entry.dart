@@ -30,7 +30,11 @@ const String liveWallpaperTargetGrouped = 'grouped';
 ///
 /// [command] is the notification's request (`previousArtwork`, `nextGroup`,
 /// ...), already resolved by the target; a plain tap or interval leaves it null.
-typedef LiveWallpaperRefill = Future<void> Function({required bool advance, String? command});
+typedef LiveWallpaperRefill = Future<void> Function({
+  required bool advance,
+  bool advanceLock,
+  String? command,
+});
 
 /// The wallpapers this entrypoint can serve.
 ///
@@ -61,7 +65,13 @@ Future<bool> handleLiveWallpaperRefillCall(Object? arguments, {Map<String, LiveW
   if (arguments is! Map) throw ArgumentError.value(arguments, 'arguments', 'expected a map');
   final refill = resolveLiveWallpaperRefill(arguments['target'], refills: refills);
   final command = arguments['command'];
-  await refill(advance: arguments['advance'] == true, command: command is String ? command : null);
+  await refill(
+    advance: arguments['advance'] == true,
+    // A split wallpaper advances its two surfaces independently. Only a literal
+    // `true` may arm the lock surface, just like `advance` for the home one.
+    advanceLock: arguments['advanceLock'] == true,
+    command: command is String ? command : null,
+  );
   return true;
 }
 

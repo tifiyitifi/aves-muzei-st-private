@@ -12,7 +12,7 @@ void main() {
   test('a known target receives the tap and the command', () async {
     final calls = <({bool advance, String? command})>[];
     final refills = {
-      liveWallpaperTargetMuzei: ({required bool advance, String? command}) async => calls.add((advance: advance, command: command)),
+      liveWallpaperTargetMuzei: ({required bool advance, bool advanceLock = false, String? command}) async => calls.add((advance: advance, command: command)),
     };
 
     final handled = await handleLiveWallpaperRefillCall(
@@ -29,7 +29,7 @@ void main() {
   test('advance is only true for a literal true', () async {
     final advances = <bool>[];
     final refills = {
-      liveWallpaperTargetGrouped: ({required bool advance, String? command}) async => advances.add(advance),
+      liveWallpaperTargetGrouped: ({required bool advance, bool advanceLock = false, String? command}) async => advances.add(advance),
     };
 
     await handleLiveWallpaperRefillCall({'target': liveWallpaperTargetGrouped, 'advance': 1}, refills: refills);
@@ -38,10 +38,28 @@ void main() {
     expect(advances, [false, false]);
   });
 
+  test('advanceLock is only true for a literal true', () async {
+    final flags = <({bool advance, bool advanceLock})>[];
+    final refills = {
+      liveWallpaperTargetGrouped: ({required bool advance, bool advanceLock = false, String? command}) async =>
+          flags.add((advance: advance, advanceLock: advanceLock)),
+    };
+
+    await handleLiveWallpaperRefillCall({'target': liveWallpaperTargetGrouped, 'advance': true, 'advanceLock': true}, refills: refills);
+    await handleLiveWallpaperRefillCall({'target': liveWallpaperTargetGrouped, 'advance': true, 'advanceLock': 1}, refills: refills);
+    await handleLiveWallpaperRefillCall({'target': liveWallpaperTargetGrouped, 'advance': true}, refills: refills);
+
+    expect(flags, [
+      (advance: true, advanceLock: true),
+      (advance: true, advanceLock: false),
+      (advance: true, advanceLock: false),
+    ]);
+  });
+
   test('a missing command is null', () async {
     String? seen = 'unset';
     final refills = {
-      liveWallpaperTargetMuzei: ({required bool advance, String? command}) async => seen = command,
+      liveWallpaperTargetMuzei: ({required bool advance, bool advanceLock = false, String? command}) async => seen = command,
     };
 
     await handleLiveWallpaperRefillCall({'target': liveWallpaperTargetMuzei}, refills: refills);

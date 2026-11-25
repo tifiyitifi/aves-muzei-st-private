@@ -23,6 +23,7 @@ import androidx.work.ListenableWorker
 import deckers.thibault.aves.features.grouped_wallpaper.GroupedLiveWallpaperService
 import deckers.thibault.aves.features.grouped_wallpaper.GroupedWallpaperAppBridge
 import deckers.thibault.aves.features.grouped_wallpaper.GroupedWallpaperRenderBus
+import deckers.thibault.aves.features.grouped_wallpaper.GroupedWallpaperStateFile
 import deckers.thibault.aves.features.muzei_wallpaper.WallpaperAppBridge
 import deckers.thibault.aves.features.muzei_wallpaper.WallpaperRenderBus
 import kotlinx.coroutines.CancellationException
@@ -43,8 +44,19 @@ object LiveWallpaperRefillTargets {
      * A tap is already being served by the mounted page over the channel;
      * running the worker too would bake the same slot twice. Auto-advance always
      * runs, because the page does not own the interval.
+     *
+     * A grouped interval only moves surfaces whose current photo has been seen.
+     * Nothing is deferred to the next show: a boundary is one moment in time,
+     * and the next one is a full interval away. This is what stops a return to
+     * the home screen from drawing one photo and immediately replacing it.
      */
-    suspend fun run(context: Context, target: LiveWallpaperTarget, advance: Boolean, command: String? = null): ListenableWorker.Result {
+    suspend fun run(
+        context: Context,
+        target: LiveWallpaperTarget,
+        advance: Boolean,
+        advanceLock: Boolean = false,
+        command: String? = null,
+    ): ListenableWorker.Result {
         // A command must run even when the page is mounted: the page does not
         // own group switching or freezing, and a tap is already being served by
         // the mounted engine over the channel.
@@ -52,19 +64,50 @@ object LiveWallpaperRefillTargets {
             Log.d(TAG, "refill.skip target=${target.id}: the page is listening")
             return ListenableWorker.Result.success()
         }
-        // A timed advance is only baked when its surface can actually be seen.
-        // Behind a video, or with the screen off, the bake would be invisible
-        // work; the advance is remembered and applied on the next show instead.
-        if (advance && command == null && target == LiveWallpaperTarget.GROUPED && !canBakeNow(context)) {
-            Log.d(TAG, "refill.defer target=${target.id}: the wallpaper is not visible")
-            LiveWallpaperRefillScheduler.markPendingAdvance(context, target)
-            LiveWallpaperRefillScheduler.rescheduleAutoAdvance(context, target)
-            return ListenableWorker.Result.success()
+
+        var advanceHome = advance
+        var advanceLockSurface = advanceLock
+        var split = false
+        var seen = SeenFlags()
+        if (advance && command == null && target == LiveWallpaperTarget.GROUPED) {
+            val state = GroupedWallpaperStateFile.read(context)
+            split = state?.lockRangeId?.isNotEmpty() == true
+            seen = LiveWallpaperRefillScheduler.readSeen(context, target)
+            val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val decision = GroupedAutoAdvancePolicy.decide(split, power.isInteractive, seen)
+            advanceHome = decision.home
+            advanceLockSurface = decision.lock
+            if (!decision.any) {
+                Log.d(TAG, "refill.skip target=${target.id}: no seen surface is due split=$split seen=$seen")
+                LiveWallpaperRefillScheduler.rescheduleAutoAdvance(context, target)
+                return ListenableWorker.Result.success()
+            }
+            Log.d(TAG, "refill.due target=${target.id} split=$split home=${decision.home} lock=${decision.lock} seen=$seen")
         }
-        Log.d(TAG, "refill.start target=${target.id} advance=$advance command=$command")
+
+        Log.d(TAG, "refill.start target=${target.id} advance=$advanceHome advanceLock=$advanceLockSurface command=$command")
         return try {
-            LiveWallpaperRefillEngine.refill(context, target, advance, command)
-            Log.d(TAG, "refill.done target=${target.id} advance=$advance command=$command")
+            LiveWallpaperRefillEngine.refill(context, target, advanceHome, advanceLockSurface, command)
+            Log.d(TAG, "refill.done target=${target.id} advance=$advanceHome advanceLock=$advanceLockSurface command=$command")
+            if (advance && command == null && target == LiveWallpaperTarget.GROUPED) {
+                // The visible surface at the end of the bake is the one that saw
+                // the new photo. A covered device leaves both unseen, so the
+                // next boundary cannot replace a photo nobody looked at.
+                val visible = GroupedLiveWallpaperService.wallpaperVisible
+                val homeVisible = visible && !GroupedLiveWallpaperService.lockScreenVisible
+                val lockVisible = visible && GroupedLiveWallpaperService.lockScreenVisible
+                LiveWallpaperRefillScheduler.writeSeen(
+                    context,
+                    target,
+                    GroupedAutoAdvancePolicy.afterAdvance(
+                        split = split,
+                        decision = AdvanceDecision(advanceHome, advanceLockSurface),
+                        homeVisible = homeVisible,
+                        lockVisible = lockVisible,
+                        seen = seen,
+                    ),
+                )
+            }
             onRefilled(context, target, advance)
             ListenableWorker.Result.success()
         } catch (e: CancellationException) {
@@ -78,13 +121,6 @@ object LiveWallpaperRefillTargets {
             if (advance) LiveWallpaperRefillScheduler.rescheduleAutoAdvance(context, target)
             ListenableWorker.Result.success()
         }
-    }
-
-    /** Whether a bake would be seen: interactive screen and a visible surface. */
-    private fun canBakeNow(context: Context): Boolean {
-        val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-        if (!power.isInteractive) return false
-        return GroupedLiveWallpaperService.wallpaperVisible
     }
 
     /** Whether a mounted page serves this target's refill requests. */

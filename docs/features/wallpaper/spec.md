@@ -87,8 +87,15 @@ evidence.
 - WHEN all intervals are reset, THE SYSTEM SHALL restore the shipped list and
   reset every selection.
 - WHEN defaults are re-added, THE SYSTEM SHALL fill only the missing built-ins.
-- WHEN a grouped advance is due while the wallpaper is not visible, THE SYSTEM
-  SHALL defer it and re-arm instead of baking.
+- WHEN a grouped advance is due, THE SYSTEM SHALL move only the surfaces whose
+  current photo has been seen since it was baked, and SHALL leave an unseen photo
+  on screen.
+- WHEN a grouped advance is due while the screen is off, THE SYSTEM SHALL NOT bake
+  and SHALL re-arm for the next interval.
+- WHEN a wallpaper surface becomes visible, THE SYSTEM SHALL mark that surface's
+  current photo as seen and SHALL NOT advance on top of the frame already drawn.
+- WHEN a split group's lock surface is seen, THE SYSTEM SHALL NOT mark the home
+  photo as seen, and vice versa.
 - WHEN the item is added through the editor, THE SYSTEM SHALL accept only a total
   within bounds and boxes capped at 1000.
 

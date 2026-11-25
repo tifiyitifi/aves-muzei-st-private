@@ -33,6 +33,7 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import androidx.core.app.ServiceCompat
+import deckers.thibault.aves.features.live_wallpaper_refill.GroupedAutoAdvancePolicy
 import deckers.thibault.aves.features.live_wallpaper_refill.LiveWallpaperRefillEngine
 import deckers.thibault.aves.features.live_wallpaper_refill.LiveWallpaperRefillScheduler
 import deckers.thibault.aves.features.live_wallpaper_refill.LiveWallpaperTarget
@@ -483,16 +484,23 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         private val lockScreenReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
-                    Intent.ACTION_USER_PRESENT -> updateLockScreen(false)
+                    Intent.ACTION_USER_PRESENT -> {
+                        updateLockScreen(false)
+                        // The decoy was just on screen and home is now in view.
+                        recordSeen(home = true, lock = true)
+                    }
                     Intent.ACTION_SCREEN_OFF -> {
                         updateLockScreen(true)
-                        // Nothing can tap a sleeping screen: drop the warm engine
-                        // instead of holding a second Flutter isolate in memory.
+                        // A sleeping screen sees nothing and bakes nothing.
                         LiveWallpaperRefillEngine.releaseIfIdle()
                     }
                     Intent.ACTION_SCREEN_ON -> {
                         val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-                        updateLockScreen(keyguard.isKeyguardLocked)
+                        val locked = keyguard.isKeyguardLocked
+                        updateLockScreen(locked)
+                        // A glance at the lock screen counts for the decoy; a
+                        // device that wakes straight to home counts for home.
+                        recordSeen(home = !locked, lock = locked)
                     }
                 }
             }
@@ -569,10 +577,30 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
             // A frame can land while no engine is attached (process restart, a
             // reload lost during an engine swap), so re-check on every show.
             if (::renderer.isInitialized) renderer.requestReload()
-            // An advance that came due while the wallpaper was hidden is applied
-            // now, so the user sees the new photo on the first frame instead of
-            // paying for a bake nobody could see.
-            if (!isPreview) requestPendingAdvance()
+            // The first frame already draws the baked state. Nothing is applied
+            // on top of it here: a boundary is a moment in time, and catching it
+            // up on show would draw one photo and immediately replace it.
+            if (!isPreview) recordSeen(home = !lockScreenVisible, lock = lockScreenVisible)
+        }
+
+        /**
+         * Records which surface the user is looking at.
+         *
+         * A joined group draws the home photo on both surfaces, so either glance
+         * marks the one photo as seen. A split group keeps two independent
+         * decoys: seeing the lock screen never marks the home photo as seen.
+         */
+        private fun recordSeen(home: Boolean, lock: Boolean) {
+            val split = GroupedWallpaperStateFile.read(this@GroupedLiveWallpaperService)?.lockRangeId?.isNotEmpty() == true
+            val seen = LiveWallpaperRefillScheduler.readSeen(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED)
+            val updated = when {
+                !split -> seen.copy(home = true)
+                home && lock -> GroupedAutoAdvancePolicy.onUnlock(seen)
+                lock -> GroupedAutoAdvancePolicy.onVisible(split = true, lockSurface = true, seen = seen)
+                home -> GroupedAutoAdvancePolicy.onVisible(split = true, lockSurface = false, seen = seen)
+                else -> seen
+            }
+            LiveWallpaperRefillScheduler.writeSeen(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED, updated)
         }
 
         override fun onOffsetsChanged(
@@ -708,20 +736,6 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
             LiveWallpaperRefillScheduler.enqueueTapRefill(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED)
         }
 
-        /**
-         * Applies an advance that came due while the wallpaper was hidden.
-         *
-         * The scheduled run deferred the bake to keep a video or a dark screen
-         * from costing frames, so the first moment the user can see the wallpaper
-         * is when it is owed one.
-         */
-        private fun requestPendingAdvance() {
-            if (!GroupedLiveWallpaperService.isRunning) return
-            if (!LiveWallpaperRefillScheduler.consumePendingAdvance(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED)) return
-            Log.d(TAG, "advance.catchup")
-            LiveWallpaperRefillScheduler.enqueueAdvanceRefill(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED)
-        }
-
         /** Opens the grouped wallpaper's view page, like Muzei's artwork view. */
         private fun openViewPage() {
             GroupedWallpaperAppBridge.requestView(this@GroupedLiveWallpaperService)
@@ -772,10 +786,6 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
             // user's switch applies until the keyguard changes.
             GroupedWallpaperNotification.resetGroupActionsOverride()
             this@GroupedLiveWallpaperService.updateNotification()
-            // The keyguard is a visibility signal of its own: some launchers do
-            // not call onVisibilityChanged for the lock surface, so a deferred
-            // advance is also picked up here.
-            if (visible) requestPendingAdvance()
         }
     }
 }

@@ -48,7 +48,8 @@ object LiveWallpaperRefillScheduler {
 
     private const val PREF_AUTO_INTERVAL_PREFIX = "auto_interval_seconds_"
 
-    private const val PREF_PENDING_ADVANCE_PREFIX = "auto_pending_advance_"
+    private const val PREF_SEEN_HOME_PREFIX = "auto_seen_home_"
+    private const val PREF_SEEN_LOCK_PREFIX = "auto_seen_lock_"
 
     private fun tapWorkName(target: LiveWallpaperTarget) = "live_wallpaper_${target.id}_tap_refill"
 
@@ -56,11 +57,11 @@ object LiveWallpaperRefillScheduler {
 
     private fun commandWorkName(target: LiveWallpaperTarget) = "live_wallpaper_${target.id}_command"
 
-    private fun advanceWorkName(target: LiveWallpaperTarget) = "live_wallpaper_${target.id}_pending_advance"
-
     private fun intervalKey(target: LiveWallpaperTarget) = "$PREF_AUTO_INTERVAL_PREFIX${target.id}"
 
-    private fun pendingAdvanceKey(target: LiveWallpaperTarget) = "$PREF_PENDING_ADVANCE_PREFIX${target.id}"
+    private fun seenHomeKey(target: LiveWallpaperTarget) = "$PREF_SEEN_HOME_PREFIX${target.id}"
+
+    private fun seenLockKey(target: LiveWallpaperTarget) = "$PREF_SEEN_LOCK_PREFIX${target.id}"
 
     /**
      * Bounds shared with Dart's `WallpaperAdvanceInterval`.
@@ -137,50 +138,26 @@ object LiveWallpaperRefillScheduler {
     }
 
     /**
-     * Remembers that an advance came due while the wallpaper was invisible.
+     * Replaces the "seen" flags of both surfaces.
      *
-     * The bake is deferred instead of skipped: the next time the surface is
-     * shown, [consumePendingAdvance] hands it to [enqueueAdvanceRefill]. This is
-     * what keeps an interval from baking a dozen frames behind a two-hour video.
+     * These flags gate a scheduled advance: a photo that has never been seen is
+     * left alone. They live in preferences rather than process memory because
+     * the service and the headless worker have separate lifecycles.
      */
-    fun markPendingAdvance(context: Context, target: LiveWallpaperTarget) {
+    fun writeSeen(context: Context, target: LiveWallpaperTarget, seen: SeenFlags) {
         context.getSharedPreferences(SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
             .edit()
-            .putBoolean(pendingAdvanceKey(target), true)
+            .putBoolean(seenHomeKey(target), seen.home)
+            .putBoolean(seenLockKey(target), seen.lock)
             .apply()
     }
 
-    fun hasPendingAdvance(context: Context, target: LiveWallpaperTarget): Boolean =
-        context.getSharedPreferences(SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
-            .getBoolean(pendingAdvanceKey(target), false)
-
-    /** Reads and clears the deferred advance, so one catch-up is enqueued. */
-    fun consumePendingAdvance(context: Context, target: LiveWallpaperTarget): Boolean {
+    fun readSeen(context: Context, target: LiveWallpaperTarget): SeenFlags {
         val prefs = context.getSharedPreferences(SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
-        val key = pendingAdvanceKey(target)
-        val pending = prefs.getBoolean(key, false)
-        if (pending) prefs.edit().remove(key).apply()
-        return pending
-    }
-
-    /**
-     * Runs one advance now, used for the catch-up when the wallpaper reappears.
-     *
-     * `KEEP` would drop the run while an older one is still queued, so it uses
-     * `APPEND_OR_REPLACE` like the tap refill: the catch-up must not be swallowed
-     * by a tap that is already running.
-     */
-    fun enqueueAdvanceRefill(context: Context, target: LiveWallpaperTarget) {
-        val request = OneTimeWorkRequestBuilder<LiveWallpaperRefillWorker>()
-            .setInputData(
-                workDataOf(
-                    LiveWallpaperRefillWorker.KEY_TARGET to target.id,
-                    LiveWallpaperRefillWorker.KEY_ADVANCE to true,
-                ),
-            )
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(advanceWorkName(target), ExistingWorkPolicy.APPEND_OR_REPLACE, request)
-        Log.d(TAG, "refill.advance target=${target.id}")
+        return SeenFlags(
+            home = prefs.getBoolean(seenHomeKey(target), false),
+            lock = prefs.getBoolean(seenLockKey(target), false),
+        )
     }
 
     /**
@@ -196,9 +173,13 @@ object LiveWallpaperRefillScheduler {
         val previous = prefs.getInt(key, 0)
         val manager = WorkManager.getInstance(context)
         if (clamped <= 0) {
-            // Turning the interval off also drops a deferred advance: re-enabling
-            // it later must not bake for a schedule that was cancelled.
-            prefs.edit().putInt(key, 0).remove(pendingAdvanceKey(target)).apply()
+            // Turning the interval off forgets whether the current photos were
+            // seen: re-enabling starts from photos that must be looked at again.
+            prefs.edit()
+                .putInt(key, 0)
+                .remove(seenHomeKey(target))
+                .remove(seenLockKey(target))
+                .apply()
             manager.cancelUniqueWork(autoWorkName(target))
             Log.d(TAG, "auto.schedule target=${target.id} off")
             return

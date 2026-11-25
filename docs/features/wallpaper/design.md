@@ -73,10 +73,16 @@ selections that used the deleted value; the fan-out seam
 (`WallpaperIntervalSelectionReset`) writes the group rows in a way that does not
 bump `updatedAt` (no rebake) and re-arms both schedules.
 
-For the grouped wallpaper, a due advance is deferred while its surface is not
-visible: the worker records a pending flag, re-arms, and returns. The interval is
-wall-clock time, applied at the next observable moment. Muzei keeps its own
-policy.
+For the grouped wallpaper the interval is a wall-clock boundary, not visible
+time. Each surface carries a persisted "seen" flag: a boundary moves only the
+surfaces whose current photo has been seen, and leaves an unseen one for a later
+boundary. A joined group has one photo and one flag (either surface counts as
+seeing it); a split group has two independent decoys and two flags. A sleeping
+screen bakes nothing; a covered but interactive device may move a seen surface
+once, after which it stays unseen until looked at. Because the change happens at
+the boundary, showing a surface again only marks it seen — there is no catch-up
+bake on resume, which is what removes the one-photo-then-another flash. Muzei
+keeps its own policy.
 
 ## Locks are casual, independent and per kind
 

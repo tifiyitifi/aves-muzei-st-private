@@ -96,11 +96,13 @@ write-back list write the pool itself (see *Pinning*).
 - **History by surface.** `grouped_wallpaper_history.surface` splits the
   records, and the history page's More menu filters by surface. Clearing still
   clears everything.
-- **Battery.** A scheduled advance is applied only while the wallpaper is
-  visible (home or lock) and the screen is interactive. Otherwise the run is
-  deferred: the advance is marked pending, the next countdown is armed, and a
-  catch-up run starts the moment the surface is shown again. A two-hour video
-  therefore costs zero bakes instead of a dozen.
+- **Battery.** A scheduled boundary moves only a surface whose current photo has
+  been seen (`auto_seen_home_grouped` / `auto_seen_lock_grouped`). Showing a
+  surface marks it seen; it never triggers a catch-up bake. A screen that is off
+  bakes nothing, and a covered but interactive device gets at most one change
+  per unseen stretch: a two-hour video costs one bake per surface, not a dozen,
+  and coming back draws the frame that was already baked. A split group keeps
+  home and lock flags separate; a joined group shares one.
 - **Detection.** From Android 14, `getWallpaperInfo(FLAG_LOCK)` reports whether
   the lock screen draws a live wallpaper. The page warns when the decoy cannot
   be shown (`none`/`other`); older devices answer `unknown` and only the About

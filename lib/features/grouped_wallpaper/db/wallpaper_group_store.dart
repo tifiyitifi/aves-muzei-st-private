@@ -197,6 +197,32 @@ class WallpaperGroupStore {
     });
   }
 
+  /// Inserts one group at [position] without touching other rows.
+  ///
+  /// A save from another surface must not persist groups the page is still
+  /// editing in its draft: `saveGroups` owns the whole list, this owns one row.
+  Future<void> insertGroup(WallpaperGroup group, {required int position}) async {
+    await db
+        .into(db.wallpaperGroupRows)
+        .insertOnConflictUpdate(
+          WallpaperGroupRowsCompanion.insert(
+            id: group.id,
+            createdAt: group.createdAt,
+            updatedAt: group.updatedAt,
+            name: Value(group.name),
+            description: Value(group.description),
+            enabled: Value(group.enabled),
+            current: Value(group.current),
+            position: Value(position),
+            effects: Value(jsonEncode(group.effects.toJsonMap())),
+            interval: Value(group.interval.seconds),
+            ordering: Value(group.ordering.name),
+            separateLockRange: Value(group.separateLockRange),
+            lockRangeSeeded: Value(group.lockRangeSeeded),
+          ),
+        );
+  }
+
   /// Deletes a group together with both of its visible ranges and applied-rule
   /// targets.
   ///

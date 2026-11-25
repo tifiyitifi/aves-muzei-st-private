@@ -691,6 +691,12 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
       final skipped = result.skipped + result.writeSkipped;
       return skipped > 0 ? l10n.visibleRangePinSkipped(skipped) : null;
     }
+    // A created group is also a pinned target, so these two branches only add
+    // the fact that the target did not exist before the confirmation.
+    if (result.created > 0 && written > 0) return l10n.visibleRangePinCreatedAndWriteBack(result.created, pinned, written);
+    if (result.created > 0) {
+      return result.skipped > 0 ? l10n.visibleRangePinCreatedPartial(result.created, pinned, result.skipped) : l10n.visibleRangePinCreatedDone(result.created, pinned);
+    }
     if (pinned > 0 && written > 0) return l10n.visibleRangePinAndWriteBack(pinned, written);
     if (written > 0) {
       return result.writeSkipped > 0 ? l10n.visibleRangeWriteBackPartial(written, result.writeSkipped) : l10n.visibleRangeWriteBackDone(written);

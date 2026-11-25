@@ -34,9 +34,9 @@ void main() {
   late WallpaperGroupTargetSource source;
 
   List<WallpaperGroupDefinition> bundle() => const [
-        WallpaperGroupDefinition(id: 'a', nameKey: 'wallpaperGroupDefaultAll', current: true),
-        WallpaperGroupDefinition(id: 'b', nameKey: 'wallpaperGroupDefaultDcim'),
-      ];
+    WallpaperGroupDefinition(id: 'a', nameKey: 'wallpaperGroupDefaultAll', current: true),
+    WallpaperGroupDefinition(id: 'b', nameKey: 'wallpaperGroupDefaultDcim'),
+  ];
 
   setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
@@ -154,6 +154,96 @@ void main() {
     expect(saved.baseName, 'Legacy base');
     expect(saved.rulesOf(VisibleRangeRuleKind.source).single.filters, {MimeFilter.image});
     expect(saved.rules.where((rule) => rule.kind != VisibleRangeRuleKind.source), isEmpty);
+  });
+
+  VisibleRange pendingPool() => VisibleRange(
+    id: 'pending',
+    scope: VisibleRangeScope.wallpaper,
+    ownerId: '',
+    createdAt: 1,
+    updatedAt: 1,
+    rules: [
+      VisibleRangeRule(
+        id: 'pending.rule',
+        rangeId: 'pending',
+        kind: VisibleRangeRuleKind.source,
+        filters: {MimeFilter.image},
+        active: true,
+        surfaces: WallpaperConditionSurfaces.all,
+      ),
+    ],
+  );
+
+  VisibleRangePinRequest newGroupRequest() => VisibleRangePinRequest(
+    filters: {MimeFilter.image},
+    name: 'Pinned',
+    description: 'now',
+    targetIds: const {},
+    newGroups: const [VisibleRangeNewGroup(kind: VisibleRangeNewGroupKind.wallpaper, name: 'Private')],
+  );
+
+  test('a group created by a pin is off the rotation and keeps only its conditions', () async {
+    final result = await ranges.pinFilters(newGroupRequest());
+
+    expect(result.pinned, 1);
+    expect(result.created, 1);
+    final created = groups.groups.firstWhere((group) => group.name == 'Private');
+    expect(created.enabled, isFalse);
+    expect(created.current, isFalse);
+    expect(groups.enabledGroups.map((group) => group.id), isNot(contains(created.id)));
+
+    final pool = await groups.groupPool(created.id);
+    expect(pool.rules, hasLength(1));
+    final rule = pool.rules.single;
+    expect(rule.rangeId, wallpaperGroupRangeId(created.id));
+    expect(rule.surfaces, WallpaperConditionSurfaces.all);
+    expect(rule.filters, {MimeFilter.image});
+  });
+
+  test('a new group written to a clean page draft does not make it dirty', () async {
+    await groups.beginDraft();
+    expect(groups.dirty, isFalse);
+
+    final target = await source.createDataGroup(const VisibleRangeNewGroup(kind: VisibleRangeNewGroupKind.wallpaper, name: 'Private'), pendingPool());
+
+    expect(target, isNotNull);
+    expect(groups.dirty, isFalse);
+    expect(groups.groups.map((group) => group.name), contains('Private'));
+    await groups.saveDraft();
+
+    final reloaded = WallpaperGroupController(injectedDatabase: db, defaultLoader: () async => bundle());
+    await reloaded.init();
+    expect(reloaded.groups.map((group) => group.name), contains('Private'));
+  });
+
+  test('discarding a page draft keeps a group written by the save sheet', () async {
+    await groups.beginDraft();
+    await groups.setEnabled('b', false);
+    expect(groups.dirty, isTrue);
+
+    await ranges.pinFilters(newGroupRequest());
+    expect(groups.dirty, isTrue);
+    final created = groups.groups.firstWhere((group) => group.name == 'Private');
+    expect(groups.groups.map((group) => group.id), contains(created.id));
+
+    await groups.discardDraft();
+
+    final reloaded = WallpaperGroupController(injectedDatabase: db, defaultLoader: () async => bundle());
+    await reloaded.init();
+    expect(reloaded.groups.map((group) => group.name), contains('Private'));
+    expect(reloaded.groups.firstWhere((group) => group.id == 'b').enabled, isTrue);
+    final pool = await reloaded.groupPool(created.id);
+    expect(pool.rules.single.filters, {MimeFilter.image});
+    expect(pool.rules.single.surfaces, WallpaperConditionSurfaces.all);
+  });
+
+  test('a locked group set refuses a new group', () async {
+    final locked = WallpaperGroupTargetSource(groups, lockProbe: () => true);
+
+    final target = await locked.createDataGroup(const VisibleRangeNewGroup(kind: VisibleRangeNewGroupKind.wallpaper, name: 'Private'), pendingPool());
+
+    expect(target, isNull);
+    expect(groups.groups.map((group) => group.name), isNot(contains('Private')));
   });
 
   test('a write-back addressed through the lock id still names its group', () async {

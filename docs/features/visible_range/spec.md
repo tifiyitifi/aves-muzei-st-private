@@ -136,6 +136,26 @@ immediately (it is not a draft).
 - WHEN the sheet lists targets, THE SYSTEM SHALL name the gallery section
   「Normal groups」 apart from 「Wallpaper groups」 and SHALL name the scope-wide
   pool 「Outside groups」.
+
+### Creating a group from the save sheet
+
+- WHEN the save sheet stages a new group, THE SYSTEM SHALL create it only when the
+  confirmation writes the pin, together with its first conditions.
+- WHEN the sheet is closed without confirming, THE SYSTEM SHALL create no group.
+- WHEN a gallery group is created from the sheet, THE SYSTEM SHALL name it from the
+  sheet's separate group-name field and SHALL NOT change the current group.
+- WHEN a wallpaper group is created from the sheet, THE SYSTEM SHALL create it
+  disabled and not current, SHALL keep it out of the group rotation, and SHALL NOT
+  seed demonstration rules.
+- WHEN a wallpaper group's first pin is written under automatic injection, THE
+  SYSTEM SHALL mark the condition for both Home and Lock.
+- WHEN a scope is locked, THE SYSTEM SHALL not offer a new group for that scope
+  and SHALL count a refused create as skipped.
+- WHEN the page's wallpaper draft is open, THE SYSTEM SHALL write a new group and
+  its pool immediately and SHALL keep the draft's in-memory list in sync, so a
+  later save or discard does not drop it.
+- WHEN the save sheet previews writes, THE SYSTEM SHALL name staged groups as new
+  and inactive.
 - WHEN the write-back rules are folded away, THE SYSTEM SHALL name every selected
   write location outside the collapsible section: the checked groups first, then
   the checked rules, and no others.

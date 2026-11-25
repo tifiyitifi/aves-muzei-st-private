@@ -179,6 +179,32 @@ but drops the count (`UI-5`, `UI-8`, `POOL-4`).
 The save action is named **「save to visible range」** and writes immediately; it
 is distinct from the filter pin, which the user may mean when they say "pin".
 
+## A group created by the save sheet is data only
+
+The sheet can stage a new group beside the existing targets. Staging writes
+nothing: the group has no id and no row until the confirmation creates it with
+the first pinned conditions in one write. Closing the sheet therefore needs no
+discard action — nothing was ever saved. The pin's Name/Description still name the
+condition; the new group has its own name field, because one names the filter set
+and the other names its container.
+
+Neither family becomes active. A gallery group is appended without touching the
+current pointer, so browsing stays where it was. A wallpaper group is created
+`enabled: false` and `current: false`, outside `enabledWallpaperGroups` (the
+notification rotation), with no demonstration rules seeded: it is a place to put
+conditions until the user switches it on. Under automatic injection its first
+condition is marked for both surfaces — nothing is playing it yet, so there is no
+reason to mark only one.
+
+The wallpaper page's draft is the one cross-surface hazard. Its `saveDraft`
+rewrites the whole group list from page memory, so an out-of-band row could be
+forgotten; a `discardDraft` reloads the database, so a draft-only row would be
+lost. The owner writes the new group and pool immediately **and** inserts them
+into the draft's in-memory maps without marking the draft dirty. A later save
+writes the same row; a later discard reloads it from the database. The pattern is
+the same one effects use: a write from another surface joins the draft's memory
+instead of waiting for the page to save it.
+
 ## The bar places both fork pages on one side
 
 The wallpaper page and the group editor are peers of the range entry. Their
@@ -222,6 +248,12 @@ destination.
   advanced edit; the location it will overwrite is not (`SAVE-6`).
 - **Preselecting the current group.** A save is an explicit act; beginning with a
   tick silently assigns the group the user happens to be viewing (`SAVE-7`).
+- **Creating a draft group the sheet cannot save.** The sheet closes on confirm;
+  a group left in another surface's draft would be discarded by a page the user
+  may never visit (`SAVE-9`, `SAVE-13`).
+- **Making a sheet-created group current or enabled.** The confirmation adds a
+  place to store conditions, not a browsing or wallpaper choice (`SAVE-10`,
+  `SAVE-11`).
 - **Refreshing the summary by re-reading the store or rebuilding the sheet.**
   Both selections are live in memory; a tap only notifies the readers of that
   one value (`SAVE-6`).

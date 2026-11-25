@@ -284,10 +284,7 @@ class WallpaperGroupController extends ChangeNotifier {
     // conditions are marked as a set, like the old base slot.
     return pool.copyWith(
       rules: [
-        for (final rule in pool.rules)
-          rule.kind == VisibleRangeRuleKind.source
-              ? rule.copyWith(surfaces: WallpaperConditionSurfaces.withSurface(rule.surfaces, WallpaperSurface.lock, true))
-              : rule,
+        for (final rule in pool.rules) rule.kind == VisibleRangeRuleKind.source ? rule.copyWith(surfaces: WallpaperConditionSurfaces.withSurface(rule.surfaces, WallpaperSurface.lock, true)) : rule,
         ...seeded,
       ],
       updatedAt: now,
@@ -550,6 +547,66 @@ class WallpaperGroupController extends ChangeNotifier {
     _groups = next;
     notifyListeners();
     return _groups.firstWhere((candidate) => candidate.id == group.id);
+  }
+
+  /// Adds a data-only group whose first condition pool is [pool].
+  ///
+  /// The save sheet creates this group to hold a pin, not to play it: it starts
+  /// off the rotation, is never current and carries no demonstration rules. The
+  /// write is immediate even while the page's draft is open, so a page discard
+  /// cannot throw the pin away; mirroring the group into the draft keeps a later
+  /// [saveDraft] from writing a list that forgot it.
+  Future<WallpaperGroup?> createDataGroup({required String name, required VisibleRange pool}) async {
+    _requireInitialized();
+    final now = _now;
+    final group = WallpaperGroup(
+      id: 'group.$now.${_idSequence++}',
+      name: name.trim(),
+      enabled: false,
+      current: false,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final rangeId = wallpaperGroupRangeId(group.id);
+    // Rebuild instead of copyWith: the pool arrives under a temporary owner and
+    // its rules must point at the real range id before the store inserts them.
+    final nextPool = VisibleRange(
+      id: rangeId,
+      scope: VisibleRangeScope.wallpaper,
+      ownerId: group.id,
+      rules: [
+        for (final rule in pool.rules)
+          VisibleRangeRule(
+            id: rule.id,
+            rangeId: rangeId,
+            kind: rule.kind,
+            position: rule.position,
+            label: rule.label,
+            description: rule.description,
+            filters: rule.filters,
+            active: rule.active,
+            surfaces: rule.surfaces,
+          ),
+      ],
+      order: pool.order,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final next = normalizeWallpaperGroups([..._groups, group]);
+    // Rows removed in an open draft still occupy positions until saveDraft, so
+    // the new row goes behind every stored row rather than colliding with one.
+    final position = _groups.length + _deletedIds.length;
+    final store = await _openStore();
+    await store.db.transaction(() async {
+      await store.insertGroup(next.firstWhere((candidate) => candidate.id == group.id), position: position);
+      await VisibleRangeStore(store.db).saveRange(nextPool);
+    });
+    _groups = next;
+    if (_draftActive) _ranges[group.id] = nextPool;
+    // The new group is already saved: an otherwise clean page must not start
+    // asking to save a draft it did not make.
+    notifyListeners();
+    return next.firstWhere((candidate) => candidate.id == group.id);
   }
 
   /// Copies [id] into a new group and returns the copy.

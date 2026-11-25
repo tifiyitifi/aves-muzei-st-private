@@ -35,10 +35,10 @@ void main() {
   }
 
   Widget wrap(Widget child) => MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: SizedBox(width: 320, child: child)),
-      );
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(body: SizedBox(width: 320, child: child)),
+  );
 
   testWidgets('renders the gallery and the groups and toggles unlocked targets', (tester) async {
     final targets = [
@@ -87,14 +87,14 @@ void main() {
   });
 
   testWidgets('outside targets show their role instead of two identical zeroes', (tester) async {
-    final outside = VisibleRangePinTarget(
+    const outside = VisibleRangePinTarget(
       id: 'gallery.outside.restriction',
       rangeId: 'gallery.outside',
       kind: VisibleRangePinTargetKind.outside,
       role: VisibleRangeRuleKind.restriction,
       number: 0,
     );
-    final outsideSupplement = VisibleRangePinTarget(
+    const outsideSupplement = VisibleRangePinTarget(
       id: 'gallery.outside.supplement',
       rangeId: 'gallery.outside',
       kind: VisibleRangePinTargetKind.outside,
@@ -104,7 +104,7 @@ void main() {
     await tester.pumpWidget(
       wrap(
         VisibleRangeTargetGrid(
-          targets: [outside, outsideSupplement],
+          targets: const [outside, outsideSupplement],
           selectedTargetIds: const {},
           onToggle: (_) {},
         ),

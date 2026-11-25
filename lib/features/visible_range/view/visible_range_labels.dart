@@ -135,6 +135,7 @@ String visibleRangeExpectedWrites(
   BuildContext context, {
   required List<VisibleRangePinTarget> pinTargets,
   required Set<String> selectedPinIds,
+  required List<VisibleRangeNewGroup> newGroups,
   required List<VisibleRangeWriteBackTarget> writeBackTargets,
   required Set<String> selectedUsageIds,
   VisibleRangeRuleKind? forcedRole,
@@ -142,10 +143,19 @@ String visibleRangeExpectedWrites(
   final lines = [
     for (final target in pinTargets)
       if (selectedPinIds.contains(target.id)) visibleRangePinTargetLine(context, target, forcedRole: forcedRole),
+    for (final group in newGroups) visibleRangeNewGroupLine(context, group),
     for (final target in writeBackTargets)
       if (selectedUsageIds.contains(target.usageId)) visibleRangeWriteBackTargetLine(context, target),
   ];
   return lines.isEmpty ? context.l10n.visibleRangeWriteBackNone : lines.join('\n');
+}
+
+/// A staged group is named as a new location, not as an existing group: no
+/// number can be promised before the confirmation allocates one.
+String visibleRangeNewGroupLine(BuildContext context, VisibleRangeNewGroup group) {
+  final l10n = context.l10n;
+  final name = group.name.trim();
+  return name.isEmpty ? l10n.visibleRangePinNewGroupUnnamedLine : l10n.visibleRangePinNewGroupLine(name);
 }
 
 /// The location of one pin, named by owner and — when the role is known — what
@@ -187,8 +197,8 @@ String visibleRangeWriteBackTargetLine(BuildContext context, VisibleRangeWriteBa
   final owner = target.number > 0
       ? l10n.visibleRangeOwnerWithNumber(target.number, _groupName(context, target))
       : target.isGallery
-          ? l10n.visibleRangePinGroupOutside
-          : l10n.visibleRangePinTargetGallery;
+      ? l10n.visibleRangePinGroupOutside
+      : l10n.visibleRangePinTargetGallery;
   final kind = switch (target.kind) {
     VisibleRangeCandidateKind.base => l10n.visibleRangePinGroupBase,
     VisibleRangeCandidateKind.restriction => l10n.visibleRangePinGroupRestriction,

@@ -7,25 +7,41 @@ import 'package:aves/features/visible_range/services/visible_range_controller.da
 import 'package:aves/features/visible_range/view/visible_range_pin_sheet.dart';
 import 'package:aves/features/visible_range/view/widgets/visible_range_target_grid.dart';
 import 'package:aves/l10n/l10n.dart';
+import 'package:aves/model/filters/filters.dart';
+import 'package:aves/model/settings/settings.dart';
+import 'package:aves/theme/colors.dart';
 import 'package:aves/model/filters/mime.dart';
-import 'package:aves/services/common/services.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
+import 'package:provider/provider.dart';
 
+import '../../common.dart';
 import '../../helpers/sqlite3_loader.dart';
+
+/// Filter chips read the app's colour scheme; the sheet test only needs stable
+/// colours so a staged group can be staged under a real filter set.
+class _TestColors extends AvesColorsData {
+  @override
+  Color get neutral => Colors.black54;
+
+  @override
+  Color fromHue(double hue) => Colors.indigo;
+
+  @override
+  Color? fromBrandColor(Color? color) => color;
+}
 
 /// The save sheet's targets, section labels and advanced options. A real
 /// injected controller gives the sheet the groups a device would show, so the
 /// default selection and the live write summary are observable here.
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
     ensureSqlite3Loaded();
-    getIt.registerLazySingleton<p.Context>(() => p.Context(style: p.Style.posix));
+    await setUpAllServices();
   });
 
-  tearDownAll(getIt.reset);
+  tearDownAll(tearDownAllServices);
 
   late AppDatabase db;
   late VisibleRangeController controller;
@@ -47,18 +63,24 @@ void main() {
 
   tearDown(() => db.close());
 
-  Future<void> pumpSheet(WidgetTester tester, {bool withTargets = true}) async {
+  Future<void> pumpSheet(WidgetTester tester, {bool withTargets = true, Set<CollectionFilter> filters = const {}}) async {
     await tester.pumpWidget(
-      MaterialApp(
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(
-          body: VisibleRangePinSheet(
-            key: ValueKey(generation++),
-            controller: withTargets ? controller : null,
-            filters: const {},
-            initialName: 'Pinned',
-            initialDescription: 'now',
+      MultiProvider(
+        providers: [
+          Provider<AvesColorsData>.value(value: _TestColors()),
+          ChangeNotifierProvider<Settings>.value(value: settings),
+        ],
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: VisibleRangePinSheet(
+              key: ValueKey(generation++),
+              controller: withTargets ? controller : null,
+              filters: filters,
+              initialName: 'Pinned',
+              initialDescription: 'now',
+            ),
           ),
         ),
       ),
@@ -185,5 +207,58 @@ void main() {
     expect(find.text('Expected write locations'), findsOneWidget);
     expect(find.text('Nothing will be written.'), findsOneWidget);
     expect(find.text('No rule has opened a media set yet.'), findsNothing);
+  });
+
+  Future<void> stageGalleryGroup(WidgetTester tester, String name) async {
+    final button = find.byKey(const Key('pin-new-gallery-group'));
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('pin-new-group-name')), name);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a staged group is named apart from the condition and created only on confirm', (tester) async {
+    final count = controller.galleryGroups.length;
+    await pumpSheet(tester, filters: {MimeFilter.image});
+
+    await stageGalleryGroup(tester, 'Data');
+
+    expect(find.byKey(const Key('pin-staged-gallery-group')), findsOneWidget);
+    final expected = tester.widget<Text>(find.byKey(const Key('visibleRangeExpectedWrites')));
+    expect(expected.data, 'New group: Data (not active)');
+    // Staging does not write: the sheet still owns the group.
+    expect(controller.galleryGroups, hasLength(count));
+    expect(controller.galleryGroups.map((group) => group.name), isNot(contains('Data')));
+
+    await tester.tap(find.byKey(const Key('pin-confirm')));
+    await tester.pumpAndSettle();
+
+    expect(controller.galleryGroups, hasLength(count + 1));
+    expect(controller.galleryGroups.last.name, 'Data');
+    // The new group never takes browsing away from the group already current.
+    expect(controller.currentGalleryGroupId, isNot(controller.galleryGroups.last.id));
+  });
+
+  testWidgets('closing the sheet creates no group', (tester) async {
+    final count = controller.galleryGroups.length;
+    await pumpSheet(tester);
+    await stageGalleryGroup(tester, 'Data');
+
+    await tester.tap(find.byKey(const Key('pin-cancel')));
+    await tester.pumpAndSettle();
+
+    expect(controller.galleryGroups, hasLength(count));
+    expect(controller.galleryGroups.map((group) => group.name), isNot(contains('Data')));
+  });
+
+  testWidgets('a locked gallery does not offer a new group', (tester) async {
+    await controller.lock(permissions: VisibleRangePermissions.readOnly);
+    await pumpSheet(tester);
+
+    final button = tester.widget<TextButton>(find.byKey(const Key('pin-new-gallery-group')));
+    expect(button.onPressed, isNull);
   });
 }

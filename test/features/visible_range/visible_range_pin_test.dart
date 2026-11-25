@@ -188,4 +188,56 @@ void main() {
     expect(result.skipped, 0);
     expect(controller.gallery.rules, isEmpty);
   });
+
+  test('a staged gallery group is created with the pin and does not become current', () async {
+    final currentId = controller.currentGalleryGroupId;
+    const group = VisibleRangeNewGroup(kind: VisibleRangeNewGroupKind.gallery, name: 'Data');
+
+    final result = await controller.pinFilters(
+      VisibleRangePinRequest(
+        filters: {image},
+        name: 'Images',
+        description: 'now',
+        targetIds: const {},
+        newGroups: const [group],
+      ),
+    );
+
+    expect(result.pinned, 1);
+    expect(result.created, 1);
+    expect(controller.galleryGroups, hasLength(3));
+    expect(controller.currentGalleryGroupId, currentId);
+    final created = controller.galleryGroups.last;
+    expect(created.name, 'Data');
+    expect(created.rules.single.filters, {image});
+    expect(created.rules.single.label, 'Images');
+    expect(created.rules.single.active, isTrue);
+    // The existing group the user was browsing keeps its empty rule set.
+    expect(controller.gallery.rules, isEmpty);
+
+    final restarted = VisibleRangeController(injectedDatabase: db, presetLoader: () async => const []);
+    await restarted.init();
+    expect(restarted.galleryGroupById(created.id)?.rules.single.filters, {image});
+    expect(restarted.currentGalleryGroupId, currentId);
+  });
+
+  test('a locked gallery skips a staged group without failing the request', () async {
+    await controller.lock(permissions: VisibleRangePermissions.readOnly);
+    const group = VisibleRangeNewGroup(kind: VisibleRangeNewGroupKind.gallery, name: 'Data');
+
+    final result = await controller.pinFilters(
+      VisibleRangePinRequest(
+        filters: {image},
+        name: 'Images',
+        description: 'now',
+        targetIds: const {},
+        newGroups: const [group],
+      ),
+    );
+
+    expect(result.pinned, 0);
+    expect(result.skipped, 1);
+    expect(result.created, 0);
+    expect(controller.galleryGroups, hasLength(2));
+  });
 }

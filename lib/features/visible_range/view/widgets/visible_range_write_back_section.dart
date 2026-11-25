@@ -59,6 +59,7 @@ class VisibleRangeWriteBackList extends StatelessWidget {
 class VisibleRangeExpectedWrites extends StatelessWidget {
   final List<VisibleRangePinTarget> pinTargets;
   final Set<String> selectedPinIds;
+  final List<VisibleRangeNewGroup> newGroups;
   final List<VisibleRangeWriteBackTarget> writeBackTargets;
   final ValueListenable<Set<String>> selectedUsageIds;
   final VisibleRangeRuleKind? forcedRole;
@@ -67,6 +68,7 @@ class VisibleRangeExpectedWrites extends StatelessWidget {
     super.key,
     required this.pinTargets,
     required this.selectedPinIds,
+    required this.newGroups,
     required this.writeBackTargets,
     required this.selectedUsageIds,
     this.forcedRole,
@@ -83,6 +85,7 @@ class VisibleRangeExpectedWrites extends StatelessWidget {
           context,
           pinTargets: pinTargets,
           selectedPinIds: selectedPinIds,
+          newGroups: newGroups,
           writeBackTargets: writeBackTargets,
           selectedUsageIds: selectedUsages,
           forcedRole: forcedRole,

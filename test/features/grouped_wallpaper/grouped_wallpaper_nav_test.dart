@@ -53,7 +53,6 @@ void main() {
   });
 
   test('the two fork entries are ordered by open time, first nearest the range', () {
-    const editor = AvesNavItem(route: VisibleRangeGroupEditorPage.routeName);
     List<String?> fork({required GroupedWallpaperNavMode mode, required int wallpaperOpenedAt, required int editorOpenedAt}) => routes(
       withForkNavDestinations(
         [all, albums],

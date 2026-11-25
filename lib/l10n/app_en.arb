@@ -1813,6 +1813,65 @@
   "visibleRangePinConfirm": "Save",
   "visibleRangePinNoGroup": "Choose at least one group.",
   "visibleRangePinNoTarget": "Choose at least one target.",
+  "visibleRangePinNewGroupInactive": "Created when you confirm; it is not current or enabled until you select it.",
+  "visibleRangePinNewGroupRename": "Rename",
+  "visibleRangePinNewGroupRemove": "Remove",
+  "visibleRangePinNewGroupLine": "New group: {name} (not active)",
+  "@visibleRangePinNewGroupLine": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "visibleRangePinNewGroupUnnamedLine": "New group (not active)",
+  "visibleRangePinCreatedDone": "Created {created, plural, =1{1 group} other{{created} groups}} (inactive) and saved to {pinned, plural, =1{{pinned} target} other{{pinned} targets}}",
+  "@visibleRangePinCreatedDone": {
+    "placeholders": {
+      "created": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "pinned": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "visibleRangePinCreatedPartial": "Created {created, plural, =1{1 group} other{{created} groups}} (inactive), saved to {pinned, plural, =1{{pinned} target} other{{pinned} targets}}, skipped {skipped}",
+  "@visibleRangePinCreatedPartial": {
+    "placeholders": {
+      "created": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "pinned": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "skipped": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
+  "visibleRangePinCreatedAndWriteBack": "Created {created, plural, =1{1 group} other{{created} groups}} (inactive), saved to {pinned, plural, =1{{pinned} target} other{{pinned} targets}}, wrote back to {written, plural, =1{{written} target} other{{written} targets}}",
+  "@visibleRangePinCreatedAndWriteBack": {
+    "placeholders": {
+      "created": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "pinned": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "written": {
+        "type": "int",
+        "format": "decimalPattern"
+      }
+    }
+  },
   "visibleRangePinDone": "Saved to {pinned, plural, =1{{pinned} target} other{{pinned} targets}}",
   "@visibleRangePinDone": {
     "placeholders": {

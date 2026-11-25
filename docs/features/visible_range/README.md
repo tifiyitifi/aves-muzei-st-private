@@ -23,6 +23,8 @@ In scope:
 - two evaluation orders, inherited from the old scenario chips;
 - saving a media set into a group (automatic split, optional forced role) or into
   the outside pool, with an inject-and-enable / inject-only policy;
+- staging a new gallery or wallpaper group in the save sheet, created with its
+  first pin and left inactive so neither browsing nor the wallpaper switches to it;
 - applying candidates to the media set (append by default, replace for a rule);
 - writing the current filters back over the rules a save sheet targets;
 - a lock with three permission presets that freezes a whole scope: the gallery's

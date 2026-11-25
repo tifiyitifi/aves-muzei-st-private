@@ -10,16 +10,16 @@ import 'package:material_ui/material_ui.dart';
 /// the sheet or reading the store again.
 void main() {
   VisibleRangeWriteBackTarget target(String id, {bool locked = false}) => VisibleRangeWriteBackTarget(
-        usageId: id,
-        rangeId: 'range.$id',
-        targetId: id,
-        kind: VisibleRangeCandidateKind.restriction,
-        isGallery: true,
-        number: 2,
-        ownerName: 'Trips',
-        label: '',
-        locked: locked,
-      );
+    usageId: id,
+    rangeId: 'range.$id',
+    targetId: id,
+    kind: VisibleRangeCandidateKind.restriction,
+    isGallery: true,
+    number: 2,
+    ownerName: 'Trips',
+    label: '',
+    locked: locked,
+  );
 
   final trips = target('u1');
 
@@ -35,6 +35,7 @@ void main() {
               VisibleRangeExpectedWrites(
                 pinTargets: const [],
                 selectedPinIds: const {},
+                newGroups: const [],
                 writeBackTargets: targets,
                 selectedUsageIds: selected,
               ),

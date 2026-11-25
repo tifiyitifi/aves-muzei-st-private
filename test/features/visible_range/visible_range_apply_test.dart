@@ -42,14 +42,14 @@ void main() {
   const groupRangeId = 'group.1.range';
 
   VisibleRange groupRange({List<VisibleRangeRule> rules = const [], bool locked = false}) => VisibleRange(
-        id: groupRangeId,
-        scope: VisibleRangeScope.wallpaper,
-        ownerId: 'group.1',
-        rules: rules,
-        locked: locked,
-        createdAt: 1,
-        updatedAt: 1,
-      );
+    id: groupRangeId,
+    scope: VisibleRangeScope.wallpaper,
+    ownerId: 'group.1',
+    rules: rules,
+    locked: locked,
+    createdAt: 1,
+    updatedAt: 1,
+  );
 
   group('applied targets', () {
     test('taking a rule and a base out remembers both, deduped by id', () async {
@@ -232,16 +232,19 @@ class _FakeTargetSource implements VisibleRangeTargetSource {
 
   @override
   Future<List<VisibleRangePinTarget>> loadPinTargets() async => [
-        for (final entry in ranges.entries)
-          VisibleRangePinTarget(
-            id: entry.key,
-            rangeId: entry.key,
-            kind: VisibleRangePinTargetKind.wallpaperGroup,
-            number: 2,
-            name: '@wallpaperGroupDefaultDcim',
-            locked: entry.value.locked,
-          ),
-      ];
+    for (final entry in ranges.entries)
+      VisibleRangePinTarget(
+        id: entry.key,
+        rangeId: entry.key,
+        kind: VisibleRangePinTargetKind.wallpaperGroup,
+        number: 2,
+        name: '@wallpaperGroupDefaultDcim',
+        locked: entry.value.locked,
+      ),
+  ];
+
+  @override
+  Future<VisibleRangePinTarget?> createDataGroup(VisibleRangeNewGroup group, VisibleRange pool) async => null;
 
   @override
   Future<VisibleRange?> loadRange(String rangeId) async => ranges[rangeId];

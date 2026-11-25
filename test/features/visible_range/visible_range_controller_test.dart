@@ -134,7 +134,7 @@ void main() {
     final targets = await controller.loadPinTargets();
     expect(targets.where((target) => target.rangeId == VisibleRange.galleryRangeId), isEmpty);
     final result = await controller.pinFilters(
-      VisibleRangePinRequest(filters: {image}, name: 'Nope', description: '', targetIds: {VisibleRange.galleryRangeId}),
+      VisibleRangePinRequest(filters: {image}, name: 'Nope', description: '', targetIds: const {VisibleRange.galleryRangeId}),
     );
     expect(result.pinned, 0);
     expect(controller.gallery.rules, isEmpty);
@@ -170,7 +170,9 @@ void main() {
   test('saving a group editor draft persists the whole group', () async {
     final group = await controller.addGalleryGroup(name: 'Draft');
     final draft = group.copyWith(
-      rules: [VisibleRangeRule(id: 'r1', rangeId: group.id, kind: VisibleRangeRuleKind.restriction, filters: {favourite})],
+      rules: [
+        VisibleRangeRule(id: 'r1', rangeId: group.id, kind: VisibleRangeRuleKind.restriction, filters: {favourite}),
+      ],
     );
     await controller.saveGalleryGroup(draft);
     expect(controller.galleryGroupById(group.id)!.rules.single.filters, {favourite});

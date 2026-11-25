@@ -1272,6 +1272,16 @@ nothing.
   disabled while the grouped wallpaper is not the system wallpaper or is turned
   off, and the status row under it reports what the renderer is showing.
 
+A group created by the save sheet is an external write, not a page draft: it is
+saved immediately (group row and pool in one transaction) even while this draft
+is open, and is inserted into the in-memory list and range map without making the
+draft dirty. The page therefore shows it at once; **Save changes** writes the same
+row and **Discard changes** reloads it from the database, so the pin the sheet
+reported as saved is never lost. Only the new row is inserted — the whole-list
+writer stays reserved for this page's own save. Such a group starts disabled and
+outside the rotation, so the live wallpaper never follows it until the user
+enables it.
+
 Group cards take part in multi-selection in all three switcher styles: a tap
 toggles them while the page is selecting, and a long press starts a selection
 with that group (or flips the interval from the anchor, like any other grid). The

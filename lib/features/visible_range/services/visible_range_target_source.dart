@@ -18,6 +18,15 @@ abstract interface class VisibleRangeTargetSource {
   /// gallery range always persists immediately.
   bool get targetsAreDraft => false;
 
+  /// Creates a data-only group whose first condition pool is [pool].
+  ///
+  /// The caller builds the pool with a temporary id; the owner allocates the
+  /// group id, rewrites the pool and its rules, and commits both in one write.
+  /// The new group is neither current nor enabled, so it only holds data until
+  /// the user chooses it on the owner's page. Returns null when the group set is
+  /// locked, so the caller can count the target as skipped.
+  Future<VisibleRangePinTarget?> createDataGroup(VisibleRangeNewGroup group, VisibleRange pool);
+
   /// The range with [rangeId], or null when it is unknown.
   Future<VisibleRange?> loadRange(String rangeId);
 

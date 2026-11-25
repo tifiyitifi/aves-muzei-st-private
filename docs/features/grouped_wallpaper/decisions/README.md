@@ -17,3 +17,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0010](0010-reading-the-marker-may-burn-an-entry-id.md) | Reading the marker may burn one entry id — accepted |
 | [0011](0011-the-base-has-no-implicit-all-images.md) | The wallpaper base has no implicit 「all images」; an empty base fails closed and the user pins the image filter |
 | [0012](0012-a-fault-keeps-the-picture.md) | A failed sync keeps the picture already on screen and reports once |
+| [0013](0013-an-external-group-write-joins-the-draft.md) | An external group write is saved immediately and joined into the page draft |

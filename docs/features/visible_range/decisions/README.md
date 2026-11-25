@@ -15,3 +15,4 @@ Append-only records. A reversed decision keeps its text and gains a
 | [`0008-the-base-header-names-sources-not-exclusivity.md`](0008-the-base-header-names-sources-not-exclusivity.md) | The base section is named 「base sources」 / 「基础来源」, and both editing surfaces share one header count |
 | [`0009-a-wallpaper-all-images-pin-is-a-source.md`](0009-a-wallpaper-all-images-pin-is-a-source.md) | A whole-library image filter pinned to a wallpaper group is a base source |
 | [`0010-the-base-header-uses-a-checklist-icon.md`](0010-the-base-header-uses-a-checklist-icon.md) | The base header leads with a checklist icon, not an exclusive pick |
+| [`0011-a-sheet-created-group-is-data-only.md`](0011-a-sheet-created-group-is-data-only.md) | A group staged in the save sheet is created on confirm as data only, never as a draft or an active group |

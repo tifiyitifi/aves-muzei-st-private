@@ -67,9 +67,7 @@ class VisibleRangeController extends ChangeNotifier {
   /// storage volumes to be ready.
   final bool _usesBundledDefaults;
 
-  new({this.injectedDatabase, Future<List<VisibleRangePresetDefinition>> Function()? presetLoader})
-    : _usesBundledDefaults = presetLoader == null,
-      presetLoader = presetLoader ?? _loadBundledPresets;
+  new({this.injectedDatabase, Future<List<VisibleRangePresetDefinition>> Function()? presetLoader}) : _usesBundledDefaults = presetLoader == null, presetLoader = presetLoader ?? _loadBundledPresets;
 
   static Future<List<VisibleRangePresetDefinition>> _loadBundledPresets() => loadVisibleRangePresetDefinitions();
 
@@ -261,22 +259,23 @@ class VisibleRangeController extends ChangeNotifier {
       final id = visibleRangeBuiltinGroupId(definition.id);
       final existing = groups.firstWhereOrNull((group) => group.id == id);
       if (existing == null) {
-        final group = VisibleRange.emptyGroup(
-          scope: VisibleRangeScope.gallery,
-          id: id,
-          name: '@${definition.nameKey}',
-          position: position,
-          now: _now,
-        ).copyWith(
-          rules: [
-            VisibleRangeRule(
-              id: _newId('rule'),
-              rangeId: id,
-              kind: VisibleRangeRuleKind.source,
-              filters: definition.filters,
-            ),
-          ],
-        );
+        final group =
+            VisibleRange.emptyGroup(
+              scope: VisibleRangeScope.gallery,
+              id: id,
+              name: '@${definition.nameKey}',
+              position: position,
+              now: _now,
+            ).copyWith(
+              rules: [
+                VisibleRangeRule(
+                  id: _newId('rule'),
+                  rangeId: id,
+                  kind: VisibleRangeRuleKind.source,
+                  filters: definition.filters,
+                ),
+              ],
+            );
         await store.saveRange(group);
       } else {
         await store.saveRange(
@@ -346,8 +345,7 @@ class VisibleRangeController extends ChangeNotifier {
       zero = zero.copyWith(rules: const [], position: 0);
       await store.saveRange(zero);
     }
-    final dataGroups = groups.where((group) => !isGroupZero(group.id) && group.kind == VisibleRangeGroupKind.group).toList()
-      ..sort((a, b) => a.position.compareTo(b.position));
+    final dataGroups = groups.where((group) => !isGroupZero(group.id) && group.kind == VisibleRangeGroupKind.group).toList()..sort((a, b) => a.position.compareTo(b.position));
     final result = <VisibleRange>[zero];
     for (final group in dataGroups) {
       final position = result.length;
@@ -395,34 +393,40 @@ class VisibleRangeController extends ChangeNotifier {
 
   // groups
 
-  /// Adds a gallery group and makes it current.
-  Future<VisibleRange> addGalleryGroup({String name = '', Set<CollectionFilter> filters = const {}}) async {
+  /// Adds a gallery group, optionally making it current.
+  ///
+  /// A group created by a pin keeps [makeCurrent] false: the confirmation only
+  /// adds data, so the user's browsing choice must not change under it.
+  Future<VisibleRange> addGalleryGroup({String name = '', Set<CollectionFilter> filters = const {}, bool makeCurrent = true}) async {
     _ensureEditable();
     final store = _requireStore();
     final id = _newId('group');
-    final group = VisibleRange.emptyGroup(
-      scope: VisibleRangeScope.gallery,
-      id: id,
-      name: name.trim(),
-      position: _galleryGroups.length,
-      now: _now,
-    ).copyWith(
-      rules: filters.isEmpty
-          ? const []
-          : [
-              VisibleRangeRule(
-                id: _newId('rule'),
-                rangeId: id,
-                kind: VisibleRangeRuleKind.source,
-                label: name.trim(),
-                filters: filters,
-              ),
-            ],
-    );
+    final group =
+        VisibleRange.emptyGroup(
+          scope: VisibleRangeScope.gallery,
+          id: id,
+          name: name.trim(),
+          position: _galleryGroups.length,
+          now: _now,
+        ).copyWith(
+          rules: filters.isEmpty
+              ? const []
+              : [
+                  VisibleRangeRule(
+                    id: _newId('rule'),
+                    rangeId: id,
+                    kind: VisibleRangeRuleKind.source,
+                    label: name.trim(),
+                    filters: filters,
+                  ),
+                ],
+        );
     await store.saveRange(group);
     _galleryGroups = [..._galleryGroups, group];
-    _currentGalleryGroupId = id;
-    await store.writeState(VisibleRangeStore.keyCurrentGalleryGroupId, id);
+    if (makeCurrent) {
+      _currentGalleryGroupId = id;
+      await store.writeState(VisibleRangeStore.keyCurrentGalleryGroupId, id);
+    }
     notifyListeners();
     return group;
   }
@@ -528,7 +532,10 @@ class VisibleRangeController extends ChangeNotifier {
     final range = await _rangeOfRule(id);
     if (range == null || isGroupZero(range.id)) return;
     await _saveRange(
-      range.copyWith(rules: [for (final rule in range.rules) rule.id == id ? rule.copyWith(active: !rule.active) : rule], updatedAt: _now),
+      range.copyWith(
+        rules: [for (final rule in range.rules) rule.id == id ? rule.copyWith(active: !rule.active) : rule],
+        updatedAt: _now,
+      ),
     );
     notifyListeners();
   }
@@ -633,22 +640,23 @@ class VisibleRangeController extends ChangeNotifier {
         skipped++;
         continue;
       }
-      final group = VisibleRange.emptyGroup(
-        scope: VisibleRangeScope.gallery,
-        id: id,
-        name: '@${definition.nameKey}',
-        position: _galleryGroups.length + added,
-        now: _now,
-      ).copyWith(
-        rules: [
-          VisibleRangeRule(
-            id: _newId('rule'),
-            rangeId: id,
-            kind: VisibleRangeRuleKind.source,
-            filters: definition.filters,
-          ),
-        ],
-      );
+      final group =
+          VisibleRange.emptyGroup(
+            scope: VisibleRangeScope.gallery,
+            id: id,
+            name: '@${definition.nameKey}',
+            position: _galleryGroups.length + added,
+            now: _now,
+          ).copyWith(
+            rules: [
+              VisibleRangeRule(
+                id: _newId('rule'),
+                rangeId: id,
+                kind: VisibleRangeRuleKind.source,
+                filters: definition.filters,
+              ),
+            ],
+          );
       await _saveRange(group);
       added++;
     }
@@ -746,15 +754,17 @@ class VisibleRangeController extends ChangeNotifier {
     ];
   }
 
-  /// Pins [request.filters] to every selected target in one write.
+  /// Pins [request.filters] to every selected target and staged group.
+  ///
+  /// A staged group is created with its first conditions in the same request:
+  /// there is no window where an empty group exists but the pin has not landed.
   Future<VisibleRangePinResult> pinFilters(VisibleRangePinRequest request) async {
     if (request.isEmpty) return const VisibleRangePinResult(pinned: 0, skipped: 0);
     final requested = request.targetIds;
     final targets = (await loadPinTargets()).where((target) => requested.contains(target.id) && !target.locked).toList();
     var skipped = requested.length - targets.length;
-    if (targets.isEmpty) return VisibleRangePinResult(pinned: 0, skipped: skipped);
-
     var pinned = 0;
+    var created = 0;
     for (final target in targets) {
       final range = await _loadRangeById(target.rangeId);
       if (range == null || isGroupZero(range.id)) {
@@ -764,8 +774,71 @@ class VisibleRangeController extends ChangeNotifier {
       await _saveRange(_pinToRange(range, target, request));
       pinned++;
     }
+    for (final group in request.newGroups) {
+      final createdTarget = switch (group.kind) {
+        VisibleRangeNewGroupKind.gallery => await _pinNewGalleryGroup(group, request),
+        VisibleRangeNewGroupKind.wallpaper => await _pinNewWallpaperGroup(group, request),
+      };
+      if (createdTarget == null) {
+        skipped++;
+        continue;
+      }
+      pinned++;
+      created++;
+    }
     notifyListeners();
-    return VisibleRangePinResult(pinned: pinned, skipped: skipped);
+    return VisibleRangePinResult(pinned: pinned, skipped: skipped, created: created);
+  }
+
+  /// Creates a gallery group whose only content is this pin, without switching
+  /// browsing to it. Returns null when the gallery lock refuses the write.
+  Future<VisibleRange?> _pinNewGalleryGroup(VisibleRangeNewGroup group, VisibleRangePinRequest request) async {
+    if (!canEdit) return null;
+    final store = _requireStore();
+    final id = _newId('group');
+    final empty = VisibleRange.emptyGroup(
+      scope: VisibleRangeScope.gallery,
+      id: id,
+      name: group.name.trim(),
+      position: _galleryGroups.length,
+      now: _now,
+    );
+    final target = VisibleRangePinTarget(
+      id: id,
+      rangeId: id,
+      kind: VisibleRangePinTargetKind.galleryGroup,
+      number: _galleryGroups.length,
+      name: group.name.trim(),
+    );
+    final created = _pinToRange(empty, target, request);
+    await store.saveRange(created);
+    _galleryGroups = [..._galleryGroups, created];
+    return created;
+  }
+
+  /// Delegates a wallpaper group's creation and first pin to its owner.
+  ///
+  /// The pool is built here so the split and injection rules stay in one place;
+  /// the owner allocates the real ids and commits the group and the pool together.
+  Future<VisibleRangePinTarget?> _pinNewWallpaperGroup(VisibleRangeNewGroup group, VisibleRangePinRequest request) async {
+    final source = targetSource;
+    if (source == null) return null;
+    final id = _newId('wallpaper.pending');
+    final target = VisibleRangePinTarget(
+      id: id,
+      rangeId: id,
+      kind: VisibleRangePinTargetKind.wallpaperGroup,
+      number: 0,
+      name: group.name.trim(),
+    );
+    final empty = VisibleRange(
+      id: id,
+      scope: VisibleRangeScope.wallpaper,
+      ownerId: '',
+      createdAt: _now,
+      updatedAt: _now,
+    );
+    return source.createDataGroup(group, _pinToRange(empty, target, request));
   }
 
   /// Applies one pin request to a single range.
@@ -792,8 +865,7 @@ class VisibleRangeController extends ChangeNotifier {
       final existing = rules.firstWhereOrNull((rule) => rule.kind == kind && filterFingerprint(rule.filters) == fingerprint);
       if (existing != null) {
         rules = [
-          for (final rule in rules)
-            rule.id == existing.id ? rule.copyWith(label: label.isEmpty ? rule.label : label, description: request.description) : rule,
+          for (final rule in rules) rule.id == existing.id ? rule.copyWith(label: label.isEmpty ? rule.label : label, description: request.description) : rule,
         ];
         return;
       }
@@ -827,9 +899,7 @@ class VisibleRangeController extends ChangeNotifier {
     // generic split would file it as an AND restriction, which narrows nothing.
     // It belongs in the base union, where the user explicitly adds it to the
     // groups that should use every image.
-    final split = isWallpaper && request.filters.length == 1 && request.filters.first == MimeFilter.image
-        ? VisibleRangePinSplit(sources: [request.filters])
-        : splitVisibleRangePin(request.filters, forcedRole: request.forcedRole);
+    final split = isWallpaper && request.filters.length == 1 && request.filters.first == MimeFilter.image ? VisibleRangePinSplit(sources: [request.filters]) : splitVisibleRangePin(request.filters, forcedRole: request.forcedRole);
     final oneRule = split.sources.length + split.restrictions.length + split.supplements.length == 1;
     for (final source in split.sources) {
       upsert(VisibleRangeRuleKind.source, source, label: oneRule ? name : '');
@@ -852,9 +922,7 @@ class VisibleRangeController extends ChangeNotifier {
     final now = _now;
     for (final candidate in candidates) {
       final rule = candidate.rule;
-      final usage = rule != null
-          ? VisibleRangeRuleUsage.forRule(ruleId: rule.id, rangeId: rangeId, kind: rule.kind, usedAt: now)
-          : VisibleRangeRuleUsage.forBase(rangeId: rangeId, usedAt: now);
+      final usage = rule != null ? VisibleRangeRuleUsage.forRule(ruleId: rule.id, rangeId: rangeId, kind: rule.kind, usedAt: now) : VisibleRangeRuleUsage.forBase(rangeId: rangeId, usedAt: now);
       await store.saveUsage(usage);
     }
   }

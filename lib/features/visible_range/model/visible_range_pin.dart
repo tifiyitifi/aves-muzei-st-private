@@ -67,6 +67,33 @@ class VisibleRangePinTarget extends Equatable {
   List<Object?> get props => [id, rangeId, kind, role, number, name, locked];
 }
 
+/// Which family of group the save sheet creates as data only.
+///
+/// Neither kind becomes current or enabled: a group staged in the save sheet is
+/// a place to put conditions, not a browsing choice the confirmation switches to.
+enum VisibleRangeNewGroupKind {
+  gallery,
+  wallpaper,
+}
+
+/// A group staged in the save sheet and created together with its first pin.
+///
+/// The name is deliberately separate from the pinned condition's name: one names
+/// the condition written into the group, the other names the group itself.
+@immutable
+class VisibleRangeNewGroup extends Equatable {
+  final VisibleRangeNewGroupKind kind;
+  final String name;
+
+  const new({
+    required this.kind,
+    required this.name,
+  });
+
+  @override
+  List<Object?> get props => [kind, name];
+}
+
 /// What the pin sheet asks for: one filter set, one name/description, and the
 /// cross product of the chosen targets and roles.
 @immutable
@@ -88,6 +115,12 @@ class VisibleRangePinRequest extends Equatable {
   /// Whether a non-empty group keeps its conditions (append) or replaces them.
   final VisibleRangePinWriteMode writeMode;
 
+  /// Groups staged in the sheet, created with their first pin on confirm.
+  ///
+  /// They are not in [targetIds]: a staged group has no id until the write, so
+  /// the controller resolves it separately instead of trying to load its range.
+  final List<VisibleRangeNewGroup> newGroups;
+
   const new({
     required this.filters,
     required this.name,
@@ -96,27 +129,31 @@ class VisibleRangePinRequest extends Equatable {
     this.injection = VisibleRangeInjectionMode.auto,
     this.forcedRole,
     this.writeMode = VisibleRangePinWriteMode.append,
+    this.newGroups = const [],
   });
 
-  bool get isEmpty => filters.isEmpty || targetIds.isEmpty;
+  bool get isEmpty => filters.isEmpty || (targetIds.isEmpty && newGroups.isEmpty);
 
   @override
-  List<Object?> get props => [filters, name, description, targetIds, injection, forcedRole, writeMode];
+  List<Object?> get props => [filters, name, description, targetIds, injection, forcedRole, writeMode, newGroups];
 }
 
 /// Outcome of a pin: how many targets took the filters, how many were skipped
-/// because they were locked or no longer registered, and how many remembered
-/// targets the same confirmation wrote the filters back to.
+/// because they were locked or no longer registered, how many groups were created
+/// by this confirmation, and how many remembered targets the same confirmation
+/// wrote the filters back to.
 @immutable
 class VisibleRangePinResult extends Equatable {
   final int pinned;
   final int skipped;
+  final int created;
   final int written;
   final int writeSkipped;
 
   const new({
     required this.pinned,
     required this.skipped,
+    this.created = 0,
     this.written = 0,
     this.writeSkipped = 0,
   });
@@ -126,5 +163,5 @@ class VisibleRangePinResult extends Equatable {
   bool get hasWritten => written > 0;
 
   @override
-  List<Object?> get props => [pinned, skipped, written, writeSkipped];
+  List<Object?> get props => [pinned, skipped, created, written, writeSkipped];
 }

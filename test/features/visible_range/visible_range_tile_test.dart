@@ -52,7 +52,7 @@ void main() {
   }
 
   VisibleRangeTile groupTile({required bool active}) {
-    final group = VisibleRange(
+    const group = VisibleRange(
       id: 'group.trips',
       scope: VisibleRangeScope.gallery,
       ownerId: 'group.trips',
@@ -79,17 +79,17 @@ void main() {
   }
 
   Widget wrap(Widget child) => MultiProvider(
-        providers: [
-          ChangeNotifierProvider<Settings>.value(value: settings),
-          Provider<AvesColorsData>.value(value: _TestColors()),
-          ChangeNotifierProvider<HighlightInfo>(create: (_) => HighlightInfo()),
-        ],
-        child: MaterialApp(
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          supportedLocales: AppLocalizations.supportedLocales,
-          home: Scaffold(body: Center(child: child)),
-        ),
-      );
+    providers: [
+      ChangeNotifierProvider<Settings>.value(value: settings),
+      Provider<AvesColorsData>.value(value: _TestColors()),
+      ChangeNotifierProvider<HighlightInfo>(create: (_) => HighlightInfo()),
+    ],
+    child: MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(body: Center(child: child)),
+    ),
+  );
 
   testWidgets('renders without a page Selection provider', (tester) async {
     await tester.pumpWidget(wrap(tile()));

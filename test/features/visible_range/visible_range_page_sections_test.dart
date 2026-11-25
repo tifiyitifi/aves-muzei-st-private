@@ -1,5 +1,4 @@
 import 'package:aves/features/visible_range/model/visible_range.dart';
-import 'package:aves/features/visible_range/model/visible_range_candidate.dart';
 import 'package:aves/features/visible_range/view/visible_range_page_sections.dart';
 import 'package:aves/model/filters/container/set_and.dart';
 import 'package:aves/model/filters/favourite.dart';
@@ -50,7 +49,10 @@ void main() {
 
   test('the groups section starts with the sentinel and ends with the add tile', () {
     final sections = buildVisibleRangePageSections(
-      groups: [group(VisibleRange.galleryRangeId), group('g1', name: 'Trips', position: 1)],
+      groups: [
+        group(VisibleRange.galleryRangeId),
+        group('g1', name: 'Trips', position: 1),
+      ],
       currentGroupId: VisibleRange.galleryRangeId,
       outside: outside(),
     );
@@ -68,7 +70,14 @@ void main() {
     final sections = buildVisibleRangePageSections(
       groups: [
         group(VisibleRange.galleryRangeId),
-        group('g1', name: 'Trips', position: 1, rules: [rule('g1', VisibleRangeRuleKind.source, filters: {album()})]),
+        group(
+          'g1',
+          name: 'Trips',
+          position: 1,
+          rules: [
+            rule('g1', VisibleRangeRuleKind.source, filters: {album()}),
+          ],
+        ),
       ],
       currentGroupId: 'g1',
       outside: outside(rules: [rule(VisibleRange.galleryOutsideId, VisibleRangeRuleKind.restriction)]),

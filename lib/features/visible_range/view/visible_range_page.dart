@@ -32,6 +32,7 @@ import 'package:aves/widgets/common/identity/aves_filter_chip.dart';
 import 'package:aves/widgets/common/providers/filter_group_provider.dart';
 import 'package:aves/widgets/common/providers/query_provider.dart';
 import 'package:aves/widgets/common/tile_extent_controller.dart';
+import 'package:aves/widgets/dialogs/aves_dialog.dart';
 import 'package:aves/widgets/filter_grids/common/app_bar.dart';
 import 'package:aves/widgets/filter_grids/common/filter_grid_page.dart';
 import 'package:aves/widgets/filter_grids/common/section_keys.dart';
@@ -59,6 +60,8 @@ enum _MoreAction {
   editCurrentGroup,
   renameGroup,
   deleteGroup,
+  keepTemporary,
+  endTemporary,
   moveGroupLeft,
   moveGroupRight,
   applyToMediaSet,
@@ -224,6 +227,7 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
                     selectable: true,
                     emptyBuilder: () => Center(child: Text(context.l10n.visibleRangeNoCandidates)),
                     heroType: HeroType.never,
+                    headerBuilder: _buildTemporaryHeader,
                     onTileTap: (item, navigate) => _onCandidateTap(item),
                     selectableItem: (item) => !item.filter.summary && (item.filter.candidate.isApplicable || item.filter.candidate.isGroup),
                     tileBuilder: _buildTile,
@@ -312,6 +316,59 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
     );
   }
 
+  Widget _buildTemporaryHeader(BuildContext context) {
+    final range = _controller.gallery;
+    if (!range.isTemporary) return const SizedBox.shrink();
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 0),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: theme.colorScheme.secondaryContainer,
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
+        ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.hourglass_empty, size: 20, color: theme.colorScheme.onSecondaryContainer),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      visibleRangeTemporaryLabel(context, range),
+                      style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSecondaryContainer),
+                    ),
+                  ),
+                ],
+              ),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Wrap(
+                  children: [
+                    TextButton(
+                      key: const Key('visible-range-temporary-keep'),
+                      onPressed: _keepTemporary,
+                      child: Text(l10n.visibleRangeTemporaryKeepAction),
+                    ),
+                    TextButton(
+                      key: const Key('visible-range-temporary-end'),
+                      onPressed: _endTemporary,
+                      child: Text(l10n.visibleRangeTemporaryEndAction),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildFooter(BuildContext context) {
     final range = _controller.gallery;
     final baseCandidates = buildVisibleRangeSections(range: range).first.candidates;
@@ -375,6 +432,18 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
             tooltip: l10n.visibleRangeEditRule,
             onPressed: () => unawaited(_showRuleEditor(selectedRule)),
           ),
+        if (selectedGroupId != null && (_controller.galleryGroupById(selectedGroupId)?.isTemporary ?? false)) ...[
+          IconButton(
+            icon: const Icon(AIcons.visibleRangeActive),
+            tooltip: l10n.visibleRangeTemporaryKeepAction,
+            onPressed: () => unawaited(_keepTemporary()),
+          ),
+          IconButton(
+            icon: const Icon(AIcons.visibleRangeInactive),
+            tooltip: l10n.visibleRangeTemporaryEndAction,
+            onPressed: () => unawaited(_endTemporary()),
+          ),
+        ],
         if (selection.selectedItemCount > 0 && selectedGroupId == null)
           IconButton(
             icon: const Icon(AIcons.apply),
@@ -410,12 +479,17 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
       final editGroupId = _editGroupId(selection);
       if (editGroupId != null) {
         final isZero = _controller.isGroupZero(editGroupId);
+        final temporary = _controller.galleryGroupById(editGroupId)?.isTemporary ?? false;
         return [
           if (!isZero) ...[
             _menuItem<_MoreAction>(context, _MoreAction.editGroup, AIcons.edit, context.l10n.visibleRangeGroupEdit),
             _menuItem<_MoreAction>(context, _MoreAction.renameGroup, AIcons.edit, context.l10n.visibleRangeGroupRename),
             _menuItem<_MoreAction>(context, _MoreAction.moveGroupLeft, Icons.chevron_left, context.l10n.visibleRangeGroupMoveLeft),
             _menuItem<_MoreAction>(context, _MoreAction.moveGroupRight, Icons.chevron_right, context.l10n.visibleRangeGroupMoveRight),
+            if (temporary) ...[
+              _menuItem<_MoreAction>(context, _MoreAction.keepTemporary, AIcons.visibleRangeActive, context.l10n.visibleRangeTemporaryKeepAction),
+              _menuItem<_MoreAction>(context, _MoreAction.endTemporary, AIcons.visibleRangeInactive, context.l10n.visibleRangeTemporaryEndAction),
+            ],
             _menuItem<_MoreAction>(context, _MoreAction.deleteGroup, AIcons.delete, context.l10n.visibleRangeGroupDelete),
           ],
         ];
@@ -439,6 +513,10 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
         enabled: !_controller.isGroupZero(_controller.currentGalleryGroupId),
         child: _menuRow(context, AIcons.edit, l10n.visibleRangeGroupEditCurrent),
       ),
+      if (_controller.gallery.isTemporary) ...[
+        _menuItem(context, _MoreAction.keepTemporary, AIcons.visibleRangeActive, l10n.visibleRangeTemporaryKeepAction),
+        _menuItem(context, _MoreAction.endTemporary, AIcons.visibleRangeInactive, l10n.visibleRangeTemporaryEndAction),
+      ],
       const PopupMenuDivider(),
       _menuItem(context, _MoreAction.reAddDefaults, AIcons.newTier, l10n.visibleRangeReAddDefaults),
       const PopupMenuDivider(),
@@ -683,6 +761,56 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
 
   // actions
 
+  /// The target of the temporary actions: the selected group when it is
+  /// temporary, else the current group when the banner is describing one.
+  String? get _temporaryGroupId {
+    final selected = _controller.galleryGroupById(_editGroupId(_selection) ?? '');
+    if (selected?.isTemporary == true) return selected!.id;
+    return _controller.gallery.isTemporary ? _controller.gallery.id : null;
+  }
+
+  Future<bool> _ensureUnlockedForEdit() async {
+    if (_controller.canEdit) return true;
+    if (!await ensureVisibleRangeUnlocked(context)) return false;
+    if (!mounted) return false;
+    await _controller.unlock();
+    return true;
+  }
+
+  Future<void> _keepTemporary() async {
+    final id = _temporaryGroupId;
+    if (id == null || !await _ensureUnlockedForEdit()) return;
+    await _controller.keepTemporaryGroup(id);
+    if (!mounted) return;
+    _browseSelection();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.visibleRangeTemporaryKept)));
+  }
+
+  Future<void> _endTemporary() async {
+    final id = _temporaryGroupId;
+    if (id == null) return;
+    final group = _controller.galleryGroupById(id);
+    if (group == null) return;
+    if (!await _ensureUnlockedForEdit()) return;
+    if (group.transient) {
+      final confirmed = await showAvesDialog<bool>(
+        context: context,
+        builder: (context) => AvesDialog(
+          content: Text(context.l10n.visibleRangeTemporaryEndConfirm),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, false), child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
+            FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(context.l10n.visibleRangeTemporaryEndAction)),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+    await _controller.endTemporaryGroup(id);
+    if (!mounted) return;
+    _browseSelection();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.visibleRangeTemporaryEnded)));
+  }
+
   Future<void> _toggleLock() async {
     final range = _controller.gallery;
     if (range.locked) {
@@ -866,6 +994,10 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
       case _MoreAction.deleteGroup:
         final id = _editGroupId(_selection);
         if (id != null) await _deleteGroup(id);
+      case _MoreAction.keepTemporary:
+        await _keepTemporary();
+      case _MoreAction.endTemporary:
+        await _endTemporary();
       case _MoreAction.moveGroupLeft:
         final id = _editGroupId(_selection);
         if (id != null) await _moveGroup(id, -1);

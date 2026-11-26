@@ -11,6 +11,7 @@ import 'package:aves/features/collection_paging/view/collection_select_all.dart'
 import 'package:aves/features/collection_paging/view/filter_policy_scope.dart';
 import 'package:aves/features/visible_range/model/visible_range_pin.dart';
 import 'package:aves/features/visible_range/view/visible_range_pin_sheet.dart';
+import 'package:aves/features/visible_range/view/visible_range_temporary_sheet.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/filters/container/dynamic_album.dart';
@@ -58,7 +59,7 @@ import 'package:provider/provider.dart';
 
 /// The collection app bar's own overflow values; chip-set actions are
 /// [EntrySetAction], so the popup is typed `Object`.
-enum _CollectionAppBarAction { pinToVisibleRange }
+enum _CollectionAppBarAction { pinToVisibleRange, temporaryVisible }
 
 class const CollectionAppBar({
   super.key,
@@ -514,6 +515,7 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
     // itself keeps the full title.
     final visibleFilters = _visibleFilters(context);
     final canPin = !isSelecting && appMode == .main && !isTrash && visibleFilters.isNotEmpty;
+    final canTemporary = isSelecting && appMode == .main && !isTrash && !selection.allMarked && selection.selectedItems.isNotEmpty;
 
     return [
       if (fabAction != null) ...[
@@ -531,6 +533,17 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
         ),
       ],
       ...regularActions,
+      if (canTemporary)
+        CaptionedButton(
+          iconButtonBuilder: (context, focusNode) => IconButton(
+            icon: const Icon(AIcons.visibleRange),
+            tooltip: context.l10n.visibleRangeTemporaryAction,
+            focusNode: focusNode,
+            onPressed: () => unawaited(_onTemporaryVisible(context, selection)),
+          ),
+          captionText: CaptionedButtonText(text: context.l10n.visibleRangeTemporaryAction, enabled: true),
+          onPressed: () => unawaited(_onTemporaryVisible(context, selection)),
+        ),
       if (canPin)
         CaptionedButton(
           iconButtonBuilder: (context, focusNode) => IconButton(
@@ -584,6 +597,7 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
     // of taking a permanent slot next to the filters.
     final visibleFilters = _visibleFilters(context);
     final canPin = !isSelecting && appMode == .main && !isTrash && visibleFilters.isNotEmpty;
+    final canTemporary = isSelecting && appMode == .main && !isTrash && !selection.allMarked && selection.selectedItems.isNotEmpty;
     return [
       ...quickActionButtons,
       PopupMenuButton<Object>(
@@ -637,6 +651,13 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
 
           return <PopupMenuEntry<Object>>[
             ...generalMenuItems,
+            if (canTemporary) ...[
+              const PopupMenuDivider(),
+              PopupMenuItem<Object>(
+                value: _CollectionAppBarAction.temporaryVisible,
+                child: MenuRow(icon: const Icon(AIcons.visibleRange), text: l10n.visibleRangeTemporaryAction),
+              ),
+            ],
             if (canPin) ...[
               const PopupMenuDivider(),
               PopupMenuItem<Object>(
@@ -658,6 +679,8 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
             await _onActionSelected(value);
           } else if (value == _CollectionAppBarAction.pinToVisibleRange) {
             await _onPinToVisibleRange(context, _visibleFilters(context));
+          } else if (value == _CollectionAppBarAction.temporaryVisible) {
+            await _onTemporaryVisible(context, selection);
           }
         },
         onCanceled: () {
@@ -666,6 +689,19 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
         popUpAnimationStyle: animations.popUpAnimationStyle,
       ),
     ];
+  }
+
+  /// Opens the temporary-visible sheet for the selected entries.
+  ///
+  /// A select-all mark is declared rather than enumerated, so it has no ids to
+  /// turn into an explicit collection; the action is hidden in that case.
+  Future<void> _onTemporaryVisible(BuildContext context, Selection<AvesEntry> selection) async {
+    if (selection.allMarked) return;
+    final entries = _getExpandedSelectedItems(selection);
+    if (entries.isEmpty) return;
+    final created = await showTemporaryVisibleSheet(context, entryIds: {for (final entry in entries) entry.id});
+    if (!context.mounted || !created) return;
+    selection.browse();
   }
 
   /// Opens the unified pin sheet for the filters currently on screen.

@@ -80,6 +80,23 @@ void main() {
     expect(loaded.rules[2].active, isFalse);
   });
 
+  test('round-trips the temporary session fields', () async {
+    final range = makeRange().copyWith(expiresAt: 1234, transient: true, returnToGroupId: 'gallery');
+    await store.saveRange(range);
+    final loaded = await store.loadRange(scope: VisibleRangeScope.gallery, ownerId: 'gallery');
+    expect(loaded!.expiresAt, 1234);
+    expect(loaded.transient, isTrue);
+    expect(loaded.returnToGroupId, 'gallery');
+    expect(loaded.isTemporary, isTrue);
+
+    // Clearing the clock nulls the nullable column instead of leaving the old value.
+    await store.saveRange(loaded.copyWith(clearExpiresAt: true, clearReturnToGroupId: true, transient: false));
+    final cleared = await store.loadRange(scope: VisibleRangeScope.gallery, ownerId: 'gallery');
+    expect(cleared!.expiresAt, isNull);
+    expect(cleared.returnToGroupId, isNull);
+    expect(cleared.transient, isFalse);
+  });
+
   test('loadGroups lists only groups in display order', () async {
     await store.saveRange(makeRange(id: 'g2').copyWith(position: 1, locked: false));
     await store.saveRange(makeRange(id: 'g1').copyWith(position: 0, locked: false));

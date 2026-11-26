@@ -348,6 +348,24 @@ class VisibleRange extends Equatable {
   final VisibleRangeOrder order;
   final bool locked;
   final VisibleRangePermissions permissions;
+
+  /// Absolute end of a temporary visibility session, or null for no clock.
+  ///
+  /// The field describes visibility, not the collection: clearing it keeps the
+  /// same group as an ordinary collection.
+  final int? expiresAt;
+
+  /// Whether the group itself was created for one temporary session.
+  ///
+  /// A transient group is deleted when the session ends; a user-created group
+  /// only loses [expiresAt], so it survives as a permanent collection.
+  final bool transient;
+
+  /// Group browsing returns to when this temporary session ends.
+  ///
+  /// Only meaningful while [expiresAt] is set or [transient] is true.
+  final String? returnToGroupId;
+
   final int createdAt;
   final int updatedAt;
 
@@ -362,11 +380,20 @@ class VisibleRange extends Equatable {
     this.order = VisibleRangeOrder.intersectFirst,
     this.locked = false,
     this.permissions = VisibleRangePermissions.readOnly,
+    this.expiresAt,
+    this.transient = false,
+    this.returnToGroupId,
     this.createdAt = 0,
     this.updatedAt = 0,
   });
 
   bool get isOutside => kind == VisibleRangeGroupKind.outside;
+
+  /// Whether this group carries a temporary visibility session.
+  bool get isTemporary => expiresAt != null || transient;
+
+  /// Whether the session's clock has run out.
+  bool isExpired(int now) => expiresAt != null && expiresAt! <= now;
 
   /// Whether the group narrows anything on its own.
   ///
@@ -512,6 +539,11 @@ class VisibleRange extends Equatable {
     VisibleRangeOrder? order,
     bool? locked,
     VisibleRangePermissions? permissions,
+    int? expiresAt,
+    bool clearExpiresAt = false,
+    bool? transient,
+    String? returnToGroupId,
+    bool clearReturnToGroupId = false,
     int? updatedAt,
     // Legacy v18 base fields, rewritten onto the first source condition. Only
     // the migration fixtures use them; production code edits the source rules.
@@ -556,6 +588,9 @@ class VisibleRange extends Equatable {
       order: order ?? this.order,
       locked: locked ?? this.locked,
       permissions: permissions ?? this.permissions,
+      expiresAt: clearExpiresAt ? null : (expiresAt ?? this.expiresAt),
+      transient: transient ?? this.transient,
+      returnToGroupId: clearReturnToGroupId ? null : (returnToGroupId ?? this.returnToGroupId),
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -582,6 +617,9 @@ class VisibleRange extends Equatable {
     VisibleRangeOrder order = VisibleRangeOrder.intersectFirst,
     bool locked = false,
     VisibleRangePermissions permissions = VisibleRangePermissions.readOnly,
+    int? expiresAt,
+    bool transient = false,
+    String? returnToGroupId,
     int createdAt = 0,
     int updatedAt = 0,
   }) {
@@ -608,6 +646,9 @@ class VisibleRange extends Equatable {
       order: order,
       locked: locked,
       permissions: permissions,
+      expiresAt: expiresAt,
+      transient: transient,
+      returnToGroupId: returnToGroupId,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
@@ -649,7 +690,7 @@ class VisibleRange extends Equatable {
   static const galleryOutsideId = 'gallery.outside';
 
   @override
-  List<Object?> get props => [id, scope, kind, ownerId, name, position, rules, order, locked, permissions, createdAt, updatedAt];
+  List<Object?> get props => [id, scope, kind, ownerId, name, position, rules, order, locked, permissions, expiresAt, transient, returnToGroupId, createdAt, updatedAt];
 }
 
 /// Stable fingerprint of a filter set, used to dedupe presets/rules.

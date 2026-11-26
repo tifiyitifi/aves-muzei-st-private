@@ -192,10 +192,59 @@ immediately (it is not a draft).
 - WHEN no source is named, THE SYSTEM SHALL fall back to its filters in the
   summary.
 
+## Explicit media sets and temporary visibility
+
+An explicit collection is a group whose source is one **entry-set filter**: a
+list of catalog ids. Temporary visible is the same group with a session clock, so
+the collection and its visibility are one data shape with two lifecycles.
+
+- WHEN the user chooses temporary visible for selected entries, THE SYSTEM SHALL
+  create a gallery group whose source is one entry-set filter over those ids.
+- WHEN an entry-set filter is tested, THE SYSTEM SHALL match exactly the entries
+  whose catalog id is in the set.
+- WHEN an entry-set filter is empty, THE SYSTEM SHALL match nothing; reversed, it
+  SHALL match every entry not in the set.
+- WHEN an entry-set filter is compiled to SQL, THE SYSTEM SHALL select the same
+  rows as its in-memory test.
+- WHEN the temporary option is off, THE SYSTEM SHALL create the same group with
+  no clock, no transient flag and no return target.
+- WHEN the temporary option is on, THE SYSTEM SHALL store an absolute expiry for
+  the chosen duration, or no expiry when the user chooses 「Until I end it」.
+- WHEN a temporary group is created, THE SYSTEM SHALL make it current and SHALL
+  record the group browsing returns to.
+- WHEN the temporary group's return target is another temporary group, THE
+  SYSTEM SHALL follow that group's return target instead of returning to it.
+- WHEN the lock option is on, THE SYSTEM SHALL lock the new temporary group with
+  the read-only preset.
+- WHEN a temporary group expires, THE SYSTEM SHALL restore its return target and
+  SHALL delete the group when it was created for the session, or clear its
+  session fields and unlock it when it was user-created.
+- WHEN the app starts, THE SYSTEM SHALL clear every expired temporary group
+  before browsing is served.
+- WHEN the current group is expired but its cleanup has not run yet, THE SYSTEM
+  SHALL browse the return target instead, so a late timer never extends the
+  restriction or its lock.
+- WHEN the user keeps a temporary group, THE SYSTEM SHALL clear its expiry, its
+  transient flag and its session lock, and SHALL keep it current as an ordinary
+  collection.
+- WHEN the user ends a temporary group, THE SYSTEM SHALL restore its return
+  target and delete or clear it with the same rule as expiry.
+- WHEN a temporary group is deleted by the user while current, THE SYSTEM SHALL
+  restore its return target instead of the first remaining group.
+- WHEN a temporary group is locked, THE SYSTEM SHALL refuse user edits until the
+  PIN unlocks it, while expiry SHALL bypass the lock.
+- WHEN a temporary group is shown, THE SYSTEM SHALL still apply the scope's
+  outside restrictions and supplements; it SHALL NOT edit or bypass the outside
+  pool.
+- WHEN a selection is a whole-scope mark rather than an enumerated set, THE
+  SYSTEM SHALL not offer temporary visible, because the mark holds no ids.
+
 ## Persistence
 
 - WHEN a range is saved, THE SYSTEM SHALL store the range and its rules as one
-  aggregate.
+  aggregate, including its expiry, transient flag and return target.
+- WHEN a v20 database upgrades, THE SYSTEM SHALL add the temporary-session
+  columns with values that keep existing groups permanent.
 - WHEN groups are listed, THE SYSTEM SHALL return only groups in display order;
   the outside pool SHALL NOT be listed as a browsable group.
 - WHEN a range is locked, THE SYSTEM SHALL persist its permissions; WHEN it is

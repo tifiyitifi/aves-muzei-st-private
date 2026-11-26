@@ -1,4 +1,5 @@
 import 'package:aves/features/collection_paging/query/collection_window_predicate.dart';
+import 'package:aves/features/visible_range/model/entry_set_filter.dart';
 import 'package:aves/model/filters/missing.dart';
 import 'package:aves/model/filters/path.dart';
 import 'package:aves/model/filters/type.dart';
@@ -45,6 +46,23 @@ void main() {
       expect(compiledMask(TypeFilter.panorama), flagsOf(is360: true));
       expect(compiledMask(TypeFilter.slowMotion), flagsOf(slowMotion: true));
       expect(compiledMask(TypeFilter.sphericalVideo), flagsOf(is360: true));
+    });
+  });
+
+  group('entry set', () {
+    test('inlines the ids and matches every entry not in the set when reversed', () {
+      final fragment = filterTestFragment(EntrySetFilter(const {3, 1}))!;
+      expect(fragment.sql, 'e.id IN (1,3)');
+      expect(fragment.variables, isEmpty);
+      expect(fragment.requires, isEmpty);
+
+      final reversed = filterTestFragment(EntrySetFilter(const {3, 1}).reverse())!;
+      expect(reversed.sql, startsWith('COALESCE((e.id IN (1,3)), 0) = 0'));
+    });
+
+    test('an empty set matches nothing and its reverse matches everything', () {
+      expect(filterTestFragment(EntrySetFilter(const <int>[]))!.sql, '0 = 1');
+      expect(filterTestFragment(EntrySetFilter(const <int>[]).reverse())!.sql, startsWith('COALESCE((0 = 1), 0) = 0'));
     });
   });
 

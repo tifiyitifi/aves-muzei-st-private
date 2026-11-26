@@ -1,6 +1,7 @@
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/visible_range/data/default_presets.dart';
 import 'package:aves/features/visible_range/db/visible_range_store.dart';
+import 'package:aves/features/visible_range/model/entry_set_filter.dart';
 import 'package:aves/features/visible_range/model/visible_range.dart';
 import 'package:aves/features/visible_range/model/visible_range_pin.dart';
 import 'package:aves/features/visible_range/services/visible_range_controller.dart';
@@ -25,6 +26,7 @@ void main() {
 
   late AppDatabase db;
   late VisibleRangeController controller;
+  late int now;
 
   final image = MimeFilter.image;
   final video = MimeFilter.video;
@@ -36,8 +38,10 @@ void main() {
   ];
 
   setUp(() async {
+    now = DateTime.now().millisecondsSinceEpoch;
     db = AppDatabase(NativeDatabase.memory());
-    controller = VisibleRangeController(injectedDatabase: db, presetLoader: () async => definitions());
+    controller = VisibleRangeController(injectedDatabase: db, presetLoader: () async => definitions(), clock: () => now);
+    addTearDown(controller.dispose);
     await controller.init();
   });
 
@@ -299,5 +303,154 @@ void main() {
     expect(result.added, 1);
     expect(seeded.outside.rules.single.id, rule.id);
     expect(seeded.outside.rules.single.active, isFalse);
+  });
+
+  group('temporary visible', () {
+    test('creating a temporary entry set makes it current and remembers the return group', () async {
+      final original = controller.currentGalleryGroupId;
+      final group = await controller.createEntrySetGroup(entryIds: {3, 1, 2}, lifetime: const Duration(minutes: 30), lock: true);
+
+      expect(controller.currentGalleryGroupId, group.id);
+      expect(group.expiresAt, now + const Duration(minutes: 30).inMilliseconds);
+      expect(group.transient, isTrue);
+      expect(group.returnToGroupId, original);
+      expect(group.locked, isTrue);
+      final source = group.rulesOf(VisibleRangeRuleKind.source).single;
+      expect(source.filters.single, isA<EntrySetFilter>());
+      expect((source.filters.single as EntrySetFilter).ids, [1, 2, 3]);
+      expect(controller.galleryFilter, isA<EntrySetFilter>());
+      expect(controller.gallery.locked, isTrue);
+    });
+
+    test('a permanent entry set has no clock and no return target', () async {
+      final group = await controller.createEntrySetGroup(entryIds: {1}, temporary: false);
+
+      expect(group.isTemporary, isFalse);
+      expect(group.expiresAt, isNull);
+      expect(group.returnToGroupId, isNull);
+      expect(group.locked, isFalse);
+      expect(controller.currentGalleryGroupId, group.id);
+      expect(controller.galleryFilter, isA<EntrySetFilter>());
+    });
+
+    test('expiry restores the previous group and deletes a transient group even when locked', () async {
+      final original = controller.currentGalleryGroupId;
+      final group = await controller.createEntrySetGroup(entryIds: {1}, lifetime: const Duration(minutes: 5), lock: true);
+
+      now = group.expiresAt! + 1;
+      await controller.checkExpiry();
+
+      expect(controller.currentGalleryGroupId, original);
+      expect(controller.galleryGroupById(group.id), isNull);
+      expect(controller.gallery.locked, isFalse);
+    });
+
+    test('expiry clears a user-created temporary group instead of deleting it', () async {
+      final original = await controller.addGalleryGroup(name: 'Original');
+      final store = VisibleRangeStore(db);
+      await store.saveRange(original.copyWith(expiresAt: now + 1000, returnToGroupId: VisibleRange.galleryRangeId, transient: false, locked: true));
+
+      final restarted = VisibleRangeController(injectedDatabase: db, presetLoader: () async => definitions(), clock: () => now + 2000);
+      addTearDown(restarted.dispose);
+      await restarted.init();
+
+      final kept = restarted.galleryGroupById(original.id);
+      expect(kept, isNotNull);
+      expect(kept!.isTemporary, isFalse);
+      expect(kept.expiresAt, isNull);
+      expect(kept.returnToGroupId, isNull);
+      expect(kept.locked, isFalse);
+      expect(restarted.currentGalleryGroupId, VisibleRange.galleryRangeId);
+    });
+
+    test('the browsing getter falls back before the cleanup write lands', () async {
+      final original = controller.currentGalleryGroupId;
+      final group = await controller.createEntrySetGroup(entryIds: {1}, lifetime: const Duration(minutes: 5), lock: true);
+
+      now = group.expiresAt! + 1;
+
+      expect(controller.gallery.id, original);
+      expect(controller.gallery.locked, isFalse);
+      // The row is still there until the timer's cleanup runs.
+      expect(controller.galleryGroupById(group.id), isNotNull);
+    });
+
+    test('keeping a temporary group clears the clock and the session lock', () async {
+      final group = await controller.createEntrySetGroup(entryIds: {1}, lifetime: const Duration(minutes: 5), lock: true);
+      await controller.unlock();
+      await controller.keepTemporaryGroup(group.id);
+
+      final kept = controller.galleryGroupById(group.id)!;
+      expect(kept.isTemporary, isFalse);
+      expect(kept.transient, isFalse);
+      expect(kept.expiresAt, isNull);
+      expect(kept.returnToGroupId, isNull);
+      expect(kept.locked, isFalse);
+      expect(controller.currentGalleryGroupId, group.id);
+    });
+
+    test('a new temporary view returns to the original group, not to another temporary one', () async {
+      final original = controller.currentGalleryGroupId;
+      final first = await controller.createEntrySetGroup(entryIds: {1}, lifetime: const Duration(minutes: 5));
+      final second = await controller.createEntrySetGroup(entryIds: {2}, lifetime: const Duration(minutes: 5));
+
+      expect(first.returnToGroupId, original);
+      expect(second.returnToGroupId, original);
+    });
+
+    test('ending a temporary group returns to its target and deletes it', () async {
+      final original = controller.currentGalleryGroupId;
+      final group = await controller.createEntrySetGroup(entryIds: {1}, lifetime: const Duration(minutes: 5));
+
+      await controller.endTemporaryGroup(group.id);
+
+      expect(controller.currentGalleryGroupId, original);
+      expect(controller.galleryGroupById(group.id), isNull);
+    });
+
+    test('startup removes an expired temporary group and restores its target', () async {
+      final original = controller.currentGalleryGroupId;
+      final group = await controller.createEntrySetGroup(entryIds: {1}, lifetime: const Duration(minutes: 5), lock: true);
+
+      now = group.expiresAt! + 1;
+      final restarted = VisibleRangeController(injectedDatabase: db, presetLoader: () async => definitions(), clock: () => now);
+      addTearDown(restarted.dispose);
+      await restarted.init();
+
+      expect(restarted.currentGalleryGroupId, original);
+      expect(restarted.galleryGroupById(group.id), isNull);
+      expect(restarted.gallery.locked, isFalse);
+    });
+
+    test('a locked temporary group refuses keep and end until unlocked', () async {
+      final group = await controller.createEntrySetGroup(entryIds: {1}, lifetime: const Duration(minutes: 5), lock: true);
+
+      await expectLater(controller.keepTemporaryGroup(group.id), throwsStateError);
+      await expectLater(controller.endTemporaryGroup(group.id), throwsStateError);
+
+      expect(controller.gallery.locked, isTrue);
+      expect(controller.galleryGroupById(group.id), isNotNull);
+    });
+
+    test('a missing return target falls back to unrestricted', () async {
+      final original = await controller.addGalleryGroup(name: 'Original');
+      final group = await controller.createEntrySetGroup(entryIds: {1}, lifetime: const Duration(minutes: 5));
+
+      await controller.deleteGalleryGroups({original.id});
+      now = group.expiresAt! + 1;
+      await controller.checkExpiry();
+
+      expect(controller.currentGalleryGroupId, VisibleRange.galleryRangeId);
+      expect(controller.galleryGroupById(group.id), isNull);
+    });
+
+    test('deleting the current temporary group returns to its target', () async {
+      final original = controller.currentGalleryGroupId;
+      final group = await controller.createEntrySetGroup(entryIds: {1}, lifetime: const Duration(minutes: 5));
+
+      await controller.deleteGalleryGroups({group.id});
+
+      expect(controller.currentGalleryGroupId, original);
+    });
   });
 }

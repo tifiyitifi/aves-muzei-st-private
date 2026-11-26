@@ -11,6 +11,9 @@ register, in priority order.
 | Host test for the trash exemption in `VisibleRangeGate.apply` | the exemption is documented but only exercised on a device | `GAT-4` |
 | Host test for a page re-publishing an equal overlay | the token rule is covered; the equal-value path is asserted only through the notifier test | `GAT-6`, `GAT-10` |
 | Decide whether the lock should block a bulk delete that mixes in-range and out-of-range entries | today the action is allowed or refused as a whole | `LCK-5`, `LCK-6` |
+| Add or remove selected entries from an existing collection | phase 1 only creates a collection from one selection; editing membership needs a picker and a merge/subtract path | `SET-1`, `TEMP-5` |
+| Carry a stable identity for persistent collections | catalog ids survive a rescan but not delete-and-re-add; a URI/contentId fallback would keep the collection whole | `SET-2` |
+| Move very large explicit sets to a membership table | the first release inlines ids into `e.id IN (...)`; a large permanent collection deserves an indexed subquery | `SET-4` |
 
 Not planned: a password or biometric lock. The lock is documented as casual
 protection inside Aves (`0004`).

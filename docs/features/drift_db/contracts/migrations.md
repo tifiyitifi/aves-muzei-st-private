@@ -23,6 +23,9 @@ schema created by `onCreate`.
 | v16 | one media-store row per file (merge duplicates) | `test/features/drift_db/migration_v16_test.dart` |
 | v17 | batch results and profiles | `test/features/drift_db/migration_v17_test.dart` |
 | v18 | collection-aware media-store identity | `test/features/drift_db/migration_v18_test.dart` |
+| v19 | visibility groups: base to source, shared outside pool, presets to groups | `test/features/drift_db/migration_v19_test.dart` |
+| v20 | gallery scope reset; group 0 becomes the unrestricted sentinel | `test/features/drift_db/migration_v20_test.dart` |
+| v21 | temporary visibility: expiry, transient flag and return target | `test/features/drift_db/migration_v21_test.dart` |
 
 ## How the tests build an old database
 

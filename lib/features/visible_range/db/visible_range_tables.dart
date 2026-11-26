@@ -89,6 +89,17 @@ class VisibleRangeRows extends Table {
   /// sharing allowed).
   TextColumn get permissions => text().nullable()();
 
+  /// Absolute end of a temporary visibility session, or null when the group is
+  /// not on a clock.
+  IntColumn get expiresAt => integer().named('expiresAt').nullable()();
+
+  /// Whether the group was created for one temporary session and is deleted
+  /// when that session ends.
+  BoolColumn get transient => boolean().withDefault(const Constant(false))();
+
+  /// Group browsing returns to when the temporary session ends.
+  TextColumn get returnToGroupId => text().named('returnToGroupId').nullable()();
+
   IntColumn get createdAt => integer().named('createdAt')();
 
   IntColumn get updatedAt => integer().named('updatedAt')();

@@ -218,6 +218,48 @@ from (the range page included), so closing it returns there and a process death
 restores the range page: the edited group is session state, not a stored
 destination.
 
+## An explicit media set is a filter; temporary is a session
+
+A group built from selected photos is still a normal visibility group: its only
+source is an `EntrySetFilter`, which serializes the sorted catalog ids. That keeps
+one filter tree for every reader (paged predicate, summary exclusion and legacy
+scan), and lets the collection be reversed, counted and pinned like any other
+filter. The filter is self-contained; no second collection entity or membership
+table is needed for the first release.
+
+Temporary/permanent is not a second kind of data. The group row carries:
+
+- `expiresAt` — an absolute end, or null for no clock;
+- `transient` — the group was created for one session and is deleted at its end;
+- `returnToGroupId` — where browsing goes when the session ends.
+
+Keeping a collection clears the first two and the return target; ending a session
+deletes a transient group or clears a user-created one. A group is temporary when
+either field is set, so 「until I end it」 is `transient` with no clock.
+
+The outside pool still applies. The selected entries were visible under the
+current range when they were chosen, so keeping the outside layer does not hide
+them; a group also ignores nothing and needs no `sealed` flag. The lock is the
+tool for freezing the outside rules while the user is showing the set. Mutating
+or bypassing the outside pool would make the temporary view disagree with every
+other group and would need a rollback story for data the user did not change.
+
+Expiry is a safety boundary, not a user edit. `VisibleRangeController.gallery`
+resolves an expired current group to its return target before the cleanup write
+lands, so a late timer can neither keep restricting browsing nor keep a PIN lock.
+The cleanup itself writes through the internal path and therefore bypasses the
+lock; user actions such as keep and end still require the PIN.
+
+The ids are catalog ids. A rescan keeps a row's id, but deleting a file and
+adding it again gives it a new id, so it drops out of a persistent collection. A
+future membership table is the place to store a second identity; it does not
+change the filter JSON or the group model.
+
+The schema moves to v21 even though the change is additive: a build without the
+`entry_set` filter type would drop an unknown filter and could turn the group
+into 「Unrestricted」. Refusing to open a newer database is the safe rollback
+behaviour for a visibility feature.
+
 ## Anti-patterns
 
 - **Reading `visibleRangeController.gallery.resolve()` directly in a browsing
@@ -257,5 +299,18 @@ destination.
 - **Refreshing the summary by re-reading the store or rebuilding the sheet.**
   Both selections are live in memory; a tap only notifies the readers of that
   one value (`SAVE-6`).
+- **Adding a second temporary range or scenario table.** A temporary view is the
+  same group with an expiry; a second model duplicates resolve, lock and the
+  page (`TEMP-1`).
+- **Bypassing or rewriting the outside pool to force 「only these」.** The chosen
+  entries already came from the visible set; the lock freezes the existing
+  outside rules, and the feature never edits them (`TEMP-11`).
+- **Deleting a user-created collection when its session ends.** Only a group
+  created for the session is transient; a kept group loses its clock and stays
+  (`TEMP-3`, `TEMP-5`).
+- **Requiring the PIN for expiry.** The lock freezes user actions, not the
+  session's own end (`TEMP-3`, `TEMP-10`).
+- **Reading `DateTime.now()` for expiry inside the controller.** Use the injected
+  clock, or a test cannot move the session without waiting for a real timer.
 - **Calling the gallery groups just 「Groups」 next to 「Wallpaper groups」.**
   The two sections write different scopes (`SAVE-8`).

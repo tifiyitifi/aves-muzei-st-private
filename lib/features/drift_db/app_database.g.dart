@@ -5170,6 +5170,43 @@ class $VisibleRangeRowsTable extends VisibleRangeRows
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<int> expiresAt = GeneratedColumn<int>(
+    'expiresAt',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _transientMeta = const VerificationMeta(
+    'transient',
+  );
+  @override
+  late final GeneratedColumn<bool> transient = GeneratedColumn<bool>(
+    'transient',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("transient" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _returnToGroupIdMeta = const VerificationMeta(
+    'returnToGroupId',
+  );
+  @override
+  late final GeneratedColumn<String> returnToGroupId = GeneratedColumn<String>(
+    'returnToGroupId',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _createdAtMeta = const VerificationMeta(
     'createdAt',
   );
@@ -5208,6 +5245,9 @@ class $VisibleRangeRowsTable extends VisibleRangeRows
     orderMode,
     locked,
     permissions,
+    expiresAt,
+    transient,
+    returnToGroupId,
     createdAt,
     updatedAt,
   ];
@@ -5322,6 +5362,27 @@ class $VisibleRangeRowsTable extends VisibleRangeRows
         ),
       );
     }
+    if (data.containsKey('expiresAt')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expiresAt']!, _expiresAtMeta),
+      );
+    }
+    if (data.containsKey('transient')) {
+      context.handle(
+        _transientMeta,
+        transient.isAcceptableOrUnknown(data['transient']!, _transientMeta),
+      );
+    }
+    if (data.containsKey('returnToGroupId')) {
+      context.handle(
+        _returnToGroupIdMeta,
+        returnToGroupId.isAcceptableOrUnknown(
+          data['returnToGroupId']!,
+          _returnToGroupIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('createdAt')) {
       context.handle(
         _createdAtMeta,
@@ -5403,6 +5464,18 @@ class $VisibleRangeRowsTable extends VisibleRangeRows
         DriftSqlType.string,
         data['${effectivePrefix}permissions'],
       ),
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expiresAt'],
+      ),
+      transient: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}transient'],
+      )!,
+      returnToGroupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}returnToGroupId'],
+      ),
       createdAt: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}createdAt'],
@@ -5466,6 +5539,17 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
   /// JSON of `VisibleRangePermissions`; null means the default (read-only with
   /// sharing allowed).
   final String? permissions;
+
+  /// Absolute end of a temporary visibility session, or null when the group is
+  /// not on a clock.
+  final int? expiresAt;
+
+  /// Whether the group was created for one temporary session and is deleted
+  /// when that session ends.
+  final bool transient;
+
+  /// Group browsing returns to when the temporary session ends.
+  final String? returnToGroupId;
   final int createdAt;
   final int updatedAt;
   const VisibleRangeRow({
@@ -5483,6 +5567,9 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
     required this.orderMode,
     required this.locked,
     this.permissions,
+    this.expiresAt,
+    required this.transient,
+    this.returnToGroupId,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -5504,6 +5591,13 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
     map['locked'] = Variable<bool>(locked);
     if (!nullToAbsent || permissions != null) {
       map['permissions'] = Variable<String>(permissions);
+    }
+    if (!nullToAbsent || expiresAt != null) {
+      map['expiresAt'] = Variable<int>(expiresAt);
+    }
+    map['transient'] = Variable<bool>(transient);
+    if (!nullToAbsent || returnToGroupId != null) {
+      map['returnToGroupId'] = Variable<String>(returnToGroupId);
     }
     map['createdAt'] = Variable<int>(createdAt);
     map['updatedAt'] = Variable<int>(updatedAt);
@@ -5528,6 +5622,13 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
       permissions: permissions == null && nullToAbsent
           ? const Value.absent()
           : Value(permissions),
+      expiresAt: expiresAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expiresAt),
+      transient: Value(transient),
+      returnToGroupId: returnToGroupId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(returnToGroupId),
       createdAt: Value(createdAt),
       updatedAt: Value(updatedAt),
     );
@@ -5553,6 +5654,9 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
       orderMode: serializer.fromJson<String>(json['orderMode']),
       locked: serializer.fromJson<bool>(json['locked']),
       permissions: serializer.fromJson<String?>(json['permissions']),
+      expiresAt: serializer.fromJson<int?>(json['expiresAt']),
+      transient: serializer.fromJson<bool>(json['transient']),
+      returnToGroupId: serializer.fromJson<String?>(json['returnToGroupId']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       updatedAt: serializer.fromJson<int>(json['updatedAt']),
     );
@@ -5575,6 +5679,9 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
       'orderMode': serializer.toJson<String>(orderMode),
       'locked': serializer.toJson<bool>(locked),
       'permissions': serializer.toJson<String?>(permissions),
+      'expiresAt': serializer.toJson<int?>(expiresAt),
+      'transient': serializer.toJson<bool>(transient),
+      'returnToGroupId': serializer.toJson<String?>(returnToGroupId),
       'createdAt': serializer.toJson<int>(createdAt),
       'updatedAt': serializer.toJson<int>(updatedAt),
     };
@@ -5595,6 +5702,9 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
     String? orderMode,
     bool? locked,
     Value<String?> permissions = const Value.absent(),
+    Value<int?> expiresAt = const Value.absent(),
+    bool? transient,
+    Value<String?> returnToGroupId = const Value.absent(),
     int? createdAt,
     int? updatedAt,
   }) => VisibleRangeRow(
@@ -5612,6 +5722,11 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
     orderMode: orderMode ?? this.orderMode,
     locked: locked ?? this.locked,
     permissions: permissions.present ? permissions.value : this.permissions,
+    expiresAt: expiresAt.present ? expiresAt.value : this.expiresAt,
+    transient: transient ?? this.transient,
+    returnToGroupId: returnToGroupId.present
+        ? returnToGroupId.value
+        : this.returnToGroupId,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
   );
@@ -5641,6 +5756,11 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
       permissions: data.permissions.present
           ? data.permissions.value
           : this.permissions,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+      transient: data.transient.present ? data.transient.value : this.transient,
+      returnToGroupId: data.returnToGroupId.present
+          ? data.returnToGroupId.value
+          : this.returnToGroupId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
@@ -5663,6 +5783,9 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
           ..write('orderMode: $orderMode, ')
           ..write('locked: $locked, ')
           ..write('permissions: $permissions, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('transient: $transient, ')
+          ..write('returnToGroupId: $returnToGroupId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt')
           ..write(')'))
@@ -5685,6 +5808,9 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
     orderMode,
     locked,
     permissions,
+    expiresAt,
+    transient,
+    returnToGroupId,
     createdAt,
     updatedAt,
   );
@@ -5706,6 +5832,9 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
           other.orderMode == this.orderMode &&
           other.locked == this.locked &&
           other.permissions == this.permissions &&
+          other.expiresAt == this.expiresAt &&
+          other.transient == this.transient &&
+          other.returnToGroupId == this.returnToGroupId &&
           other.createdAt == this.createdAt &&
           other.updatedAt == this.updatedAt);
 }
@@ -5725,6 +5854,9 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
   final Value<String> orderMode;
   final Value<bool> locked;
   final Value<String?> permissions;
+  final Value<int?> expiresAt;
+  final Value<bool> transient;
+  final Value<String?> returnToGroupId;
   final Value<int> createdAt;
   final Value<int> updatedAt;
   final Value<int> rowid;
@@ -5743,6 +5875,9 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
     this.orderMode = const Value.absent(),
     this.locked = const Value.absent(),
     this.permissions = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.transient = const Value.absent(),
+    this.returnToGroupId = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.updatedAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -5762,6 +5897,9 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
     this.orderMode = const Value.absent(),
     this.locked = const Value.absent(),
     this.permissions = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.transient = const Value.absent(),
+    this.returnToGroupId = const Value.absent(),
     required int createdAt,
     required int updatedAt,
     this.rowid = const Value.absent(),
@@ -5785,6 +5923,9 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
     Expression<String>? orderMode,
     Expression<bool>? locked,
     Expression<String>? permissions,
+    Expression<int>? expiresAt,
+    Expression<bool>? transient,
+    Expression<String>? returnToGroupId,
     Expression<int>? createdAt,
     Expression<int>? updatedAt,
     Expression<int>? rowid,
@@ -5804,6 +5945,9 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
       if (orderMode != null) 'orderMode': orderMode,
       if (locked != null) 'locked': locked,
       if (permissions != null) 'permissions': permissions,
+      if (expiresAt != null) 'expiresAt': expiresAt,
+      if (transient != null) 'transient': transient,
+      if (returnToGroupId != null) 'returnToGroupId': returnToGroupId,
       if (createdAt != null) 'createdAt': createdAt,
       if (updatedAt != null) 'updatedAt': updatedAt,
       if (rowid != null) 'rowid': rowid,
@@ -5825,6 +5969,9 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
     Value<String>? orderMode,
     Value<bool>? locked,
     Value<String?>? permissions,
+    Value<int?>? expiresAt,
+    Value<bool>? transient,
+    Value<String?>? returnToGroupId,
     Value<int>? createdAt,
     Value<int>? updatedAt,
     Value<int>? rowid,
@@ -5844,6 +5991,9 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
       orderMode: orderMode ?? this.orderMode,
       locked: locked ?? this.locked,
       permissions: permissions ?? this.permissions,
+      expiresAt: expiresAt ?? this.expiresAt,
+      transient: transient ?? this.transient,
+      returnToGroupId: returnToGroupId ?? this.returnToGroupId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       rowid: rowid ?? this.rowid,
@@ -5895,6 +6045,15 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
     if (permissions.present) {
       map['permissions'] = Variable<String>(permissions.value);
     }
+    if (expiresAt.present) {
+      map['expiresAt'] = Variable<int>(expiresAt.value);
+    }
+    if (transient.present) {
+      map['transient'] = Variable<bool>(transient.value);
+    }
+    if (returnToGroupId.present) {
+      map['returnToGroupId'] = Variable<String>(returnToGroupId.value);
+    }
     if (createdAt.present) {
       map['createdAt'] = Variable<int>(createdAt.value);
     }
@@ -5924,6 +6083,9 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
           ..write('orderMode: $orderMode, ')
           ..write('locked: $locked, ')
           ..write('permissions: $permissions, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('transient: $transient, ')
+          ..write('returnToGroupId: $returnToGroupId, ')
           ..write('createdAt: $createdAt, ')
           ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
@@ -13830,6 +13992,9 @@ typedef $$VisibleRangeRowsTableCreateCompanionBuilder =
       Value<String> orderMode,
       Value<bool> locked,
       Value<String?> permissions,
+      Value<int?> expiresAt,
+      Value<bool> transient,
+      Value<String?> returnToGroupId,
       required int createdAt,
       required int updatedAt,
       Value<int> rowid,
@@ -13850,6 +14015,9 @@ typedef $$VisibleRangeRowsTableUpdateCompanionBuilder =
       Value<String> orderMode,
       Value<bool> locked,
       Value<String?> permissions,
+      Value<int?> expiresAt,
+      Value<bool> transient,
+      Value<String?> returnToGroupId,
       Value<int> createdAt,
       Value<int> updatedAt,
       Value<int> rowid,
@@ -13931,6 +14099,21 @@ class $$VisibleRangeRowsTableFilterComposer
 
   ColumnFilters<String> get permissions => $composableBuilder(
     column: $table.permissions,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get transient => $composableBuilder(
+    column: $table.transient,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get returnToGroupId => $composableBuilder(
+    column: $table.returnToGroupId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -14024,6 +14207,21 @@ class $$VisibleRangeRowsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get transient => $composableBuilder(
+    column: $table.transient,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get returnToGroupId => $composableBuilder(
+    column: $table.returnToGroupId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get createdAt => $composableBuilder(
     column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
@@ -14096,6 +14294,17 @@ class $$VisibleRangeRowsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+
+  GeneratedColumn<bool> get transient =>
+      $composableBuilder(column: $table.transient, builder: (column) => column);
+
+  GeneratedColumn<String> get returnToGroupId => $composableBuilder(
+    column: $table.returnToGroupId,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
@@ -14154,6 +14363,9 @@ class $$VisibleRangeRowsTableTableManager
                 Value<String> orderMode = const Value.absent(),
                 Value<bool> locked = const Value.absent(),
                 Value<String?> permissions = const Value.absent(),
+                Value<int?> expiresAt = const Value.absent(),
+                Value<bool> transient = const Value.absent(),
+                Value<String?> returnToGroupId = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> updatedAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -14172,6 +14384,9 @@ class $$VisibleRangeRowsTableTableManager
                 orderMode: orderMode,
                 locked: locked,
                 permissions: permissions,
+                expiresAt: expiresAt,
+                transient: transient,
+                returnToGroupId: returnToGroupId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,
@@ -14192,6 +14407,9 @@ class $$VisibleRangeRowsTableTableManager
                 Value<String> orderMode = const Value.absent(),
                 Value<bool> locked = const Value.absent(),
                 Value<String?> permissions = const Value.absent(),
+                Value<int?> expiresAt = const Value.absent(),
+                Value<bool> transient = const Value.absent(),
+                Value<String?> returnToGroupId = const Value.absent(),
                 required int createdAt,
                 required int updatedAt,
                 Value<int> rowid = const Value.absent(),
@@ -14210,6 +14428,9 @@ class $$VisibleRangeRowsTableTableManager
                 orderMode: orderMode,
                 locked: locked,
                 permissions: permissions,
+                expiresAt: expiresAt,
+                transient: transient,
+                returnToGroupId: returnToGroupId,
                 createdAt: createdAt,
                 updatedAt: updatedAt,
                 rowid: rowid,

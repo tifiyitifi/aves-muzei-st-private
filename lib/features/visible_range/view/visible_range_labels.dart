@@ -4,6 +4,8 @@ import 'package:aves/features/visible_range/model/visible_range_pin.dart';
 import 'package:aves/features/visible_range/model/visible_range_write_back.dart';
 import 'package:aves/features/visible_range/services/visible_range_controller.dart';
 import 'package:aves/model/filters/filters.dart';
+import 'package:aves/model/settings/settings.dart';
+import 'package:aves/theme/format.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:flutter/widgets.dart';
 
@@ -70,11 +72,24 @@ String visibleRangeGroupSummary(BuildContext context, {required VisibleRange? ra
   // A group with no source is 「no source」, and a bundled source spelled exactly
   // like the group ("Pictures") would only take the card's line.
   final showSource = !isNone && sources.isNotEmpty && singleLabel != groupLabel;
+  final String summary;
   if (showSource) {
     final source = singleLabel ?? sources.map((rule) => visibleRangeRuleLabel(context, rule)).where((label) => label.isNotEmpty).join(' · ');
-    return restrictions == 0 ? source : l10n.wallpaperGroupRangeRules(source, restrictions);
+    summary = restrictions == 0 ? source : l10n.wallpaperGroupRangeRules(source, restrictions);
+  } else {
+    summary = restrictions == 0 ? '' : l10n.wallpaperGroupRangeRestrictions(restrictions);
   }
-  return restrictions == 0 ? '' : l10n.wallpaperGroupRangeRestrictions(restrictions);
+  final temporary = visibleRangeTemporaryLabel(context, range);
+  return [summary, temporary].where((value) => value.isNotEmpty).join(' · ');
+}
+
+/// The temporary state shown next to a group's own summary.
+String visibleRangeTemporaryLabel(BuildContext context, VisibleRange range) {
+  if (!range.isTemporary) return '';
+  final expiresAt = range.expiresAt;
+  if (expiresAt == null) return context.l10n.visibleRangeTemporaryManual;
+  final time = formatTime(DateTime.fromMillisecondsSinceEpoch(expiresAt), settings.avesLocale, MediaQuery.alwaysUse24HourFormatOf(context));
+  return context.l10n.visibleRangeTemporaryEndsAt(time);
 }
 
 /// The label of a rule: a localized default name, the user's rename, or the

@@ -100,6 +100,9 @@ class VisibleRangeStore {
           orderMode: Value(range.order.name),
           locked: Value(range.locked),
           permissions: Value(range.locked ? _encodePermissions(range.permissions) : null),
+          expiresAt: Value(range.expiresAt),
+          transient: Value(range.transient),
+          returnToGroupId: Value(range.returnToGroupId),
         ),
       );
       await (db.delete(db.visibleRangeRuleRows)..where((t) => t.rangeId.equals(range.id))).go();
@@ -265,6 +268,9 @@ class VisibleRangeStore {
       order: VisibleRangeOrder.parse(row.orderMode),
       locked: row.locked,
       permissions: _decodePermissions(row.permissions),
+      expiresAt: row.expiresAt,
+      transient: row.transient,
+      returnToGroupId: row.returnToGroupId,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     );

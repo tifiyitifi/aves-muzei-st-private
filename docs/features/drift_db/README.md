@@ -4,7 +4,7 @@ The app's single local database: the media catalog, the fork features' tables an
 the v2 settings store. Upstream's `LocalMediaDb` interface stays the seam, so the
 backing engine can change without callers knowing.
 
-Status: **in progress**. Schema version 18; every upgrade step has a test.
+Status: **in progress**. Schema version 21; every upgrade step has a test.
 
 ## Scope
 
@@ -31,8 +31,8 @@ Out of scope:
 | --- | --- |
 | Engine | Drift 2.x, `sqlite3` via `sqflite`/`NativeDatabase` |
 | File | `<databasesPath>/aves.drift.db` |
-| Schema version | 18 |
-| Migration steps | v2 .. v18 (v1 is the initial schema) |
+| Schema version | 21 |
+| Migration steps | v2 .. v21 (v1 is the initial schema) |
 | Tables | 24 (`@DriftDatabase` in `app_database.dart`) |
 | Provider | `AppDatabaseProvider` (one connection, retried open) |
 | Legacy source | `metadata.db`, imported once by `LegacyImport` |

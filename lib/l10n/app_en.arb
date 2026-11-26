@@ -1763,6 +1763,46 @@
   "visibleRangeGroupEditCurrent": "Edit current group",
   "visibleRangeGroupRename": "Rename group",
   "visibleRangeGroupDelete": "Delete group",
+  "visibleRangeEntrySetLabel": "{count, plural, =1{1 selected photo} other{{count} selected photos}}",
+  "@visibleRangeEntrySetLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visibleRangeTemporaryAction": "Show only these temporarily",
+  "visibleRangeTemporaryTitle": "Temporary visible",
+  "visibleRangeTemporaryName": "Name (optional)",
+  "visibleRangeTemporaryMode": "Temporary",
+  "visibleRangeTemporaryModeHint": "Ends automatically and returns to the group you were browsing.",
+  "visibleRangeTemporaryDuration": "Keep visible for",
+  "visibleRangeTemporaryDuration5": "5 minutes",
+  "visibleRangeTemporaryDuration15": "15 minutes",
+  "visibleRangeTemporaryDuration30": "30 minutes",
+  "visibleRangeTemporaryDuration60": "1 hour",
+  "visibleRangeTemporaryDuration120": "2 hours",
+  "visibleRangeTemporaryDurationManual": "Until I end it",
+  "visibleRangeTemporaryLock": "Lock while shown",
+  "visibleRangeTemporaryLockHint": "Read-only with sharing allowed. Locking also freezes the gallery and outside rules until the temporary view ends.",
+  "visibleRangeTemporaryShow": "Show temporarily",
+  "visibleRangeTemporaryKeep": "Keep as a collection",
+  "visibleRangeTemporaryStarted": "Temporary view started",
+  "visibleRangeTemporaryCreated": "Collection created",
+  "visibleRangeTemporaryEndsAt": "Temporary · ends at {time}",
+  "@visibleRangeTemporaryEndsAt": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "visibleRangeTemporaryManual": "Temporary · until you end it",
+  "visibleRangeTemporaryKeepAction": "Keep collection",
+  "visibleRangeTemporaryEndAction": "End temporary view",
+  "visibleRangeTemporaryKept": "Kept as a collection",
+  "visibleRangeTemporaryEnded": "Temporary view ended",
+  "visibleRangeTemporaryEndConfirm": "End this temporary view? A collection created for it is deleted.",
   "visibleRangeGroupMoveLeft": "Move group left",
   "visibleRangeGroupMoveRight": "Move group right",
   "visibleRangeGroupZeroReadOnly": "Group 0 is Unrestricted. Create a group to save filters into.",

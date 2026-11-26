@@ -18,6 +18,8 @@
 - Store and controller tests use an in-memory database injected through
   `VisibleRangeController(injectedDatabase: ...)`. A data group is created when a
   test needs a writable container; group 0 is the 「Unrestricted」 sentinel.
+  Temporary tests inject a clock (`clock: () => now`) and call `checkExpiry()`
+  instead of waiting for a real timer.
 - The tile, section-header and save-sheet tests use `testWidgets` and the app's
   own widgets; they need no device. The sheet is pumped with a distinct key per
   open so a reopen builds a fresh state instead of reusing the old one. Pin and
@@ -77,6 +79,13 @@
     rule back, switched off, with user rules intact. (`CTL-14`, `CTL-17`)
 11. Save a preset that names a standard directory. Expect it to resolve on the
     device rather than show a stand-in path. (`DEF-3`)
+12. Select a few photos, open 「Show only these temporarily」, choose a short
+    clock and keep the lock on. Expect only those photos in every browsing
+    surface, a temporary banner naming the end time, the outside pool still
+    applied, and group switching refused until the PIN unlocks it. Let it run
+    out; expect the previous group, the outside pool and browsing restored.
+    Repeat with 「Keep as a collection」 and expect the same set to stay without
+    a clock. (`TEMP-1`, `TEMP-3`, `TEMP-5`, `TEMP-11`, `TEMP-15`)
 
 ## Privacy
 

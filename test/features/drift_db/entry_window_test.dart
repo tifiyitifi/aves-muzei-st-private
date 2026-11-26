@@ -1,5 +1,6 @@
 import 'package:aves/features/collection_paging/query/collection_window_predicate.dart';
 import 'package:aves/features/drift_db/app_database.dart';
+import 'package:aves/features/visible_range/model/entry_set_filter.dart';
 import 'package:aves/features/drift_db/drift_local_media_db.dart';
 import 'package:aves/locale/aves_locale.dart';
 import 'package:aves/model/entry/entry.dart';
@@ -291,6 +292,15 @@ void main() {
       await service.saveCatalogMetadata({CatalogMetadata(id: 1, xmpSubjects: 'beach'), CatalogMetadata(id: 2, xmpSubjects: 'sunset'), CatalogMetadata(id: 3, xmpSubjects: 'beach')});
       final predicate = predicateForFilters({StoredAlbumFilter('/a', null), TagFilter('beach')})!;
       expect(await windowIds(predicate: predicate), [1]);
+    });
+
+    test('an explicit entry set agrees with the in-memory test', () async {
+      final entries = [entry(1), entry(2), entry(3)];
+      await seed(entries);
+      await expectMatchesInMemory({EntrySetFilter(const {1, 3})}, entries);
+      await expectMatchesInMemory({EntrySetFilter(const {1, 3}).reverse()}, entries);
+      expect((await windowIds(predicate: predicateForFilters({EntrySetFilter(const {1, 3})})!)).toSet(), {1, 3});
+      expect(await windowIds(predicate: predicateForFilters({EntrySetFilter(const <int>[])})!), isEmpty);
     });
 
     test('a path filter matches the root and its descendants only', () async {

@@ -1,3 +1,4 @@
+import 'package:aves/features/visible_range/model/entry_set_filter.dart';
 import 'package:aves/features/visible_range/model/visible_range.dart';
 import 'package:aves/features/visible_range/model/visible_range_candidate.dart';
 import 'package:aves/features/visible_range/model/visible_range_usage.dart';
@@ -54,6 +55,49 @@ void main() {
     ownerId: VisibleRange.galleryOutsideId,
     rules: rules,
   );
+
+  group('temporary fields', () {
+    VisibleRange temporary({int? expiresAt = 100, bool transient = true, String? returnTo = 'gallery'}) => VisibleRange(
+          id: 'g',
+          scope: VisibleRangeScope.gallery,
+          ownerId: 'g',
+          expiresAt: expiresAt,
+          transient: transient,
+          returnToGroupId: returnTo,
+        );
+
+    test('a group is temporary when it has a clock or was created for a session', () {
+      expect(temporary().isTemporary, isTrue);
+      expect(temporary(expiresAt: null, transient: true).isTemporary, isTrue);
+      expect(temporary(expiresAt: 100, transient: false).isTemporary, isTrue);
+      expect(temporary(expiresAt: null, transient: false).isTemporary, isFalse);
+    });
+
+    test('expiry is inclusive of the end instant', () {
+      final range = temporary();
+      expect(range.isExpired(99), isFalse);
+      expect(range.isExpired(100), isTrue);
+      expect(range.isExpired(101), isTrue);
+    });
+
+    test('a temporary group still applies the outside layer', () {
+      final temporary = range(sources: {EntrySetFilter(const {1})}).copyWith(expiresAt: 100, transient: true);
+      final outsideRestriction = outside(rules: [rule('outside', VisibleRangeRuleKind.restriction, {image})]);
+      expect(temporary.resolve(outside: outsideRestriction), isA<SetAndFilter>());
+      expect(temporary.isRestricted(outside: outsideRestriction), isTrue);
+    });
+
+    test('copyWith can clear the session fields', () {
+      final permanent = temporary().copyWith(
+        clearExpiresAt: true,
+        clearReturnToGroupId: true,
+        transient: false,
+      );
+      expect(permanent.isTemporary, isFalse);
+      expect(permanent.expiresAt, isNull);
+      expect(permanent.returnToGroupId, isNull);
+    });
+  });
 
   group('evaluation', () {
     test('an empty range restricts nothing', () {

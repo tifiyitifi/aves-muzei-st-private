@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:aves/features/search_filters/model/range_assist_filter.dart';
 import 'package:aves/features/search_filters/model/relative_time_filter.dart';
+import 'package:aves/features/visible_range/model/entry_set_filter.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/filters/aspect_ratio.dart';
 import 'package:aves/model/filters/container/album_group.dart';
@@ -37,6 +38,7 @@ abstract class CollectionFilter extends Equatable implements Comparable<Collecti
   static const List<String> categoryOrder = [
     TrashFilter.type,
     QueryFilter.type,
+    EntrySetFilter.type,
     SetAndFilter.type,
     SetOrFilter.type,
     MimeFilter.type,
@@ -79,6 +81,8 @@ abstract class CollectionFilter extends Equatable implements Comparable<Collecti
         return DateFilter.fromMap(jsonMap);
       case DynamicAlbumFilter.type:
         return DynamicAlbumFilter.fromMap(jsonMap);
+      case EntrySetFilter.type:
+        return EntrySetFilter.fromMap(jsonMap);
       case FavouriteFilter.type:
         return FavouriteFilter.fromMap(jsonMap);
       case LocationFilter.type:

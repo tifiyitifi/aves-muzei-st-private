@@ -4,7 +4,9 @@ Visibility groups applied to browsing. A group holds OR-ed **sources**, AND-ed
 **restrictions** and OR-ed **supplements**; the gallery owns several mutually
 exclusive groups plus one shared outside pool, and each wallpaper group owns one
 group whose conditions are marked per surface. A casual lock freezes the whole
-scope the current session may change.
+scope the current session may change. A group can also be an **explicit media
+set** (an entry-id filter) and can carry a **temporary visibility** session that
+expires and returns to the group the user came from.
 
 Status: **in progress**. The range model, the page, the lock and the wallpaper
 integration are on `avest-dev`; nothing is released yet.
@@ -25,6 +27,9 @@ In scope:
   the outside pool, with an inject-and-enable / inject-only policy;
 - staging a new gallery or wallpaper group in the save sheet, created with its
   first pin and left inactive so neither browsing nor the wallpaper switches to it;
+- an explicit entry-set filter, used as the source of a collection group;
+- a temporary visible group created from selected photos, with an optional
+  clock and lock, and with keep/expire/end returning to the previous group;
 - applying candidates to the media set (append by default, replace for a rule);
 - writing the current filters back over the rules a save sheet targets;
 - a lock with three permission presets that freezes a whole scope: the gallery's
@@ -38,7 +43,10 @@ Out of scope:
 - a security boundary: the lock is casual protection inside Aves;
 - narrowing the live wallpaper through the browsing overlay (it reads the saved
   group range directly);
-- per-entry range membership outside the three collection paths.
+- adding or removing selected entries from an existing collection in this
+  release; the creation sheet is the only collection editor;
+- bypassing the outside pool from a temporary group: the lock freezes the user's
+  outside rules, but the feature does not edit or ignore them.
 
 ## Version facts
 
@@ -46,6 +54,8 @@ Out of scope:
 | --- | --- |
 | Scopes | `gallery`, `wallpaper` |
 | Range kinds | `group`, `outside` |
+| Filter types | `entry_set` (explicit catalog ids) |
+| Temporary fields | `expiresAt`, `transient`, `returnToGroupId` |
 | Orders | `intersectFirst`, `unionFirst` |
 | Rule kinds | `source`, `restriction`, `supplement` |
 | Injection modes | `auto`, `enable`, `park` |
@@ -55,8 +65,9 @@ Out of scope:
 | Defaults bundle | `assets/visible_range_presets.json` |
 | Defaults version | 4 (`VisibleRangeStore.defaultsVersion`) |
 | Store keys | `gallery.current`, `lock.preset`, `seeded`, `defaults.version`, `view.activeStyle`, `pin.injection.mode`, `pin.injection.remembered` |
-| Migrations | v5 tables, v6 descriptions, v9 base activation flag, v19 visibility groups, v20 gallery reset |
-| Entry points | visible-range page, group editor, gallery chip, save sheet, wallpaper group page |
+| Migrations | v5 tables, v6 descriptions, v9 base activation flag, v19 visibility groups, v20 gallery reset, v21 temporary fields |
+| Schema version | 21 |
+| Entry points | visible-range page, group editor, gallery chip, save sheet, selection app bar, wallpaper group page |
 | Rule check | `scripts/check-visible-range-rules.ps1` |
 
 ## Reading order
@@ -72,7 +83,7 @@ Out of scope:
 
 | Layer | Path |
 | --- | --- |
-| Model | `lib/features/visible_range/model/` |
+| Model | `lib/features/visible_range/model/` (explicit set in `entry_set_filter.dart`) |
 | Bundled defaults | `lib/features/visible_range/data/default_presets.dart`, `assets/visible_range_presets.json` |
 | Store | `lib/features/visible_range/db/` |
 | Controller | `lib/features/visible_range/services/visible_range_controller.dart` |
@@ -81,7 +92,7 @@ Out of scope:
 | Locks | `lib/features/visible_range/services/visible_range_locks.dart` |
 | Stats | `lib/features/visible_range/services/visible_range_candidate_stats.dart` |
 | Page layout | `lib/features/visible_range/view/visible_range_page_sections.dart` |
-| Views | `lib/features/visible_range/view/`, `visible_range_group_editor_page.dart` |
+| Views | `lib/features/visible_range/view/`, `visible_range_group_editor_page.dart`, `visible_range_temporary_sheet.dart` |
 | Tests | `test/features/visible_range/` |
 
 ## Privacy note

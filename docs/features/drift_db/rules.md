@@ -51,6 +51,9 @@ One row per case the feature has to get right. Coverage tokens are defined in
 | MIG-15 | Merge duplicates | WHEN a v15 database upgrades, THE SYSTEM SHALL merge duplicate media-store rows | two rows for one file double the library | `F:migration_v16_test#a v15 database upgrades to v16 with the duplicate rows merged` |
 | MIG-16 | Batch tables | WHEN a v16 database upgrades, THE SYSTEM SHALL create the batch tables and indexes | results and profiles need their tables | `F:migration_v17_test#a v16 database upgrades to v17 with the batch tables and indexes` |
 | MIG-17 | Collection-aware identity | WHEN a v17 database upgrades, THE SYSTEM SHALL make the media-store identity collection-aware | the same number can name an image and a video | `F:migration_v18_test#a v17 database upgrades to v18 with a collection-aware identity` |
+| MIG-18 | Visibility groups | WHEN a v18 database upgrades, THE SYSTEM SHALL move the base into a source and the old global rules into the outside pool | switching groups must keep the shared restrictions | `F:migration_v19_test#upgrades to the visibility-group shape`; `F:migration_v19_test#a wallpaper base becomes a source condition and keeps its rules` |
+| MIG-19 | Gallery reset | WHEN a v19 database upgrades, THE SYSTEM SHALL make group 0 the empty unrestricted sentinel | a stored condition in the sentinel would make it mean nothing | `F:migration_v20_test#resets the gallery scope and keeps the wallpaper pool` |
+| MIG-20 | Temporary fields | WHEN a v20 database upgrades, THE SYSTEM SHALL add the expiry, transient flag and return target as permanent defaults | an existing group must not silently become temporary | `F:migration_v21_test#a v20 group gains the temporary columns as permanent defaults` |
 
 ## Legacy import
 

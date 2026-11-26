@@ -1,8 +1,12 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/logging/log.dart';
 import 'package:aves/features/visible_range/data/default_presets.dart';
 import 'package:aves/features/visible_range/db/visible_range_store.dart';
+import 'package:aves/features/visible_range/model/entry_set_filter.dart';
 import 'package:aves/features/visible_range/model/visible_range.dart';
 import 'package:aves/features/visible_range/model/visible_range_candidate.dart';
 import 'package:aves/features/visible_range/model/visible_range_pin.dart';
@@ -62,14 +66,23 @@ class VisibleRangeController extends ChangeNotifier {
   /// bundle.
   final Future<List<VisibleRangePresetDefinition>> Function() presetLoader;
 
+  /// Wall clock used by expiry, injectable so a test can move time without
+  /// waiting for a real timer.
+  final int Function() clock;
+
   /// Whether [presetLoader] is the bundled asset loader. Only the bundled
   /// defaults need the device's standard directories, so only they wait for
   /// storage volumes to be ready.
   final bool _usesBundledDefaults;
 
-  new({this.injectedDatabase, Future<List<VisibleRangePresetDefinition>> Function()? presetLoader}) : _usesBundledDefaults = presetLoader == null, presetLoader = presetLoader ?? _loadBundledPresets;
+  new({this.injectedDatabase, Future<List<VisibleRangePresetDefinition>> Function()? presetLoader, int Function()? clock})
+    : _usesBundledDefaults = presetLoader == null,
+      presetLoader = presetLoader ?? _loadBundledPresets,
+      clock = clock ?? _defaultClock;
 
   static Future<List<VisibleRangePresetDefinition>> _loadBundledPresets() => loadVisibleRangePresetDefinitions();
+
+  static int _defaultClock() => DateTime.now().millisecondsSinceEpoch;
 
   VisibleRangeStore? _store;
   List<VisibleRange> _galleryGroups = const [];
@@ -83,11 +96,24 @@ class VisibleRangeController extends ChangeNotifier {
   Future<void>? _initFuture;
   bool _initialized = false;
   int _idCounter = 0;
+  Timer? _expiryTimer;
 
   bool get initialized => _initialized;
 
   /// The group browsing uses.
-  VisibleRange get gallery => _galleryGroups.firstWhereOrNull((group) => group.id == _currentGalleryGroupId) ?? _galleryGroups.firstOrNull ?? VisibleRange.emptyGallery();
+  ///
+  /// An expired group falls back to the group the session returns to even
+  /// before the cleanup write lands: a late timer must never keep restricting
+  /// browsing (or keep a PIN lock) past its end.
+  VisibleRange get gallery {
+    final current = _galleryGroups.firstWhereOrNull((group) => group.id == _currentGalleryGroupId);
+    if (current == null) return _galleryGroups.firstOrNull ?? VisibleRange.emptyGallery();
+    if (!current.isExpired(_now)) return current;
+    final returnId = _resolveReturnGroupId(current);
+    return _galleryGroups.firstWhereOrNull((group) => group.id == returnId) ?? _zeroGroup;
+  }
+
+  VisibleRange get _zeroGroup => _galleryGroups.firstWhereOrNull((group) => isGroupZero(group.id)) ?? VisibleRange.emptyGallery(now: _now);
 
   /// Every gallery group, in display order.
   List<VisibleRange> get galleryGroups => _galleryGroups;
@@ -193,6 +219,10 @@ class VisibleRangeController extends ChangeNotifier {
       _galleryGroups = await _normalizeGroups(store, _galleryGroups);
       final storedCurrent = await store.readState(VisibleRangeStore.keyCurrentGalleryGroupId);
       _currentGalleryGroupId = _galleryGroups.any((group) => group.id == storedCurrent) ? storedCurrent! : _galleryGroups.first.id;
+      await _expireStaleGroups(store: store);
+      if (!_galleryGroups.any((group) => group.id == _currentGalleryGroupId)) {
+        _currentGalleryGroupId = _galleryGroups.first.id;
+      }
       if (storedCurrent != _currentGalleryGroupId) {
         await store.writeState(VisibleRangeStore.keyCurrentGalleryGroupId, _currentGalleryGroupId);
       }
@@ -208,6 +238,7 @@ class VisibleRangeController extends ChangeNotifier {
       _galleryOutside = VisibleRange.emptyOutside(now: _now);
     }
     _initialized = true;
+    _rescheduleExpiry();
     notifyListeners();
   }
 
@@ -457,6 +488,10 @@ class VisibleRangeController extends ChangeNotifier {
     final remaining = _galleryGroups.where((group) => !deletable.contains(group.id)).toList();
     if (remaining.where((group) => !isGroupZero(group.id)).isEmpty) return false;
     final store = _requireStore();
+    // Deleting the current temporary group is an explicit end of its session:
+    // return where the session would have returned, not to the first group.
+    final currentGroup = galleryGroupById(_currentGalleryGroupId);
+    final returnId = currentGroup != null && currentGroup.isTemporary && deletable.contains(currentGroup.id) ? _resolveReturnGroupId(currentGroup) : null;
     for (final id in deletable) {
       await store.deleteRange(id);
     }
@@ -468,9 +503,10 @@ class VisibleRangeController extends ChangeNotifier {
       }
     }
     if (!remaining.any((group) => group.id == _currentGalleryGroupId)) {
-      _currentGalleryGroupId = remaining.first.id;
+      _currentGalleryGroupId = returnId != null && remaining.any((group) => group.id == returnId) ? returnId : remaining.first.id;
       await store.writeState(VisibleRangeStore.keyCurrentGalleryGroupId, _currentGalleryGroupId);
     }
+    _rescheduleExpiry();
     notifyListeners();
     return true;
   }
@@ -490,6 +526,98 @@ class VisibleRangeController extends ChangeNotifier {
       await _saveRange(reordered[i].copyWith(position: i, updatedAt: _now));
     }
     notifyListeners();
+  }
+
+  // temporary visibility
+
+  /// Creates a gallery group whose source is exactly [entryIds].
+  ///
+  /// A temporary group is made current and records where browsing returns when
+  /// it ends. `lifetime == null` keeps it temporary without a clock, so the user
+  /// ends it by hand. A persistent collection is the same group without the
+  /// temporary flags.
+  Future<VisibleRange> createEntrySetGroup({
+    required Set<int> entryIds,
+    bool temporary = true,
+    Duration? lifetime,
+    String name = '',
+    bool lock = false,
+  }) async {
+    _ensureEditable();
+    if (entryIds.isEmpty) throw ArgumentError.value(entryIds, 'entryIds', 'must not be empty');
+    final store = _requireStore();
+    final now = _now;
+    final id = _newId('group');
+    final lockSession = temporary && lock;
+    final group = VisibleRange.emptyGroup(
+      scope: VisibleRangeScope.gallery,
+      id: id,
+      name: name.trim(),
+      position: _galleryGroups.length,
+      now: now,
+    ).copyWith(
+      rules: [
+        VisibleRangeRule(
+          id: _newId('rule'),
+          rangeId: id,
+          kind: VisibleRangeRuleKind.source,
+          filters: {EntrySetFilter(entryIds)},
+        ),
+      ],
+      expiresAt: temporary && lifetime != null ? now + lifetime.inMilliseconds : null,
+      transient: temporary,
+      returnToGroupId: temporary ? _returnTargetForCurrent() : null,
+      locked: lockSession,
+    );
+    await store.saveRange(group);
+    _galleryGroups = [..._galleryGroups, group];
+    _currentGalleryGroupId = id;
+    await store.writeState(VisibleRangeStore.keyCurrentGalleryGroupId, id);
+    _rescheduleExpiry();
+    notifyListeners();
+    return group;
+  }
+
+  /// Turns a temporary group into an ordinary collection and stops its clock.
+  Future<void> keepTemporaryGroup(String id) async {
+    _ensureEditable();
+    final group = galleryGroupById(id);
+    if (group == null || !group.isTemporary) return;
+    // Keeping ends the session's lock: the collection is data now, not a mode
+    // the user is being held in.
+    await _saveRange(
+      group.copyWith(
+        clearExpiresAt: true,
+        transient: false,
+        clearReturnToGroupId: true,
+        locked: false,
+        updatedAt: _now,
+      ),
+    );
+    _rescheduleExpiry();
+    notifyListeners();
+  }
+
+  /// Ends a temporary group now: restore its return target, then delete a
+  /// transient group or keep a user-created one as a permanent collection.
+  Future<void> endTemporaryGroup(String id) async {
+    _ensureEditable();
+    final group = galleryGroupById(id);
+    if (group == null || !group.isTemporary) return;
+    await _endTemporaryGroup(group);
+    notifyListeners();
+  }
+
+  /// Clears every expired temporary group.
+  ///
+  /// The timer calls this; tests can move the injected clock and call it
+  /// directly. It is also the startup cleanup, so a process death cannot leave a
+  /// temporary view active forever.
+  Future<void> checkExpiry() async {
+    if (!_initialized) return;
+    final changed = await _expireStaleGroups(store: _requireStore());
+    _rescheduleExpiry();
+    if (changed) notifyListeners();
   }
 
   // conditions
@@ -1003,6 +1131,108 @@ class VisibleRangeController extends ChangeNotifier {
 
   // internals
 
+  /// Ends one temporary group, bypassing the user lock on purpose.
+  ///
+  /// The lock freezes user actions, not the session's own end; otherwise a
+  /// temporary view could never expire. A transient group is deleted; a
+  /// user-created one keeps its filters and only loses the session fields.
+  Future<void> _endTemporaryGroup(VisibleRange group, {VisibleRangeStore? store}) async {
+    final targetStore = store ?? _requireStore();
+    final isCurrent = group.id == _currentGalleryGroupId;
+    final returnId = isCurrent ? _resolveReturnGroupId(group) : null;
+    if (group.transient) {
+      await targetStore.deleteRange(group.id);
+      _galleryGroups = _galleryGroups.where((candidate) => candidate.id != group.id).toList();
+      await _renumberGroups(targetStore);
+    } else {
+      final next = group.copyWith(
+        clearExpiresAt: true,
+        clearReturnToGroupId: true,
+        locked: false,
+        updatedAt: _now,
+      );
+      await targetStore.saveRange(next);
+      _galleryGroups = [for (final candidate in _galleryGroups) candidate.id == group.id ? next : candidate];
+    }
+    if (isCurrent) {
+      final target = returnId != null && _galleryGroups.any((candidate) => candidate.id == returnId) ? returnId : _galleryGroups.first.id;
+      _currentGalleryGroupId = target;
+      await targetStore.writeState(VisibleRangeStore.keyCurrentGalleryGroupId, target);
+    }
+    _rescheduleExpiry();
+  }
+
+  Future<bool> _expireStaleGroups({required VisibleRangeStore store}) async {
+    final expired = _galleryGroups.where((group) => group.isExpired(_now)).toList();
+    if (expired.isEmpty) return false;
+    for (final group in expired) {
+      // A group may have been removed as an earlier group's transient return
+      // target; the list is the only source of truth.
+      if (!_galleryGroups.any((candidate) => candidate.id == group.id)) continue;
+      await _endTemporaryGroup(group, store: store);
+    }
+    if (!_galleryGroups.any((group) => group.id == _currentGalleryGroupId)) {
+      _currentGalleryGroupId = _galleryGroups.first.id;
+      await store.writeState(VisibleRangeStore.keyCurrentGalleryGroupId, _currentGalleryGroupId);
+    }
+    return true;
+  }
+
+  /// The group a session returns to, skipping the temporary groups that would
+  /// otherwise form a chain and fall back to 「Unrestricted」 when the target is
+  /// gone or cyclic.
+  String _resolveReturnGroupId(VisibleRange group) {
+    var id = group.returnToGroupId;
+    final visited = <String>{};
+    while (id != null && id.isNotEmpty && visited.add(id)) {
+      final target = _galleryGroups.firstWhereOrNull((candidate) => candidate.id == id);
+      if (target == null) return VisibleRange.galleryRangeId;
+      if (isGroupZero(target.id)) return target.id;
+      if (target.isTemporary) {
+        id = target.returnToGroupId;
+        continue;
+      }
+      return target.id;
+    }
+    return VisibleRange.galleryRangeId;
+  }
+
+  String _returnTargetForCurrent() {
+    final current = gallery;
+    return current.isTemporary ? _resolveReturnGroupId(current) : current.id;
+  }
+
+  Future<void> _renumberGroups(VisibleRangeStore store) async {
+    final renumbered = <VisibleRange>[];
+    for (var i = 0; i < _galleryGroups.length; i++) {
+      final group = _galleryGroups[i];
+      if (group.position == i) {
+        renumbered.add(group);
+        continue;
+      }
+      final next = group.copyWith(position: i);
+      await store.saveRange(next);
+      renumbered.add(next);
+    }
+    _galleryGroups = renumbered;
+  }
+
+  /// Schedules the cleanup for the earliest clock in the group list.
+  void _rescheduleExpiry() {
+    _expiryTimer?.cancel();
+    _expiryTimer = null;
+    if (!_initialized) return;
+    final now = _now;
+    int? next;
+    for (final group in _galleryGroups) {
+      final expiresAt = group.expiresAt;
+      if (expiresAt == null) continue;
+      if (next == null || expiresAt < next) next = expiresAt;
+    }
+    if (next == null) return;
+    _expiryTimer = Timer(Duration(milliseconds: max(0, next - now)), () => unawaited(checkExpiry()));
+  }
+
   bool _canWrite(VisibleRange range) => range.scope == VisibleRangeScope.gallery ? !gallery.locked : !range.locked || range.permissions.edit;
 
   Future<VisibleRange?> _requireRange(String id) async => _loadRangeById(id);
@@ -1052,9 +1282,15 @@ class VisibleRangeController extends ChangeNotifier {
     throw StateError('VisibleRangeController is not initialized');
   }
 
-  int get _now => DateTime.now().millisecondsSinceEpoch;
+  int get _now => clock();
 
   String _newId(String prefix) => '$prefix.$_now.${_idCounter++}';
+
+  @override
+  void dispose() {
+    _expiryTimer?.cancel();
+    super.dispose();
+  }
 }
 
 /// The process-wide controller.

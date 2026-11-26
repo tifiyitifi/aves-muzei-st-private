@@ -1,5 +1,6 @@
 import 'package:aves/features/search_filters/model/range_assist_filter.dart';
 import 'package:aves/features/search_filters/model/relative_time_filter.dart';
+import 'package:aves/features/search_filters/model/wallpaper_usage_filter.dart';
 import 'package:aves/features/visible_range/model/entry_set_filter.dart';
 import 'package:aves/geo/states.dart';
 import 'package:aves/locale/aves_locale.dart';
@@ -87,6 +88,11 @@ WindowFragment? _positiveFragment(CollectionFilter filter) {
     case EntrySetFilter(ids: final ids):
       // Ids come from the catalog itself, so inlining them is safe; a bound
       // variable per id would hit SQLite's variable limit on a large selection.
+      if (ids.isEmpty) return (sql: '0 = 1', variables: const [], requires: const {});
+      return (sql: 'e.id IN (${ids.join(',')})', variables: const [], requires: const {});
+    case WallpaperUsageFilter(entryIds: final ids):
+      // The usage history is resolved to entry ids when the condition is
+      // applied, so this is the same shape as an explicit media set.
       if (ids.isEmpty) return (sql: '0 = 1', variables: const [], requires: const {});
       return (sql: 'e.id IN (${ids.join(',')})', variables: const [], requires: const {});
     case StoredAlbumFilter(album: final album):

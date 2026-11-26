@@ -13,10 +13,10 @@ class SettingsDefaults {
   static const videoThumbnailMethods = <VideoThumbnailMethod>[.embedded, .preview];
 
   // controls
-  static const videoControlActions = <EntryAction>[.videoTogglePlay];
-  static const videoGestureDoubleTapTogglePlay = false;
+  static const videoControlActions = <EntryAction>[.videoShowPreviousFrame, .videoTogglePlay, .videoShowNextFrame];
+  static const videoGestureDoubleTapTogglePlay = true;
   static const videoGestureSideDoubleTapSeek = true;
-  static const videoGestureVerticalDragBrightnessVolume = false;
+  static const videoGestureVerticalDragBrightnessVolume = true;
 
   // subtitles
   static const subtitleFontSize = 20.0;

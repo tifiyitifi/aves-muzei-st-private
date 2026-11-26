@@ -352,6 +352,21 @@ the collection and its visibility are one data shape with two lifecycles.
   page: an unregistered fork route leaves the entry dead.
 - WHEN the editor's entry is tapped while the editor is on top, THE SYSTEM SHALL
   keep the single page instead of stacking another one.
+
+## Import and export
+
+- WHEN the visibility ranges are exported, THE SYSTEM SHALL include the gallery
+  groups, the scope-wide outside pool and the user presets.
+- WHEN a temporary group or the current pointer is present, THE SYSTEM SHALL keep
+  it out of the exported file.
+- WHEN a file is imported, THE SYSTEM SHALL append the groups as new rows with
+  fresh ids and SHALL NOT change the current gallery group.
+- WHEN the outside rules are imported, THE SYSTEM SHALL append them to the existing
+  pool instead of replacing the user's own rules.
+- WHEN a file uses an unknown schema, THE SYSTEM SHALL refuse it instead of
+  importing partial data.
+- WHEN the same file is imported twice, THE SYSTEM SHALL create a second set of
+  copies rather than overwrite the first.
 - WHEN the editor's session is closed, THE SYSTEM SHALL render the range page.
 - WHEN the group editor's page is restored after a process death, THE SYSTEM
   SHALL land on the visible-range page: the editor's group is session state.

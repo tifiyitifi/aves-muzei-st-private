@@ -56,10 +56,25 @@ token.
 | AST-7 | Recent | WHEN a recent window is set, THE SYSTEM SHALL build a relative filter with that span | the window is the same condition as a preset | `F:search_assist_test#a recent window becomes a relative filter` |
 | AST-8 | Extensions | WHEN one extension is set, THE SYSTEM SHALL build the single `EXT=` query; WHEN several, THE SYSTEM SHALL OR them | the query compiler owns extension matching | `F:search_assist_test#one extension is a query, several are OR-ed` |
 | AST-9 | Normalisation | WHEN extensions are stored, THE SYSTEM SHALL lowercase them and strip the dot | `JPG`, `.jpg` and `jpg` are one format | `F:search_assist_test#extensions are stored without a dot and lowercased` |
-| AST-10 | Remove one | WHEN one condition is removed, THE SYSTEM SHALL keep the others | a chip drops its own field only | `F:search_assist_test#removing one condition keeps the others` |
-| AST-11 | Clear others | WHEN the "other" conditions are cleared, THE SYSTEM SHALL keep the path | the path chip has its own sheet | `F:search_assist_test#clearing the other conditions keeps the path` |
+| AST-10 | Remove one | WHEN one condition is removed, THE SYSTEM SHALL keep the others | a chip drops its own field only | `F:search_assist_test#removing one condition keeps the others`; `F:search_assist_test#removing the wallpaper usage condition keeps the others` |
+| AST-11 | Clear others | WHEN the "other" conditions are cleared, THE SYSTEM SHALL keep the path and wallpaper usage conditions | those chips have their own sheets | `F:search_assist_test#clearing the other conditions keeps the path`; `F:search_assist_test#clearing the other conditions keeps the wallpaper usage condition` |
 | AST-12 | Conjunction | WHEN every field is set, THE SYSTEM SHALL build one filter per condition | the conditions AND | `F:search_assist_test#every condition together is a conjunction of filters` |
 | AST-13 | Inclusivity propagation | WHEN assist bounds are exclusive, THE SYSTEM SHALL build filters with matching flags | the sheet's operator must reach the filter | `F:search_assist_test#range inclusivity reaches the filter` |
+| AST-14 | Wallpaper usage | WHEN a wallpaper usage condition is set, THE SYSTEM SHALL build one snapshot filter with its groups and surfaces | the condition is one chip and one filter | `F:search_assist_test#a wallpaper usage condition builds one snapshot filter` |
+| AST-15 | Usage survives edits | WHEN another assist field changes, THE SYSTEM SHALL keep the wallpaper usage condition | the sheets replace one field only | `F:search_assist_test#the wallpaper usage condition survives another edit` |
+
+## Wallpaper usage record
+
+| ID | Case | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- |
+| WUF-1 | Snapshot match | WHEN the filter tests an entry, THE SYSTEM SHALL accept only the recorded entry ids | the history is resolved before the filter is built | `F:wallpaper_usage_filter_test#only the recorded entries match` |
+| WUF-2 | Reversal | WHEN the filter is reversed, THE SYSTEM SHALL keep the entries outside the snapshot | a reversed condition means "not shown" | `F:wallpaper_usage_filter_test#a reversed filter keeps the other entries` |
+| WUF-3 | Empty snapshot | WHEN the snapshot is empty, THE SYSTEM SHALL match nothing | the sheet blocks an empty condition; a stored one must still be safe | `F:wallpaper_usage_filter_test#an empty snapshot matches nothing` |
+| WUF-4 | Id normalisation | WHEN the snapshot is built, THE SYSTEM SHALL sort and deduplicate the ids | the key and SQL must be deterministic | `F:wallpaper_usage_filter_test#the ids are sorted and deduplicated` |
+| WUF-5 | JSON | WHEN the filter round-trips, THE SYSTEM SHALL preserve ids, groups, surfaces and reversal | a pinned condition must survive a save | `F:wallpaper_usage_filter_test#JSON round-trips the snapshot and its display criteria` |
+| WUF-6 | Unknown surface | WHEN a stored surface is unknown, THE SYSTEM SHALL fall back to home | a stale value must not drop the filter | `F:wallpaper_usage_filter_test#an unknown stored surface falls back to home` |
+| WUF-7 | Key | WHEN two usage filters differ in groups, surfaces or ids, THE SYSTEM SHALL give them different keys | fingerprints dedupe pinned rules | `F:wallpaper_usage_filter_test#the key distinguishes groups, surfaces and ids` |
+| WUF-8 | Sheet | WHEN the sheet has no matching record, THE SYSTEM SHALL disable Done | an empty condition would silently match nothing | `-:layout; the model's empty-snapshot rule is WUF-3` |
 
 ## SQL parity
 
@@ -100,7 +115,7 @@ token.
 | ASI-10 | Counting while typing | WHEN the draft changes repeatedly, THE SYSTEM SHALL count once after the edits settle | counting each keystroke would queue SQL the user never waits for | `F:count_debouncer_test#rapid edits run one count after the delay` |
 | ASI-11 | Stale count | WHEN a count answers after a newer edit, THE SYSTEM SHALL discard it | a slow reply must not overwrite the number of the current draft | `F:count_debouncer_test#a late answer does not overwrite a newer one`; `F:count_debouncer_test#an answer for a closed sheet is dropped` |
 | ASI-5 | Inverted bounds | WHEN the lower bound exceeds the upper, THE SYSTEM SHALL refuse to apply | a silent swap would change the meaning | `-:layout; Done is disabled, asserted by no host test` |
-| ASI-6 | Apply is additive | WHEN the user applies, THE SYSTEM SHALL add the built filters to the typed query | "apply conditions" means add, not replace | `-:the delegate owns the apply path; no host test (see tasks.md)` |
+| ASI-6 | Apply is additive | WHEN the user applies, THE SYSTEM SHALL add the built filters to the typed query | "apply conditions" means add, not replace | `-:the delegate owns the apply path; no host test` |
 | ASI-7 | Unit labels | WHEN the unit menu renders, THE SYSTEM SHALL label each unit from the localization | a hardcoded symbol never follows the app language | `-:the labels come from ARB keys, so a missing one is a compile error; the menu is layout` |
 | ASI-12 | Size presets | WHEN the size tab offers presets, THE SYSTEM SHALL offer ≤1 MB, ≤5 MB and ≤20 MB | the old labels described the opposite bounds | `-:layout; presets set max-only inclusive bounds` |
 | ASI-13 | Path picker layout | WHEN the path sheet opens, THE SYSTEM SHALL show a bounded breadcrumb line above the directory list | a horizontal ListView in a Column collapsed the list to zero height | `-:needs a device; the crumb height follows CrumbLine.getPreferredHeight` |

@@ -25,6 +25,8 @@
 
 - `count_debouncer_test.dart` — one count after the edits settle, a stale answer
   dropped, a disposed debouncer silent, and an answer for a closed sheet ignored.
+- `wallpaper_usage_filter_test.dart` — the snapshot predicate, reversal, the empty
+  snapshot, id normalisation, JSON, an unknown surface and the key.
 
 The parity fixture is the important one: a mismatch between the two engines is a
 library that changes shape when the paged engine kicks in.
@@ -43,6 +45,9 @@ The two sheets are layout; verify on a device:
 | Date presets | Choose "last 7 days"; the count drops and the chip reads the same preset |
 | Strict bounds | Enter a size minimum, switch its operator to `>`; the chip and hint read `> …`, and an entry exactly at the bound is excluded |
 | Field empty labels | On each of size, dimensions and content id with no bound, read the field's own "Any …" label, never "Any date" |
+| Wallpaper usage groups | Open the wallpaper usage chip, select two groups, and confirm the result is the union of their records |
+| Wallpaper usage surfaces | Choose home only, then lock only, then both; the count and chip summary change accordingly |
+| Wallpaper usage empty | Pick a group with no recorded photo; Done is disabled and the empty hint is shown |
 | Assist order | On the search page, Assist sits below "Recent" and above the date row |
 | Custom range | Pick a start/end day; the window covers the whole first and last day |
 | Size units | Enter 1 GB, switch to MB and back; the byte-bound is unchanged |

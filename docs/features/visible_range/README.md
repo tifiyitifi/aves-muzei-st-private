@@ -39,7 +39,9 @@ In scope:
   groups and outside pool, or the wallpaper group set;
 - the wallpaper page's browsing overlay, which joins the gallery group instead of
   replacing it;
-- bundled default groups and outside rules, versioned and re-seeded on a bump.
+- bundled default groups and outside rules, versioned and re-seeded on a bump;
+- a portable JSON export/import of the gallery groups, the outside pool and user
+  presets, shared by Settings and the page's More menu.
 
 Out of scope:
 
@@ -91,6 +93,7 @@ Out of scope:
 | Bundled defaults | `lib/features/visible_range/data/default_presets.dart`, `assets/visible_range_presets.json` |
 | Store | `lib/features/visible_range/db/` |
 | Controller | `lib/features/visible_range/services/visible_range_controller.dart` |
+| Portability | `lib/features/visible_range/services/visible_range_transfer.dart`, `view/visible_range_transfer_actions.dart` |
 | Editor session / nav | `lib/features/visible_range/services/visible_range_editor_session.dart`, `view/visible_range_group_open.dart` |
 | Browsing gate | `lib/features/visible_range/services/visible_range_gate.dart` |
 | Locks | `lib/features/visible_range/services/visible_range_locks.dart` |

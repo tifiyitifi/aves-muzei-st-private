@@ -16,6 +16,7 @@ import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_auto_adva
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_effects_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_gestures_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_pad_editor_page.dart';
+import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_transfer_actions.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
@@ -335,6 +336,17 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
                 subtitle: Text(l10n.groupedWallpaperShareSilentDescription),
                 value: shareSilent ?? true,
                 onChanged: shareSilent == null ? null : (value) => unawaited(_setShareSilent(value)),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(AIcons.fileExport),
+                title: Text(l10n.groupedWallpaperTransferExport),
+                onTap: () => unawaited(exportGroupedWallpaper(context)),
+              ),
+              ListTile(
+                leading: const Icon(AIcons.fileImport),
+                title: Text(l10n.groupedWallpaperTransferImport),
+                onTap: () => unawaited(importGroupedWallpaper(context)),
               ),
             ],
           );

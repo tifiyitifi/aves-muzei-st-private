@@ -134,3 +134,31 @@ Switching to this service replaces the previous live wallpaper. The system keeps
 the replaced wallpaper as its previous one and may draw it while the new engine
 starts. The app cannot remove that frame; it can only reduce engine churn. This
 is a system transition, documented in `recurrences.md` R7 and `decisions/0002`.
+
+## Notification share
+
+The notification bar is native and the share pipeline is Dart. The copy button
+therefore opens `/grouped_wallpaper/share`, an app route registered as an overlay
+so the normal home page stays underneath. `GroupedWallpaperSharePage` reads the
+displayed home frame, resolves its URI through the local media database and calls
+`runGroupedWallpaperShare`, which owns the preset binding, the silent setting and
+the confirmation sheet. There is no native copy path: a second implementation
+would bypass the preset, the results record and the grouped silence switch.
+
+## Portability
+
+`GroupedWallpaperTransfer` exports groups and the portable settings as JSON. A
+group carries its condition pool (one `visible_ranges` row plus rules), effects,
+interval, ordering and the lock-surface switches. The global part is the
+notification switch/button set, scroll effect, history limit, gestures, nav mode,
+transition, pad configuration and the title destination. Device facts are left
+out on purpose: `wasActive`, the capability warning, the pad's screen position,
+the frame-cache budget and the defaults marker describe this install, not a
+backup.
+
+Import appends. Each group gets a fresh `group.<epoch>.<n>` id; its pool id is
+derived from the new id and its rule ids are prefixed with the pool id. Imported
+groups are never `current`, so restoring a file cannot silently change the
+wallpaper. A repeated file creates copies. The settings are written through the
+same store methods the settings page uses; the caller then reloads the group
+controller so the page and the engine see the new list.

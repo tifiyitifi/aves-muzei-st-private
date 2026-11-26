@@ -88,6 +88,7 @@ object GroupedWallpaperNotification {
 
     /** The app route of the immersive wallpaper view. */
     private const val VIEW_ROUTE = "/grouped_wallpaper/view"
+    private const val SHARE_ROUTE = "/grouped_wallpaper/share"
 
     /** The app route of the usage history. */
     private const val HISTORY_ROUTE = "/grouped_wallpaper/history"
@@ -697,10 +698,10 @@ object GroupedWallpaperNotification {
     }
 
     /**
-     * Unlocked layout: photo actions, plus the copy/record placeholders.
+     * Unlocked layout: photo actions, the usage record and copy & share.
      *
-     * The placeholders keep Aves-ST's icons but stay disabled until the feature
-     * exists, exactly as the batch plan requires.
+     * The copy button opens the app's share route instead of copying natively:
+     * the share pipeline, its preset and its confirmation all live in Dart.
      */
     private fun entryButtons(context: Context, big: Boolean, navigable: Boolean, canPrevious: Boolean): List<NotificationButton> {
         val previous = NotificationButton(
@@ -722,7 +723,7 @@ object GroupedWallpaperNotification {
             R.drawable.baseline_copy_all_24,
             null,
             context.getString(R.string.grouped_wallpaper_action_copy),
-            enabled = false,
+            page = SHARE_ROUTE,
         )
         val used = NotificationButton(
             R.id.grouped_notification_button_4,
@@ -758,7 +759,7 @@ object GroupedWallpaperNotification {
                 R.drawable.baseline_copy_all_24,
                 null,
                 context.getString(R.string.grouped_wallpaper_action_copy),
-                enabled = false,
+                page = SHARE_ROUTE,
             ),
             NotificationButton(
                 R.id.grouped_notification_button_5,
@@ -866,7 +867,8 @@ object GroupedWallpaperNotification {
     private fun pageRequestCode(page: String): Int = when (page) {
         HISTORY_ROUTE -> 7
         VIEW_ROUTE -> 8
-        else -> 9
+        SHARE_ROUTE -> 9
+        else -> 10
     }
 
     private fun badgeColor(number: Int): Int = badgeColors[(number.coerceAtLeast(0)) % badgeColors.size]

@@ -94,6 +94,13 @@
     the removal action to ask for the PIN. (`SET-6`, `SET-7`, `SET-10`,
     `SET-12`)
 
+## Import and export
+
+14. Export the ranges, delete a group, then import the file. Expect the deleted
+    group to come back as a copy, the current group to stay where it was, and a
+    second import to add another copy. Import a file with an unsupported schema
+    and expect a failure message, not a partial set. (`XFER-1`…`XFER-7`)
+
 ## Privacy
 
 Describe photos and albums by kind. Never paste a real preset path or album name

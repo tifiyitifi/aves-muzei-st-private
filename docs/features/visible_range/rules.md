@@ -277,3 +277,15 @@ token.
 | NAV-7 | Closed editor | WHEN the editor session is closed, THE SYSTEM SHALL render the range page | the page is the session | `F:visible_range_destination_test#a closed editor session falls back to the range page` |
 | NAV-8 | Editor entry route | WHEN the editor entry is built, THE SYSTEM SHALL resolve it to the editor page | an unregistered fork route threw `unknown route`, so the entry opened nothing | `F:nav_item_test#the group editor entry opens its page` |
 | NAV-9 | Editor entry on itself | WHEN the editor entry is tapped while the editor is on top, THE SYSTEM SHALL not stack a second page | one page is one entry | `F:nav_item_test#tapping the entry of the page already on top does not stack another one` |
+
+## Import and export
+
+| ID | Case | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- |
+| XFER-1 | Export content | WHEN the gallery ranges are exported, THE SYSTEM SHALL include groups, the outside pool and user presets | a backup without the outside pool restores a different library | `F:visible_range_transfer_test#export carries groups, the outside pool and user presets` |
+| XFER-2 | Transient state | WHEN a temporary group or the current pointer exists, THE SYSTEM SHALL keep it out of the file | a restored file must not move the user into a group | `F:visible_range_transfer_test#the current group and temporary groups stay out of the file` |
+| XFER-3 | Append with fresh ids | WHEN a file is imported, THE SYSTEM SHALL append groups with fresh ids and keep their filters | a repeated file must never overwrite the device's groups | `F:visible_range_transfer_test#import appends with fresh ids and keeps the filter content` |
+| XFER-4 | Repeated import | WHEN the same file is imported twice, THE SYSTEM SHALL create another copy | append is the policy; deleting is explicit | `F:visible_range_transfer_test#a second import appends another copy` |
+| XFER-5 | Outside merge | WHEN the outside pool is imported, THE SYSTEM SHALL append its rules to the existing pool | replacing it would remove the user's own restrictions | `F:visible_range_transfer_test#the outside rules are appended, not replaced` |
+| XFER-6 | Presets | WHEN presets are imported, THE SYSTEM SHALL add them as user presets | built-ins are seeded, not restored from a file | `F:visible_range_transfer_test#presets are appended as user presets` |
+| XFER-7 | Unknown schema | WHEN the file schema is not the current one, THE SYSTEM SHALL refuse the import | partial data is worse than no data | `F:visible_range_transfer_test#an unsupported schema is refused` |

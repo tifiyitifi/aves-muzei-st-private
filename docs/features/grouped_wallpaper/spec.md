@@ -209,3 +209,36 @@ column 3 when read; a customized pad SHALL keep its arrangement and find the
 action in the editor.
 
 Rules: `PAD-1`, `PAD-2`, `PAD-3`.
+
+### FR-18 — The notification bar can copy the current photo for sharing
+
+WHEN the notification's copy button is tapped, THE SYSTEM SHALL open the app's
+copy route, resolve the photo the home surface is displaying, and run the
+grouped wallpaper's share preset. The button SHALL NOT implement a second native
+copy path: the preset, confirmation and recording live in the Dart share flow.
+The route SHALL be an overlay route, so closing it returns to the app instead of
+leaving the user on a blank page.
+
+Rules: `SHARE-1`, `SHARE-2`.
+
+### FR-19 — Groups and view settings are portable
+
+WHEN the wallpaper groups are exported, THE SYSTEM SHALL include each group, its
+condition pool, its effects, interval, ordering and lock-surface switches, and
+the portable global settings. Device-local state (was the wallpaper active, the
+launcher warning, the pad position, the frame cache and the defaults marker) SHALL
+be omitted. WHEN a file is imported, THE SYSTEM SHALL append the groups with
+fresh ids, keep an imported group out of the current slot, and restore the
+portable settings. An unknown schema SHALL be refused.
+
+Rules: `XFER-1` … `XFER-7`.
+
+### FR-20 — The usage record resolves a search snapshot
+
+WHEN the search assist asks for wallpaper usage records, THE SYSTEM SHALL union
+the selected groups and surfaces and return the distinct entry ids. An empty
+group selection SHALL mean every group, including records a deleted group left
+behind. The search condition SHALL carry that snapshot so its in-memory predicate
+and its SQL `IN` list agree.
+
+Rules: `HIST-1`, `HIST-2`.

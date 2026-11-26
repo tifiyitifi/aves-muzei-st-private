@@ -1,6 +1,7 @@
 import 'package:aves/features/search_filters/model/range_assist_filter.dart';
 import 'package:aves/features/search_filters/model/relative_time_filter.dart';
 import 'package:aves/features/search_filters/model/time_to_now.dart';
+import 'package:aves/features/search_filters/model/wallpaper_usage_filter.dart';
 import 'package:aves/locale/aves_locale.dart';
 import 'package:aves/model/filters/container/set_or.dart';
 import 'package:aves/model/filters/filters.dart';
@@ -10,7 +11,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 
 /// One removable condition of the search assist.
-enum AssistField { path, takenDate, size, dimension, contentId, recent, extension }
+enum AssistField { path, takenDate, size, dimension, contentId, recent, extension, wallpaperUsage }
 
 /// Whether a path condition keeps only that directory or hides it.
 enum PathAssistMode {
@@ -104,6 +105,33 @@ class AssistRecent extends Equatable {
   List<Object?> get props => [amount, unit];
 }
 
+/// "Shown as the grouped wallpaper" condition.
+///
+/// [entryIds] is the snapshot resolved when the sheet confirms: the search
+/// assist is synchronous, so it cannot query the history table at apply time.
+/// [groupIds] and [surfaces] are kept for display and for the serialized filter.
+@immutable
+class WallpaperUsageAssist extends Equatable {
+  final List<int> entryIds;
+  final Set<String> groupIds;
+  final Set<WallpaperUsageSurface> surfaces;
+
+  const new({
+    required this.entryIds,
+    this.groupIds = const {},
+    this.surfaces = const {WallpaperUsageSurface.home, WallpaperUsageSurface.lock},
+  });
+
+  WallpaperUsageFilter toFilter() => WallpaperUsageFilter(
+    entryIds,
+    groupIds: groupIds,
+    surfaces: surfaces,
+  );
+
+  @override
+  List<Object?> get props => [entryIds, groupIds, surfaces];
+}
+
 /// The whole assist state: the conditions the user added on the search page.
 ///
 /// It is a plain value so the sheets can hand a new copy back, a chip can drop
@@ -116,6 +144,7 @@ class SearchAssist extends Equatable {
   final AssistDimension? dimension;
   final AssistIntRange? contentId;
   final AssistRecent? recent;
+  final WallpaperUsageAssist? wallpaperUsage;
 
   /// Lowercase extensions without the dot, OR-ed together.
   final Set<String> extensions;
@@ -127,18 +156,28 @@ class SearchAssist extends Equatable {
     this.dimension,
     this.contentId,
     this.recent,
+    this.wallpaperUsage,
     this.extensions = const {},
   });
 
   static const empty = SearchAssist();
 
   bool get isEmpty =>
-      path == null && takenDate == null && size == null && (dimension?.isEmpty ?? true) && contentId == null && recent == null && extensions.isEmpty;
+      path == null &&
+      takenDate == null &&
+      size == null &&
+      (dimension?.isEmpty ?? true) &&
+      contentId == null &&
+      recent == null &&
+      wallpaperUsage == null &&
+      extensions.isEmpty;
 
   bool get isNotEmpty => !isEmpty;
 
-  /// Whether the "other" sheet holds anything (everything except the path).
-  bool get hasOther => takenDate != null || size != null || !(dimension?.isEmpty ?? true) || contentId != null || recent != null || extensions.isNotEmpty;
+  /// Whether the "other" sheet holds anything (everything except path and the
+  /// wallpaper usage condition, which has its own entry point).
+  bool get hasOther =>
+      takenDate != null || size != null || !(dimension?.isEmpty ?? true) || contentId != null || recent != null || extensions.isNotEmpty;
 
   /// The filters this state stands for, AND-ed by the collection.
   ///
@@ -174,6 +213,9 @@ class SearchAssist extends Equatable {
     final recent = this.recent;
     if (recent != null) result.add(recent.toFilter());
 
+    final wallpaperUsage = this.wallpaperUsage;
+    if (wallpaperUsage != null) result.add(wallpaperUsage.toFilter());
+
     if (extensions.isNotEmpty) {
       final byExtension = {
         for (final extension in extensions) QueryFilter('${QueryFilter.keyContentExtension}=$extension', calendar),
@@ -191,6 +233,7 @@ class SearchAssist extends Equatable {
         dimension: dimension,
         contentId: contentId,
         recent: recent,
+        wallpaperUsage: wallpaperUsage,
         extensions: extensions,
       );
 
@@ -201,6 +244,7 @@ class SearchAssist extends Equatable {
         dimension: dimension,
         contentId: contentId,
         recent: recent,
+        wallpaperUsage: wallpaperUsage,
         extensions: extensions,
       );
 
@@ -211,6 +255,7 @@ class SearchAssist extends Equatable {
         dimension: dimension,
         contentId: contentId,
         recent: recent,
+        wallpaperUsage: wallpaperUsage,
         extensions: extensions,
       );
 
@@ -221,6 +266,7 @@ class SearchAssist extends Equatable {
         dimension: value,
         contentId: contentId,
         recent: recent,
+        wallpaperUsage: wallpaperUsage,
         extensions: extensions,
       );
 
@@ -231,6 +277,7 @@ class SearchAssist extends Equatable {
         dimension: dimension,
         contentId: value,
         recent: recent,
+        wallpaperUsage: wallpaperUsage,
         extensions: extensions,
       );
 
@@ -241,6 +288,18 @@ class SearchAssist extends Equatable {
         dimension: dimension,
         contentId: contentId,
         recent: value,
+        wallpaperUsage: wallpaperUsage,
+        extensions: extensions,
+      );
+
+  SearchAssist withWallpaperUsage(WallpaperUsageAssist? value) => SearchAssist(
+        path: path,
+        takenDate: takenDate,
+        size: size,
+        dimension: dimension,
+        contentId: contentId,
+        recent: recent,
+        wallpaperUsage: value,
         extensions: extensions,
       );
 
@@ -251,11 +310,13 @@ class SearchAssist extends Equatable {
         dimension: dimension,
         contentId: contentId,
         recent: recent,
+        wallpaperUsage: wallpaperUsage,
         extensions: {for (final extension in value) extension.toLowerCase().replaceFirst('.', '')},
       );
 
-  /// Drops everything the "other" sheet owns, keeping the path condition.
-  SearchAssist clearOther() => SearchAssist(path: path);
+  /// Drops everything the "other" sheet owns, keeping the path and wallpaper
+  /// usage conditions, which have their own chips.
+  SearchAssist clearOther() => SearchAssist(path: path, wallpaperUsage: wallpaperUsage);
 
   SearchAssist without(AssistField field) => switch (field) {
         AssistField.path => withPath(null),
@@ -265,8 +326,9 @@ class SearchAssist extends Equatable {
         AssistField.contentId => withContentId(null),
         AssistField.recent => withRecent(null),
         AssistField.extension => withExtensions(const {}),
+        AssistField.wallpaperUsage => withWallpaperUsage(null),
       };
 
   @override
-  List<Object?> get props => [path, takenDate, size, dimension, contentId, recent, extensions];
+  List<Object?> get props => [path, takenDate, size, dimension, contentId, recent, wallpaperUsage, extensions];
 }

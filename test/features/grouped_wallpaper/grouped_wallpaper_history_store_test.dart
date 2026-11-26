@@ -163,4 +163,22 @@ void main() {
     await record(3, usedAt: 300, limit: 1);
     expect((await store.load()).map((row) => row.entryId), [3]);
   });
+
+  test('the condition snapshot unions the selected groups', () async {
+    await record(1, groupId: 'a', usedAt: 100);
+    await record(2, groupId: 'b', usedAt: 200);
+    await record(3, groupId: 'c', usedAt: 300);
+
+    expect(await store.entryIdsFor(groupIds: {'a', 'b'}), {1, 2});
+    expect(await store.entryIdsFor(), {1, 2, 3});
+  });
+
+  test('the condition snapshot unions the selected surfaces', () async {
+    await record(1, surface: WallpaperSurface.home, usedAt: 100);
+    await record(2, surface: WallpaperSurface.lock, usedAt: 200);
+
+    expect(await store.entryIdsFor(surfaces: {WallpaperSurface.home}), {1});
+    expect(await store.entryIdsFor(surfaces: {WallpaperSurface.lock}), {2});
+    expect(await store.entryIdsFor(), {1, 2});
+  });
 }

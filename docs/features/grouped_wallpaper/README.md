@@ -16,7 +16,11 @@ In scope:
 - a three-slot promotion queue baked by Dart and drawn by the native renderer;
 - photo steps from a wallpaper gesture, the notification bar and the view page;
 - auto-advance, usage history, group switching and the effects pages;
-- keeping the wallpaper alive across an OEM that resets it on update.
+- keeping the wallpaper alive across an OEM that resets it on update;
+- copy & share from the notification bar through the app's grouped share
+  preset;
+- a portable export/import of the groups and their portable settings;
+- resolving the usage record into a snapshot for the search assist.
 
 Out of scope:
 
@@ -37,6 +41,7 @@ Out of scope:
 | Database schema | 17 (`wallpaper_groups`, `grouped_wallpaper_history`; grouped migrations v12–v14) |
 | Entry point | collection action, wallpaper group page, notification |
 | View route | `/grouped_wallpaper/view` |
+| Share route | `/grouped_wallpaper/share` |
 | Group page route | `/wallpaper_groups` |
 
 ## Reading order
@@ -64,6 +69,8 @@ directory owns the requirements, the case register and the recurrences.
 | Dart engine | `lib/features/grouped_wallpaper/engine/` |
 | Dart services | `lib/features/grouped_wallpaper/services/` |
 | Dart views | `lib/features/grouped_wallpaper/view/` |
+| Portability | `lib/features/grouped_wallpaper/services/grouped_wallpaper_transfer.dart`, `view/grouped_wallpaper_transfer_actions.dart` |
+| Usage snapshot | `lib/features/grouped_wallpaper/db/grouped_wallpaper_history_store.dart` |
 | Native service and renderer | `android/app/src/main/kotlin/deckers/thibault/aves/features/grouped_wallpaper/` |
 | Dart tests | `test/features/grouped_wallpaper/` |
 | Native tests | `android/app/src/test/kotlin/deckers/thibault/aves/features/grouped_wallpaper/` |

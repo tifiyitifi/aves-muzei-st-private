@@ -27,6 +27,9 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
       per version. The app cannot bind the component itself
       (`SET_WALLPAPER_COMPONENT` is not granted).
 - [ ] **Device checklist** (`testing.md` §5) for `SWITCH-1`, R5, R3 and R2.
+- [ ] **Device checklist for the notification copy button** (`SHARE-2`): the
+      button opens the share route, runs the grouped preset and returns to the
+      app.
 - [ ] **Migrate the slice README** (`lib/features/grouped_wallpaper/README.md`)
       into `design.md` once the register is stable; keep one home per sentence
       (`decisions/0003`).
@@ -36,6 +39,11 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
 - [x] The rule register, the recurrences and the decisions set.
 - [x] The checker script and the docs registration.
 - [x] The display slice: the renderer snapshot and its generation.
+- [x] Notification copy button through the grouped share preset (`SHARE-1`,
+      `SHARE-2`).
+- [x] Group/setting export and import (`XFER-1` … `XFER-6`).
+- [x] Usage-record group and surface snapshot for the search assist (`HIST-1`,
+      `HIST-2`).
 
 ## Accepted gaps
 

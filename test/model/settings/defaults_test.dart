@@ -4,6 +4,8 @@ import 'package:aves/model/filters/favourite.dart';
 import 'package:aves/model/settings/defaults.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
 import 'package:aves/widgets/filter_grids/albums_page.dart';
+import 'package:aves_model/aves_model.dart';
+import 'package:aves_video/src/settings/defaults.dart' as video;
 import 'package:flutter_test/flutter_test.dart';
 
 /// The bar a fresh install starts with.
@@ -27,5 +29,20 @@ void main() {
       isFalse,
       reason: 'the wallpaper entry is derived, never written into the settings',
     );
+  });
+
+  test('the slideshow starts on a random transition', () {
+    expect(SettingsDefaults.slideshowTransition, ViewerTransition.random);
+  });
+
+  test('a fresh install steps video frames and uses the full gesture set', () {
+    expect(video.SettingsDefaults.videoControlActions, [
+      EntryAction.videoShowPreviousFrame,
+      EntryAction.videoTogglePlay,
+      EntryAction.videoShowNextFrame,
+    ]);
+    expect(video.SettingsDefaults.videoGestureDoubleTapTogglePlay, isTrue);
+    expect(video.SettingsDefaults.videoGestureSideDoubleTapSeek, isTrue);
+    expect(video.SettingsDefaults.videoGestureVerticalDragBrightnessVolume, isTrue);
   });
 }

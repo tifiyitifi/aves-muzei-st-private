@@ -2,6 +2,7 @@ import 'package:aves/features/search_filters/model/range_assist_filter.dart';
 import 'package:aves/features/search_filters/model/relative_time_filter.dart';
 import 'package:aves/features/search_filters/model/search_assist.dart';
 import 'package:aves/features/search_filters/model/time_to_now.dart';
+import 'package:aves/features/search_filters/model/wallpaper_usage_filter.dart';
 import 'package:aves/locale/aves_locale.dart';
 import 'package:aves/model/filters/container/set_or.dart';
 import 'package:aves/model/filters/path.dart';
@@ -140,5 +141,53 @@ void main() {
     );
     // path, date, size, width, id, recent, extension
     expect(assist.toFilters(), hasLength(7));
+  });
+
+  test('a wallpaper usage condition builds one snapshot filter', () {
+    const assist = SearchAssist(
+      wallpaperUsage: WallpaperUsageAssist(
+        entryIds: [9, 3, 9],
+        groupIds: {'group.2', 'group.1'},
+        surfaces: {WallpaperUsageSurface.home},
+      ),
+    );
+    final filter = assist.toFilters().single as WallpaperUsageFilter;
+    expect(filter.entryIds, [3, 9]);
+    expect(filter.groupIds, ['group.1', 'group.2']);
+    expect(filter.surfaces, [WallpaperUsageSurface.home]);
+    expect(assist.isNotEmpty, isTrue);
+    expect(assist.hasOther, isFalse, reason: 'the condition has its own chip');
+  });
+
+  test('removing the wallpaper usage condition keeps the others', () {
+    const assist = SearchAssist(
+      path: PathAssist(path: '/DCIM'),
+      wallpaperUsage: WallpaperUsageAssist(entryIds: [1]),
+    );
+    final withoutUsage = assist.without(AssistField.wallpaperUsage);
+    expect(withoutUsage.wallpaperUsage, isNull);
+    expect(withoutUsage.path, assist.path);
+    expect(withoutUsage.toFilters(), hasLength(1));
+  });
+
+  test('the wallpaper usage condition survives another edit', () {
+    const assist = SearchAssist(
+      wallpaperUsage: WallpaperUsageAssist(entryIds: [1]),
+    );
+    final withExtensions = assist.withExtensions({'jpg'});
+    expect(withExtensions.wallpaperUsage, assist.wallpaperUsage);
+    expect(withExtensions.toFilters(), hasLength(2));
+  });
+
+  test('clearing the other conditions keeps the wallpaper usage condition', () {
+    const assist = SearchAssist(
+      path: PathAssist(path: '/DCIM'),
+      takenDate: AssistIntRange(min: 1),
+      wallpaperUsage: WallpaperUsageAssist(entryIds: [1]),
+    );
+    final cleared = assist.clearOther();
+    expect(cleared.takenDate, isNull);
+    expect(cleared.path, assist.path);
+    expect(cleared.wallpaperUsage, assist.wallpaperUsage);
   });
 }

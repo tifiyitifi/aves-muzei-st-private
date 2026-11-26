@@ -61,8 +61,16 @@
   several are set, THE SYSTEM SHALL OR them.
 - WHEN extensions are stored, THE SYSTEM SHALL lowercase them and strip the
   leading dot.
+- WHEN a wallpaper usage condition is applied, THE SYSTEM SHALL resolve the
+  matching entry ids once and build one `WallpaperUsageFilter`; selected groups
+  SHALL be OR-ed and selected surfaces SHALL be unioned.
+- WHEN no usage record matches the chosen groups and surfaces, THE SYSTEM SHALL
+  refuse to add the condition.
+- WHEN the wallpaper usage chip is shown, THE SYSTEM SHALL summarize the chosen
+  groups (or "all") and surfaces.
 - WHEN a condition is removed or the "other" conditions are cleared, THE SYSTEM
-  SHALL keep the remaining conditions and the path.
+  SHALL keep the remaining conditions, the path and the wallpaper usage
+  condition.
 
 ## SQL parity
 
@@ -75,6 +83,10 @@
 
 ## Lists and sheets
 
+- WHEN the assist section renders, THE SYSTEM SHALL offer a wallpaper usage chip
+  next to the path and "more filters" chips.
+- WHEN the wallpaper usage sheet opens, THE SYSTEM SHALL list the wallpaper
+  groups for multi-selection and let the user choose home, lock or both.
 - WHEN the sheet shows a match count, THE SYSTEM SHALL treat it as advisory and
   omit it rather than block.
 - WHEN the user picks a date preset or a custom range, THE SYSTEM SHALL compute a

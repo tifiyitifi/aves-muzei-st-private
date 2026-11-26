@@ -95,6 +95,13 @@ factory does not gain a case.
   counts once. Any doubt (empty set, inexpressible filter, unready store) reports
   `null` and the sheet omits the number. `CountDebouncer` coalesces edits and
   ignores an answer that arrives after a newer draft or a closed sheet.
+- **Wallpaper usage** — a third chip with its own sheet. It queries
+  `GroupedWallpaperHistoryStore.entryIdsFor`: the selected groups are OR-ed and
+  the selected surfaces are unioned, and an empty group selection means every
+  group. The result is a **snapshot** stored in `WallpaperUsageFilter`, because
+  the assist value is synchronous and the SQL fragment has to agree with the
+  in-memory predicate (`e.id IN (...)`). The chip keeps the criteria for display
+  only; changing the history later does not rewrite a filter already applied.
 
 ## Anti-patterns
 
@@ -110,3 +117,5 @@ factory does not gain a case.
   as a condition the user never set.
 - Leaving a horizontal `ListView` unbounded inside a `Column`: the picker looks
   empty even though the volume and directory data are present.
+- Querying the history from the filter's `positiveTest`: the predicate is
+  synchronous; the snapshot is resolved once when the sheet confirms.

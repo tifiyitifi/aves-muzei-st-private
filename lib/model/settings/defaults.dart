@@ -149,7 +149,7 @@ class SettingsDefaults {
   static const slideshowShuffle = false;
   static const slideshowFillScreen = false;
   static const slideshowAnimatedZoomEffect = true;
-  static const slideshowTransition = ViewerTransition.fade;
+  static const slideshowTransition = ViewerTransition.random;
   static const slideshowVideoPlayback = SlideshowVideoPlayback.playMuted;
   static const int slideshowInterval = 5;
 

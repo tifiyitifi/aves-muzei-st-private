@@ -13,6 +13,7 @@ import 'package:aves/features/visible_range/view/visible_range_action_delegate.d
 import 'package:aves/features/visible_range/view/visible_range_active_footer.dart';
 import 'package:aves/features/visible_range/view/visible_range_candidate_filter.dart';
 import 'package:aves/features/visible_range/view/visible_range_group_actions.dart';
+import 'package:aves/features/visible_range/view/visible_range_transfer_actions.dart';
 import 'package:aves/features/visible_range/view/visible_range_group_open.dart';
 import 'package:aves/features/visible_range/view/visible_range_labels.dart';
 import 'package:aves/features/visible_range/view/visible_range_page_sections.dart';
@@ -66,6 +67,8 @@ enum _MoreAction {
   moveGroupRight,
   applyToMediaSet,
   reAddDefaults,
+  exportGroups,
+  importGroups,
   wallpaperGroups,
   lockDetailed,
   about,
@@ -519,6 +522,8 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
       ],
       const PopupMenuDivider(),
       _menuItem(context, _MoreAction.reAddDefaults, AIcons.newTier, l10n.visibleRangeReAddDefaults),
+      _menuItem(context, _MoreAction.exportGroups, AIcons.fileExport, l10n.visibleRangeTransferExport),
+      _menuItem(context, _MoreAction.importGroups, AIcons.fileImport, l10n.visibleRangeTransferImport),
       const PopupMenuDivider(),
       // The wallpaper groups own their own condition pool, so they are reached
       // from here: the page is a navigation destination of its own, and this
@@ -1014,6 +1019,10 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
         final result = await _controller.reAddDefaultPresets();
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.visibleRangeReAddDefaultsResult(result.added, result.skipped))));
+      case _MoreAction.exportGroups:
+        await exportVisibleRanges(context);
+      case _MoreAction.importGroups:
+        await importVisibleRanges(context);
       case _MoreAction.wallpaperGroups:
         await _openWallpaperGroups();
       case _MoreAction.lockDetailed:

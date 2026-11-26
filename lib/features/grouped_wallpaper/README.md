@@ -29,10 +29,8 @@ of the Muzei-style live wallpaper mechanism.
   capability probe that warns once before applying and bakes surface-sized
   frames when the home screen cannot host or pan the wallpaper, and the view
   pad's Share copy action driven by the grouped wallpaper's own batch preset.
-- **Not done yet**: the notification's copy/share button (shown but disabled),
-  filtering the management surfaces (settings, explorer, vaults,
-  recycle bin) while a range is locked, temporary/permanent selection ranges,
-  and import/export.
+- **Not done yet**: filtering the management surfaces (settings, explorer,
+  vaults, recycle bin) while a range is locked.
 
 ## Split lock surface (home / lock)
 

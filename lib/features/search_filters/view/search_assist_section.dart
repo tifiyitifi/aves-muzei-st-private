@@ -2,6 +2,7 @@ import 'package:aves/features/search_filters/model/range_assist_filter.dart';
 import 'package:aves/features/search_filters/model/search_assist.dart';
 import 'package:aves/features/search_filters/view/other_assist_sheet.dart';
 import 'package:aves/features/search_filters/view/path_assist_sheet.dart';
+import 'package:aves/features/search_filters/view/wallpaper_usage_assist_sheet.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/filters/path.dart';
 import 'package:aves/model/settings/settings.dart';
@@ -72,6 +73,12 @@ class SearchAssistSection extends StatelessWidget {
                     selected: value.hasOther,
                     onSelected: (_) => _openOther(context, value),
                   ),
+                  FilterChip(
+                    avatar: const Icon(AIcons.history, size: 18),
+                    label: Text(l10n.searchAssistWallpaperUsage),
+                    selected: value.wallpaperUsage != null,
+                    onSelected: (_) => _openWallpaperUsage(context, value),
+                  ),
                 ],
               ),
             ),
@@ -121,6 +128,11 @@ class SearchAssistSection extends StatelessWidget {
       extensions: _availableExtensions(),
       calendar: settings.avesLocale.calendar,
     );
+    if (next != null) assist.value = next;
+  }
+
+  Future<void> _openWallpaperUsage(BuildContext context, SearchAssist value) async {
+    final next = await showWallpaperUsageAssistSheet(context, initial: value);
     if (next != null) assist.value = next;
   }
 
@@ -175,6 +187,18 @@ class SearchAssistSection extends StatelessWidget {
     if (value.extensions.isNotEmpty) {
       final list = (value.extensions.toList()..sort()).map((extension) => extension.toUpperCase()).join(', ');
       conditions.add((field: AssistField.extension, label: l10n.searchAssistExtensions(list)));
+    }
+
+    final wallpaperUsage = value.wallpaperUsage;
+    if (wallpaperUsage != null) {
+      final groups = wallpaperUsage.groupIds.isEmpty ? l10n.wallpaperUsageFilterAllGroups : l10n.wallpaperUsageFilterGroupCount(wallpaperUsage.groupIds.length);
+      final surfaces = [
+        for (final surface in wallpaperUsage.surfaces) surface.isLock ? l10n.wallpaperUsageFilterLock : l10n.wallpaperUsageFilterHome,
+      ].join(' · ');
+      conditions.add((
+        field: AssistField.wallpaperUsage,
+        label: l10n.searchAssistWallpaperUsageLabel(groups, surfaces),
+      ));
     }
 
     return conditions;

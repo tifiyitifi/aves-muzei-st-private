@@ -205,6 +205,15 @@ class VisibleRangeController extends ChangeNotifier {
 
   Future<void> init() => _initFuture ??= _doInit();
 
+  /// Re-reads the store after another writer (an import) changed it.
+  ///
+  /// The running controller keeps its seeded/expired state otherwise, so the
+  /// import would only appear after a restart.
+  Future<void> reload() async {
+    _initFuture = null;
+    await init();
+  }
+
   Future<void> _doInit() async {
     final db = injectedDatabase ?? await getIt<AppDatabaseProvider>().open();
     final store = VisibleRangeStore(db);

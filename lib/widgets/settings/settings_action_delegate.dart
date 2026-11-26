@@ -28,16 +28,15 @@ class SettingsActionDelegate with FeedbackMixin {
     }
   }
 
-  static Uint8List getExportContent({
+  static Future<Uint8List> getExportContent({
     required CollectionSource source,
     required Set<AppExportItem> toExport,
-  }) {
-    final allMap = Map.fromEntries(
-      toExport.map((v) {
-        final jsonMap = v.export(source);
-        return jsonMap != null ? MapEntry(v.name, jsonMap) : null;
-      }).nonNulls,
-    );
+  }) async {
+    final allMap = <String, Object?>{};
+    for (final item in toExport) {
+      final jsonMap = await item.export(source);
+      if (jsonMap != null) allMap[item.name] = jsonMap;
+    }
     allMap[_exportVersionKey] = _exportVersion;
     final jsonContent = const JsonEncoder.withIndent('  ').convert(allMap);
     return utf8.encode(jsonContent);
@@ -54,7 +53,7 @@ class SettingsActionDelegate with FeedbackMixin {
     if (toExport == null || toExport.isEmpty) return;
 
     final date = DateFormat('yyyyMMdd_HHmmss', IntlUtils.rootLocaleName).format(DateTime.now());
-    final content = getExportContent(
+    final content = await getExportContent(
       source: context.read<CollectionSource>(),
       toExport: toExport,
     );

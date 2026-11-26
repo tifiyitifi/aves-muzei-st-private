@@ -155,3 +155,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts/check-local-paths.ps
 
 The Kotlin unit task and the device checklist run when the change touches the
 native renderer or a rule marked `M`.
+
+## Host coverage for the new seams
+
+- `grouped_wallpaper_history_store_test.dart` — the group/surface union used by
+  the search assist (`HIST-1`, `HIST-2`).
+- `grouped_wallpaper_transfer_test.dart` — export content, device-local
+  omissions, append-with-fresh-ids, settings restore, repeated import and an
+  unknown schema (`XFER-1`…`XFER-6`).
+- `grouped_wallpaper_share_route_test.dart` — the copy route is whitelisted and
+  an overlay (`SHARE-1`). The native button itself is a device check (`SHARE-2`).
+
+## Device checks for this change
+
+- Copy from the notification bar while the app is closed: the app opens, the
+  grouped share preset runs, and closing the result returns to the app rather
+  than a blank page (`SHARE-1`, `SHARE-2`).
+- Copy while the confirmation switch is on: the grouped confirmation panel
+  appears instead of a silent run.
+- Export the wallpaper groups, delete one group, then import: the deleted group
+  returns as a copy, the current wallpaper does not move, and the portable
+  switches come back.

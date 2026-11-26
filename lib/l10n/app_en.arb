@@ -1110,6 +1110,28 @@
   "appExportDynamicAlbums": "Dynamic albums",
   "appExportFavourites": "Favorites",
   "appExportSettings": "Settings",
+  "appExportVisibleRanges": "Visibility ranges",
+  "appExportGroupedWallpaper": "Wallpaper groups",
+  "visibleRangeTransferExport": "Export visibility ranges",
+  "visibleRangeTransferImport": "Import visibility ranges",
+  "groupedWallpaperTransferExport": "Export wallpaper groups",
+  "groupedWallpaperTransferImport": "Import wallpaper groups",
+  "visibleRangeTransferImported": "{count, plural, =1{1 visibility group imported} other{{count} visibility groups imported}}",
+  "@visibleRangeTransferImported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "groupedWallpaperTransferImported": "{count, plural, =1{1 wallpaper group imported} other{{count} wallpaper groups imported}}",
+  "@groupedWallpaperTransferImported": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
 
   "settingsNavigationSectionTitle": "Navigation",
   "settingsHomeTile": "Home",
@@ -2726,6 +2748,48 @@
   "searchAssistClear": "Clear",
   "searchAssistApply": "Apply filters",
   "searchAssistConfirm": "Done",
+  "searchAssistWallpaperUsage": "Wallpaper usage",
+  "searchAssistWallpaperUsageTitle": "Wallpaper usage",
+  "searchAssistWallpaperUsageGroupsTitle": "Groups",
+  "searchAssistWallpaperUsageAllGroups": "All groups",
+  "searchAssistWallpaperUsageSurfacesTitle": "Surfaces",
+  "searchAssistWallpaperUsageEmpty": "No wallpaper records match this condition.",
+  "searchAssistWallpaperUsageHome": "Home screen",
+  "searchAssistWallpaperUsageLock": "Lock screen",
+  "searchAssistWallpaperUsageLabel": "{groups} · {surfaces}",
+  "@searchAssistWallpaperUsageLabel": {
+    "placeholders": {
+      "groups": {
+        "type": "String"
+      },
+      "surfaces": {
+        "type": "String"
+      }
+    }
+  },
+  "wallpaperUsageFilterAllGroups": "All groups",
+  "wallpaperUsageFilterGroupCount": "{count, plural, =1{1 group} other{{count} groups}}",
+  "@wallpaperUsageFilterGroupCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wallpaperUsageFilterHome": "Home",
+  "wallpaperUsageFilterLock": "Lock",
+  "wallpaperUsageFilterBothSurfaces": "Home and lock",
+  "wallpaperUsageFilterLabel": "{groups} · {surfaces}",
+  "@wallpaperUsageFilterLabel": {
+    "placeholders": {
+      "groups": {
+        "type": "String"
+      },
+      "surfaces": {
+        "type": "String"
+      }
+    }
+  },
   "searchAssistPathTitle": "Path",
   "searchAssistPathInclude": "Only this folder",
   "searchAssistPathExclude": "Exclude this folder",

@@ -960,7 +960,7 @@ class _AvesAppContentDecoratorState extends State<AvesAppContentDecorator> with 
       if (source.isReady) {
         final dirPath = settings.autoExportPath;
         if (dirPath != null) {
-          final content = SettingsActionDelegate.getExportContent(
+          final content = await SettingsActionDelegate.getExportContent(
             source: source,
             toExport: AppExportItem.values.toSet(),
           );

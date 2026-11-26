@@ -13,6 +13,7 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_nav_mode
 import 'package:aves/features/grouped_wallpaper/services/grouped_wallpaper_nav_controller.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_history_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_page.dart';
+import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_share_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_view_page.dart';
 import 'package:aves/features/muzei_wallpaper/view/muzei_wallpaper_page.dart';
 import 'package:aves/features/session_restore/session_restore_plan.dart';
@@ -74,6 +75,39 @@ class const HomePage({
 }) extends StatefulWidget {
   static const routeName = '/';
 
+  /// Routes a cold-start page intent may open.
+  static const allowedShortcutRoutes = [
+    AlbumListPage.routeName,
+    CollectionPage.routeName,
+    ExplorerPage.routeName,
+    MapPage.routeName,
+    MuzeiWallpaperPage.routeName,
+    GroupedWallpaperPage.routeName,
+    GroupedWallpaperPage.unlockRouteName,
+    GroupedWallpaperViewPage.routeName,
+    GroupedWallpaperSharePage.routeName,
+    GroupedWallpaperHistoryPage.routeName,
+    VisibleRangePage.routeName,
+    SearchPage.routeName,
+    SettingsPage.routeName,
+  ];
+
+  /// Routes a wallpaper gesture opens, which are pushed over the app's home.
+  ///
+  /// The gesture comes from a live wallpaper, so the intent is a cold start with
+  /// no page below it; keeping the home page underneath makes back return to the
+  /// app instead of closing it.
+  ///
+  /// The grouped wallpaper view is deliberately not listed here: it is the root
+  /// of its own gesture flow, so back leaves to the desktop (through the app's
+  /// double-back handler) and its group page is pushed from it rather than
+  /// sitting below it. The notification's copy route is listed because it is a
+  /// short-lived page that pops back to the app.
+  static const wallpaperOverlayRoutes = {
+    MuzeiWallpaperPage.routeName,
+    GroupedWallpaperSharePage.routeName,
+  };
+
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -96,35 +130,6 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
   (LatLng, double?)? _initialLocationZoom;
   List<String>? _secureUris;
   (Object, StackTrace)? _setupError;
-
-  static const allowedShortcutRoutes = [
-    AlbumListPage.routeName,
-    CollectionPage.routeName,
-    ExplorerPage.routeName,
-    MapPage.routeName,
-    MuzeiWallpaperPage.routeName,
-    GroupedWallpaperPage.routeName,
-    GroupedWallpaperPage.unlockRouteName,
-    GroupedWallpaperViewPage.routeName,
-    GroupedWallpaperHistoryPage.routeName,
-    VisibleRangePage.routeName,
-    SearchPage.routeName,
-    SettingsPage.routeName,
-  ];
-
-  /// Routes a wallpaper gesture opens, which are pushed over the app's home.
-  ///
-  /// The gesture comes from a live wallpaper, so the intent is a cold start with
-  /// no page below it; keeping the home page underneath makes back return to the
-  /// app instead of closing it.
-  ///
-  /// The grouped wallpaper view is deliberately not listed here: it is the root
-  /// of its own gesture flow, so back leaves to the desktop (through the app's
-  /// double-back handler) and its group page is pushed from it rather than
-  /// sitting below it.
-  static const wallpaperOverlayRoutes = {
-    MuzeiWallpaperPage.routeName,
-  };
 
   @override
   void initState() {
@@ -295,9 +300,9 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
           default:
             // do not use 'route' as extra key, as the Flutter framework acts on it
             final extraRoute = intentData[IntentDataKeys.page] as String?;
-            if (allowedShortcutRoutes.contains(extraRoute)) {
+            if (HomePage.allowedShortcutRoutes.contains(extraRoute)) {
               _initialRouteName = extraRoute;
-              if (wallpaperOverlayRoutes.contains(extraRoute)) {
+              if (HomePage.wallpaperOverlayRoutes.contains(extraRoute)) {
                 _intentOverlayRouteName = extraRoute;
               }
             }
@@ -679,6 +684,11 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
         // leaves to the desktop. The group page is pushed from the view's own
         // "Open wallpaper groups" action instead of sitting below it.
         return buildRoute((context) => const GroupedWallpaperViewPage());
+      case GroupedWallpaperSharePage.routeName:
+        // Opened from the notification bar's copy button. It is an overlay route:
+        // the normal home page stays underneath, so the page can pop back to it
+        // once the share flow finishes.
+        return buildRoute((context) => const GroupedWallpaperSharePage());
       case GroupedWallpaperHistoryPage.routeName:
         // Opened from the notification bar's "used" button, which is a cold-start
         // route: without this case it would fall through to the collection page.

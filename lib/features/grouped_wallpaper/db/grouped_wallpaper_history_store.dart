@@ -89,6 +89,21 @@ class GroupedWallpaperHistoryStore {
     return [for (final row in await query.get()) _toEntry(row)];
   }
 
+  /// The distinct entry ids that match a usage condition.
+  ///
+  /// The search assist resolves the condition into a snapshot, so the returned
+  /// set is deduplicated and the caller can serialize it into the filter. An
+  /// empty [groupIds] means every group, including records a deleted group left
+  /// behind; an empty [surfaces] means both surfaces.
+  Future<Set<int>> entryIdsFor({Iterable<String> groupIds = const [], Iterable<WallpaperSurface> surfaces = const []}) async {
+    final query = db.select(db.groupedWallpaperHistoryRows);
+    if (groupIds.isNotEmpty) query.where((t) => t.groupId.isIn(groupIds.toList()));
+    final selectedSurfaces = surfaces.isEmpty ? WallpaperSurface.values : surfaces;
+    query.where((t) => t.surface.isIn([for (final surface in selectedSurfaces) surface.name]));
+    final rows = await query.get();
+    return {for (final row in rows) row.entryId};
+  }
+
   Future<int> count({String? groupId, WallpaperSurface? surface}) async {
     final count = db.groupedWallpaperHistoryRows.id.count();
     final query = db.selectOnly(db.groupedWallpaperHistoryRows)..addColumns([count]);

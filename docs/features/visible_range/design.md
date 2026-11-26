@@ -343,3 +343,24 @@ behaviour for a visibility feature.
   clock, or a test cannot move the session without waiting for a real timer.
 - **Calling the gallery groups just 「Groups」 next to 「Wallpaper groups」.**
   The two sections write different scopes (`SAVE-8`).
+
+## Import and export
+
+`VisibleRangeTransfer` reads the same aggregate the page reads: gallery groups
+with their source/restriction/supplement rules and the scope-wide outside pool,
+plus user presets. It deliberately omits the current pointer and every temporary
+session, because those are browsing state rather than a definition of the
+library.
+
+Import is append-only. Each imported group gets a fresh `group.<epoch>.<n>` id
+and its rules get ids prefixed with the new range id, so a repeated file creates
+copies instead of colliding with the first import. The outside pool is a
+singleton: its imported rules are appended to the existing list, with new
+positions and ids, so the user's own cross-group restrictions survive. Presets
+arrive as user presets; bundled presets are re-seeded by the defaults pass, not
+restored from a file. An unknown `schema` is refused outright.
+
+The same JSON is used by Settings > Export/Import and by the page's More menu;
+the two entry points are interchangeable. After an import the caller reloads
+`visibleRangeController`, which re-reads the store and notifies the browsing
+surfaces.

@@ -181,7 +181,7 @@ class _BugReportContentState extends State<BugReportContent> with FeedbackMixin 
 
   Future<void> _saveLogs() async {
     final contentInfo = await _infoLoader;
-    final contentSettings = const JsonEncoder.withIndent('  ').convert(AppExportItem.settings.export(context.read<CollectionSource>()));
+    final contentSettings = const JsonEncoder.withIndent('  ').convert(await AppExportItem.settings.export(context.read<CollectionSource>()));
     final contentLog = (await Process.run('logcat', ['-d'])).stdout as String;
 
     final mixedContent = [

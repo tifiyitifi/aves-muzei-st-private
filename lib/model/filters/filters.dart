@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:aves/features/search_filters/model/range_assist_filter.dart';
 import 'package:aves/features/search_filters/model/relative_time_filter.dart';
+import 'package:aves/features/search_filters/model/wallpaper_usage_filter.dart';
 import 'package:aves/features/visible_range/model/entry_set_filter.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/filters/aspect_ratio.dart';
@@ -60,6 +61,7 @@ abstract class CollectionFilter extends Equatable implements Comparable<Collecti
     PathFilter.type,
     RangeAssistFilter.type,
     RelativeTimeFilter.type,
+    WallpaperUsageFilter.type,
   ];
 
   final bool reversed;
@@ -101,6 +103,8 @@ abstract class CollectionFilter extends Equatable implements Comparable<Collecti
         return RangeAssistFilter.fromMap(jsonMap);
       case RelativeTimeFilter.type:
         return RelativeTimeFilter.fromMap(jsonMap);
+      case WallpaperUsageFilter.type:
+        return WallpaperUsageFilter.fromMap(jsonMap);
       case PlaceholderFilter.type:
         return PlaceholderFilter.fromMap(jsonMap);
       case QueryFilter.type:

@@ -32,7 +32,7 @@ Out of scope:
 | --- | --- |
 | Token | `<amount><h\|d>` (hours or days, positive) |
 | Relative type | `relative_time` (`type` + `span` + optional `reversed`) |
-| Range type | `assist_range` (`field` + bounds + optional `reversed`) |
+| Range type | `assist_range` (`field` + bounds + per-bound inclusivity + optional `reversed`) |
 | Range fields | `takenDate`, `size`, `width`, `height`, `contentId` |
 | Extension filters | `QueryFilter('EXT=<ext>')`, OR-ed as `SetOrFilter` |
 | SQL seam | `lib/features/collection_paging/query/collection_filter_sql.dart` |

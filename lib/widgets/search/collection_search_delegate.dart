@@ -171,6 +171,13 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
                         title: context.l10n.searchRecentSectionTitle,
                         filters: history,
                       ),
+                    SearchAssistSection(
+                      assist: _assistNotifier,
+                      source: source,
+                      // The visible query is part of the search too: applying the
+                      // conditions must not silently drop what the user typed.
+                      onApply: (filters) => _select(context, {...filters, ?_buildQueryFilter(true)}),
+                    ),
                     _buildDateFilters(context, isVisible),
                     _buildMimeTypeFilters(context, isVisible),
                     _buildAlbumFilters(isVisible),
@@ -180,13 +187,6 @@ class CollectionSearchDelegate extends AvesSearchDelegate with FeedbackMixin, Va
                     _buildTagFilters(isVisible),
                     _buildRatingFilters(context, isVisible),
                     _buildMetadataFilters(context, isVisible),
-                    SearchAssistSection(
-                      assist: _assistNotifier,
-                      source: source,
-                      // The visible query is part of the search too: applying the
-                      // conditions must not silently drop what the user typed.
-                      onApply: (filters) => _select(context, {...filters, ?_buildQueryFilter(true)}),
-                    ),
                   ],
                 );
               },

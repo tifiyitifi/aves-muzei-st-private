@@ -467,11 +467,11 @@ WindowFragment _assistRangeFragment(RangeAssistFilter filter) {
   final min = filter.min;
   final max = filter.max;
   if (min != null) {
-    conditions.add('$expression >= ?');
+    conditions.add('$expression ${filter.minInclusive ? '>=' : '>'} ?');
     variables.add(Variable(min));
   }
   if (max != null) {
-    conditions.add('$expression <= ?');
+    conditions.add('$expression ${filter.maxInclusive ? '<=' : '<'} ?');
     variables.add(Variable(max));
   }
   if (conditions.isEmpty) {

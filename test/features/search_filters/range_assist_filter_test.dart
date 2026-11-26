@@ -1,4 +1,5 @@
 import 'package:aves/features/search_filters/model/range_assist_filter.dart';
+import 'package:aves/features/search_filters/model/search_assist.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/origins.dart';
 import 'package:aves/model/filters/filters.dart';
@@ -94,5 +95,51 @@ void main() {
 
   test('an unknown field is dropped instead of crashing', () {
     expect(CollectionFilter.fromJson({'type': RangeAssistFilter.type, 'field': 'nope'}), isNull);
+  });
+
+  test('a strict lower bound excludes equality', () {
+    final filter = RangeAssistFilter(AssistRangeField.size, min: 100, minInclusive: false);
+    expect(filter.test(makeEntry(1, sizeBytes: 100)), isFalse);
+    expect(filter.test(makeEntry(2, sizeBytes: 101)), isTrue);
+    expect(filter.test(makeEntry(3, sizeBytes: 99)), isFalse);
+  });
+
+  test('a strict upper bound excludes equality', () {
+    final filter = RangeAssistFilter(AssistRangeField.size, max: 200, maxInclusive: false);
+    expect(filter.test(makeEntry(1, sizeBytes: 200)), isFalse);
+    expect(filter.test(makeEntry(2, sizeBytes: 199)), isTrue);
+    expect(filter.test(makeEntry(3, sizeBytes: 201)), isFalse);
+  });
+
+  test('mixed inclusivity round-trips through JSON', () {
+    final filter = RangeAssistFilter(
+      AssistRangeField.size,
+      min: 100,
+      minInclusive: false,
+      max: 200,
+      maxInclusive: true,
+    );
+    final restored = CollectionFilter.fromJson(filter.toJsonMap());
+    expect(restored, filter);
+    final json = restored!.toJsonMap();
+    expect(json['minInclusive'], isFalse);
+    expect(json['maxInclusive'], isNull);
+    // A stored filter without the new keys keeps the old inclusive meaning.
+    final legacy = CollectionFilter.fromJson({
+      'type': RangeAssistFilter.type,
+      'field': 'size',
+      'min': 100,
+      'max': 200,
+    });
+    expect(legacy, RangeAssistFilter(AssistRangeField.size, min: 100, max: 200));
+  });
+
+  test('contradictory bounds are recognised', () {
+    expect(const AssistIntRange(min: 10, max: 5).isContradictory, isTrue);
+    expect(const AssistIntRange(min: 10, max: 10, minInclusive: false).isContradictory, isTrue);
+    expect(const AssistIntRange(min: 10, max: 10, maxInclusive: false).isContradictory, isTrue);
+    expect(const AssistIntRange(min: 10, max: 10).isContradictory, isFalse);
+    expect(const AssistIntRange(min: 10, max: 20, minInclusive: false).isContradictory, isFalse);
+    expect(const AssistIntRange(min: 10).isContradictory, isFalse);
   });
 }

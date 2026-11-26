@@ -51,6 +51,20 @@ void main() {
     expect(filters.map((f) => f.field), {AssistRangeField.takenDate, AssistRangeField.size, AssistRangeField.contentId});
   });
 
+  test('range inclusivity reaches the filter', () {
+    const assist = SearchAssist(
+      takenDate: AssistIntRange(min: 10, minInclusive: false),
+      size: AssistIntRange(max: 20, maxInclusive: false),
+    );
+    final filters = assist.toFilters().whereType<RangeAssistFilter>().toList();
+    final date = filters.firstWhere((f) => f.field == AssistRangeField.takenDate);
+    final size = filters.firstWhere((f) => f.field == AssistRangeField.size);
+    expect(date.minInclusive, isFalse);
+    expect(date.maxInclusive, isTrue);
+    expect(size.minInclusive, isTrue);
+    expect(size.maxInclusive, isFalse);
+  });
+
   test('a dimension range expands to width and height', () {
     const assist = SearchAssist(
       dimension: AssistDimension(

@@ -2685,6 +2685,11 @@
   "searchAssistPathExclude": "Exclude this folder",
   "searchAssistPathUse": "Use this folder",
   "searchAssistPathNoSubdirectories": "No subfolders here.",
+  "searchAssistPathShowHidden": "Show hidden folders",
+  "searchAssistPathHideHidden": "Hide hidden folders",
+  "searchAssistPathUnreadable": "This folder cannot be read.",
+  "searchAssistPathStorageUnavailable": "Storage is not ready.",
+  "searchAssistPathOutsideVolume": "The current folder is outside the known storage volumes; browsing starts at the main storage.",
   "searchAssistPathIncludeLabel": "In {path}",
   "@searchAssistPathIncludeLabel": {
     "placeholders": {
@@ -2707,7 +2712,7 @@
   "searchAssistFieldWidth": "Width",
   "searchAssistFieldHeight": "Height",
   "searchAssistFieldId": "Content ID",
-  "searchAssistFieldRecent": "Recently added",
+  "searchAssistFieldRecent": "Recent",
   "searchAssistFieldExtension": "Format",
   "searchAssistRangeLabel": "{field}: {value}",
   "@searchAssistRangeLabel": {
@@ -2747,7 +2752,50 @@
       }
     }
   },
+  "searchAssistRangeGreaterThan": "> {value}",
+  "@searchAssistRangeGreaterThan": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "searchAssistRangeLessThan": "< {value}",
+  "@searchAssistRangeLessThan": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "searchAssistRangeExactly": "= {value}",
+  "@searchAssistRangeExactly": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "searchAssistRangePair": "{a}, {b}",
+  "@searchAssistRangePair": {
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      }
+    }
+  },
+  "searchAssistOperatorAtLeast": "≥",
+  "searchAssistOperatorAtMost": "≤",
+  "searchAssistOperatorGreaterThan": ">",
+  "searchAssistOperatorLessThan": "<",
+  "searchAssistRangeInvalid": "The bounds cannot form a range.",
   "searchAssistDateNone": "Any date",
+  "searchAssistSizeNone": "Any size",
+  "searchAssistDimensionNone": "Any dimensions",
+  "searchAssistIdNone": "Any content ID",
   "searchAssistDateToday": "Today",
   "searchAssistDateLast7Days": "Last 7 days",
   "searchAssistDateThisMonth": "This month",
@@ -2755,9 +2803,9 @@
   "searchAssistCustomRange": "Custom range",
   "searchAssistMin": "Min",
   "searchAssistMax": "Max",
-  "searchAssistSizeSmall": "Under 1 MB",
-  "searchAssistSizeMedium": "1–5 MB",
-  "searchAssistSizeLarge": "Over 5 MB",
+  "searchAssistSizeSmall": "≤ 1 MB",
+  "searchAssistSizeMedium": "≤ 5 MB",
+  "searchAssistSizeLarge": "≤ 20 MB",
   "searchAssistSizeUnitKb": "KB",
   "searchAssistSizeUnitMb": "MB",
   "searchAssistSizeUnitGb": "GB",

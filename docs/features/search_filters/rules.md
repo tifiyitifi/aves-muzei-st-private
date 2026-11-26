@@ -38,6 +38,10 @@ token.
 | RNG-6 | Content id | WHEN the field is a content id, THE SYSTEM SHALL match only entries that carry one | a missing id is not a small id | `F:range_assist_filter_test#a content id range ignores entries without one` |
 | RNG-7 | JSON | WHEN a range round-trips, THE SYSTEM SHALL preserve field, bounds and reversal | a saved filter must reopen as itself | `F:range_assist_filter_test#round-trips through JSON` |
 | RNG-8 | Unknown field | WHEN the stored field is unknown, THE SYSTEM SHALL drop the filter | an unknown field has no predicate | `F:range_assist_filter_test#an unknown field is dropped instead of crashing` |
+| RNG-9 | Strict lower | WHEN a lower bound is exclusive, THE SYSTEM SHALL exclude entries equal to it | `>` must not behave like `≥` | `F:range_assist_filter_test#a strict lower bound excludes equality` |
+| RNG-10 | Strict upper | WHEN an upper bound is exclusive, THE SYSTEM SHALL exclude entries equal to it | `<` must not behave like `≤` | `F:range_assist_filter_test#a strict upper bound excludes equality` |
+| RNG-11 | JSON strictness | WHEN a mixed-inclusivity range round-trips, THE SYSTEM SHALL preserve both flags while older stored ranges stay inclusive | a saved strict comparison must reopen strict | `F:range_assist_filter_test#mixed inclusivity round-trips through JSON` |
+| RNG-12 | Contradiction | WHEN bounds are reversed or equal with an exclusive side, THE SYSTEM SHALL recognise the empty set | an empty range must never be applied | `F:range_assist_filter_test#contradictory bounds are recognised` |
 
 ## Composition
 
@@ -55,6 +59,7 @@ token.
 | AST-10 | Remove one | WHEN one condition is removed, THE SYSTEM SHALL keep the others | a chip drops its own field only | `F:search_assist_test#removing one condition keeps the others` |
 | AST-11 | Clear others | WHEN the "other" conditions are cleared, THE SYSTEM SHALL keep the path | the path chip has its own sheet | `F:search_assist_test#clearing the other conditions keeps the path` |
 | AST-12 | Conjunction | WHEN every field is set, THE SYSTEM SHALL build one filter per condition | the conditions AND | `F:search_assist_test#every condition together is a conjunction of filters` |
+| AST-13 | Inclusivity propagation | WHEN assist bounds are exclusive, THE SYSTEM SHALL build filters with matching flags | the sheet's operator must reach the filter | `F:search_assist_test#range inclusivity reaches the filter` |
 
 ## SQL parity
 
@@ -68,6 +73,7 @@ token.
 | SQL-6 | Reversed | WHEN a filter is reversed, THE SYSTEM SHALL keep the rows the positive test rejects, NULL included | a NULL-unsafe negation loses the undated row | `F:assist_sql_test#a reversed range keeps the entries the positive test rejects` |
 | SQL-7 | Window anchor | WHEN a relative window compiles, THE SYSTEM SHALL compare against the filter's own cutoff | SQL must not read the clock | `F:assist_sql_test#a relative window uses the filter anchor` |
 | SQL-8 | Whole set | WHEN an assist set compiles, THE SYSTEM SHALL AND the fragments and join only what each field needs | one query per assist | `F:assist_sql_test#the whole assist set compiles and matches` |
+| SQL-9 | Strict bounds | WHEN a strict bound compiles, THE SYSTEM SHALL use `>`/`<` so SQL matches the Dart test | `≥`/`≤` would keep an equality row the chip excludes | `F:assist_sql_test#a strict bound selects the same rows as the in-memory test` |
 
 ## Counting
 
@@ -96,3 +102,9 @@ token.
 | ASI-5 | Inverted bounds | WHEN the lower bound exceeds the upper, THE SYSTEM SHALL refuse to apply | a silent swap would change the meaning | `-:layout; Done is disabled, asserted by no host test` |
 | ASI-6 | Apply is additive | WHEN the user applies, THE SYSTEM SHALL add the built filters to the typed query | "apply conditions" means add, not replace | `-:the delegate owns the apply path; no host test (see tasks.md)` |
 | ASI-7 | Unit labels | WHEN the unit menu renders, THE SYSTEM SHALL label each unit from the localization | a hardcoded symbol never follows the app language | `-:the labels come from ARB keys, so a missing one is a compile error; the menu is layout` |
+| ASI-12 | Size presets | WHEN the size tab offers presets, THE SYSTEM SHALL offer ≤1 MB, ≤5 MB and ≤20 MB | the old labels described the opposite bounds | `-:layout; presets set max-only inclusive bounds` |
+| ASI-13 | Path picker layout | WHEN the path sheet opens, THE SYSTEM SHALL show a bounded breadcrumb line above the directory list | a horizontal ListView in a Column collapsed the list to zero height | `-:needs a device; the crumb height follows CrumbLine.getPreferredHeight` |
+| ASI-14 | Path states | WHEN storage is not ready or a folder cannot be read, THE SYSTEM SHALL say so instead of showing an empty list | an empty picker looks broken | `-:needs Android storage volumes and dart:io listings; device-level` |
+| ASI-15 | Hidden folders | WHEN hidden folders are toggled on, THE SYSTEM SHALL list dot-directories | hidden target folders were unreachable | `-:layout and dart:io listings; device-level` |
+| ASI-16 | Field empty labels | WHEN a numeric field has no bound, THE SYSTEM SHALL show that field's own empty label | "Any date" on the size tab misread the condition | `-:the labels come from ARB keys; the selection is layout` |
+| ASI-17 | Section order | WHEN the search page renders, THE SYSTEM SHALL place Assist below recent history and above the date filters | the assist was buried below metadata | `-:layout; no host test` |

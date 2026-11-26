@@ -6,15 +6,17 @@
 - `relative_time_filter_test.dart` — the window at construction and on test, the
   reversed window with undated entries, equality ignoring the anchor, JSON, a
   corrupt span, and the assist parity.
-- `range_assist_filter_test.dart` — inclusive bounds, missing values, each field's
-  value (best date, size, displayed size including rotation, content id), JSON and
+- `range_assist_filter_test.dart` — inclusive and strict bounds, missing values,
+  each field's value (best date, size, displayed size including rotation, content
+  id), JSON with mixed inclusivity and legacy records, contradiction detection and
   an unknown field.
 - `search_assist_test.dart` — every composition rule: path, ranges, dimensions,
-  recent, extensions, removal, clearing, and the full conjunction.
+  recent, extensions, removal, clearing, the full conjunction, and inclusivity
+  reaching the built filters.
 - `assist_sql_test.dart` — the parity fixture: an in-memory Drift database with
   four rows (day 0, day 1 with a size and a width, day 3 with another, one undated
   row), where each test asserts that the SQL ids equal the in-memory predicate's
-  ids, both positive and reversed.
+  ids, both positive and reversed, including strict bounds.
 - `assist_counter_test.dart` �� the advisory count: the empty and inexpressible
   cases, an unready store, hidden albums, locked vaults and stacks.
 - `size_assist_unit_test.dart` �� the size tab's arithmetic: a unit change keeps
@@ -33,8 +35,15 @@ The two sheets are layout; verify on a device:
 
 | Check | Steps |
 | --- | --- |
+| Path breadcrumb | Open the picker: the breadcrumb line has its own height and the folder list below is visible; tap a crumb to go up |
 | Path include/exclude | Pick a folder with include, apply, then repeat with exclude; both chips show the folder |
+| Path states | With storage unready see "Storage is not ready."; open a denied folder and see "This folder cannot be read." instead of an empty list |
+| Hidden folders | Enter a folder containing dot-directories; toggle the eye button and they appear |
+| Path start | Open the picker with no path condition after browsing; it reopens at the last folder, not the volume root |
 | Date presets | Choose "last 7 days"; the count drops and the chip reads the same preset |
+| Strict bounds | Enter a size minimum, switch its operator to `>`; the chip and hint read `> …`, and an entry exactly at the bound is excluded |
+| Field empty labels | On each of size, dimensions and content id with no bound, read the field's own "Any …" label, never "Any date" |
+| Assist order | On the search page, Assist sits below "Recent" and above the date row |
 | Custom range | Pick a start/end day; the window covers the whole first and last day |
 | Size units | Enter 1 GB, switch to MB and back; the byte-bound is unchanged |
 | Inverted bounds | Set a minimum above the maximum; Done is disabled |
@@ -46,7 +55,8 @@ The two sheets are layout; verify on a device:
 These are testable on the host but have no test yet; they are listed here rather
 than claimed by a rule:
 
-- Inverted-bound gating in the sheet.
+- Contradictory-bound gating in the sheet (the empty-set rule is covered by the
+  model test; the disabled Done button is layout).
 
 The visible-range presets reuse `RelativeTimeFilter`; their own register covers
 the shipped bundle.

@@ -92,6 +92,15 @@ void main() {
     await expectSqlMatchesMemory(RangeAssistFilter(AssistRangeField.size, max: 10));
   });
 
+  test('a strict bound selects the same rows as the in-memory test', () async {
+    await expectSqlMatchesMemory(RangeAssistFilter(AssistRangeField.size, min: 2000, minInclusive: false));
+    await expectSqlMatchesMemory(RangeAssistFilter(AssistRangeField.size, max: 2000, maxInclusive: false));
+    await expectSqlMatchesMemory(RangeAssistFilter(AssistRangeField.takenDate, min: base + day, minInclusive: false));
+    await expectSqlMatchesMemory(
+      RangeAssistFilter(AssistRangeField.size, min: 2000, minInclusive: false, max: 3000, maxInclusive: false),
+    );
+  });
+
   test('a width range', () async {
     await expectSqlMatchesMemory(RangeAssistFilter(AssistRangeField.width, min: 200));
   });

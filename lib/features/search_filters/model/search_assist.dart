@@ -34,20 +34,46 @@ class PathAssist extends Equatable {
   List<Object?> get props => [path, mode];
 }
 
-/// An inclusive numeric range; a null bound is open.
+/// A numeric range; a null bound is open, and each present bound may be
+/// inclusive (`≥`/`≤`) or exclusive (`>`/`<`).
 @immutable
 class AssistIntRange extends Equatable {
   final int? min;
   final int? max;
+  final bool minInclusive;
+  final bool maxInclusive;
 
-  const new({this.min, this.max});
+  const new({
+    this.min,
+    this.max,
+    this.minInclusive = true,
+    this.maxInclusive = true,
+  });
 
   bool get isEmpty => min == null && max == null;
 
-  RangeAssistFilter? toFilter(AssistRangeField field) => isEmpty ? null : RangeAssistFilter(field, min: min, max: max);
+  /// Equal bounds with an exclusive side, or a lower bound above the upper,
+  /// select nothing and must never be applied.
+  bool get isContradictory {
+    final min = this.min;
+    final max = this.max;
+    if (min == null || max == null) return false;
+    if (min > max) return true;
+    return min == max && !(minInclusive && maxInclusive);
+  }
+
+  RangeAssistFilter? toFilter(AssistRangeField field) => isEmpty
+      ? null
+      : RangeAssistFilter(
+          field,
+          min: min,
+          max: max,
+          minInclusive: minInclusive,
+          maxInclusive: maxInclusive,
+        );
 
   @override
-  List<Object?> get props => [min, max];
+  List<Object?> get props => [min, max, minInclusive, maxInclusive];
 }
 
 /// Width and height ranges of the displayed size (rotation included).

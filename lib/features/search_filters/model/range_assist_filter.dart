@@ -1,3 +1,4 @@
+import 'package:aves/features/search_filters/model/search_assist.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/settings/settings.dart';
@@ -26,10 +27,12 @@ enum AssistRangeField {
   }
 }
 
-/// An inclusive numeric range over one [AssistRangeField].
+/// A numeric range over one [AssistRangeField].
 ///
 /// A null bound is open on that side, so `min` alone reads "at least" and `max`
-/// alone reads "at most". The filter always carries at least one bound; an
+/// alone reads "at most". Each bound can be inclusive (`≥`/`≤`) or exclusive
+/// (`>`/`<`), which lets one filter express strict comparisons and an exact value
+/// (equal inclusive bounds). The filter always carries at least one bound; an
 /// unbounded range would match everything and is never built (the assist drops
 /// the condition instead).
 class RangeAssistFilter extends CollectionFilter {
@@ -38,20 +41,30 @@ class RangeAssistFilter extends CollectionFilter {
   final AssistRangeField field;
   final int? min;
   final int? max;
+  final bool minInclusive;
+  final bool maxInclusive;
 
   late final EntryPredicate _test;
 
   @override
-  List<Object?> get props => [field, min, max, reversed];
+  List<Object?> get props => [field, min, max, minInclusive, maxInclusive, reversed];
 
-  new(this.field, {this.min, this.max, super.reversed = false}) {
+  new(this.field, {
+    this.min,
+    this.max,
+    this.minInclusive = true,
+    this.maxInclusive = true,
+    super.reversed = false,
+  }) {
     final min = this.min;
     final max = this.max;
+    final minInclusive = this.minInclusive;
+    final maxInclusive = this.maxInclusive;
     _test = (entry) {
       final value = _valueOf(entry);
       if (value == null) return false;
-      if (min != null && value < min) return false;
-      if (max != null && value > max) return false;
+      if (min != null && (minInclusive ? value < min : value <= min)) return false;
+      if (max != null && (maxInclusive ? value > max : value >= max)) return false;
       return true;
     };
   }
@@ -63,6 +76,9 @@ class RangeAssistFilter extends CollectionFilter {
       field,
       min: json['min'] as int?,
       max: json['max'] as int?,
+      // Filters stored before strict bounds existed were inclusive.
+      minInclusive: json['minInclusive'] as bool? ?? true,
+      maxInclusive: json['maxInclusive'] as bool? ?? true,
       reversed: json['reversed'] as bool? ?? false,
     );
   }
@@ -73,6 +89,8 @@ class RangeAssistFilter extends CollectionFilter {
         'field': field.name,
         if (min != null) 'min': min,
         if (max != null) 'max': max,
+        if (!minInclusive) 'minInclusive': minInclusive,
+        if (!maxInclusive) 'maxInclusive': maxInclusive,
         if (reversed) 'reversed': reversed,
       };
 
@@ -95,7 +113,7 @@ class RangeAssistFilter extends CollectionFilter {
   bool get exclusiveProp => false;
 
   @override
-  String get universalLabel => '${field.name} ${min ?? ''}-${max ?? ''}';
+  String get universalLabel => '${field.name} ${minInclusive ? '≥' : '>'}${min ?? ''}-${maxInclusive ? '≤' : '<'}${max ?? ''}';
 
   @override
   String getLabel(BuildContext context) {
@@ -110,17 +128,16 @@ class RangeAssistFilter extends CollectionFilter {
     return l10n.searchAssistRangeLabel(fieldLabel, _formatRange(context));
   }
 
-  String _formatRange(BuildContext context) {
-    final min = this.min;
-    final max = this.max;
-    final l10n = context.l10n;
-    if (min != null && max != null) {
-      return l10n.searchAssistRangeBetween(_formatValue(context, min), _formatValue(context, max));
-    }
-    if (min != null) return l10n.searchAssistRangeAtLeast(_formatValue(context, min));
-    if (max != null) return l10n.searchAssistRangeAtMost(_formatValue(context, max));
-    return '';
-  }
+  String _formatRange(BuildContext context) => formatAssistRange(
+        context,
+        AssistIntRange(
+          min: min,
+          max: max,
+          minInclusive: minInclusive,
+          maxInclusive: maxInclusive,
+        ),
+        formatValue: (value) => _formatValue(context, value),
+      );
 
   String _formatValue(BuildContext context, int value) {
     switch (field) {
@@ -148,5 +165,40 @@ class RangeAssistFilter extends CollectionFilter {
   String get category => type;
 
   @override
-  String get key => '$type-$reversed-${field.name}-${min ?? ''}-${max ?? ''}';
+  String get key => '$type-$reversed-${field.name}-${min ?? ''}${minInclusive ? 'i' : 'e'}-${max ?? ''}${maxInclusive ? 'i' : 'e'}';
+}
+
+/// One label for a range, shared by the filter chip and the sheet hint so the
+/// same bounds never read differently in the two places.
+String formatAssistRange(
+  BuildContext context,
+  AssistIntRange range, {
+  required String Function(int) formatValue,
+}) {
+  final l10n = context.l10n;
+  final min = range.min;
+  final max = range.max;
+  if (min != null && max != null) {
+    if (min == max && range.minInclusive && range.maxInclusive) {
+      return l10n.searchAssistRangeExactly(formatValue(min));
+    }
+    final lower = range.minInclusive
+        ? l10n.searchAssistRangeAtLeast(formatValue(min))
+        : l10n.searchAssistRangeGreaterThan(formatValue(min));
+    final upper = range.maxInclusive
+        ? l10n.searchAssistRangeAtMost(formatValue(max))
+        : l10n.searchAssistRangeLessThan(formatValue(max));
+    return l10n.searchAssistRangePair(lower, upper);
+  }
+  if (min != null) {
+    return range.minInclusive
+        ? l10n.searchAssistRangeAtLeast(formatValue(min))
+        : l10n.searchAssistRangeGreaterThan(formatValue(min));
+  }
+  if (max != null) {
+    return range.maxInclusive
+        ? l10n.searchAssistRangeAtMost(formatValue(max))
+        : l10n.searchAssistRangeLessThan(formatValue(max));
+  }
+  return '';
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:aves/features/search_filters/model/range_assist_filter.dart';
 import 'package:aves/features/search_filters/model/search_assist.dart';
 import 'package:aves/features/search_filters/model/size_assist_unit.dart';
 import 'package:aves/features/search_filters/model/time_to_now.dart';
@@ -57,6 +58,16 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
 
   AssistSizeUnit _sizeUnit = AssistSizeUnit.mb;
 
+  // A bound is inclusive unless the user switches it to a strict comparison.
+  bool _sizeMinExclusive = false;
+  bool _sizeMaxExclusive = false;
+  bool _widthMinExclusive = false;
+  bool _widthMaxExclusive = false;
+  bool _heightMinExclusive = false;
+  bool _heightMaxExclusive = false;
+  bool _idMinExclusive = false;
+  bool _idMaxExclusive = false;
+
   final _sizeMin = TextEditingController();
   final _sizeMax = TextEditingController();
   final _widthMin = TextEditingController();
@@ -95,15 +106,23 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
     _sizeUnit = bestSizeUnit(initial.size);
     _sizeMin.text = _formatSize(initial.size?.min);
     _sizeMax.text = _formatSize(initial.size?.max);
+    _sizeMinExclusive = !(initial.size?.minInclusive ?? true);
+    _sizeMaxExclusive = !(initial.size?.maxInclusive ?? true);
 
     final dimension = initial.dimension ?? const AssistDimension();
     _widthMin.text = _formatInt(dimension.width.min);
     _widthMax.text = _formatInt(dimension.width.max);
     _heightMin.text = _formatInt(dimension.height.min);
     _heightMax.text = _formatInt(dimension.height.max);
+    _widthMinExclusive = !dimension.width.minInclusive;
+    _widthMaxExclusive = !dimension.width.maxInclusive;
+    _heightMinExclusive = !dimension.height.minInclusive;
+    _heightMaxExclusive = !dimension.height.maxInclusive;
 
     _idMin.text = _formatInt(initial.contentId?.min);
     _idMax.text = _formatInt(initial.contentId?.max);
+    _idMinExclusive = !(initial.contentId?.minInclusive ?? true);
+    _idMaxExclusive = !(initial.contentId?.maxInclusive ?? true);
   }
 
   // draft
@@ -111,18 +130,42 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
   AssistIntRange? get _sizeRange {
     final min = sizeBytesOf(_sizeMin.text, _sizeUnit);
     final max = sizeBytesOf(_sizeMax.text, _sizeUnit);
-    return min == null && max == null ? null : AssistIntRange(min: min, max: max);
+    return min == null && max == null
+        ? null
+        : AssistIntRange(
+            min: min,
+            max: max,
+            minInclusive: !_sizeMinExclusive,
+            maxInclusive: !_sizeMaxExclusive,
+          );
   }
 
   AssistDimension get _dimension => AssistDimension(
-        width: AssistIntRange(min: _intOf(_widthMin), max: _intOf(_widthMax)),
-        height: AssistIntRange(min: _intOf(_heightMin), max: _intOf(_heightMax)),
+        width: AssistIntRange(
+          min: _intOf(_widthMin),
+          max: _intOf(_widthMax),
+          minInclusive: !_widthMinExclusive,
+          maxInclusive: !_widthMaxExclusive,
+        ),
+        height: AssistIntRange(
+          min: _intOf(_heightMin),
+          max: _intOf(_heightMax),
+          minInclusive: !_heightMinExclusive,
+          maxInclusive: !_heightMaxExclusive,
+        ),
       );
 
   AssistIntRange? get _idRange {
     final min = _intOf(_idMin);
     final max = _intOf(_idMax);
-    return min == null && max == null ? null : AssistIntRange(min: min, max: max);
+    return min == null && max == null
+        ? null
+        : AssistIntRange(
+            min: min,
+            max: max,
+            minInclusive: !_idMinExclusive,
+            maxInclusive: !_idMaxExclusive,
+          );
   }
 
   SearchAssist get _draft => SearchAssist(
@@ -135,20 +178,16 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
         extensions: _extensions,
       );
 
-  /// A bound pair with the lower above the upper is never applied silently.
+  /// Reversed bounds, or equal bounds with a strict side, select nothing and
+  /// are never applied silently.
   bool get _hasInvalidRange {
-    bool invalid(AssistIntRange range) {
-      final min = range.min;
-      final max = range.max;
-      return min != null && max != null && min > max;
-    }
+    final ranges = [_sizeRange, _idRange, _dimension.width, _dimension.height];
+    return ranges.any((range) => range?.isContradictory ?? false);
+  }
 
-    final size = _sizeRange;
-    final id = _idRange;
-    return (size != null && invalid(size)) ||
-        (id != null && invalid(id)) ||
-        invalid(_dimension.width) ||
-        invalid(_dimension.height);
+  void _changeExclusive(void Function(bool) assign, bool value) {
+    setState(() => assign(value));
+    _scheduleCount();
   }
 
   @override
@@ -297,29 +336,46 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
           runSpacing: 8,
           children: [
             ActionChip(label: Text(l10n.searchAssistSizeSmall), onPressed: () => _setSize(max: 1 << 20)),
-            ActionChip(label: Text(l10n.searchAssistSizeMedium), onPressed: () => _setSize(min: 1 << 20, max: 5 << 20)),
-            ActionChip(label: Text(l10n.searchAssistSizeLarge), onPressed: () => _setSize(min: 5 << 20)),
+            ActionChip(label: Text(l10n.searchAssistSizeMedium), onPressed: () => _setSize(max: 5 << 20)),
+            ActionChip(label: Text(l10n.searchAssistSizeLarge), onPressed: () => _setSize(max: 20 << 20)),
           ],
         ),
         const SizedBox(height: 20),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: _numberField(_sizeMin, l10n.searchAssistMin, decimal: true)),
-            const SizedBox(width: 12),
-            Expanded(child: _numberField(_sizeMax, l10n.searchAssistMax, decimal: true)),
-            const SizedBox(width: 12),
-            DropdownButton<AssistSizeUnit>(
-              value: _sizeUnit,
-              onChanged: _changeSizeUnit,
-              items: [
-                for (final unit in AssistSizeUnit.values) DropdownMenuItem(value: unit, child: Text(unit.label(context))),
-              ],
-            ),
-          ],
+        _boundRow(
+          controller: _sizeMin,
+          label: l10n.searchAssistMin,
+          exclusive: _sizeMinExclusive,
+          onExclusiveChanged: (value) => _changeExclusive((v) => _sizeMinExclusive = v, value),
+          upper: false,
+          decimal: true,
+        ),
+        const SizedBox(height: 12),
+        _boundRow(
+          controller: _sizeMax,
+          label: l10n.searchAssistMax,
+          exclusive: _sizeMaxExclusive,
+          onExclusiveChanged: (value) => _changeExclusive((v) => _sizeMaxExclusive = v, value),
+          upper: true,
+          decimal: true,
+        ),
+        const SizedBox(height: 12),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: DropdownButton<AssistSizeUnit>(
+            value: _sizeUnit,
+            onChanged: _changeSizeUnit,
+            items: [
+              for (final unit in AssistSizeUnit.values) DropdownMenuItem(value: unit, child: Text(unit.label(context))),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
-        _buildRangeHint(context, _sizeRange, format: (value) => formatFileSize(settings.avesLocale, value)),
+        _buildRangeHint(
+          context,
+          _sizeRange,
+          format: (value) => formatFileSize(settings.avesLocale, value),
+          emptyLabel: l10n.searchAssistSizeNone,
+        ),
       ],
     );
   }
@@ -329,6 +385,9 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
       _sizeUnit = AssistSizeUnit.mb;
       _sizeMin.text = _formatSize(min);
       _sizeMax.text = _formatSize(max);
+      // Presets are inclusive bounds.
+      if (min != null) _sizeMinExclusive = false;
+      if (max != null) _sizeMaxExclusive = false;
     });
     _scheduleCount();
   }
@@ -353,30 +412,51 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
 
   Widget _buildDimensionTab(BuildContext context) {
     final l10n = context.l10n;
+    final dimension = _dimension;
+    final empty = dimension.width.isEmpty && dimension.height.isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(l10n.searchAssistFieldWidth),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(child: _numberField(_widthMin, l10n.searchAssistMin)),
-            const SizedBox(width: 12),
-            Expanded(child: _numberField(_widthMax, l10n.searchAssistMax)),
-          ],
+        _boundRow(
+          controller: _widthMin,
+          label: l10n.searchAssistMin,
+          exclusive: _widthMinExclusive,
+          onExclusiveChanged: (value) => _changeExclusive((v) => _widthMinExclusive = v, value),
+          upper: false,
+        ),
+        const SizedBox(height: 12),
+        _boundRow(
+          controller: _widthMax,
+          label: l10n.searchAssistMax,
+          exclusive: _widthMaxExclusive,
+          onExclusiveChanged: (value) => _changeExclusive((v) => _widthMaxExclusive = v, value),
+          upper: true,
         ),
         const SizedBox(height: 20),
         Text(l10n.searchAssistFieldHeight),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(child: _numberField(_heightMin, l10n.searchAssistMin)),
-            const SizedBox(width: 12),
-            Expanded(child: _numberField(_heightMax, l10n.searchAssistMax)),
-          ],
+        _boundRow(
+          controller: _heightMin,
+          label: l10n.searchAssistMin,
+          exclusive: _heightMinExclusive,
+          onExclusiveChanged: (value) => _changeExclusive((v) => _heightMinExclusive = v, value),
+          upper: false,
+        ),
+        const SizedBox(height: 12),
+        _boundRow(
+          controller: _heightMax,
+          label: l10n.searchAssistMax,
+          exclusive: _heightMaxExclusive,
+          onExclusiveChanged: (value) => _changeExclusive((v) => _heightMaxExclusive = v, value),
+          upper: true,
         ),
         const SizedBox(height: 16),
-        Text(l10n.searchAssistDimensionHint, style: Theme.of(context).textTheme.bodySmall),
+        Text(
+          empty ? l10n.searchAssistDimensionNone : l10n.searchAssistDimensionHint,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       ],
     );
   }
@@ -425,15 +505,26 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(child: _numberField(_idMin, l10n.searchAssistMin)),
-            const SizedBox(width: 12),
-            Expanded(child: _numberField(_idMax, l10n.searchAssistMax)),
-          ],
+        _boundRow(
+          controller: _idMin,
+          label: l10n.searchAssistMin,
+          exclusive: _idMinExclusive,
+          onExclusiveChanged: (value) => _changeExclusive((v) => _idMinExclusive = v, value),
+          upper: false,
+        ),
+        const SizedBox(height: 12),
+        _boundRow(
+          controller: _idMax,
+          label: l10n.searchAssistMax,
+          exclusive: _idMaxExclusive,
+          onExclusiveChanged: (value) => _changeExclusive((v) => _idMaxExclusive = v, value),
+          upper: true,
         ),
         const SizedBox(height: 16),
-        Text(l10n.searchAssistIdHint, style: Theme.of(context).textTheme.bodySmall),
+        Text(
+          _idRange == null ? l10n.searchAssistIdNone : l10n.searchAssistIdHint,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       ],
     );
   }
@@ -480,6 +571,44 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
 
   // shared
 
+  /// One bound: the operator on the left, the value on the right. The lower
+  /// bound offers `≥`/`>` and the upper one `≤`/`<`.
+  Widget _boundRow({
+    required TextEditingController controller,
+    required String label,
+    required bool exclusive,
+    required ValueChanged<bool> onExclusiveChanged,
+    required bool upper,
+    bool decimal = false,
+  }) {
+    final l10n = context.l10n;
+    return Row(
+      children: [
+        SizedBox(
+          width: 52,
+          child: DropdownButton<bool>(
+            value: exclusive,
+            isDense: true,
+            isExpanded: true,
+            items: [
+              DropdownMenuItem(
+                value: false,
+                child: Text(upper ? l10n.searchAssistOperatorAtMost : l10n.searchAssistOperatorAtLeast),
+              ),
+              DropdownMenuItem(
+                value: true,
+                child: Text(upper ? l10n.searchAssistOperatorLessThan : l10n.searchAssistOperatorGreaterThan),
+              ),
+            ],
+            onChanged: (value) => onExclusiveChanged(value ?? false),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: _numberField(controller, label, decimal: decimal)),
+      ],
+    );
+  }
+
   Widget _numberField(TextEditingController controller, String label, {bool decimal = false}) {
     return TextField(
       controller: controller,
@@ -489,35 +618,29 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
     );
   }
 
-  Widget _buildRangeHint(BuildContext context, AssistIntRange? range, {required String Function(int) format}) {
+  Widget _buildRangeHint(
+    BuildContext context,
+    AssistIntRange? range, {
+    required String Function(int) format,
+    required String emptyLabel,
+  }) {
     final theme = Theme.of(context);
     if (range == null) {
-      return Text(context.l10n.searchAssistDateNone, style: theme.textTheme.bodySmall);
+      return Text(emptyLabel, style: theme.textTheme.bodySmall);
     }
-    final min = range.min;
-    final max = range.max;
-    final label = min != null && max != null
-        ? context.l10n.searchAssistRangeBetween(format(min), format(max))
-        : min != null
-            ? context.l10n.searchAssistRangeAtLeast(format(min))
-            : context.l10n.searchAssistRangeAtMost(format(max!));
-    return Text(label, style: theme.textTheme.bodyMedium);
+    return Text(
+      formatAssistRange(context, range, formatValue: format),
+      style: theme.textTheme.bodyMedium,
+    );
   }
 
   String _formatDateRange(BuildContext context, AssistIntRange range) {
     final localization = MaterialLocalizations.of(context);
-    final min = range.min;
-    final max = range.max;
-    if (min != null && max != null) {
-      return context.l10n.searchAssistRangeBetween(
-        localization.formatShortDate(DateTime.fromMillisecondsSinceEpoch(min)),
-        localization.formatShortDate(DateTime.fromMillisecondsSinceEpoch(max)),
-      );
-    }
-    final value = min ?? max;
-    if (value == null) return '';
-    final formatted = localization.formatShortDate(DateTime.fromMillisecondsSinceEpoch(value));
-    return min != null ? context.l10n.searchAssistRangeAtLeast(formatted) : context.l10n.searchAssistRangeAtMost(formatted);
+    return formatAssistRange(
+      context,
+      range,
+      formatValue: (value) => localization.formatShortDate(DateTime.fromMillisecondsSinceEpoch(value)),
+    );
   }
 
   Widget _buildActions(BuildContext context) {
@@ -534,6 +657,13 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
               child: Text(l10n.searchAssistClear),
             ),
             const Spacer(),
+            if (_hasInvalidRange) ...[
+              Text(
+                l10n.searchAssistRangeInvalid,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              const SizedBox(width: 12),
+            ],
             if (count != null) ...[
               Text(l10n.searchAssistMatchCount(count), style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(width: 12),

@@ -4,9 +4,10 @@ import 'package:aves/features/search_filters/model/search_assist.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/utils/android_file_utils.dart';
+import 'package:aves/view/view.dart';
+import 'package:aves/widgets/common/bars/crumb_line.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/explorer/crumb_line.dart';
-import 'package:aves/view/view.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
@@ -35,9 +36,16 @@ class _PathAssistSheet extends StatefulWidget {
 }
 
 class _PathAssistSheetState extends State<_PathAssistSheet> {
+  /// The last folder browsed in this search session. A sheet without an existing
+  /// path condition reopens there instead of jumping back to the volume root.
+  static String? _lastDirectoryPath;
+
   late VolumeRelativeDirectory? _directory;
   late PathAssistMode _mode;
   late Future<List<Directory>> _listing;
+  bool _showHidden = false;
+  bool _listingFailed = false;
+  bool _pathOutsideVolume = false;
 
   Set<StorageVolume> get _volumes => androidFileUtils.storageVolumes;
 
@@ -47,6 +55,8 @@ class _PathAssistSheetState extends State<_PathAssistSheet> {
     final path = widget.initial.path;
     _mode = path?.mode ?? PathAssistMode.include;
     _directory = path != null ? androidFileUtils.relativeDirectoryFromPath(path.path) : null;
+    _pathOutsideVolume = path != null && _directory == null;
+    _directory ??= _lastDirectoryPath != null ? androidFileUtils.relativeDirectoryFromPath(_lastDirectoryPath!) : null;
     final startVolume = _volumes.firstWhereOrNull((volume) => volume.isPrimary) ?? _volumes.firstOrNull;
     _directory ??= startVolume != null ? VolumeRelativeDirectory.volume(startVolume) : null;
     _listing = _listDirectories();
@@ -57,6 +67,7 @@ class _PathAssistSheetState extends State<_PathAssistSheet> {
     final l10n = context.l10n;
     final height = MediaQuery.sizeOf(context).height * .8;
     final directory = _directory;
+    final hasVolumes = _volumes.isNotEmpty;
     return SizedBox(
       height: height,
       child: Column(
@@ -67,6 +78,11 @@ class _PathAssistSheetState extends State<_PathAssistSheet> {
             child: Row(
               children: [
                 Expanded(child: Text(l10n.searchAssistPathTitle, style: Theme.of(context).textTheme.titleMedium)),
+                IconButton(
+                  icon: Icon(_showHidden ? AIcons.hide : AIcons.show),
+                  tooltip: _showHidden ? l10n.searchAssistPathHideHidden : l10n.searchAssistPathShowHidden,
+                  onPressed: _toggleHidden,
+                ),
                 if (_volumes.length > 1) _buildVolumeButton(context),
               ],
             ),
@@ -94,44 +110,72 @@ class _PathAssistSheetState extends State<_PathAssistSheet> {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-            child: ExplorerCrumbLine(
-              directory: directory,
-              onTap: _goToDirectory,
-              lastCrumbBuilder: null,
+          if (!hasVolumes)
+            Expanded(
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(l10n.searchAssistPathStorageUnavailable, textAlign: TextAlign.center),
+                ),
+              ),
+            )
+          else ...[
+            if (_pathOutsideVolume)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: Text(l10n.searchAssistPathOutsideVolume, style: Theme.of(context).textTheme.bodySmall),
+              ),
+            // The crumb line is a horizontal ListView: without a bounded height
+            // it collapses the directory list below it to zero.
+            Container(
+              height: CrumbLine.getPreferredHeight(MediaQuery.textScalerOf(context)),
+              padding: CrumbLine.padding,
+              child: ExplorerCrumbLine(
+                directory: directory,
+                onTap: _goToDirectory,
+                lastCrumbBuilder: null,
+              ),
             ),
-          ),
-          Expanded(
-            child: FutureBuilder<List<Directory>>(
-              future: _listing,
-              builder: (context, snapshot) {
-                final directories = snapshot.data ?? const <Directory>[];
-                if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (directories.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(l10n.searchAssistPathNoSubdirectories, textAlign: TextAlign.center),
-                    ),
-                  );
-                }
-                return ListView.builder(
-                  itemCount: directories.length,
-                  itemBuilder: (context, index) {
-                    final dir = directories[index];
-                    return ListTile(
-                      leading: const Icon(AIcons.folder),
-                      title: Text(pContext.basename(dir.path)),
-                      onTap: () => _goToPath(dir.path),
+            const Divider(height: 0),
+            Expanded(
+              child: FutureBuilder<List<Directory>>(
+                future: _listing,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState != ConnectionState.done) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (_listingFailed) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(l10n.searchAssistPathUnreadable, textAlign: TextAlign.center),
+                      ),
                     );
-                  },
-                );
-              },
+                  }
+                  final directories = snapshot.data ?? const <Directory>[];
+                  if (directories.isEmpty) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(l10n.searchAssistPathNoSubdirectories, textAlign: TextAlign.center),
+                      ),
+                    );
+                  }
+                  return ListView.builder(
+                    itemCount: directories.length,
+                    itemBuilder: (context, index) {
+                      final dir = directories[index];
+                      return ListTile(
+                        leading: const Icon(AIcons.folder),
+                        title: Text(pContext.basename(dir.path)),
+                        onTap: () => _goToPath(dir.path),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
-          ),
+          ],
           _buildActions(context),
         ],
       ),
@@ -180,10 +224,19 @@ class _PathAssistSheetState extends State<_PathAssistSheet> {
     );
   }
 
+  void _toggleHidden() {
+    setState(() {
+      _showHidden = !_showHidden;
+      _listing = _listDirectories();
+    });
+  }
+
   void _goToDirectory(VolumeRelativeDirectory? directory) {
     if (directory == null) return;
     setState(() {
       _directory = directory;
+      _pathOutsideVolume = false;
+      _lastDirectoryPath = directory.dirPath;
       _listing = _listDirectories();
     });
   }
@@ -194,15 +247,17 @@ class _PathAssistSheetState extends State<_PathAssistSheet> {
     final dirPath = _directory?.dirPath;
     if (dirPath == null) return const [];
     final result = <Directory>[];
+    _listingFailed = false;
     try {
       await for (final entity in Directory(dirPath).list(followLinks: false)) {
         if (entity is! Directory) continue;
-        if (pContext.basename(entity.path).startsWith('.')) continue;
+        if (!_showHidden && pContext.basename(entity.path).startsWith('.')) continue;
         result.add(entity);
       }
     } catch (_) {
-      // An unreadable directory (a removed volume, a denied path) reads as
-      // "nothing below here", which is exactly what the picker can offer.
+      // An unreadable directory (a removed volume, a denied path) is reported as
+      // such instead of masquerading as an empty folder.
+      _listingFailed = true;
       return const [];
     }
     result.sort((a, b) => pContext.basename(a.path).toLowerCase().compareTo(pContext.basename(b.path).toLowerCase()));

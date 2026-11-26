@@ -1,5 +1,10 @@
 import 'dart:async';
 
+import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
+import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
+import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/grouped_wallpaper/db/wallpaper_group_store.dart';
 import 'package:aves/features/grouped_wallpaper/log.dart';
@@ -44,6 +49,8 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
   WallpaperGroupStore? _store;
   GroupedWallpaperArtworkOpenTarget? _artworkOpenTarget;
   bool? _notification;
+  List<BatchProfile>? _sharePresets;
+  bool? _shareSilent;
   bool _controllerReady = false;
 
   WallpaperGroup? get _group {
@@ -62,12 +69,21 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
     WallpaperGroupStore? store;
     GroupedWallpaperArtworkOpenTarget? artworkOpenTarget;
     bool? notification;
+    List<BatchProfile>? sharePresets;
+    bool? shareSilent;
     try {
       store = WallpaperGroupStore(await getIt<AppDatabaseProvider>().open());
       artworkOpenTarget = await store.readViewArtworkOpenTarget();
       notification = await store.readNotification();
     } catch (error, stack) {
       groupedWallpaperLog.e('failed to read the grouped wallpaper view settings', error, stack);
+    }
+    try {
+      await batchSettings.ensureLoaded();
+      sharePresets = await batchPresetService.profiles(BatchProfileKind.groupedWallpaper);
+      shareSilent = batchSettings.groupedShareCopySilent;
+    } catch (error, stack) {
+      groupedWallpaperLog.e('failed to read the grouped wallpaper share preset', error, stack);
     }
 
     var controllerReady = false;
@@ -87,8 +103,57 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
       _store = store;
       _artworkOpenTarget = artworkOpenTarget;
       _notification = notification;
+      _sharePresets = sharePresets;
+      _shareSilent = shareSilent;
       _controllerReady = controllerReady;
     });
+  }
+
+  Future<void> _setShareSilent(bool enabled) async {
+    setState(() => _shareSilent = enabled);
+    await batchSettings.setGroupedShareCopySilent(enabled);
+  }
+
+  Future<void> _openSharePresetEditor([BatchProfile? profile]) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
+        builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.groupedWallpaper, profile: profile),
+      ),
+    );
+    if (!mounted) return;
+    try {
+      final presets = await batchPresetService.profiles(BatchProfileKind.groupedWallpaper);
+      if (mounted) setState(() => _sharePresets = presets);
+    } catch (error, stack) {
+      groupedWallpaperLog.e('failed to reload the grouped wallpaper share preset', error, stack);
+    }
+  }
+
+  Future<void> _activateSharePreset(BatchProfile profile) async {
+    final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
+    await store.setActive(BatchProfileKind.groupedWallpaper, profile.id);
+    if (!mounted) return;
+    final presets = await batchPresetService.profiles(BatchProfileKind.groupedWallpaper);
+    if (mounted) setState(() => _sharePresets = presets);
+  }
+
+  Future<void> _openSharePresetPicker() async {
+    final presets = _sharePresets ?? await batchPresetService.profiles(BatchProfileKind.groupedWallpaper);
+    if (!mounted) return;
+    final active = presets.firstWhereOrNull((profile) => profile.isActive) ?? presets.firstOrNull;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => _GroupedSharePresetDialog(
+        presets: presets,
+        activeId: active?.id,
+        onActivate: (profile) => unawaited(_activateSharePreset(profile)),
+        onEdit: (profile) => unawaited(_openSharePresetEditor(profile)),
+        onAdd: () => unawaited(_openSharePresetEditor()),
+      ),
+    );
+    if (!mounted) return;
+    await _load();
   }
 
   Future<void> _setArtworkOpenTarget(GroupedWallpaperArtworkOpenTarget target) async {
@@ -197,6 +262,10 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
     final l10n = context.l10n;
     final artworkOpenTarget = _artworkOpenTarget;
     final notification = _notification;
+    final sharePresets = _sharePresets;
+    // The picker dialog is a separate widget below.
+    final activeSharePreset = sharePresets?.firstWhereOrNull((profile) => profile.isActive) ?? sharePresets?.firstOrNull;
+    final shareSilent = _shareSilent;
     return AvesScaffold(
       appBar: AppBar(title: Text(l10n.groupedWallpaperSettingsTitle)),
       body: ListenableBuilder(
@@ -250,10 +319,91 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
                 trailing: const Icon(AIcons.next),
                 onTap: () => unawaited(_openPadEditor()),
               ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(AIcons.copy),
+                title: Text(l10n.groupedWallpaperSharePresetTile),
+                subtitle: Text(activeSharePreset == null || activeSharePreset.name.isEmpty ? l10n.groupedWallpaperSharePresetNone : activeSharePreset.name),
+                trailing: const Icon(AIcons.next),
+                onTap: sharePresets == null ? null : () => unawaited(_openSharePresetPicker()),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(l10n.groupedWallpaperSharePresetDescription, style: Theme.of(context).textTheme.bodySmall),
+              ),
+              SwitchListTile(
+                secondary: const Icon(AIcons.checked),
+                title: Text(l10n.groupedWallpaperShareSilent),
+                subtitle: Text(l10n.groupedWallpaperShareSilentDescription),
+                value: shareSilent ?? true,
+                onChanged: shareSilent == null ? null : (value) => unawaited(_setShareSilent(value)),
+              ),
             ],
           );
         },
       ),
+    );
+  }
+}
+
+/// Picks the grouped wallpaper's active share preset and offers add/edit.
+class _GroupedSharePresetDialog extends StatelessWidget {
+  final List<BatchProfile> presets;
+  final String? activeId;
+  final ValueChanged<BatchProfile> onActivate;
+  final ValueChanged<BatchProfile> onEdit;
+  final VoidCallback onAdd;
+
+  const new({
+    required this.presets,
+    required this.activeId,
+    required this.onActivate,
+    required this.onEdit,
+    required this.onAdd,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return AlertDialog(
+      title: Text(l10n.groupedWallpaperSharePresetTile),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: presets.isEmpty
+            ? Text(l10n.groupedWallpaperSharePresetNone)
+            : ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final profile in presets)
+                    ListTile(
+                      leading: Icon(profile.id == activeId ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                      title: Text(profile.name.isEmpty ? l10n.batchProfileDefaultName : profile.name),
+                      onTap: () {
+                        onActivate(profile);
+                        Navigator.of(context).pop();
+                      },
+                      trailing: IconButton(
+                        icon: const Icon(Icons.edit_outlined),
+                        tooltip: l10n.batchPresetEdit,
+                        onPressed: () {
+                          Navigator.of(context).pop();
+                          onEdit(profile);
+                        },
+                      ),
+                    ),
+                ],
+              ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () {
+            Navigator.of(context).pop();
+            onAdd();
+          },
+          child: Text(l10n.batchPresetAdd),
+        ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
+      ],
     );
   }
 }

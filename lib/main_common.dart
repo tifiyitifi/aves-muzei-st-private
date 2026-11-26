@@ -3,6 +3,7 @@ import 'dart:isolate';
 
 import 'package:aves/app_flavor.dart';
 import 'package:aves/features/batch_ops/log.dart';
+import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/browse_only/log.dart';
 import 'package:aves/features/collection_paging/engine/collection_paging_prefs.dart';
 import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_engine.dart';
@@ -79,6 +80,9 @@ void mainCommon(AppFlavor flavor, {Map<String, Object?>? debugIntentData}) {
   // The callback handle is part of the AOT snapshot, so it changes with every
   // build: refresh it on each launch, not just when the wallpaper page is
   // opened, or a background refill after an update would fail.
+  // The share-copy switches gate action visibility, so load them before the
+  // first collection menu is built rather than on the first batch run.
+  unawaited(batchSettings.ensureLoaded());
   unawaited(registerLiveWallpaperRefillCallback());
   // The grouped wallpaper service asks for a frame when it starts, so the engine
   // has to be listening even if the wallpaper page is never opened. The request

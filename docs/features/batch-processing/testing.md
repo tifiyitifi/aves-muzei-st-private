@@ -157,6 +157,15 @@ file name.
     highlighted. (`UI-5`, `UI-6`)
 22. Choose Not now on the waiting card, then Review: the decisions come back and
     the rows are still pending. (`UI-7`)
+23. Open the run sheet: the target selector shows Batch results and Share copy
+    with their folders; the share target shows the retention, the results target
+    does not. (`TGT-1`, `TGT-2`)
+24. Normal Share copy: the confirmation panel shows the active share preset,
+    folder and cleanup; turn the silent switch on and the same action runs at
+    once. (`SHR-21`, `UI-8`)
+25. Grouped wallpaper pad: Share copy runs the active grouped preset silently;
+    edit that preset in the grouped wallpaper settings, and confirm the normal
+    Share copy preset did not change. (`SHR-22`, `PAD-1` – `PAD-3`)
 
 ## 6. Privacy gate
 

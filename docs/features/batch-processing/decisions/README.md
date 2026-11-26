@@ -22,3 +22,5 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0015](0015-footer-removal-is-per-image-detection.md) | Footer removal is per-image detection |
 | [0016](0016-starter-presets-are-code-not-rows.md) | Starter presets are code, not rows |
 | [0017](0017-a-no-op-run-copies-bytes.md) | A run with no pixel work copies the bytes |
+| [0018](0018-share-copy-is-a-batch-target.md) | Share copy is a batch target, not a second engine |
+| [0019](0019-three-preset-kinds-are-independent.md) | The three preset kinds are independent |

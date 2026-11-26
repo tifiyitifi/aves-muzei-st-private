@@ -136,6 +136,13 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
 - **`SET-4`** — toggle **Show notification** in the settings page. The ongoing
   notification must appear or disappear immediately, and the choice must survive
   reopening the page.
+- **`PAD-1` – `PAD-3`** — open the view page: row 2, column 3 must be **Share
+  copy** on a fresh or untouched legacy pad. Tap it: the current photo is copied
+  to `Pictures/aves_share` silently. Edit the grouped preset in **Grouped
+  wallpaper settings** and confirm the normal Share copy action still uses its
+  own preset. Turn the grouped silence switch off and confirm the panel appears
+  before the run. A customized pad must keep its own layout and offer Share copy
+  in the editor.
 
 ## 6. Gates before a commit
 

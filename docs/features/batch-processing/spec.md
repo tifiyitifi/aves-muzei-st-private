@@ -269,6 +269,47 @@ user saves it as a profile.
 
 Rules: `PRF-8`.
 
+### FR-32 — A run chooses its target
+
+WHEN the run sheet opens, THE SYSTEM SHALL offer Batch results and Share copy,
+SHALL show the selected target's folder, and SHALL show the retention only for
+Share copy.
+
+Rules: `TGT-1`, `TGT-2`.
+
+### FR-33 — The three preset kinds are independent
+
+WHEN a preset is saved, THE SYSTEM SHALL write only its own kind: `batch`,
+`share`, or `groupedWallpaper`. The grouped wallpaper shortcut SHALL read only
+`groupedWallpaper`; the normal Share copy shortcut SHALL read only `share`.
+
+Rules: `PRF-10`, `TGT-3`, `SHR-22`.
+
+### FR-34 — Share kinds seed a no-op copy with a fresh date
+
+WHEN a share-kind preset is seeded or an untouched seeded share profile is
+empty, THE SYSTEM SHALL use refresh time as its chain.
+
+Rules: `PRF-11`, `PRF-12`.
+
+### FR-35 — The normal Share copy shortcut confirms by default
+
+WHEN the normal Share copy action runs, THE SYSTEM SHALL show its preset, target
+and cleanup before the run, and SHALL skip that panel only when the silent switch
+is on. THE SYSTEM SHALL hide the independent Share copy action when its visibility
+switch is off.
+
+Rules: `SHR-21`, `UI-8`.
+
+### FR-36 — The grouped wallpaper pad uses its own silent preset
+
+WHEN the grouped wallpaper pad's Share copy action runs, THE SYSTEM SHALL execute
+the active `groupedWallpaper` preset silently by default. WHEN the grouped
+silence switch is off, THE SYSTEM SHALL show the confirmation panel first. The
+selected preset is global to the grouped wallpaper, not per wallpaper group.
+
+Rules: `SHR-22`, `PRF-10`, `PAD-1` … `PAD-3`.
+
 ## Non-goals
 
 - Editing pixels of a source during a run.

@@ -1,5 +1,6 @@
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_paths.dart';
+import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:flutter/foundation.dart';
 
 /// One source image in a job.
@@ -23,6 +24,15 @@ class BatchItem {
     'displayName': displayName,
     'mimeType': mimeType,
   };
+}
+
+/// What the run sheet hands back: the action chain and where it writes.
+@immutable
+class BatchRunSelection {
+  final List<BatchAction> actions;
+  final BatchRunTarget target;
+
+  const new({required this.actions, required this.target});
 }
 
 /// Where the processed images go and how they are named.

@@ -1,0 +1,167 @@
+import 'dart:async';
+
+import 'package:aves/features/batch_ops/model/batch_action.dart';
+import 'package:aves/features/batch_ops/model/batch_job.dart';
+import 'package:aves/features/batch_ops/model/batch_paths.dart';
+import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
+import 'package:aves/features/batch_ops/services/batch_run_controller.dart';
+import 'package:aves/features/batch_ops/services/batch_results_service.dart';
+import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/services/batch_share_service.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
+import 'package:aves/features/batch_ops/view/batch_progress_dialog.dart';
+import 'package:aves/features/batch_ops/view/batch_share_confirm_sheet.dart';
+import 'package:aves/features/batch_ops/view/batch_share_done_snack_bar.dart';
+import 'package:aves/features/batch_ops/view/batch_share_intro_dialog.dart';
+import 'package:aves/features/batch_ops/view/batch_results_page.dart';
+import 'package:aves/model/entry/entry.dart';
+import 'package:aves/model/entry/extensions/props.dart';
+import 'package:aves/model/filters/covered/stored_album.dart';
+import 'package:aves/model/source/collection_source.dart';
+import 'package:aves/widgets/collection/collection_page.dart';
+import 'package:aves/widgets/common/extensions/build_context.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+/// Shows the one-time copy & share explanation.
+///
+/// The marker is written after the dialog, so a dismissed dialog does not start
+/// a run. The sheet and the quick shortcuts share this point on purpose.
+Future<bool> ensureBatchShareIntro(BuildContext context) async {
+  await batchSettings.ensureLoaded();
+  if (await batchSettings.hasSeenShareIntro()) return true;
+  if (!context.mounted) return false;
+  final proceed = await showBatchShareIntroDialog(context);
+  await batchSettings.markShareIntroSeen();
+  return proceed;
+}
+
+/// Runs one batch job and owns the progress dialog and the result feedback.
+///
+/// The target decides the output folder, the name pattern, whether results are
+/// recorded, and whether the share retention runs first. The three share presets
+/// stay separate only in which action chain the caller passes.
+Future<void> runBatchSelection(
+  BuildContext context,
+  Set<AvesEntry> entries, {
+  required BatchRunTarget target,
+  required List<BatchAction> actions,
+}) async {
+  final l10n = context.l10n;
+  final share = target.isShareCopy;
+  final images = entries.where((entry) => entry.isImage && !entry.isRaw).toSet();
+  if (images.isEmpty) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(share ? l10n.batchShareNoImageFeedback : l10n.batchNoImageFeedback)));
+    return;
+  }
+  if (actions.isEmpty) return;
+
+  await batchSettings.ensureLoaded();
+  if (share) {
+    if (!await ensureBatchShareIntro(context)) return;
+    if (!context.mounted) return;
+    // Share output expires; the cleanup is bounded to the share folder and must
+    // never delay or fail the run it precedes.
+    await batchShareService.pruneExpired();
+  }
+
+  final output = BatchOutput(
+    relativePath: share ? batchShareRelativeRoot : batchResultsRelativeRoot,
+    // A share run has no supersede pass, so it always dates the copy. Replace-
+    // previous in a normal run keeps the plain source name; keep-versions needs
+    // a distinct name per run so the older result is not overwritten in place.
+    namePattern: share || batchSettings.resultMode == BatchResultMode.keepVersions ? '{name}_{date}' : '{name}',
+  );
+
+  final controller = BatchRunController();
+  unawaited(controller.run(entries: images, actions: actions, output: output));
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => BatchProgressDialog(controller: controller),
+  );
+  // The dialog can go away while the native job is still writing. Wait for a
+  // terminal state and the pending records before disposing: the controller is
+  // the only listener that turns `itemDone` into a result row.
+  await controller.settled;
+  await controller.recordsSettled;
+  final done = controller.done;
+  controller.dispose();
+  if (!share) unawaited(batchResultsService.pruneSupersededFiles());
+  if (!context.mounted || done == 0) return;
+
+  if (share) {
+    final navigator = Navigator.maybeOf(context);
+    final source = context.read<CollectionSource>();
+    ScaffoldMessenger.of(context).showSnackBar(
+      batchShareDoneSnackBar(
+        context,
+        done,
+        onView: () => navigator?.push(
+          MaterialPageRoute(
+            settings: const RouteSettings(name: CollectionPage.routeName),
+            builder: (_) => CollectionPage(
+              source: source,
+              filters: {StoredAlbumFilter(batchShareService.directory, null)},
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
+
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(l10n.batchResultsReady(done)),
+      action: SnackBarAction(
+        label: l10n.batchViewResults,
+        onPressed: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const BatchResultsPage()),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Runs the grouped wallpaper pad's share copy for the photo on screen.
+///
+/// It reads the `groupedWallpaper` preset kind, never the normal `share` one.
+/// The default is silent; turning the grouped setting off shows the same
+/// confirmation panel with this preset instead.
+Future<void> runGroupedWallpaperShare(BuildContext context, AvesEntry entry) async {
+  await batchSettings.ensureLoaded();
+  if (!await ensureBatchShareIntro(context) || !context.mounted) return;
+
+  final actions = await batchPresetService.activeActions(BatchProfileKind.groupedWallpaper);
+  final profile = await batchPresetService.activeProfile(BatchProfileKind.groupedWallpaper);
+  if (!context.mounted) return;
+
+  if (batchSettings.groupedShareCopySilent) {
+    await runBatchSelection(context, {entry}, target: BatchRunTarget.shareCopy, actions: actions);
+    return;
+  }
+
+  final choice = await showBatchShareConfirmSheet(
+    context,
+    title: context.l10n.groupedWallpaperShareTitle,
+    presetName: profile == null || profile.name.isEmpty ? context.l10n.batchProfileDefaultName : profile.name,
+    actions: actions,
+    groupedWallpaper: true,
+  );
+  if (!context.mounted) return;
+  switch (choice) {
+    case BatchShareConfirmAction.run:
+      await runBatchSelection(context, {entry}, target: BatchRunTarget.shareCopy, actions: actions);
+    case BatchShareConfirmAction.edit:
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
+          builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.groupedWallpaper, profile: profile),
+        ),
+      );
+    case null:
+      break;
+  }
+}

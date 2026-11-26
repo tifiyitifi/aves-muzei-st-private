@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/view/batch_run_sheet.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/features/drift_db/app_database.dart';
@@ -42,14 +43,35 @@ void main() {
     getIt.unregister<AppDatabaseProvider>();
   });
 
-  Widget wrap() => const MaterialApp(
-        locale: Locale('en'),
+  Widget wrap({BatchRunTarget target = BatchRunTarget.shareCopy}) => MaterialApp(
+        locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: BatchRunSheet(entryCount: 1, kind: BatchProfileKind.share),
+          body: BatchRunSheet(entryCount: 1, initialTarget: target),
         ),
       );
+
+  testWidgets('the target selector offers the results and share folders', (tester) async {
+    await batchSettings.setShareRetentionDays(BatchSettings.defaultShareRetentionDays);
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(wrap(target: BatchRunTarget.batchResults));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Batch results'), findsWidgets);
+    expect(find.text('Share copy'), findsWidgets);
+    expect(find.textContaining('Pictures/aves_batch_results'), findsOneWidget);
+    expect(find.textContaining('older than'), findsNothing);
+
+    await tester.tap(find.text('Share copy').first);
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Pictures/aves_share'), findsOneWidget);
+    expect(find.textContaining('older than 7 days'), findsOneWidget);
+  });
 
   testWidgets('ignores a profile action this build cannot show', (tester) async {
     // The sheet scrolls its tool rows, so a tall surface builds them all and the

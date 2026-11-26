@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:aves/app_mode.dart';
+import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/view/batch_run_sheet.dart';
 import 'package:aves/features/batch_ops/view/batch_share_flow.dart';
 import 'package:aves/features/collection_paging/lens/paged_collection_lens.dart';
@@ -128,9 +129,10 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
       // selecting
       case .share:
       case .batchProcess:
-      case .batchShare:
       case .toggleFavourite:
         return isMain && isSelecting && !isTrash;
+      case .batchShare:
+        return isMain && isSelecting && !isTrash && batchSettings.shareCopyButtonVisible;
       case .copyToClipboard:
         return isMain && isSelecting && !isTrash && !useTvLayout;
       case .delete:
@@ -207,7 +209,6 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
       // selecting
       case .share:
       case .batchProcess:
-      case .batchShare:
       case .delete:
       case .restore:
       case .copy:
@@ -227,6 +228,8 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
       case .editTags:
       case .removeMetadata:
         return hasSelection;
+      case .batchShare:
+        return batchSettings.shareCopyButtonVisible && hasSelection;
       // fab
       case .pickCollectionFilters:
         return true;

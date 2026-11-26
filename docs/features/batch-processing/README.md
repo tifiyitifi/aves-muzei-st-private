@@ -46,10 +46,14 @@ Out of scope for v1:
 | Name pattern, replace previous | `{name}` |
 | Name pattern, keep versions | `{name}_{date}` |
 | Name pattern, copy & share | `{name}_{date}` |
-| Entry points | collection multi-select action, viewer action, Settings › Batch |
+| Entry points | collection multi-select action, viewer action, Settings › Batch, grouped wallpaper view pad |
 | Settings page | `/settings/batch` |
 | Results page | `/settings/batch/results` |
 | Share settings page | `/settings/batch/share` |
+| Run targets | `batchResults`, `shareCopy` |
+| Preset kinds | `batch`, `share`, `groupedWallpaper` (independent) |
+| Normal share default | confirm panel, silent switch off |
+| Grouped wallpaper default | silent, active `groupedWallpaper` preset |
 
 ## Reading order
 

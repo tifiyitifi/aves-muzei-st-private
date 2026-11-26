@@ -62,6 +62,8 @@ void main() {
     expect(find.widgetWithText(SwitchListTile, 'Show notification'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Gestures'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Wallpaper view buttons'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Grouped wallpaper batch preset'), findsOneWidget);
+    expect(find.widgetWithText(SwitchListTile, 'Run share copy silently'), findsOneWidget);
   });
 
   testWidgets('the artwork title target can be changed from the settings page', (tester) async {

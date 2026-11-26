@@ -44,7 +44,7 @@ A saved action chain, separated by the kind of run it belongs to.
 | `id` | TEXT | no | — | primary key |
 | `name` | TEXT | no | — | user name; empty means the localized default |
 | `actionsJson` | TEXT | no | `'[]'` | the chain, including disabled rows |
-| `kind` | TEXT | no | `'batch'` | `batch` or `share` |
+| `kind` | TEXT | no | `'batch'` | `batch`, `share`, or `groupedWallpaper` |
 | `sortOrder` | INTEGER | no | `0` | display order |
 | `isActive` | BOOLEAN | no | `0` | the profile a run starts from |
 | `createdAt` | INTEGER | no | — | epoch milliseconds |
@@ -77,5 +77,7 @@ convert.
   the source does not update them.
 - `actionsJson` is the same JSON a profile stores, so a result is explainable
   after the sheet is gone.
-- `kind` is the join key between the profile store and a run kind. Copy & share
-  adds rows of `kind = 'share'`; it does not add a table (`PRF-2`, `C9`).
+- `kind` is the join key between the profile store and a shortcut. The normal
+  copy & share shortcut adds rows of `kind = 'share'`; the grouped wallpaper pad
+  adds `kind = 'groupedWallpaper'`. They are independent and add no table
+  (`PRF-2`, `PRF-10`, `C9`).

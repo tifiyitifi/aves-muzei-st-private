@@ -192,3 +192,19 @@ picture to keep, THE SYSTEM SHALL show its placeholder. The page SHALL explain a
 kept picture once per no-change episode.
 
 Rules: `NOP-1`, `NOP-2`, `NOP-3`.
+
+### FR-17 — The view pad can copy the photo for sharing
+
+WHEN the view page's pad carries the Share copy action, THE SYSTEM SHALL run the
+active `groupedWallpaper` preset on the photo on screen. That preset SHALL be
+separate from the normal `share` preset; editing either SHALL NOT change the
+other. The grouped wallpaper settings page SHALL select the active preset and
+offer adding, editing and deleting presets; the selection is global, not per
+wallpaper group. The pad action SHALL run silently by default, and SHALL show a
+confirmation panel only when the grouped silence switch is off.
+
+A pad stored with the historical default layout SHALL gain Share copy at row 2,
+column 3 when read; a customized pad SHALL keep its arrangement and find the
+action in the editor.
+
+Rules: `PAD-1`, `PAD-2`, `PAD-3`.

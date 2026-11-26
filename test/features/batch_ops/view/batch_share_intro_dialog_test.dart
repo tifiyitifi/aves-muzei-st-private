@@ -3,23 +3,40 @@ import 'dart:async';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/view/batch_share_flow.dart';
 import 'package:aves/features/batch_ops/view/batch_share_intro_dialog.dart';
+import 'package:aves/features/drift_db/app_database.dart';
+import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/l10n/l10n.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/origins.dart';
+import 'package:aves/services/common/services.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../common.dart';
+import '../../../helpers/sqlite3_loader.dart';
 
 /// Copy & share writes a temporary folder, so the first run explains it before
 /// anything is configured, and the explainer can open its settings page.
 void main() {
+  late AppDatabase db;
+
   setUpAll(() async {
     await setUpAllServices();
+    ensureSqlite3Loaded();
   });
 
   tearDownAll(() async {
     await tearDownAllServices();
+  });
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    getIt.registerSingleton<AppDatabaseProvider>(AppDatabaseProvider(injected: db));
+  });
+
+  tearDown(() async {
+    getIt.unregister<AppDatabaseProvider>();
   });
 
   Widget wrap(void Function(BuildContext context) onPressed) => MaterialApp(

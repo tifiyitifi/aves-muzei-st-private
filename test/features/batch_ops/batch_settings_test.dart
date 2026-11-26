@@ -43,6 +43,22 @@ void main() {
     expect(reloaded.shareRetentionDays, 30);
   });
 
+  test('round-trips the share copy switches independently', () async {
+    expect(settings.shareCopyButtonVisible, isTrue);
+    expect(settings.shareCopySilent, isFalse);
+    expect(settings.groupedShareCopySilent, isTrue);
+
+    await settings.setShareCopyButtonVisible(false);
+    await settings.setShareCopySilent(true);
+    await settings.setGroupedShareCopySilent(false);
+
+    final reloaded = BatchSettings(provider: provider);
+    await reloaded.ensureLoaded();
+    expect(reloaded.shareCopyButtonVisible, isFalse);
+    expect(reloaded.shareCopySilent, isTrue);
+    expect(reloaded.groupedShareCopySilent, isFalse);
+  });
+
   test('remembers the share explainer once shown', () async {
     expect(await settings.hasSeenShareIntro(), isFalse);
 

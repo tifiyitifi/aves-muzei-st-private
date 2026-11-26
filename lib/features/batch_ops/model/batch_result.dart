@@ -36,10 +36,33 @@ enum BatchProfileKind {
   /// Normal batch processing, output to the results folder.
   batch,
 
-  /// Copy & share, output to the share folder (wired in the next step).
-  share;
+  /// The normal copy & share preset, output to the share folder.
+  share,
+
+  /// The grouped wallpaper view page's own preset. It is deliberately separate
+  /// from [share]: the wallpaper button and the normal share action must never
+  /// change each other's action chain.
+  groupedWallpaper;
 
   static BatchProfileKind parse(String? value) => values.firstWhere((kind) => kind.name == value, orElse: () => batch);
+}
+
+/// Where a run writes and whether it records results.
+///
+/// The target is a property of the run, not of a profile: the same action chain
+/// can be run into the results folder or into the share folder. The preset kinds
+/// stay separate because the two user-facing shortcuts own different chains.
+enum BatchRunTarget {
+  /// Normal batch processing: results folder, records, no retention.
+  batchResults,
+
+  /// Copy & share: share folder, no results row, retention applies.
+  shareCopy;
+
+  bool get isShareCopy => this == shareCopy;
+
+  /// The profile kind the sheet edits for this target.
+  BatchProfileKind get profileKind => isShareCopy ? BatchProfileKind.share : BatchProfileKind.batch;
 }
 
 /// One file batch processing produced, with enough of its source to act on it.

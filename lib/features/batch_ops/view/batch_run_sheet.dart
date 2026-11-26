@@ -3,139 +3,92 @@ import 'dart:async';
 import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
-import 'package:aves/features/batch_ops/model/batch_paths.dart';
 import 'package:aves/features/batch_ops/model/batch_presets.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
-import 'package:aves/features/batch_ops/services/batch_run_controller.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/services/batch_share_service.dart';
 import 'package:aves/features/batch_ops/view/batch_action_editor.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_catalog.dart';
-import 'package:aves/features/batch_ops/view/batch_progress_dialog.dart';
-import 'package:aves/features/batch_ops/view/batch_results_page.dart';
-import 'package:aves/features/batch_ops/view/batch_share_done_snack_bar.dart';
+import 'package:aves/features/batch_ops/view/batch_share_runner.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/props.dart';
-import 'package:aves/model/filters/covered/stored_album.dart';
-import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/services/common/services.dart';
-import 'package:aves/widgets/collection/collection_page.dart';
+import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:provider/provider.dart';
 
-/// Entry point for the collection/viewer batch and copy & share actions.
+/// Entry point for the normal Batch process action.
 ///
 /// The sheet only selects and configures actions; the run itself lives in
-/// [BatchRunController] so the same flow can be driven by a saved profile or by
-/// copy & share without a second engine. [kind] decides only where the output
-/// goes and which profiles are offered.
-Future<void> startBatch(BuildContext context, Set<AvesEntry> entries, {BatchProfileKind kind = BatchProfileKind.batch}) async {
+/// [runBatchSelection] so the same flow can be driven by a saved preset or by a
+/// quick share shortcut without a second engine. The target decides only where
+/// the output goes and which preset kind the sheet offers.
+Future<void> startBatch(
+  BuildContext context,
+  Set<AvesEntry> entries, {
+  BatchRunTarget initialTarget = BatchRunTarget.batchResults,
+  List<BatchAction>? presetActions,
+}) async {
   final l10n = context.l10n;
-  final share = kind == BatchProfileKind.share;
   final images = entries.where((entry) => entry.isImage && !entry.isRaw).toSet();
   if (images.isEmpty) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(share ? l10n.batchShareNoImageFeedback : l10n.batchNoImageFeedback)));
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(initialTarget.isShareCopy ? l10n.batchShareNoImageFeedback : l10n.batchNoImageFeedback)));
     return;
   }
 
   await batchSettings.ensureLoaded();
-  final actions = await showBatchRunSheet(context, images.length, kind: kind);
-  if (actions == null || actions.isEmpty || !context.mounted) return;
-
-  final output = BatchOutput(
-    relativePath: share ? batchShareRelativeRoot : batchResultsRelativeRoot,
-    // Replace-previous keeps the plain source name; keeping versions needs a
-    // distinct name per run so the older result is not overwritten in place.
-    // A share run has no supersede pass, so it always dates the copy.
-    namePattern: share || batchSettings.resultMode == BatchResultMode.keepVersions ? '{name}_{date}' : '{name}',
-  );
-
-  // Share output expires; the cleanup is bounded to the share folder and must
-  // never delay or fail the run it precedes.
-  if (share) await batchShareService.pruneExpired();
-
-  final controller = BatchRunController();
-  unawaited(controller.run(entries: images, actions: actions, output: output));
-  await showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (context) => BatchProgressDialog(controller: controller),
-  );
-  // The dialog can go away while the native job is still writing. Wait for a
-  // terminal state and the pending records before disposing: the controller is
-  // the only listener that turns `itemDone` into a result row.
-  await controller.settled;
-  await controller.recordsSettled;
-  final done = controller.done;
-  controller.dispose();
-  if (!share) unawaited(batchResultsService.pruneSupersededFiles());
-  if (!context.mounted || done == 0) return;
-
-  if (share) {
-    final navigator = Navigator.maybeOf(context);
-    final source = context.read<CollectionSource>();
-    ScaffoldMessenger.of(context).showSnackBar(
-      batchShareDoneSnackBar(
-        context,
-        done,
-        onView: () => navigator?.push(
-          MaterialPageRoute(
-            settings: const RouteSettings(name: CollectionPage.routeName),
-            builder: (_) => CollectionPage(
-              source: source,
-              filters: {StoredAlbumFilter(batchShareService.directory, null)},
-            ),
-          ),
-        ),
-      ),
-    );
-    return;
-  }
-
-  ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(l10n.batchResultsReady(done)),
-      action: SnackBarAction(
-        label: l10n.batchViewResults,
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const BatchResultsPage()),
-        ),
-      ),
-    ),
-  );
+  final selection = await showBatchRunSheet(context, images.length, initialTarget: initialTarget, presetActions: presetActions);
+  if (selection == null || selection.actions.isEmpty || !context.mounted) return;
+  await runBatchSelection(context, images, target: selection.target, actions: selection.actions);
 }
 
-Future<List<BatchAction>?> showBatchRunSheet(BuildContext context, int entryCount, {BatchProfileKind kind = BatchProfileKind.batch}) {
-  return showModalBottomSheet<List<BatchAction>>(
+Future<BatchRunSelection?> showBatchRunSheet(
+  BuildContext context,
+  int entryCount, {
+  BatchRunTarget initialTarget = BatchRunTarget.batchResults,
+  List<BatchAction>? presetActions,
+}) {
+  return showModalBottomSheet<BatchRunSelection>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (context) => BatchRunSheet(entryCount: entryCount, kind: kind),
+    builder: (context) => BatchRunSheet(entryCount: entryCount, initialTarget: initialTarget, presetActions: presetActions),
   );
 }
 
 class BatchRunSheet extends StatefulWidget {
   final int entryCount;
-  final BatchProfileKind kind;
+  final BatchRunTarget initialTarget;
+  final List<BatchAction>? presetActions;
 
-  const new({super.key, required this.entryCount, this.kind = BatchProfileKind.batch});
+  const new({
+    super.key,
+    required this.entryCount,
+    this.initialTarget = BatchRunTarget.batchResults,
+    this.presetActions,
+  });
 
   @override
   State<BatchRunSheet> createState() => _BatchRunSheetState();
 }
 
 class _BatchRunSheetState extends State<BatchRunSheet> {
-  late final List<BatchAction> _actions = batchRunnableCatalog.map((info) => info.createDefault().copyWith(enabled: false)).toList();
+  final List<BatchAction> _actions = _defaultActions();
+  late BatchRunTarget _target = widget.initialTarget;
   List<BatchProfile>? _profiles;
   String? _selectedProfileId;
   BatchPreset? _selectedPreset;
+  bool _initialPresetConsumed = false;
+
+  BatchProfileKind get _profileKind => _target.profileKind;
 
   List<BatchAction> get _enabledActions => _actions.where((action) => action.enabled).toList();
+
+  static List<BatchAction> _defaultActions() => batchRunnableCatalog.map((info) => info.createDefault().copyWith(enabled: false)).toList();
 
   @override
   void initState() {
@@ -146,17 +99,48 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
   Future<void> _loadProfiles() async {
     try {
       final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
-      await store.ensureSeeded(widget.kind);
-      final profiles = await store.getProfiles(widget.kind);
+      final kind = _profileKind;
+      await store.ensureSeeded(kind);
+      final profiles = await store.getProfiles(kind);
       if (!mounted) return;
       setState(() => _profiles = profiles);
+      final preset = widget.presetActions;
+      if (preset != null && !_initialPresetConsumed && _target == widget.initialTarget) {
+        _initialPresetConsumed = true;
+        setState(() => _applyActions(preset));
+        return;
+      }
       // "Used by default" means exactly that: the sheet starts from the active
       // profile, and the user can still change every row before running.
       final active = profiles.where((profile) => profile.isActive).firstOrNull;
       if (active != null && _selectedProfileId == null) _applyProfile(active);
+      _ensureShareBaseline();
     } catch (_) {
       if (mounted) setState(() => _profiles = const []);
     }
+  }
+
+  /// A share run with no enabled action would be refused by the run button.
+  /// Refresh time is the meaningful default: copy the bytes and make the copy
+  /// visible to other apps' recent pickers.
+  void _ensureShareBaseline() {
+    if (!_target.isShareCopy || _enabledActions.isNotEmpty) return;
+    final index = _actions.indexWhere((action) => action.kind == BatchToolKind.refreshTime);
+    if (index < 0) return;
+    setState(() => _actions[index] = _actions[index].copyWith(enabled: true));
+  }
+
+  Future<void> _changeTarget(BatchRunTarget target) async {
+    if (_target == target) return;
+    _initialPresetConsumed = true;
+    setState(() {
+      _target = target;
+      _actions..clear()..addAll(_defaultActions());
+      _profiles = null;
+      _selectedProfileId = null;
+      _selectedPreset = null;
+    });
+    await _loadProfiles();
   }
 
   Future<void> _edit(int index) async {
@@ -186,21 +170,27 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     });
   }
 
-  /// Applies a saved chain to the sheet's fixed catalog.
+  /// Applies a chain to the sheet's fixed catalog.
   ///
-  /// The sheet owns one row per runnable tool, so a profile only decides which
-  /// rows are enabled and with which settings; a profile action this build no
-  /// longer offers is ignored instead of inventing a row for it.
+  /// The sheet owns one row per runnable tool, so a preset only decides which
+  /// rows are enabled and with which settings; an action this build no longer
+  /// offers is ignored instead of inventing a row for it.
+  void _applyActions(List<BatchAction> actions) {
+    final saved = {for (final action in actions) action.kind: action};
+    for (var index = 0; index < _actions.length; index++) {
+      final action = saved[_actions[index].kind];
+      if (action == null) continue;
+      _actions[index] = action;
+    }
+  }
+
+  /// Applies a saved chain to the sheet's fixed catalog.
   void _applyProfile(BatchProfile profile) {
-    final saved = {for (final action in profile.actions) action.kind: action};
     setState(() {
       _selectedProfileId = profile.id;
       _selectedPreset = null;
-      for (var index = 0; index < _actions.length; index++) {
-        final action = saved[_actions[index].kind];
-        if (action == null) continue;
-        _actions[index] = action;
-      }
+      _actions..clear()..addAll(_defaultActions());
+      _applyActions(profile.actions);
     });
   }
 
@@ -214,22 +204,24 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     );
     if (name == null || name.isEmpty || !mounted) return;
 
+    final kind = _profileKind;
     final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
     final now = DateTime.now();
     final profile = BatchProfile(
-      id: '${widget.kind.name}-${now.microsecondsSinceEpoch}',
+      id: '${kind.name}-${now.microsecondsSinceEpoch}',
       name: name,
       actionsJson: encodeBatchActions(_actions),
-      kind: widget.kind,
+      kind: kind,
       sortOrder: (_profiles?.length ?? 0) + 1,
       isActive: false,
       createdAt: now,
       updatedAt: now,
     );
     await store.saveProfile(profile);
-    await _loadProfiles();
     if (!mounted) return;
     setState(() => _selectedProfileId = profile.id);
+    await _loadProfiles();
+    if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.batchProfileSaved(name))));
   }
 
@@ -241,8 +233,9 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final share = widget.kind == BatchProfileKind.share;
+    final share = _target.isShareCopy;
     final profiles = _profiles;
+    final retention = batchSettings.shareRetentionDays;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -254,11 +247,36 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
               Text(share ? l10n.batchShareRunSheetTitle : l10n.batchRunSheetTitle, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 4),
               Text(share ? l10n.batchShareRunSheetExplanation : l10n.batchRunSheetExplanation),
-              const SizedBox(height: 4),
+              const SizedBox(height: 12),
+              SegmentedButton<BatchRunTarget>(
+                segments: [
+                  ButtonSegment(
+                    value: BatchRunTarget.batchResults,
+                    icon: const Icon(AIcons.folder),
+                    label: Text(l10n.batchTargetBatchResults),
+                  ),
+                  ButtonSegment(
+                    value: BatchRunTarget.shareCopy,
+                    icon: const Icon(AIcons.copy),
+                    label: Text(l10n.batchTargetShareCopy),
+                  ),
+                ],
+                selected: {_target},
+                onSelectionChanged: (selection) {
+                  final target = selection.firstOrNull;
+                  if (target != null) unawaited(_changeTarget(target));
+                },
+              ),
+              const SizedBox(height: 8),
               Text(
                 share ? l10n.batchShareRunSheetOutputFolder(batchShareService.directory) : l10n.batchRunSheetOutputFolder(batchResultsService.resultsDirectory),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
+              if (share)
+                Text(
+                  retention <= 0 ? l10n.batchTargetNoExpiry : l10n.batchTargetRetention(retention),
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
             ],
           ),
         ),
@@ -359,7 +377,7 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
               ),
               const SizedBox(width: 12),
               FilledButton(
-                onPressed: _enabledActions.isEmpty ? null : () => Navigator.pop(context, _enabledActions),
+                onPressed: _enabledActions.isEmpty ? null : () => Navigator.pop(context, BatchRunSelection(actions: _enabledActions, target: _target)),
                 child: Text(l10n.batchRunButton),
               ),
             ],

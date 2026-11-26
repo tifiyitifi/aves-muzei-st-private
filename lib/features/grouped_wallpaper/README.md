@@ -27,11 +27,12 @@ of the Muzei-style live wallpaper mechanism.
   configurable limit), "duplicate group", the in-app notice that offers the
   wallpaper back after an update made the system drop it, and the device
   capability probe that warns once before applying and bakes surface-sized
-  frames when the home screen cannot host or pan the wallpaper.
+  frames when the home screen cannot host or pan the wallpaper, and the view
+  pad's Share copy action driven by the grouped wallpaper's own batch preset.
 - **Not done yet**: the notification's copy/share button (shown but disabled),
   filtering the management surfaces (settings, explorer, vaults,
   recycle bin) while a range is locked, temporary/permanent selection ranges,
-  Aves Copy, and import/export.
+  and import/export.
 
 ## Split lock surface (home / lock)
 
@@ -832,7 +833,7 @@ are fixed positions, so the historical staircase stays put:
 | Slot | Default action |
 |---|---|
 | 0 / 1 / 2 | previous photo, next photo, menu |
-| 3 / 4 / 5 | group **+1** (up), group **−1** (down), empty |
+| 3 / 4 / 5 | group **+1** (up), group **−1** (down), **Share copy** |
 | 6 / 7 / 8 | delete the photo on screen, empty, empty |
 
 The slots are **user-configurable** in Settings → Visible & wallpaper → 「Wallpaper
@@ -841,6 +842,16 @@ The menu action is mandatory and locked in its cell; the other eight accept any
 action. The configuration is one AppMeta JSON row
 (`wallpaper.groupedViewPadConfig`), not a per-group value: the pad belongs to the
 view page, not to the group on screen.
+
+**Share copy is a batch preset.** The pad's Share copy action runs the active
+`groupedWallpaper` batch preset, which is selected (and can be added, edited or
+deleted) in the global grouped wallpaper settings page. It is a separate kind
+from the normal `share` preset: changing one chain never changes the other. The
+action is silent by default; the settings page has a switch that restores the
+confirmation panel. Both share kinds write to the same `Pictures/aves_share`
+folder and use the same global retention; only the action chains are independent.
+A pad stored with the historical default layout gains Share copy at row 2,
+column 3 when read; a customized pad keeps its arrangement.
 
 Two switches live in the same page:
 

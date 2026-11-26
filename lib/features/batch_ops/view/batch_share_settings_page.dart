@@ -4,6 +4,7 @@ import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/services/batch_share_service.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
 import 'package:aves/features/batch_ops/view/batch_share_intro_dialog.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
@@ -67,6 +68,16 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
     final db = await getIt<AppDatabaseProvider>().open();
     await BatchProfileStore(db).setActive(BatchProfileKind.share, profile.id);
     await _load();
+  }
+
+  Future<void> _openPreset([BatchProfile? profile]) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
+        builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.share, profile: profile),
+      ),
+    );
+    if (mounted) await _load();
   }
 
   Future<void> _delete(BatchProfile profile) async {
@@ -170,15 +181,36 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
                   title: Text(_nameOf(profile)),
                   subtitle: Text(profile.isActive ? l10n.batchSettingsProfileActive : l10n.batchSettingsProfileInactive),
                   onTap: () => unawaited(_activate(profile)),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    tooltip: l10n.deleteButtonLabel,
-                    onPressed: () => unawaited(_delete(profile)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.edit_outlined),
+                        tooltip: l10n.batchPresetEdit,
+                        onPressed: () => unawaited(_openPreset(profile)),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: l10n.deleteButtonLabel,
+                        onPressed: () => unawaited(_delete(profile)),
+                      ),
+                    ],
                   ),
                 ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(l10n.batchShareSettingsProfilesHint, style: theme.textTheme.bodySmall),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => unawaited(_openPreset()),
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.batchPresetAdd),
+                ),
+              ),
             ),
             const ThinDivider(),
             ListTile(

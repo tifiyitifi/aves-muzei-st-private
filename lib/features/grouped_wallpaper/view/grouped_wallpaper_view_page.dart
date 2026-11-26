@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:aves/app_mode.dart';
+import 'package:aves/features/batch_ops/view/batch_share_runner.dart';
 import 'package:aves/features/collection_paging/lens/scope_registry.dart';
 import 'package:aves/features/collection_paging/view/viewer_delete_policy.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
@@ -1106,6 +1107,13 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
             tooltip: label,
             icon: groupedWallpaperPadActionIcon(action),
             onPressed: entry != null ? () => unawaited(_onAction(_ViewAction.share)) : null,
+            pending: false,
+          );
+        case GroupedWallpaperPadAction.shareCopy:
+          return _padButton(
+            tooltip: label,
+            icon: groupedWallpaperPadActionIcon(action),
+            onPressed: entry != null ? () => unawaited(runGroupedWallpaperShare(context, entry)) : null,
             pending: false,
           );
         case GroupedWallpaperPadAction.history:

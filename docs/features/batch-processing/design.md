@@ -63,12 +63,34 @@ Two tables, schema 17 (see `contracts/batch-results-schema.md`):
 
 - `batch_results` — one row per result file, keyed by `${jobId}-${index}`.
 - `batch_profiles` — saved action chains, keyed by id, separated by `kind`
-  (`batch` or `share`).
+  (`batch`, `share`, or `groupedWallpaper`). The three kinds are independent
+  stores: the normal share shortcut and the grouped wallpaper pad must never
+  rewrite each other's chain.
 
 **The table is the source of truth, not the folder.** The folder cannot say
 which source a copy came from, so "replace the original" and "move it back"
 would be guesses. A file dropped into the folder by another app has no row and
 is therefore never touched.
+
+### Run target and presets
+
+A run has a `BatchRunTarget`: `batchResults` writes below the results folder and
+records; `shareCopy` writes below the share folder, records nothing, and runs the
+retention first. The target is not a fourth preset kind: it is a run choice, and
+the sheet lists the profiles of the matching kind.
+
+Three preset kinds stay separate even though they share the engine:
+
+| Kind | Owner | Shortcut |
+| --- | --- | --- |
+| `batch` | normal batch | Batch process, target results |
+| `share` | normal copy & share | Share copy action, target share |
+| `groupedWallpaper` | grouped wallpaper settings | view page pad, target share |
+
+The normal Share copy action confirms the active `share` preset unless the silent
+switch is on. The grouped wallpaper pad runs the active `groupedWallpaper` preset
+silently by default. Both write to the same share folder and use the same global
+retention; only their action chains are independent.
 
 `BatchResult` exposes the two predicates every action uses:
 

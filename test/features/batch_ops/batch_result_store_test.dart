@@ -1,5 +1,6 @@
 import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/db/batch_result_store.dart';
+import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:drift/native.dart';
@@ -103,9 +104,63 @@ void main() {
     test('keeps kinds apart', () async {
       await profiles.ensureSeeded(BatchProfileKind.batch);
       await profiles.ensureSeeded(BatchProfileKind.share);
+      await profiles.ensureSeeded(BatchProfileKind.groupedWallpaper);
 
       expect(await profiles.getProfiles(BatchProfileKind.batch), hasLength(1));
       expect(await profiles.getProfiles(BatchProfileKind.share), hasLength(1));
+      expect(await profiles.getProfiles(BatchProfileKind.groupedWallpaper), hasLength(1));
+    });
+
+    test('the share kinds start from refresh time', () async {
+      await profiles.ensureSeeded(BatchProfileKind.share);
+      await profiles.ensureSeeded(BatchProfileKind.groupedWallpaper);
+
+      final share = (await profiles.getProfiles(BatchProfileKind.share)).single;
+      final grouped = (await profiles.getProfiles(BatchProfileKind.groupedWallpaper)).single;
+      expect(share.actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
+      expect(grouped.actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
+    });
+
+    test('editing one share kind leaves the other untouched', () async {
+      await profiles.ensureSeeded(BatchProfileKind.share);
+      await profiles.ensureSeeded(BatchProfileKind.groupedWallpaper);
+      final share = (await profiles.getProfiles(BatchProfileKind.share)).single;
+      await profiles.saveProfile(
+        BatchProfile(
+          id: share.id,
+          name: 'Normal share',
+          actionsJson: encodeBatchActions([BatchActions.footer()]),
+          kind: BatchProfileKind.share,
+          sortOrder: share.sortOrder,
+          isActive: true,
+          createdAt: share.createdAt,
+          updatedAt: DateTime(2026),
+        ),
+      );
+
+      expect((await profiles.getProfiles(BatchProfileKind.share)).single.id, share.id);
+      final grouped = (await profiles.getProfiles(BatchProfileKind.groupedWallpaper)).single;
+      expect(grouped.actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
+    });
+
+    test('the untouched seeded share profile is upgraded to refresh time', () async {
+      final now = DateTime(2026);
+      await profiles.saveProfile(
+        BatchProfile(
+          id: BatchProfileStore.defaultIdFor(BatchProfileKind.share),
+          name: '',
+          actionsJson: '[]',
+          kind: BatchProfileKind.share,
+          sortOrder: 0,
+          isActive: true,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      await profiles.ensureSeeded(BatchProfileKind.share);
+      final share = (await profiles.getProfiles(BatchProfileKind.share)).single;
+      expect(share.actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
     });
 
     test('activating one profile deactivates the others', () async {

@@ -111,6 +111,17 @@ it `superseded by <ID>` and leave the coverage that used to hold it.
 | PRF-7 | Unknown action | A newer profile still opens | WHEN a stored action names a kind this build does not know, THE SYSTEM SHALL drop that action and keep the rest | `3c827fe54`: a profile outlives a build | `F:batch_action_test#ignores an unknown action kind` |
 | PRF-8 | Starter presets | A preset fills the sheet but is not stored | WHEN the user picks a built-in preset, THE SYSTEM SHALL apply its chain, disable the other rows, and SHALL NOT write a profile until the user saves one | `0016`: a new install must not start from a hidden preset | `F:batch_presets_test#every preset follows the run sheet tool order` |
 | PRF-9 | Footer preset scope | The footer preset leaves the dates alone | WHEN the footer preset is applied, THE SYSTEM SHALL NOT enable the timestamp tool | `0014`: a visual change is not a "newest photo" run | `F:batch_presets_test#the footer preset leaves the dates alone` |
+| PRF-10 | Three independent kinds | The normal and grouped wallpaper presets never share a row | WHEN one share kind is saved, THE SYSTEM SHALL leave the other kind's chain untouched | `0019`: the grouped wallpaper button owns its own preset | `F:batch_result_store_test#editing one share kind leaves the other untouched` |
+| PRF-11 | Share default chain | The share kinds start from a fresh date | WHEN a share-kind preset is seeded, THE SYSTEM SHALL enable refresh time | `0018`: the shortcut is a no-op copy with a new date | `F:batch_result_store_test#the share kinds start from refresh time` |
+| PRF-12 | Seeded share upgrade | An untouched old default becomes useful | WHEN the seeded share profile still has an empty chain, THE SYSTEM SHALL upgrade it to refresh time without rewriting a user profile | `0018`: old installs must get the new default without losing custom chains | `F:batch_result_store_test#the untouched seeded share profile is upgraded to refresh time` |
+
+## Run target
+
+| ID | Case | Evidence | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- | --- |
+| TGT-1 | Two targets | The sheet offers the results and share folders | WHEN the run sheet opens, THE SYSTEM SHALL offer Batch results and Share copy and SHALL show the target folder | `0018`: one engine, two destinations | `F:batch_run_sheet_test#the target selector offers the results and share folders` |
+| TGT-2 | Share retention shown | The share target shows its cleanup | WHEN the share target is selected, THE SYSTEM SHALL show the folder and the retention; WHEN the results target is selected, THE SYSTEM SHALL show no expiry | `0018`: only the share folder is temporary | `F:batch_run_sheet_test#the target selector offers the results and share folders` |
+| TGT-3 | Share preset kind | The share target lists only share presets | WHEN the share target is selected, THE SYSTEM SHALL load the `share` kind, never the grouped wallpaper kind | `0019`: the preset lists stay independent | `F:batch_result_store_test#editing one share kind leaves the other untouched` |
 
 ## Schema
 
@@ -130,6 +141,7 @@ it `superseded by <ID>` and leave the coverage that used to hold it.
 | UI-5 | Results album entry | The results page can jump to the folder it owns | WHEN the user asks to open the results album, THE SYSTEM SHALL open the results folder as a collection | the page is a bookkeeping list; browsing, sharing and selecting happen in the album | `F:batch_results_view_test#the menu opens the results album` |
 | UI-6 | Show in album | A photo can be located in its stored album | WHEN the viewer's "show in album" action is used, THE SYSTEM SHALL open the photo's stored album and highlight it | the same locate behaviour the gallery already uses for search hits and moved entries | `M` |
 | UI-7 | Waiting card reopens | Hiding is reversible | WHEN the user chooses "not now", THE SYSTEM SHALL collapse the waiting card and keep a one-tap way back to its decisions | hiding a reminder is not a decision | `F:batch_results_view_test#not now collapses the banner and keeps the rows pending` |
+| UI-8 | Share copy switches | The button, the normal shortcut and the grouped silence are separate choices | WHEN a share-copy switch is changed, THE SYSTEM SHALL persist it and read it back | `0018`: the normal action and the grouped pad have different defaults | `F:batch_settings_test#round-trips the share copy switches independently` |
 
 ## Copy & share
 
@@ -155,3 +167,5 @@ it `superseded by <ID>` and leave the coverage that used to hold it.
 | SHR-18 | Explainer marker | The explainer is shown once per install | WHEN the explainer has been shown, THE SYSTEM SHALL NOT show it again after a preference reset | copy & share: the marker lives in `appMeta`, like the results pin | `F:batch_settings_test#remembers the share explainer once shown` |
 | SHR-19 | No automatic share sheet | The run ends at the album | WHEN a share run finishes, THE SYSTEM SHALL offer to open the share album and SHALL NOT open a system share sheet | copy & share: the user may review or pick a subset first | `F:batch_share_done_snack_bar_test#offers to open the share album when a share run finishes` |
 | SHR-20 | Explainer and settings entry | The first run explains the folder and offers settings | WHEN the user starts copy & share for the first time, THE SYSTEM SHALL show the explainer with a settings entry before the sheet | copy & share: the folder is temporary and not a backup | `F:batch_share_intro_dialog_test#explains the folder and offers settings before the sheet` |
+| SHR-21 | Normal share confirmation | The shortcut confirms by default | WHEN the normal Share copy action runs, THE SYSTEM SHALL show its preset, target and cleanup first, unless the silent switch is on | `0018`: the shortcut is a batch run with a preset, not an invisible edit | `M` |
+| SHR-22 | Grouped share preset | The grouped pad reads its own kind | WHEN the grouped wallpaper pad runs Share copy, THE SYSTEM SHALL use the `groupedWallpaper` preset and SHALL NOT read the normal `share` preset | `0019`: the two shortcuts must not change each other | `F:batch_result_store_test#editing one share kind leaves the other untouched` |

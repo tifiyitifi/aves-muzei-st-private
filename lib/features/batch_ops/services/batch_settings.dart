@@ -17,6 +17,9 @@ class BatchSettings extends ChangeNotifier {
   static const String resultsPinnedKey = 'batch.resultsPinned';
   static const String shareRetentionDaysKey = 'batch.shareRetentionDays';
   static const String shareIntroSeenKey = 'batch.shareIntroSeen';
+  static const String shareCopyButtonVisibleKey = 'batch.shareCopyButtonVisible';
+  static const String shareCopySilentKey = 'batch.shareCopySilent';
+  static const String groupedShareCopySilentKey = 'wallpaper.groupedShareCopySilent';
 
   /// Retention choices for the share folder, in days; `0` keeps output forever.
   static const List<int> shareRetentionOptions = [0, 1, 7, 30];
@@ -31,12 +34,24 @@ class BatchSettings extends ChangeNotifier {
 
   BatchResultMode _resultMode = BatchResultMode.replacePrevious;
   int _shareRetentionDays = defaultShareRetentionDays;
+  bool _shareCopyButtonVisible = true;
+  bool _shareCopySilent = false;
+  bool _groupedShareCopySilent = true;
   bool _loaded = false;
   Future<void>? _loading;
 
   BatchResultMode get resultMode => _resultMode;
 
   int get shareRetentionDays => _shareRetentionDays;
+
+  /// Whether the normal action surfaces offer the independent Share copy button.
+  bool get shareCopyButtonVisible => _shareCopyButtonVisible;
+
+  /// Whether the normal Share copy action skips its confirmation panel.
+  bool get shareCopySilent => _shareCopySilent;
+
+  /// Whether the grouped wallpaper pad's Share copy action skips confirmation.
+  bool get groupedShareCopySilent => _groupedShareCopySilent;
 
   /// Reads a stored retention choice, falling back to the default.
   ///
@@ -56,9 +71,18 @@ class BatchSettings extends ChangeNotifier {
   Future<void> _load() async {
     try {
       final meta = AppMetaStore(await (provider ?? getIt<AppDatabaseProvider>()).open());
-      final values = await meta.read({resultModeKey, shareRetentionDaysKey});
+      final values = await meta.read({
+        resultModeKey,
+        shareRetentionDaysKey,
+        shareCopyButtonVisibleKey,
+        shareCopySilentKey,
+        groupedShareCopySilentKey,
+      });
       _resultMode = BatchResultMode.parse(values[resultModeKey]);
       _shareRetentionDays = parseShareRetentionDays(values[shareRetentionDaysKey]);
+      _shareCopyButtonVisible = _parseBool(values[shareCopyButtonVisibleKey], defaultValue: true);
+      _shareCopySilent = _parseBool(values[shareCopySilentKey], defaultValue: false);
+      _groupedShareCopySilent = _parseBool(values[groupedShareCopySilentKey], defaultValue: true);
     } catch (error, stack) {
       // A settings read must never block a run: fall back to the defaults.
       batchLog.w('failed to read batch settings', error, stack);
@@ -82,6 +106,29 @@ class BatchSettings extends ChangeNotifier {
     notifyListeners();
     await _write({shareRetentionDaysKey: '$days'});
   }
+
+  Future<void> setShareCopyButtonVisible(bool value) async {
+    if (_shareCopyButtonVisible == value) return;
+    _shareCopyButtonVisible = value;
+    notifyListeners();
+    await _write({shareCopyButtonVisibleKey: '$value'});
+  }
+
+  Future<void> setShareCopySilent(bool value) async {
+    if (_shareCopySilent == value) return;
+    _shareCopySilent = value;
+    notifyListeners();
+    await _write({shareCopySilentKey: '$value'});
+  }
+
+  Future<void> setGroupedShareCopySilent(bool value) async {
+    if (_groupedShareCopySilent == value) return;
+    _groupedShareCopySilent = value;
+    notifyListeners();
+    await _write({groupedShareCopySilentKey: '$value'});
+  }
+
+  static bool _parseBool(String? value, {required bool defaultValue}) => value == null ? defaultValue : value == 'true';
 
   /// Whether the one-time share explainer has been shown.
   ///

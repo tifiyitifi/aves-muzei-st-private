@@ -34,7 +34,12 @@ enum GroupedWallpaperPadAction {
   /// Opens the album that contains the photo on screen.
   ///
   /// Appended at the end so every stored pad keeps its positions.
-  openInAlbum;
+  openInAlbum,
+
+  /// Runs the grouped wallpaper's own copy & share preset on the photo on
+  /// screen. It is deliberately separate from [share], which shares the
+  /// original URI directly.
+  shareCopy;
 
   static GroupedWallpaperPadAction? tryParse(Object? value) {
     for (final action in values) {
@@ -83,15 +88,31 @@ class GroupedWallpaperPadConfig with Equatable {
   /// The slot the historical menu button occupies.
   static const int moreSlot = 2;
 
-  /// The layout before the pad became configurable: previous/next/more, then
-  /// group +1/-1, then delete, with the two middle-row gaps preserved.
-  static const List<GroupedWallpaperPadAction?> defaultSlots = [
+  /// The layout before the share-copy action existed. Kept only to migrate the
+  /// untouched default: a stored pad that still matches it gains the new action
+  /// at the middle row's last cell, while a user-customized pad keeps its own
+  /// arrangement and finds the action in the editor.
+  static const List<GroupedWallpaperPadAction?> legacyDefaultSlots = [
     GroupedWallpaperPadAction.previousPhoto,
     GroupedWallpaperPadAction.nextPhoto,
     GroupedWallpaperPadAction.more,
     GroupedWallpaperPadAction.nextGroup,
     GroupedWallpaperPadAction.previousGroup,
     null,
+    GroupedWallpaperPadAction.delete,
+    null,
+    null,
+  ];
+
+  /// The current default: the historical staircase plus share copy at the empty
+  /// middle-row last cell (row 2, column 3).
+  static const List<GroupedWallpaperPadAction?> defaultSlots = [
+    GroupedWallpaperPadAction.previousPhoto,
+    GroupedWallpaperPadAction.nextPhoto,
+    GroupedWallpaperPadAction.more,
+    GroupedWallpaperPadAction.nextGroup,
+    GroupedWallpaperPadAction.previousGroup,
+    GroupedWallpaperPadAction.shareCopy,
     GroupedWallpaperPadAction.delete,
     null,
     null,
@@ -237,11 +258,22 @@ class GroupedWallpaperPadConfig with Equatable {
         slots.add(GroupedWallpaperPadAction.tryParse(raw));
       }
     }
-    return GroupedWallpaperPadConfig.safe(
+    final parsed = GroupedWallpaperPadConfig.safe(
       slots: slots.isEmpty ? defaultSlots : slots,
       fitToActions: json['fitToActions'] == true,
       bottomBar: json['bottomBar'] == true,
     );
+    // One-time read migration: an untouched historical pad gains share copy at
+    // row 2, column 3. The switches are preserved, and a customized slot list is
+    // left alone; the new action is still available in the editor.
+    if (listEquals(parsed.slots, legacyDefaultSlots)) {
+      return GroupedWallpaperPadConfig(
+        slots: defaultSlots,
+        fitToActions: parsed.fitToActions,
+        bottomBar: parsed.bottomBar,
+      );
+    }
+    return parsed;
   }
 
   /// Repairs a slot list: 9 entries, no duplicates, and exactly one menu action.

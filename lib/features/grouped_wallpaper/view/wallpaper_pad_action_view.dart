@@ -28,6 +28,7 @@ IconData groupedWallpaperPadActionIcon(GroupedWallpaperPadAction action) => swit
   GroupedWallpaperPadAction.toggleLock => AIcons.locked,
   GroupedWallpaperPadAction.about => AIcons.info,
   GroupedWallpaperPadAction.openInAlbum => AIcons.album,
+  GroupedWallpaperPadAction.shareCopy => AIcons.copy,
 };
 
 String groupedWallpaperPadActionLabel(BuildContext context, GroupedWallpaperPadAction action) {
@@ -44,6 +45,7 @@ String groupedWallpaperPadActionLabel(BuildContext context, GroupedWallpaperPadA
     GroupedWallpaperPadAction.openInAlbum => l10n.groupedWallpaperViewOpenInAlbum,
     GroupedWallpaperPadAction.viewWholeGroup => l10n.groupedWallpaperViewWholeGroup,
     GroupedWallpaperPadAction.share => l10n.groupedWallpaperViewShare,
+    GroupedWallpaperPadAction.shareCopy => l10n.groupedWallpaperViewShareCopy,
     GroupedWallpaperPadAction.history => l10n.wallpaperGroupHistoryTitle,
     GroupedWallpaperPadAction.autoAdvance => l10n.muzeiWallpaperAutoAdvance,
     GroupedWallpaperPadAction.effects => l10n.muzeiWallpaperEffects,

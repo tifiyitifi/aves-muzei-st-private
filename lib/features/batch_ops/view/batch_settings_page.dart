@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/db/batch_result_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/view/batch_results_navigation.dart';
 import 'package:aves/features/batch_ops/view/batch_results_page.dart';
+import 'package:aves/features/batch_ops/view/batch_share_settings_page.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/services/common/services.dart';
@@ -33,6 +35,7 @@ class BatchSettingsPage extends StatefulWidget {
 
 class _BatchSettingsPageState extends State<BatchSettingsPage> {
   List<BatchProfile>? _profiles;
+  BatchProfile? _shareProfile;
   int _pendingCount = 0;
 
   @override
@@ -50,9 +53,11 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
     await profileStore.ensureSeeded(BatchProfileKind.batch);
     final profiles = await profileStore.getProfiles(BatchProfileKind.batch);
     final pending = await BatchResultStore(db).getPending();
+    final shareProfile = await batchPresetService.activeProfile(BatchProfileKind.share);
     if (!mounted) return;
     setState(() {
       _profiles = profiles;
+      _shareProfile = shareProfile;
       _pendingCount = pending.length;
     });
   }
@@ -66,6 +71,26 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
     final db = await getIt<AppDatabaseProvider>().open();
     await BatchProfileStore(db).setActive(BatchProfileKind.batch, profile.id);
     await _load();
+  }
+
+  Future<void> _setShareCopyButtonVisible(bool value) async {
+    await batchSettings.setShareCopyButtonVisible(value);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _setShareCopySilent(bool value) async {
+    await batchSettings.setShareCopySilent(value);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _openShareSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: BatchShareSettingsPage.routeName),
+        builder: (_) => const BatchShareSettingsPage(),
+      ),
+    );
+    if (mounted) await _load();
   }
 
   Future<void> _delete(BatchProfile profile) async {
@@ -177,6 +202,35 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(l10n.batchSettingsProfilesHint, style: theme.textTheme.bodySmall),
+            ),
+            const ThinDivider(),
+            ExpansionTile(
+              leading: const Icon(AIcons.copy),
+              title: Text(l10n.batchSettingsShareCopySection),
+              subtitle: Text(l10n.batchSettingsSharePresetDescription, style: theme.textTheme.bodySmall),
+              children: [
+                SwitchListTile(
+                  secondary: const Icon(AIcons.checked),
+                  title: Text(l10n.batchSettingsShowShareCopyButton),
+                  subtitle: Text(l10n.batchSettingsShowShareCopyButtonDescription),
+                  value: batchSettings.shareCopyButtonVisible,
+                  onChanged: (value) => unawaited(_setShareCopyButtonVisible(value)),
+                ),
+                SwitchListTile(
+                  secondary: const Icon(AIcons.autoAdvance),
+                  title: Text(l10n.batchSettingsSilentShareCopy),
+                  subtitle: Text(l10n.batchSettingsSilentShareCopyDescription),
+                  value: batchSettings.shareCopySilent,
+                  onChanged: (value) => unawaited(_setShareCopySilent(value)),
+                ),
+                ListTile(
+                  leading: const Icon(AIcons.folder),
+                  title: Text(l10n.batchSettingsSharePreset),
+                  subtitle: Text(_shareProfile == null || _shareProfile!.name.isEmpty ? l10n.batchProfileDefaultName : _shareProfile!.name),
+                  trailing: const Icon(AIcons.next),
+                  onTap: _openShareSettings,
+                ),
+              ],
             ),
             const ThinDivider(),
             Padding(

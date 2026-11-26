@@ -1,5 +1,8 @@
 # 0019 — The three preset kinds are independent
 
+> Superseded by [0021](0021-one-preset-pool-per-entry-binding.md): presets are
+> one global pool; a per-entry binding preserves the independence by default.
+
 ## Context
 
 The grouped wallpaper view page needed a one-tap share copy button. Reusing the

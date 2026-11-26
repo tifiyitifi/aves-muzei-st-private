@@ -38,7 +38,7 @@ collection/viewer action
   -> MediaStore insert                 relative path + name pattern + format
   -> copyExifToUri                     only when the pixels were re-encoded
   -> itemDone/itemSkipped event        uri, path, name, size, mimeType, or a skip reason
-  -> BatchResultsService.record()      gate on the output path, insert the row
+  -> BatchResultsService.record()      gate on either output root, insert the row
 ```
 
 Why one decode and one encode: a chain of six tools would otherwise re-encode six
@@ -61,11 +61,11 @@ is `itemSkipped`, counted separately and never recorded.
 
 Two tables, schema 17 (see `contracts/batch-results-schema.md`):
 
-- `batch_results` — one row per result file, keyed by `${jobId}-${index}`.
-- `batch_profiles` — saved action chains, keyed by id, separated by `kind`
-  (`batch`, `share`, or `groupedWallpaper`). The three kinds are independent
-  stores: the normal share shortcut and the grouped wallpaper pad must never
-  rewrite each other's chain.
+- `batch_results` — one row per result file, keyed by `${jobId}-${index}`, from
+  either feature-owned output root. `isShareCopyResult` is derived from the path.
+- `batch_profiles` — one global preset pool, keyed by id. The `kind` column only
+  records which entry point seeded the row; the shortcut bindings live in
+  `BatchSettings` (`batch.boundPreset.<role>`), not in the table.
 
 **The table is the source of truth, not the folder.** The folder cannot say
 which source a copy came from, so "replace the original" and "move it back"
@@ -74,23 +74,34 @@ is therefore never touched.
 
 ### Run target and presets
 
-A run has a `BatchRunTarget`: `batchResults` writes below the results folder and
-records; `shareCopy` writes below the share folder, records nothing, and runs the
-retention first. The target is not a fourth preset kind: it is a run choice, and
-the sheet lists the profiles of the matching kind.
+A run has a `BatchRunTarget`: `batchResults` writes below the results folder;
+`shareCopy` writes below the share folder and runs the retention first. Both
+targets record. The target is a run choice, not a preset property: the sheet
+lists the whole preset pool and changing the target keeps the chosen chain.
 
-Three preset kinds stay separate even though they share the engine:
+Presets are one global pool; each entry point owns a binding:
 
-| Kind | Owner | Shortcut |
-| --- | --- | --- |
-| `batch` | normal batch | Batch process, target results |
-| `share` | normal copy & share | Share copy action, target share |
-| `groupedWallpaper` | grouped wallpaper settings | view page pad, target share |
+| Role | Owner | Bound default | Shortcut |
+| --- | --- | --- | --- |
+| `batch` | normal batch | `default` ("Default") | Batch process, target results |
+| `share` | normal copy & share | `default-share` ("Share copy") | Share copy action, target share |
+| `groupedWallpaper` | grouped wallpaper settings | `default-groupedWallpaper` ("Wallpaper copy") | view page pad, target share |
 
-The normal Share copy action confirms the active `share` preset unless the silent
-switch is on. The grouped wallpaper pad runs the active `groupedWallpaper` preset
-silently by default. Both write to the same share folder and use the same global
-retention; only their action chains are independent.
+A new preset saved from any page joins the pool and is selectable everywhere.
+The same row may be bound to several roles; the defaults are distinct rows, so
+the two shortcuts still do not change each other out of the box. The normal Share
+copy action confirms its bound preset unless the silent switch is on; the grouped
+pad runs its bound preset silently by default. Both write to the same share
+folder and use the same global retention.
+
+The one-time migration reads the legacy per-kind `isActive` row into each role's
+binding and writes `batch.presetBindingsMigrated`. A null binding after that is
+deliberate (the user deleted it), so it is never re-migrated.
+
+The action list order is the native chain order. A long press reorders a row and
+the new order is written to `batch.actionOrder`; a saved preset keeps its own
+order in `actionsJson`. The default catalog starts with refresh time and the two
+footer tools.
 
 `BatchResult` exposes the two predicates every action uses:
 
@@ -255,7 +266,8 @@ drive them against an in-memory database instead of the app's singletons.
 
 ## 9. Invariants
 
-- **I1** A run writes only below the results folder.
+- **I1** A run writes only below one of the two feature-owned roots: the results
+  folder or the share folder.
 - **I2** A file without a result row is never replaced, moved or deleted by this
   feature.
 - **I3** A row is deleted only after its file operation succeeded, or after the
@@ -263,17 +275,19 @@ drive them against an in-memory database instead of the app's singletons.
 - **I4** A result is not a backup. Replacing an original is destructive and has
   no undo.
 - **I5** Replace-previous leaves one pending result per source; keep-versions
-  leaves many.
-- **I6** The output relative path is the boundary between batch results and
-  copy & share.
+  leaves many. The scope is the output root: a share run never supersedes a
+  batch result, and the reverse.
+- **I6** The output relative path names the destination; the absolute path names
+  which lifecycle a row belongs to.
 - **I7** A row's `resultUri` always names the file's current URI.
 - **I8** A superseded result is parked before its plain name is reused.
 - **I9** A replaced source keeps its date columns.
-- **I10** A share copy is never recorded in `batch_results`.
+- **I10** Both output roots are recorded in `batch_results`; a share copy is
+  actionable with the same replace/move-back rules as a batch result.
 - **I11** Retention deletes only share copies older than the cutoff, judged by
-  the file's modified time.
-- **I12** Share output has no replace, move-back or delete decision in a
-  feature-owned UI; the share album is an ordinary album.
+  the file's modified time; the next prune drops their rows.
+- **I12** The banner appears only in an output folder's own view and lists only
+  the rows directly below that folder.
 
 ## 10. Anti-patterns
 
@@ -285,8 +299,10 @@ drive them against an in-memory database instead of the app's singletons.
   way to retry.
 - **Using `sourceUri` as identity after a move.** A move can change the URI; the
   row must be rewritten, not assumed.
-- **Recording any output regardless of folder.** Copy & share would pollute the
-  batch table (see `recurrences.md`, R7).
+- **Recording an output outside the two feature-owned roots.** A source folder or
+  another app's tree has no lifecycle this feature owns.
+- **Scoping a global pending list to one album.** A banner that offers replace on
+  a share copy the user cannot see is worse than no banner.
 - **Marking a row `applied` and keeping it.** A tombstone still renders, still
   counts as waiting in some queries, and still points at a file that may be
   gone.
@@ -313,26 +329,29 @@ drive them against an in-memory database instead of the app's singletons.
   every row starts disabled, the profile is the whole chain.
 - The native executor and the EXIF copy have no host tests; `rules.md` marks
   those rows `-:` rather than pretending otherwise.
-- Copy & share has no results page and no pin: the share album is the surface,
-  and the snackbar links to it (`0012`, `0013`).
+- Copy & share rows appear in the shared results page; the share album is still
+  the surface linked by the snackbar (`0012`, `0013`, `0020`).
 - Share retention reads only the app's entry table, so a copy the scanner has not
-  imported yet is not expired until the next prune.
+  imported yet is not expired until the next prune. The next run or page open
+  also prunes the rows of the copies it removed.
 
 ## 12. Copy & share
 
-`startBatchShare` shows the one-time explainer, then delegates to `startBatch`
-with `kind = share`. The run differs only in:
+`startBatchShare` shows the one-time explainer, reads the preset bound to
+`share`, and delegates to `startBatch`. The run differs only in:
 
 - output: `Pictures/aves_share`, named `{name}_{date}`;
-- recording: `BatchResultsService.record` drops every item, because the output
-  spec is not the results root;
-- housekeeping: `BatchShareService.pruneExpired` runs before the run, and the
-  run does not prune superseded files (there are none);
+- recording: both roots record; a share row keeps its dated name and skips the
+  supersede pass;
+- housekeeping: `BatchShareService.pruneExpired` runs before the run, followed by
+  `pruneMissingResults` so expired copies lose their rows; the run does not prune
+  superseded files (there are none);
 - the end: a snackbar with VIEW opens the share album.
 
-Profiles are the same table with `kind = 'share'`, seeded per kind. The explainer
-marker (`batch.shareIntroSeen`) lives in `appMeta` and is written after the
-dialog, so resetting preferences does not bring it back.
+Presets live in the global pool; the share shortcut only owns a binding
+(`batch.boundPreset.share`), seeded to `default-share` ("Share copy"). The
+explainer marker (`batch.shareIntroSeen`) lives in `appMeta` and is written after
+the dialog, so resetting preferences does not bring it back.
 
 Retention is the only destructive operation here. It reads the share folder's
 direct children from the app's entry table, keeps a file exactly at the cutoff,

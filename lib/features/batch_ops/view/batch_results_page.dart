@@ -7,7 +7,6 @@ import 'package:aves/features/selection_xor/selection_xor.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/selection.dart';
 import 'package:aves/model/settings/settings.dart';
-import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/format.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
@@ -65,13 +64,11 @@ class _BatchResultsPageState extends State<BatchResultsPage> {
     await widget.service.pruneMissingResults();
     final store = await widget.service.store();
     final results = await store.getResults();
-    final entries = results.isEmpty
-        ? <AvesEntry>{}
-        : await localMediaDb.loadEntriesByUris(results.map((result) => result.resultUri).toSet());
+    final entries = results.isEmpty ? <String, AvesEntry>{} : await widget.service.entriesForResults(results);
     if (!mounted) return;
     setState(() {
       _results = results;
-      _entries = {for (final entry in entries) entry.uri: entry};
+      _entries = entries;
     });
     final keys = results.map((result) => result.id).toSet();
     final stale = _selection.selectedItems.where((result) => !keys.contains(result.id)).toList(growable: false);

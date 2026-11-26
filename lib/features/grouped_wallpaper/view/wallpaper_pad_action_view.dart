@@ -31,6 +31,16 @@ IconData groupedWallpaperPadActionIcon(GroupedWallpaperPadAction action) => swit
   GroupedWallpaperPadAction.shareCopy => AIcons.copy,
 };
 
+/// The point size a pad action's icon is drawn at.
+///
+/// `Symbols.file_copy` (the `shareCopy` glyph) fills its box more than the
+/// arrows and symbols around it, so at the pad's 24 it reads heavier than its
+/// neighbours. Trimming it optically keeps the 3x3 pad looking even.
+double groupedWallpaperPadActionIconSize(GroupedWallpaperPadAction action) => switch (action) {
+  GroupedWallpaperPadAction.shareCopy => 22,
+  _ => 24,
+};
+
 String groupedWallpaperPadActionLabel(BuildContext context, GroupedWallpaperPadAction action) {
   final l10n = context.l10n;
   return switch (action) {

@@ -2,23 +2,23 @@ import 'package:aves/features/batch_ops/model/batch_view_scope.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// The results banner offers to replace originals, so it must be scoped to the
-/// folder's own view. A broader album, a second filter or a share folder would
-/// put actions on screen for rows the user cannot see.
+/// The results banner offers to replace originals, so it must be scoped to one
+/// output folder's own view. A broader album, a second filter or an unrelated
+/// folder would put actions on screen for rows the user cannot see.
 void main() {
   const resultsDir = '/storage/emulated/0/Pictures/aves_batch_results';
   const shareDir = '/storage/emulated/0/Pictures/aves_share';
   const cameraDir = '/storage/emulated/0/DCIM/Camera';
 
-  test('shows the banner only in the results folder view', () {
-    expect(isBatchResultsView({StoredAlbumFilter(resultsDir, null)}), isTrue);
-    expect(isBatchResultsView({StoredAlbumFilter(shareDir, null)}), isFalse);
-    expect(isBatchResultsView({StoredAlbumFilter(cameraDir, null)}), isFalse);
+  test('names either output folder as the banner scope', () {
+    expect(batchOutputViewDirectory({StoredAlbumFilter(resultsDir, null)}), resultsDir);
+    expect(batchOutputViewDirectory({StoredAlbumFilter(shareDir, null)}), shareDir);
+    expect(batchOutputViewDirectory({StoredAlbumFilter(cameraDir, null)}), isNull);
     expect(
-      isBatchResultsView({StoredAlbumFilter(resultsDir, null), StoredAlbumFilter(cameraDir, null)}),
-      isFalse,
+      batchOutputViewDirectory({StoredAlbumFilter(resultsDir, null), StoredAlbumFilter(cameraDir, null)}),
+      isNull,
       reason: 'a multi-filter view is not the folder itself',
     );
-    expect(isBatchResultsView({}), isFalse);
+    expect(batchOutputViewDirectory({}), isNull);
   });
 }

@@ -4,10 +4,11 @@ import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
-import 'package:aves/features/batch_ops/services/batch_results_service.dart';
+import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
-import 'package:aves/features/batch_ops/services/batch_share_service.dart';
 import 'package:aves/features/batch_ops/view/batch_action_editor.dart';
+import 'package:aves/features/batch_ops/view/batch_action_list.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/services/common/services.dart';
@@ -44,16 +45,35 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
   List<BatchAction> _initialActions() {
     final saved = widget.profile?.actions;
     if (saved != null && saved.isNotEmpty) {
+      final runnableKinds = {for (final info in batchRunnableCatalog) info.kind};
       final byKind = {for (final action in saved) action.kind: action};
-      return batchRunnableCatalog.map((info) {
-        final action = byKind[info.kind];
-        return action == null ? info.createDefault().copyWith(enabled: false) : action.copyWith(enabled: true);
-      }).toList();
+      final actions = <BatchAction>[];
+      for (final action in saved) {
+        if (runnableKinds.contains(action.kind) && byKind.remove(action.kind) != null) actions.add(action);
+      }
+      for (final info in batchRunnableCatalog) {
+        if (actions.any((action) => action.kind == info.kind)) continue;
+        actions.add(info.createDefault().copyWith(enabled: false));
+      }
+      return actions;
     }
-    return batchRunnableCatalog.map((info) {
-      final enabled = widget.kind != BatchProfileKind.batch && info.kind == BatchToolKind.refreshTime;
-      return info.createDefault().copyWith(enabled: enabled);
-    }).toList();
+    return _orderedDefaults(batchSettings.actionOrder);
+  }
+
+  /// One row per runnable tool, in the user's global order, with the share
+  /// roles starting from refresh time.
+  List<BatchAction> _orderedDefaults(List<BatchToolKind> order) {
+    final byKind = {for (final info in batchRunnableCatalog) info.kind: info};
+    final actions = <BatchAction>[];
+    for (final kind in order) {
+      final info = byKind.remove(kind);
+      if (info != null) actions.add(info.createDefault().copyWith(enabled: widget.kind != BatchProfileKind.batch && kind == BatchToolKind.refreshTime));
+    }
+    for (final info in batchRunnableCatalog) {
+      final current = byKind.remove(info.kind);
+      if (current != null) actions.add(current.createDefault().copyWith(enabled: widget.kind != BatchProfileKind.batch && info.kind == BatchToolKind.refreshTime));
+    }
+    return actions;
   }
 
   @override
@@ -68,6 +88,11 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
     setState(() => _actions[index] = edited.copyWith(enabled: true));
   }
 
+  void _reorder(int oldIndex, int newIndex) {
+    setState(() => reorderBatchItems(_actions, oldIndex, newIndex));
+    unawaited(batchSettings.setActionOrder(_actions.map((action) => action.kind).toList(growable: false)));
+  }
+
   Future<void> _save() async {
     final l10n = context.l10n;
     final name = _name.text.trim();
@@ -78,23 +103,23 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
     setState(() => _saving = true);
     try {
       final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
-      final profiles = await store.getProfiles(widget.kind);
+      final profiles = await batchPresetService.profiles();
       final now = DateTime.now();
       final existing = widget.profile;
       final profile = BatchProfile(
-        id: existing?.id ?? '${widget.kind.name}-${now.microsecondsSinceEpoch}',
+        id: existing?.id ?? 'preset-${now.microsecondsSinceEpoch}',
         name: name,
         actionsJson: encodeBatchActions(_actions),
         kind: widget.kind,
         sortOrder: existing?.sortOrder ?? profiles.length + 1,
-        isActive: existing?.isActive ?? profiles.isEmpty,
+        isActive: false,
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
       );
       await store.saveProfile(profile);
-      // A new preset is what the user just asked to use: make it active so the
-      // settings list and the shortcut agree without a second tap.
-      if (_isNew) await store.setActive(widget.kind, profile.id);
+      // A new preset is what the user just asked to use: bind it to the entry
+      // point that opened the editor. The row itself stays in the global pool.
+      if (_isNew) await batchPresetService.bind(widget.kind, profile.id);
       if (!mounted) return;
       Navigator.of(context).pop(true);
     } catch (error) {
@@ -113,7 +138,7 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(l10n.batchProfileDeleteTitle),
-        content: Text(l10n.batchProfileDeleteBody(profile.name.isEmpty ? l10n.batchProfileDefaultName : profile.name)),
+        content: Text(l10n.batchProfileDeleteBody(batchPresetDisplayName(context, profile))),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.cancelTooltip)),
           TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l10n.deleteButtonLabel)),
@@ -121,8 +146,7 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
-    await store.deleteProfile(profile.id);
+    await batchPresetService.deleteProfile(profile.id);
     if (!mounted) return;
     Navigator.of(context).pop(true);
   }
@@ -131,8 +155,6 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final share = widget.kind != BatchProfileKind.batch;
-    final days = batchSettings.shareRetentionDays;
     return AvesScaffold(
       appBar: AppBar(
         title: Text(_isNew ? l10n.batchPresetNewTitle : l10n.batchPresetEditTitle),
@@ -160,33 +182,23 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
                 decoration: InputDecoration(labelText: l10n.batchProfileNameLabel, border: const OutlineInputBorder()),
               ),
             ),
-            ListTile(
-              leading: const Icon(AIcons.folder),
-              title: Text(l10n.batchPresetTarget),
-              subtitle: Text(share ? batchShareService.directory : batchResultsService.resultsDirectory),
-            ),
-            if (share)
-              ListTile(
-                leading: const Icon(AIcons.date),
-                title: Text(l10n.batchShareConfirmRetention),
-                subtitle: Text(days <= 0 ? l10n.batchShareRetentionOff : l10n.batchShareRetentionDays(days)),
-              ),
             const Divider(height: 1),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
               child: Text(l10n.batchPresetActionsSection, style: theme.textTheme.titleMedium),
             ),
-            for (var index = 0; index < _actions.length; index++)
-              ListTile(
-                leading: Icon(batchToolInfo(_actions[index].kind).icon),
-                title: Text(batchToolInfo(_actions[index].kind).title(context)),
-                subtitle: Text(batchToolInfo(_actions[index].kind).description(context)),
-                trailing: Switch(
-                  value: _actions[index].enabled,
-                  onChanged: (value) => setState(() => _actions[index] = _actions[index].copyWith(enabled: value)),
-                ),
-                onTap: () => unawaited(_edit(index)),
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(l10n.batchActionsReorderHint, style: theme.textTheme.bodySmall),
+            ),
+            BatchActionReorderableList(
+              actions: _actions,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              onEdit: (index) => unawaited(_edit(index)),
+              onEnabledChanged: (index, value) => setState(() => _actions[index] = _actions[index].copyWith(enabled: value)),
+              onReorder: _reorder,
+            ),
           ],
         ),
       ),

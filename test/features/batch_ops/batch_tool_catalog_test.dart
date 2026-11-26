@@ -1,0 +1,17 @@
+import 'package:aves/features/batch_ops/model/batch_action.dart';
+import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// The default chain order is a product choice, not an implementation detail: a
+/// fresh install most often wants a fresh date or a filename band. The user can
+/// drag any row afterwards, and that order is persisted separately.
+void main() {
+  test('the default order starts with refresh time and the two footer tools', () {
+    expect([for (final info in batchRunnableCatalog.take(3)) info.kind], [BatchToolKind.refreshTime, BatchToolKind.footer, BatchToolKind.footerTrim]);
+  });
+
+  test('every runnable kind appears exactly once', () {
+    final kinds = [for (final info in batchRunnableCatalog) info.kind];
+    expect(kinds.toSet(), hasLength(kinds.length));
+  });
+}

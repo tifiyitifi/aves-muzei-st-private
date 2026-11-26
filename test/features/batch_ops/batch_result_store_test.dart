@@ -90,41 +90,53 @@ void main() {
   });
 
   group('BatchProfileStore', () {
-    test('seeds one active default per kind', () async {
-      await profiles.ensureSeeded(BatchProfileKind.batch);
-      await profiles.ensureSeeded(BatchProfileKind.batch);
+    test('seeds all three defaults once in one global list', () async {
+      await profiles.ensureAllSeeded();
+      await profiles.ensureAllSeeded();
 
-      final all = await profiles.getProfiles(BatchProfileKind.batch);
-      expect(all, hasLength(1));
-      expect(all.single.id, BatchProfileStore.defaultProfileId);
-      expect(all.single.isActive, isTrue);
-      expect(all.single.name, isEmpty, reason: 'the localized default name lives in the view');
+      final all = await profiles.getProfiles();
+      expect(all, hasLength(3));
+      expect([for (final profile in all) profile.id], [
+        BatchProfileStore.defaultIdFor(BatchProfileKind.batch),
+        BatchProfileStore.defaultIdFor(BatchProfileKind.share),
+        BatchProfileStore.defaultIdFor(BatchProfileKind.groupedWallpaper),
+      ]);
+      expect(all.every((profile) => profile.name.isEmpty), isTrue, reason: 'the localized default names live in the view');
     });
 
-    test('keeps kinds apart', () async {
-      await profiles.ensureSeeded(BatchProfileKind.batch);
-      await profiles.ensureSeeded(BatchProfileKind.share);
-      await profiles.ensureSeeded(BatchProfileKind.groupedWallpaper);
+    test('the share and grouped seeds start from refresh time', () async {
+      await profiles.ensureAllSeeded();
 
-      expect(await profiles.getProfiles(BatchProfileKind.batch), hasLength(1));
-      expect(await profiles.getProfiles(BatchProfileKind.share), hasLength(1));
-      expect(await profiles.getProfiles(BatchProfileKind.groupedWallpaper), hasLength(1));
-    });
-
-    test('the share kinds start from refresh time', () async {
-      await profiles.ensureSeeded(BatchProfileKind.share);
-      await profiles.ensureSeeded(BatchProfileKind.groupedWallpaper);
-
-      final share = (await profiles.getProfiles(BatchProfileKind.share)).single;
-      final grouped = (await profiles.getProfiles(BatchProfileKind.groupedWallpaper)).single;
+      final share = (await profiles.getProfilesOf(BatchProfileKind.share)).single;
+      final grouped = (await profiles.getProfilesOf(BatchProfileKind.groupedWallpaper)).single;
       expect(share.actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
       expect(grouped.actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
     });
 
-    test('editing one share kind leaves the other untouched', () async {
-      await profiles.ensureSeeded(BatchProfileKind.share);
-      await profiles.ensureSeeded(BatchProfileKind.groupedWallpaper);
-      final share = (await profiles.getProfiles(BatchProfileKind.share)).single;
+    test('a preset added from one origin is in the global list', () async {
+      await profiles.ensureAllSeeded();
+      final now = DateTime(2026);
+      await profiles.saveProfile(
+        BatchProfile(
+          id: 'custom',
+          name: 'Custom',
+          actionsJson: encodeBatchActions([BatchActions.footer()]),
+          kind: BatchProfileKind.share,
+          sortOrder: 10,
+          isActive: false,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+
+      final all = await profiles.getProfiles();
+      expect(all.map((profile) => profile.id), contains('custom'));
+      expect(all, hasLength(4));
+    });
+
+    test('editing one seed leaves the other untouched', () async {
+      await profiles.ensureAllSeeded();
+      final share = (await profiles.getProfilesOf(BatchProfileKind.share)).single;
       await profiles.saveProfile(
         BatchProfile(
           id: share.id,
@@ -138,8 +150,8 @@ void main() {
         ),
       );
 
-      expect((await profiles.getProfiles(BatchProfileKind.share)).single.id, share.id);
-      final grouped = (await profiles.getProfiles(BatchProfileKind.groupedWallpaper)).single;
+      expect((await profiles.getProfilesOf(BatchProfileKind.share)).single.id, share.id);
+      final grouped = (await profiles.getProfilesOf(BatchProfileKind.groupedWallpaper)).single;
       expect(grouped.actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
     });
 
@@ -158,38 +170,15 @@ void main() {
         ),
       );
 
-      await profiles.ensureSeeded(BatchProfileKind.share);
-      final share = (await profiles.getProfiles(BatchProfileKind.share)).single;
+      await profiles.ensureAllSeeded();
+      final share = (await profiles.getProfilesOf(BatchProfileKind.share)).single;
       expect(share.actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
     });
 
-    test('activating one profile deactivates the others', () async {
-      await profiles.ensureSeeded(BatchProfileKind.batch);
-      final now = DateTime(2026);
-      await profiles.saveProfile(
-        BatchProfile(
-          id: 'second',
-          name: 'Second',
-          actionsJson: '[]',
-          kind: BatchProfileKind.batch,
-          sortOrder: 1,
-          isActive: false,
-          createdAt: now,
-          updatedAt: now,
-        ),
-      );
-
-      await profiles.setActive(BatchProfileKind.batch, 'second');
-
-      final all = await profiles.getProfiles(BatchProfileKind.batch);
-      expect(all.where((profile) => profile.isActive), hasLength(1));
-      expect(all.singleWhere((profile) => profile.isActive).id, 'second');
-    });
-
     test('deletes a profile without touching the files', () async {
-      await profiles.ensureSeeded(BatchProfileKind.batch);
+      await profiles.ensureAllSeeded();
       await profiles.deleteProfile(BatchProfileStore.defaultProfileId);
-      expect(await profiles.getProfiles(BatchProfileKind.batch), isEmpty);
+      expect(await profiles.getProfiles(), hasLength(2));
     });
   });
 }

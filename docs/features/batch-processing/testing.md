@@ -160,12 +160,24 @@ file name.
 23. Open the run sheet: the target selector shows Batch results and Share copy
     with their folders; the share target shows the retention, the results target
     does not. (`TGT-1`, `TGT-2`)
-24. Normal Share copy: the confirmation panel shows the active share preset,
+24. Normal Share copy: the confirmation panel shows the bound share preset,
     folder and cleanup; turn the silent switch on and the same action runs at
     once. (`SHR-21`, `UI-8`)
-25. Grouped wallpaper pad: Share copy runs the active grouped preset silently;
-    edit that preset in the grouped wallpaper settings, and confirm the normal
-    Share copy preset did not change. (`SHR-22`, `PAD-1` – `PAD-3`)
+25. Open the run sheet's preset list: it shows the whole pool, with the seeded
+    rows named Default, Share copy and Wallpaper copy. Save a new preset from the
+    share settings page, then reopen the run sheet and the grouped settings: the
+    new preset is offered in both. (`PRF-13`, `PRF-15`, `PRF-16`)
+26. Bind the share shortcut to one preset and the grouped pad to another; edit
+    one and confirm the other still runs its own chain. Bind the same row to
+    both and edit it: both follow. (`PRF-14`, `PRF-17`)
+27. Run Share copy on a photo, then open Batch results: the copy has a thumbnail
+    and offers Replace / Move back. Do the same from the share album's banner.
+    (`REC-12`, `REC-13`, `UI-9`)
+28. Long-press an action row in the run sheet and move it; run and confirm the
+    native chain follows the new order. Reopen the sheet: the order is kept.
+    Repeat in the preset editor. (`RUN-19`)
+29. Let a run finish without tapping Close: the progress dialog closes itself
+    and the result snackbar is reachable. Cancel mid-run still works. (`RUN-18`)
 
 ## 6. Privacy gate
 

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_run_sheet.dart';
 import 'package:aves/features/batch_ops/view/batch_share_confirm_sheet.dart';
 import 'package:aves/features/batch_ops/view/batch_share_runner.dart';
@@ -27,8 +28,8 @@ Future<void> startBatchShare(BuildContext context, Set<AvesEntry> entries) async
   await batchSettings.ensureLoaded();
   if (!await ensureBatchShareIntro(context) || !context.mounted) return;
 
-  final actions = await batchPresetService.activeActions(BatchProfileKind.share);
-  final profile = await batchPresetService.activeProfile(BatchProfileKind.share);
+  final actions = await batchPresetService.boundActions(BatchProfileKind.share);
+  final profile = await batchPresetService.boundProfile(BatchProfileKind.share);
   if (!context.mounted) return;
 
   if (batchSettings.shareCopySilent) {
@@ -39,7 +40,7 @@ Future<void> startBatchShare(BuildContext context, Set<AvesEntry> entries) async
   final choice = await showBatchShareConfirmSheet(
     context,
     title: l10n.batchShareSettingsTitle,
-    presetName: profile == null || profile.name.isEmpty ? l10n.batchProfileDefaultName : profile.name,
+    presetName: batchPresetDisplayName(context, profile),
     actions: actions,
     groupedWallpaper: false,
   );
@@ -48,7 +49,7 @@ Future<void> startBatchShare(BuildContext context, Set<AvesEntry> entries) async
     case BatchShareConfirmAction.run:
       await runBatchSelection(context, entries, target: BatchRunTarget.shareCopy, actions: actions);
     case BatchShareConfirmAction.edit:
-      await startBatch(context, entries, initialTarget: BatchRunTarget.shareCopy, presetActions: actions);
+      await startBatch(context, entries, initialTarget: BatchRunTarget.shareCopy, initialPresetId: profile?.id, presetActions: actions);
     case null:
       break;
   }

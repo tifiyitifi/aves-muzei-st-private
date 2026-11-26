@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
+import 'package:aves/features/batch_ops/model/batch_paths.dart';
 import 'package:aves/features/batch_ops/services/batch_result_recorder.dart';
 import 'package:aves/features/batch_ops/services/batch_run_controller.dart';
 import 'package:aves/features/batch_ops/services/batch_service.dart';
@@ -55,6 +56,23 @@ void main() {
     expect(recorder.recorded.single.item.uri, 'content://media/1');
     expect(controller.done, 1);
     expect(controller.failed, 1);
+  });
+
+  test('a share-target item reaches the recorder with the share output', () async {
+    await controller.run(
+      entries: {_entry(1, 'IMG_0001.jpg')},
+      actions: [BatchActions.refreshTime()],
+      output: const BatchOutput(relativePath: batchShareRelativeRoot),
+    );
+
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', name: 'IMG_0001_20260101.jpg'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 1));
+
+    await controller.recordsSettled;
+
+    expect(recorder.recorded, hasLength(1));
+    expect(recorder.recorded.single.outputRelativePath, batchShareRelativeRoot);
   });
 
   test('a skipped item is counted but never recorded', () async {

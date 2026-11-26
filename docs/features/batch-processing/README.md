@@ -2,7 +2,8 @@
 
 Runs an ordered chain of image tools on a copy of each selected photo, records
 every result, and offers to replace the original or move the result back.
-Copy & share runs the same chain into a separate, temporary folder.
+Copy & share runs the same chain into a separate, temporary folder; both output
+roots are recorded and either can be applied back.
 
 Status: **in progress**. The engine (`0bd4476aa`), the results workflow
 (`3c827fe54`) and copy & share are on `avest-dev`; nothing is released yet.
@@ -15,14 +16,15 @@ In scope:
 - per-item isolation, partial completion and cancellation;
 - a durable result record, and three decisions on a result: replace the
   original, move it back to the source folder, or leave it pending;
-- saved action chains (profiles) reusable by a later run, plus built-in starter
-  presets that fill the sheet without being stored;
+- one global preset pool reusable by any entry point, with per-entry bindings;
+  built-in starter presets still fill the sheet without being stored;
+- a long-press reorder of the action chain with a remembered default order;
 - removing the filename footer a previous run (or another app) added, detected
   per image;
 - a results folder that behaves like an app album, reachable from the results
   page and the settings page, with a "show in album" action in the viewer;
-- copy & share: the same chain into a temporary share folder, with its own
-  retention and profiles, and no batch record.
+- copy & share: the same chain into a temporary share folder, with retention;
+  its copies are recorded and the same results page can apply them back.
 
 Out of scope for v1:
 
@@ -30,7 +32,8 @@ Out of scope for v1:
 - undo/redo history for an applied result;
 - automatic sharing, and any network step;
 - a retention policy for batch results (only copy & share gets one);
-- a dedicated results page for share output (the share album is the page).
+- a separate results list for share output (the rows share the results page, and
+  each output album's banner scopes to its own folder).
 
 ## Version facts
 
@@ -51,9 +54,11 @@ Out of scope for v1:
 | Results page | `/settings/batch/results` |
 | Share settings page | `/settings/batch/share` |
 | Run targets | `batchResults`, `shareCopy` |
-| Preset kinds | `batch`, `share`, `groupedWallpaper` (independent) |
+| Presets | one global pool; per-entry bindings (`batch`, `share`, `groupedWallpaper`) |
+| Seeded presets | `default` (Default), `default-share` (Share copy), `default-groupedWallpaper` (Wallpaper copy) |
+| Action order | global default in `batch.actionOrder`; a preset keeps its own order |
 | Normal share default | confirm panel, silent switch off |
-| Grouped wallpaper default | silent, active `groupedWallpaper` preset |
+| Grouped wallpaper default | silent, its bound preset |
 
 ## Reading order
 

@@ -63,12 +63,14 @@ class BatchResultsService implements BatchResultRecorder {
   Future<void> record(BatchRecordedItem recorded) async {
     final output = recorded.outputRelativePath;
     final absolute = recorded.resultPath;
-    // Copy-share writes elsewhere: only a normal batch run belongs here. The
-    // share check comes first so the invariant holds even if the two roots ever
-    // overlap (a share root below the results root would match both predicates).
-    if (output == null || isBatchShareRelativePath(output)) return;
-    if (!isBatchResultsRelativePath(output)) return;
-    if (absolute != null && absolute.isNotEmpty && !isBatchResultsPath(absolute)) return;
+    // Both feature-owned roots are recorded: a copy & share output is just as
+    // actionable as a batch result, and the path is what scopes its album. Any
+    // other destination (a source folder, another app's tree) stays out.
+    final outputIsShare = output != null && isBatchShareRelativePath(output);
+    final outputIsBatch = output != null && isBatchResultsRelativePath(output);
+    if (!outputIsShare && !outputIsBatch) return;
+    if (absolute != null && absolute.isNotEmpty && !isBatchResultsPath(absolute) && !isBatchSharePath(absolute)) return;
+    final isShare = outputIsShare || (absolute != null && absolute.isNotEmpty && isBatchSharePath(absolute));
 
     await _settings.ensureLoaded();
     final source = await _resolveEntry(recorded.item.uri);
@@ -93,10 +95,12 @@ class BatchResultsService implements BatchResultRecorder {
 
     final resultStore = await store();
     await resultStore.insertResult(result);
-    if (_settings.resultMode == BatchResultMode.replacePrevious) {
+    // A share copy has a dated name and no plain name to free; superseding would
+    // delete a previous share output the user may still be about to send.
+    if (!isShare && _settings.resultMode == BatchResultMode.replacePrevious) {
       await _supersedeOlder(result, resultStore);
     }
-    await _pinResultsFolderOnce();
+    if (!isShare) await _pinResultsFolderOnce();
   }
 
   /// Frees the plain name for [keep] by parking and deleting the result it
@@ -106,7 +110,12 @@ class BatchResultsService implements BatchResultRecorder {
   /// take `<name>` without a MediaStore `(1)` suffix; only then is the parked
   /// file deleted. A failure at any step leaves both files in place.
   Future<void> _supersedeOlder(BatchResult keep, BatchResultStore resultStore) async {
-    final older = await resultStore.getPendingBySource(keep.sourceUri, exceptId: keep.id);
+    // Only rows in the same output tree are candidates: now that share copies
+    // are recorded too, a batch run must never park or delete a share copy of the
+    // same source (and the reverse).
+    final older = (await resultStore.getPendingBySource(keep.sourceUri, exceptId: keep.id))
+        .where((old) => isBatchSharePath(old.resultPath) == isBatchSharePath(keep.resultPath))
+        .toList(growable: false);
     if (older.isEmpty) return;
 
     final base = keep.sourceBaseName;
@@ -361,6 +370,24 @@ class BatchResultsService implements BatchResultRecorder {
     if (missing.isEmpty) return 0;
     await resultStore.deleteResults(missing);
     return missing.length;
+  }
+
+  /// App entries for the recorded results, with a platform fallback.
+  ///
+  /// The results page needs an [AvesEntry] to build a thumbnail. A copy written
+  /// seconds ago (and every share copy until the scanner catches up) is not in
+  /// the app's table yet, so ask the MediaStore for that URI instead of showing a
+  /// broken-image placeholder.
+  Future<Map<String, AvesEntry>> entriesForResults(Iterable<BatchResult> results) async {
+    final uris = results.map((result) => result.resultUri).where((uri) => uri.isNotEmpty).toSet();
+    if (uris.isEmpty) return const {};
+    final byUri = {for (final entry in await _localDb.loadEntriesByUris(uris)) entry.uri: entry};
+    for (final result in results) {
+      if (result.resultUri.isEmpty || byUri.containsKey(result.resultUri)) continue;
+      final entry = await _resolveEntry(result.resultUri);
+      if (entry != null) byUri[result.resultUri] = entry;
+    }
+    return byUri;
   }
 
   /// Removes parked `-to-remove` files left behind by an interrupted cleanup.

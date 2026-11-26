@@ -69,6 +69,15 @@ class BatchAction {
   );
 }
 
+/// Moves one entry to the index Flutter's `onReorderItem` already adjusted.
+///
+/// Kept in the model so the ordering rule has a host test: a long-press drag in
+/// the run sheet and in the preset editor must produce the same chain order.
+void reorderBatchItems<T>(List<T> items, int oldIndex, int newIndex) {
+  final item = items.removeAt(oldIndex);
+  items.insert(newIndex, item);
+}
+
 /// Which edge a footer removal scans.
 ///
 /// The value is stored by name, so a profile stays readable across builds.

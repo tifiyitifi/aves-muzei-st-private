@@ -1,5 +1,8 @@
 # 0010 — Profiles share one table, keyed by kind
 
+> Superseded by [0021](0021-one-preset-pool-per-entry-binding.md): the table is
+> now one global pool; the shortcut bindings carry the separation.
+
 Status: accepted (`3c827fe54`)
 
 ## Context

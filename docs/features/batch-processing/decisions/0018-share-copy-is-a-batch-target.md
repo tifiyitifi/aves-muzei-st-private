@@ -1,5 +1,8 @@
 # 0018 — Share copy is a batch target, not a second engine
 
+> The "records nothing" clause is superseded by
+> [0020](0020-both-output-roots-are-recorded.md); the target model stays.
+
 ## Context
 
 The original copy & share entry point ran a separate flow: a fixed intro, its own

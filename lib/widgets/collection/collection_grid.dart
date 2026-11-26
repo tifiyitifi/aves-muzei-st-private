@@ -626,6 +626,7 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
     // projection's rows under the new layout, or leaving the old layout up as if
     // the tap had been ignored. Same-projection switches never report pending.
     final layoutPending = collection is PagedCollectionLens && collection.layoutPending;
+    final batchOutputDirectory = batchOutputViewDirectory(collection.visibleFilters);
     return CustomScrollView(
       key: widget.scrollableKey,
       primary: true,
@@ -640,7 +641,7 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
       scrollCacheExtent: ScrollCacheExtent.pixels(context.select<TileExtentController, double>((controller) => controller.effectiveExtentMax)),
       slivers: [
         appBar,
-        if (isBatchResultsView(collection.visibleFilters)) const BatchResultsBannerSliver(),
+        if (batchOutputDirectory != null) BatchResultsBannerSliver(directory: batchOutputDirectory),
         if (layoutPending)
           SliverFillRemaining(
             hasScrollBody: false,

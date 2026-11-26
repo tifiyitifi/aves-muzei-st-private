@@ -25,6 +25,7 @@ import '../../common.dart';
 const _sourceUri = 'content://media/1';
 const _sourceDir = '/storage/emulated/0/DCIM';
 const _resultsDir = '/storage/emulated/0/Pictures/aves_batch_results';
+const _shareDir = '/storage/emulated/0/Pictures/aves_share';
 
 /// Batch results are recorded, superseded and applied without touching storage
 /// in the test: the native and media-edit services are faked, the row bookkeeping
@@ -125,13 +126,108 @@ void main() {
     expect(await (await service.store()).getResults(), isEmpty);
   });
 
-  test('ignores a copy & share run', () async {
+  test('records a copy & share run in the same table', () async {
+    store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_shareDir/1_20260101_120000.jpg');
     await record(
       output: batchShareRelativeRoot,
-      resultPath: '/storage/emulated/0/Pictures/aves_share/1_20260101_120000.jpg',
+      resultUri: 'content://media/200',
+      resultPath: '$_shareDir/1_20260101_120000.jpg',
       resultName: '1_20260101_120000.jpg',
     );
+
+    final rows = await (await service.store()).getResults();
+    expect(rows, hasLength(1));
+    expect(rows.single.isShareCopyResult, isTrue);
+    expect(rows.single.resultPath, '$_shareDir/1_20260101_120000.jpg');
+    // A share copy keeps its dated name: there is no plain name to free.
+    expect(mediaEdit.renames, isEmpty);
+    expect(native.deleted, isEmpty);
+  });
+
+  test('a share result can be replaced with its source', () async {
+    store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_shareDir/1_20260101_120000.jpg');
+    await record(
+      output: batchShareRelativeRoot,
+      resultUri: 'content://media/200',
+      resultPath: '$_shareDir/1_20260101_120000.jpg',
+      resultName: '1_20260101_120000.jpg',
+    );
+    final row = (await (await service.store()).getResults()).single;
+
+    final outcome = await service.replaceWithSource([row]);
+
+    expect(outcome.replaced, 1);
+    expect(native.replaced.single.value, 'content://media/200');
     expect(await (await service.store()).getResults(), isEmpty);
+  });
+
+  test('a share result can be moved back to the source folder', () async {
+    store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_shareDir/1_20260101_120000.jpg');
+    await record(
+      output: batchShareRelativeRoot,
+      resultUri: 'content://media/200',
+      resultPath: '$_shareDir/1_20260101_120000.jpg',
+      resultName: '1_20260101_120000.jpg',
+    );
+    final row = (await (await service.store()).getResults()).single;
+
+    final moved = await service.moveBack([row]);
+
+    expect(moved, 1);
+    expect(mediaEdit.moves.single.keys, [_sourceDir]);
+    expect(mediaEdit.lastConflict, NameConflictStrategy.rename);
+    expect(await (await service.store()).getResults(), isEmpty);
+  });
+
+  test('a share run does not supersede a batch result of the same source', () async {
+    store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_resultsDir/1.jpg');
+    await record(resultUri: 'content://media/200', resultPath: '$_resultsDir/1.jpg');
+    store.entries['content://media/201'] = _entry(201, 'content://media/201', '$_shareDir/1_20260101_120000.jpg');
+    await record(
+      output: batchShareRelativeRoot,
+      resultUri: 'content://media/201',
+      resultPath: '$_shareDir/1_20260101_120000.jpg',
+      resultName: '1_20260101_120000.jpg',
+      index: 1,
+    );
+
+    final rows = await (await service.store()).getResults();
+    expect(rows, hasLength(2));
+    expect(rows.where((row) => row.isShareCopyResult), hasLength(1));
+    // The batch row still owns its plain name; the share run touched nothing.
+    expect(rows.firstWhere((row) => !row.isShareCopyResult).resultFileName, '1.jpg');
+    expect(mediaEdit.renames, isEmpty);
+    expect(native.deleted, isEmpty);
+  });
+
+  test('prunes a share row whose copy disappeared', () async {
+    store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_shareDir/1_20260101_120000.jpg');
+    await record(
+      output: batchShareRelativeRoot,
+      resultUri: 'content://media/200',
+      resultPath: '$_shareDir/1_20260101_120000.jpg',
+      resultName: '1_20260101_120000.jpg',
+    );
+    store.entries.remove('content://media/200');
+
+    expect(await service.pruneMissingResults(), 1);
+    expect(await (await service.store()).getResults(), isEmpty);
+  });
+
+  test('entriesForResults falls back to the platform for a copy the scanner has not indexed', () async {
+    store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_shareDir/1_20260101_120000.jpg');
+    await record(
+      output: batchShareRelativeRoot,
+      resultUri: 'content://media/200',
+      resultPath: '$_shareDir/1_20260101_120000.jpg',
+      resultName: '1_20260101_120000.jpg',
+    );
+    final row = (await (await service.store()).getResults()).single;
+
+    // Only the platform (not the app's table) knows the fresh copy.
+    expect(await mediaDb.loadEntriesByUris({row.resultUri}), isEmpty);
+    final entries = await service.entriesForResults([row]);
+    expect(entries[row.resultUri]?.uri, row.resultUri);
   });
 
   test('replace-previous parks and deletes the older result, then frees its name', () async {

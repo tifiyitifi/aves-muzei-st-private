@@ -5,11 +5,14 @@ import 'package:drift/drift.dart';
 
 /// Owns the `batch_profiles` table.
 ///
-/// A profile is a named action chain plus which kind of run it belongs to. The
-/// normal batch default is empty ("choose the actions"), while the share kinds
-/// start from refresh-time-only because their shortcut is a no-op copy with a
-/// fresh date. The three kinds are independent stores: editing one never changes
-/// the others.
+/// The table is one global preset pool: every picker lists all rows, so a preset
+/// added from any settings page is immediately available to the batch sheet. The
+/// `kind` column only records which entry point seeded the row; the shortcut
+/// bindings live in `BatchSettings`.
+///
+/// The normal batch seed is empty ("choose the actions"), while the share and
+/// grouped wallpaper seeds start from refresh-time-only because their shortcuts
+/// are a no-op copy with a fresh date.
 class BatchProfileStore {
   /// Stable id of the seeded default profile.
   static const String defaultProfileId = 'default';
@@ -24,7 +27,20 @@ class BatchProfileStore {
 
   new(this.db);
 
-  Future<List<BatchProfile>> getProfiles(BatchProfileKind kind) async {
+  /// Every preset, in the order the pickers show them.
+  Future<List<BatchProfile>> getProfiles() async {
+    final query = db.select(db.batchProfileRows)
+      ..orderBy([
+        (t) => OrderingTerm.asc(t.sortOrder),
+        (t) => OrderingTerm.asc(t.createdAt),
+        (t) => OrderingTerm.asc(t.id),
+      ]);
+    return (await query.get()).map(BatchProfile.fromRow).toList(growable: false);
+  }
+
+  /// Rows seeded by one entry point, used only to migrate the old per-kind
+  /// active flag into a binding.
+  Future<List<BatchProfile>> getProfilesOf(BatchProfileKind kind) async {
     final query = db.select(db.batchProfileRows)
       ..where((t) => t.kind.equals(kind.name))
       ..orderBy([
@@ -32,6 +48,14 @@ class BatchProfileStore {
         (t) => OrderingTerm.asc(t.createdAt),
       ]);
     return (await query.get()).map(BatchProfile.fromRow).toList(growable: false);
+  }
+
+  /// Seeds every entry point's default once, so the first picker that opens
+  /// already shows the full pool.
+  Future<void> ensureAllSeeded() async {
+    for (final kind in BatchProfileKind.values) {
+      await ensureSeeded(kind);
+    }
   }
 
   /// Seeds the default profile once per kind.
@@ -45,12 +69,14 @@ class BatchProfileStore {
     await db.into(db.batchProfileRows).insert(
       BatchProfileRowsCompanion.insert(
         id: defaultIdFor(kind),
-        // Empty means "the localized default name"; the view resolves it so the
-        // database never stores a translated string.
+        // Empty means "the localized default name"; the view resolves it from the
+        // id so the database never stores a translated string.
         name: '',
         actionsJson: Value(defaultActionsJsonFor(kind)),
         kind: Value(kind.name),
-        sortOrder: const Value(0),
+        sortOrder: Value(kind.index),
+        // Legacy: the binding is what selects a preset now. Keep the seed marked
+        // so an old install can migrate its active row on first read.
         isActive: const Value(true),
         createdAt: now,
         updatedAt: now,
@@ -87,18 +113,6 @@ class BatchProfileStore {
       ),
       mode: InsertMode.insertOrReplace,
     );
-  }
-
-  /// Makes [id] the only active profile of its kind.
-  Future<void> setActive(BatchProfileKind kind, String id) async {
-    await db.transaction(() async {
-      await (db.update(db.batchProfileRows)..where((t) => t.kind.equals(kind.name))).write(
-        const BatchProfileRowsCompanion(isActive: Value(false)),
-      );
-      await (db.update(db.batchProfileRows)..where((t) => t.id.equals(id))).write(
-        const BatchProfileRowsCompanion(isActive: Value(true)),
-      );
-    });
   }
 
   Future<void> deleteProfile(String id) async {

@@ -1,3 +1,5 @@
+import 'package:aves/features/batch_ops/model/batch_action.dart';
+import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
@@ -57,6 +59,29 @@ void main() {
     expect(reloaded.shareCopyButtonVisible, isFalse);
     expect(reloaded.shareCopySilent, isTrue);
     expect(reloaded.groupedShareCopySilent, isFalse);
+  });
+
+  test('round-trips the bound preset ids independently', () async {
+    await settings.setBoundPresetId(BatchProfileKind.share, 'share-row');
+    await settings.setBoundPresetId(BatchProfileKind.groupedWallpaper, 'grouped-row');
+
+    final reloaded = BatchSettings(provider: provider);
+    await reloaded.ensureLoaded();
+    expect(reloaded.boundPresetId(BatchProfileKind.share), 'share-row');
+    expect(reloaded.boundPresetId(BatchProfileKind.groupedWallpaper), 'grouped-row');
+    expect(reloaded.boundPresetId(BatchProfileKind.batch), isNull);
+  });
+
+  test('round-trips the global action order', () async {
+    await settings.setActionOrder([BatchToolKind.refreshTime, BatchToolKind.footer, BatchToolKind.footerTrim]);
+
+    final reloaded = BatchSettings(provider: provider);
+    await reloaded.ensureLoaded();
+    expect(reloaded.actionOrder, [BatchToolKind.refreshTime, BatchToolKind.footer, BatchToolKind.footerTrim]);
+  });
+
+  test('drops a tool this build no longer knows from the stored order', () {
+    expect(BatchSettings.parseActionOrder('refreshTime,not-a-tool,footer'), [BatchToolKind.refreshTime, BatchToolKind.footer]);
   });
 
   test('remembers the share explainer once shown', () async {

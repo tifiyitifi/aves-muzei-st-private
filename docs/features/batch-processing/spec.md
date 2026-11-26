@@ -78,12 +78,13 @@ not append a second one; a dot elsewhere in the name is not an extension.
 
 Rules: `REC-1`, `REC-3`, `REC-5`, `REC-10`, `REC-11`.
 
-### FR-7 — Only the results folder is recorded
+### FR-7 — Both output folders are recorded
 
-WHEN a run writes outside the results folder, THE SYSTEM SHALL NOT record its
-output as a batch result.
+WHEN a run finishes an item below the results folder or the share folder, THE
+SYSTEM SHALL record it as a batch result, so either output stays actionable.
+WHEN a run writes anywhere else, THE SYSTEM SHALL NOT record it.
 
-Rules: `REC-4`, `CLS-4`.
+Rules: `REC-12`, `REC-14`, `CLS-4`.
 
 ### FR-8 — A result carries the source's metadata
 
@@ -176,13 +177,13 @@ apply the shared XOR-range rule to the results list.
 
 Rules: `UI-3`.
 
-### FR-20 — Copy & share reuses the engine and records nothing
+### FR-20 — Copy & share reuses the engine and records its copies
 
 WHEN the user starts copy & share, THE SYSTEM SHALL run the same tool chain as a
-batch run, write every copy below the share folder, and SHALL NOT record the
-output in the batch results table.
+batch run, write every copy below the share folder, and SHALL record each
+finished copy so it can be found or applied from the batch results.
 
-Rules: `SHR-1` … `SHR-8`.
+Rules: `SHR-1` … `SHR-8`, `REC-12`.
 
 ### FR-21 — Share output has a retention policy
 
@@ -199,12 +200,14 @@ SHALL explain the temporary folder and SHALL offer its settings before the run.
 
 Rules: `SHR-18`, `SHR-20`.
 
-### FR-23 — Share profiles are separate from batch profiles
+### FR-23 — Presets are one global pool with per-entry bindings
 
-WHEN the share sheet or the share settings page opens, THE SYSTEM SHALL offer
-only share profiles and SHALL seed one default share profile.
+WHEN a preset picker opens, THE SYSTEM SHALL list every saved preset and SHALL
+seed the three defaults. WHEN a preset is saved from any entry point, THE SYSTEM
+SHALL make it available everywhere. Each shortcut SHALL start from the preset
+bound to its entry point.
 
-Rules: `PRF-1`, `PRF-2`, `SHR-17`.
+Rules: `PRF-1`, `PRF-13`, `PRF-14`, `PRF-16`, `PRF-17`, `PRF-18`.
 
 ### FR-24 — A share run ends at the share album
 
@@ -277,20 +280,22 @@ Share copy.
 
 Rules: `TGT-1`, `TGT-2`.
 
-### FR-33 — The three preset kinds are independent
+### FR-33 — Each entry point binds its own preset
 
-WHEN a preset is saved, THE SYSTEM SHALL write only its own kind: `batch`,
-`share`, or `groupedWallpaper`. The grouped wallpaper shortcut SHALL read only
-`groupedWallpaper`; the normal Share copy shortcut SHALL read only `share`.
+WHEN a shortcut runs without an explicit preset, THE SYSTEM SHALL read the id
+bound to its entry point. The normal Share copy shortcut and the grouped
+wallpaper pad SHALL bind different rows by default, but the same row MAY be bound
+to both when the user asks for it.
 
-Rules: `PRF-10`, `TGT-3`, `SHR-22`.
+Rules: `PRF-14`, `PRF-17`.
 
-### FR-34 — Share kinds seed a no-op copy with a fresh date
+### FR-34 — Share roles seed a no-op copy with a fresh date
 
-WHEN a share-kind preset is seeded or an untouched seeded share profile is
-empty, THE SYSTEM SHALL use refresh time as its chain.
+WHEN a share-role seed is created or an untouched seeded share profile is empty,
+THE SYSTEM SHALL use refresh time as its chain. The seeded presets SHALL be named
+Default, Share copy and Wallpaper copy from their stable ids.
 
-Rules: `PRF-11`, `PRF-12`.
+Rules: `PRF-11`, `PRF-12`, `PRF-15`.
 
 ### FR-35 — The normal Share copy shortcut confirms by default
 
@@ -301,14 +306,29 @@ switch is off.
 
 Rules: `SHR-21`, `UI-8`.
 
-### FR-36 — The grouped wallpaper pad uses its own silent preset
+### FR-36 — The grouped wallpaper pad uses its bound silent preset
 
 WHEN the grouped wallpaper pad's Share copy action runs, THE SYSTEM SHALL execute
-the active `groupedWallpaper` preset silently by default. WHEN the grouped
+the preset bound to `groupedWallpaper` silently by default. WHEN the grouped
 silence switch is off, THE SYSTEM SHALL show the confirmation panel first. The
-selected preset is global to the grouped wallpaper, not per wallpaper group.
+binding is global to the grouped wallpaper, not per wallpaper group.
 
-Rules: `SHR-22`, `PRF-10`, `PAD-1` … `PAD-3`.
+Rules: `PRF-14`, `PAD-1` … `PAD-3`.
+
+### FR-37 — The action order is draggable and remembered
+
+WHEN the run sheet or the preset editor lists the actions, THE SYSTEM SHALL let a
+long press move a row, SHALL send the tools in the resulting order, and SHALL
+remember that order for the next sheet. A saved preset SHALL keep its own order.
+
+Rules: `RUN-19`, `PRF-8`.
+
+### FR-38 — The progress dialog closes itself
+
+WHEN a run reaches a terminal state, THE SYSTEM SHALL close the progress dialog
+without a tap, while Cancel stays available until then.
+
+Rules: `RUN-18`.
 
 ## Non-goals
 
@@ -317,5 +337,5 @@ Rules: `SHR-22`, `PRF-10`, `PAD-1` … `PAD-3`.
 - Undo/redo of an applied result.
 - Automatic sharing or any network step.
 - A retention policy for batch results (only copy & share gets one).
-- A dedicated results page for share output: the share album is the page, and
-  share output has no replace or move-back decision.
+- A separate results list for share output: the share copies appear in the same
+  results page, and each output album's banner only acts on its own rows.

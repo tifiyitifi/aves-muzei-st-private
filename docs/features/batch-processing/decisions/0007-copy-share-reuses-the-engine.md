@@ -1,5 +1,8 @@
 # 0007 — Copy & share reuses the engine, separated by the output path
 
+> Superseded by [0020](0020-both-output-roots-are-recorded.md): the engine is
+> still shared, but share output is recorded too.
+
 Status: accepted (`3c827fe54`); implemented by the copy & share change
 
 ## Context

@@ -31,32 +31,36 @@ enum BatchResultMode {
   static BatchResultMode parse(String? value) => values.firstWhere((mode) => mode.name == value, orElse: () => replacePrevious);
 }
 
-/// Which run a saved profile is for.
+/// An entry point that owns a preset binding.
+///
+/// Presets themselves live in one global list: every picker shows all of them and
+/// adding one makes it available everywhere. This enum names the shortcut whose
+/// bound preset id is stored, so the normal share action and the grouped
+/// wallpaper pad can start from different chains without partitioning the store.
 enum BatchProfileKind {
   /// Normal batch processing, output to the results folder.
   batch,
 
-  /// The normal copy & share preset, output to the share folder.
+  /// The normal copy & share shortcut, output to the share folder.
   share,
 
-  /// The grouped wallpaper view page's own preset. It is deliberately separate
-  /// from [share]: the wallpaper button and the normal share action must never
-  /// change each other's action chain.
+  /// The grouped wallpaper view page's pad, output to the share folder.
   groupedWallpaper;
 
   static BatchProfileKind parse(String? value) => values.firstWhere((kind) => kind.name == value, orElse: () => batch);
 }
 
-/// Where a run writes and whether it records results.
+/// Where a run writes.
 ///
 /// The target is a property of the run, not of a profile: the same action chain
-/// can be run into the results folder or into the share folder. The preset kinds
-/// stay separate because the two user-facing shortcuts own different chains.
+/// can be run into the results folder or into the share folder. Both targets
+/// record their finished items, so either output stays actionable through the
+/// results page and its album banner.
 enum BatchRunTarget {
-  /// Normal batch processing: results folder, records, no retention.
+  /// Normal batch processing: results folder, no retention.
   batchResults,
 
-  /// Copy & share: share folder, no results row, retention applies.
+  /// Copy & share: share folder, retention applies.
   shareCopy;
 
   bool get isShareCopy => this == shareCopy;
@@ -126,6 +130,13 @@ class BatchResult extends Equatable {
   /// Whether a source is known well enough to be overwritten by this result.
   bool get canReplaceSource => sourceUri.isNotEmpty;
 
+  /// Whether this row points at a copy & share output rather than a batch result.
+  ///
+  /// Both roots are recorded in the same table; the path is the only fact that
+  /// distinguishes them, so callers that need to scope an action to one album
+  /// must use this instead of the (removed) profile kind.
+  bool get isShareCopyResult => resultPath.isNotEmpty && isBatchSharePath(resultPath);
+
   /// Whether the recorded source directory is a real destination.
   ///
   /// A source that lived in the results folder itself has no meaningful folder
@@ -156,6 +167,9 @@ class BatchResult extends Equatable {
 }
 
 /// A saved chain of actions the run sheet can reuse.
+///
+/// [kind] records which entry point created the seed, not a partition: every
+/// picker lists the whole table. The active binding lives in [BatchSettings].
 @immutable
 class BatchProfile extends Equatable {
   final String id;

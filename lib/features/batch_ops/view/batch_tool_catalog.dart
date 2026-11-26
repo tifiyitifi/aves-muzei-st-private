@@ -25,7 +25,31 @@ class BatchToolInfo {
   });
 }
 
+/// The default order puts the timestamp and the two footer tools first: a fresh
+/// install most often wants "copy with a new date" or a filename band. The user
+/// can long-press any row to reorder the chain, and that order is remembered.
 final List<BatchToolInfo> batchToolCatalog = [
+  BatchToolInfo(
+    kind: BatchToolKind.refreshTime,
+    title: (context) => context.l10n.batchToolRefreshTime,
+    description: (context) => context.l10n.batchToolRefreshTimeDescription,
+    icon: AIcons.date,
+    createDefault: BatchActions.refreshTime,
+  ),
+  BatchToolInfo(
+    kind: BatchToolKind.footer,
+    title: (context) => context.l10n.batchToolFooter,
+    description: (context) => context.l10n.batchToolFooterDescription,
+    icon: AIcons.text,
+    createDefault: BatchActions.footer,
+  ),
+  BatchToolInfo(
+    kind: BatchToolKind.footerTrim,
+    title: (context) => context.l10n.batchToolFooterTrim,
+    description: (context) => context.l10n.batchToolFooterTrimDescription,
+    icon: AIcons.aspectRatioFree,
+    createDefault: BatchActions.footerTrim,
+  ),
   BatchToolInfo(
     kind: BatchToolKind.filter,
     title: (context) => context.l10n.batchToolFilter,
@@ -74,27 +98,6 @@ final List<BatchToolInfo> batchToolCatalog = [
     description: (context) => context.l10n.batchToolConvertDescription,
     icon: AIcons.convert,
     createDefault: BatchActions.convert,
-  ),
-  BatchToolInfo(
-    kind: BatchToolKind.footer,
-    title: (context) => context.l10n.batchToolFooter,
-    description: (context) => context.l10n.batchToolFooterDescription,
-    icon: AIcons.text,
-    createDefault: BatchActions.footer,
-  ),
-  BatchToolInfo(
-    kind: BatchToolKind.footerTrim,
-    title: (context) => context.l10n.batchToolFooterTrim,
-    description: (context) => context.l10n.batchToolFooterTrimDescription,
-    icon: AIcons.aspectRatioFree,
-    createDefault: BatchActions.footerTrim,
-  ),
-  BatchToolInfo(
-    kind: BatchToolKind.refreshTime,
-    title: (context) => context.l10n.batchToolRefreshTime,
-    description: (context) => context.l10n.batchToolRefreshTimeDescription,
-    icon: AIcons.date,
-    createDefault: BatchActions.refreshTime,
   ),
   BatchToolInfo(
     kind: BatchToolKind.recipe,

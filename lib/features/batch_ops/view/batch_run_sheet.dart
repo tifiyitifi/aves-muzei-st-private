@@ -5,11 +5,14 @@ import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
 import 'package:aves/features/batch_ops/model/batch_presets.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/services/batch_share_service.dart';
 import 'package:aves/features/batch_ops/view/batch_action_editor.dart';
+import 'package:aves/features/batch_ops/view/batch_action_list.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_catalog.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_share_runner.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
@@ -26,11 +29,12 @@ import 'package:material_ui/material_ui.dart';
 /// The sheet only selects and configures actions; the run itself lives in
 /// [runBatchSelection] so the same flow can be driven by a saved preset or by a
 /// quick share shortcut without a second engine. The target decides only where
-/// the output goes and which preset kind the sheet offers.
+/// the output goes; the preset is a run parameter, and every preset is listed.
 Future<void> startBatch(
   BuildContext context,
   Set<AvesEntry> entries, {
   BatchRunTarget initialTarget = BatchRunTarget.batchResults,
+  String? initialPresetId,
   List<BatchAction>? presetActions,
 }) async {
   final l10n = context.l10n;
@@ -41,7 +45,7 @@ Future<void> startBatch(
   }
 
   await batchSettings.ensureLoaded();
-  final selection = await showBatchRunSheet(context, images.length, initialTarget: initialTarget, presetActions: presetActions);
+  final selection = await showBatchRunSheet(context, images.length, initialTarget: initialTarget, initialPresetId: initialPresetId, presetActions: presetActions);
   if (selection == null || selection.actions.isEmpty || !context.mounted) return;
   await runBatchSelection(context, images, target: selection.target, actions: selection.actions);
 }
@@ -50,25 +54,28 @@ Future<BatchRunSelection?> showBatchRunSheet(
   BuildContext context,
   int entryCount, {
   BatchRunTarget initialTarget = BatchRunTarget.batchResults,
+  String? initialPresetId,
   List<BatchAction>? presetActions,
 }) {
   return showModalBottomSheet<BatchRunSelection>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (context) => BatchRunSheet(entryCount: entryCount, initialTarget: initialTarget, presetActions: presetActions),
+    builder: (context) => BatchRunSheet(entryCount: entryCount, initialTarget: initialTarget, initialPresetId: initialPresetId, presetActions: presetActions),
   );
 }
 
 class BatchRunSheet extends StatefulWidget {
   final int entryCount;
   final BatchRunTarget initialTarget;
+  final String? initialPresetId;
   final List<BatchAction>? presetActions;
 
   const new({
     super.key,
     required this.entryCount,
     this.initialTarget = BatchRunTarget.batchResults,
+    this.initialPresetId,
     this.presetActions,
   });
 
@@ -77,47 +84,88 @@ class BatchRunSheet extends StatefulWidget {
 }
 
 class _BatchRunSheetState extends State<BatchRunSheet> {
-  final List<BatchAction> _actions = _defaultActions();
+  final List<BatchAction> _actions = [];
   late BatchRunTarget _target = widget.initialTarget;
   List<BatchProfile>? _profiles;
   String? _selectedProfileId;
   BatchPreset? _selectedPreset;
-  bool _initialPresetConsumed = false;
-
-  BatchProfileKind get _profileKind => _target.profileKind;
 
   List<BatchAction> get _enabledActions => _actions.where((action) => action.enabled).toList();
 
-  static List<BatchAction> _defaultActions() => batchRunnableCatalog.map((info) => info.createDefault().copyWith(enabled: false)).toList();
+  /// One row per runnable tool, in the user's saved order (catalog order for any
+  /// kind the saved order predates).
+  static List<BatchAction> _orderedDefaults(List<BatchToolKind> order) {
+    final byKind = {for (final info in batchRunnableCatalog) info.kind: info.createDefault().copyWith(enabled: false)};
+    final actions = <BatchAction>[];
+    for (final kind in order) {
+      final action = byKind.remove(kind);
+      if (action != null) actions.add(action);
+    }
+    for (final info in batchRunnableCatalog) {
+      final action = byKind.remove(info.kind);
+      if (action != null) actions.add(action);
+    }
+    return actions;
+  }
+
+  /// A saved chain reordered by its own JSON, with any tool it omits appended
+  /// disabled so the sheet still offers it.
+  List<BatchAction> _orderedFromChain(List<BatchAction> chain) {
+    final byKind = {for (final info in batchRunnableCatalog) info.kind: info.createDefault().copyWith(enabled: false)};
+    final actions = <BatchAction>[];
+    for (final action in chain) {
+      if (byKind.remove(action.kind) != null) actions.add(action);
+    }
+    for (final info in batchRunnableCatalog) {
+      final action = byKind.remove(info.kind);
+      if (action != null) actions.add(action);
+    }
+    return actions;
+  }
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadProfiles());
+    unawaited(_load());
   }
 
-  Future<void> _loadProfiles() async {
+  Future<void> _load() async {
     try {
-      final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
-      final kind = _profileKind;
-      await store.ensureSeeded(kind);
-      final profiles = await store.getProfiles(kind);
+      await batchSettings.ensureLoaded();
+      final profiles = await batchPresetService.profiles();
       if (!mounted) return;
-      setState(() => _profiles = profiles);
+      setState(() {
+        _profiles = profiles;
+        _actions..clear()..addAll(_orderedDefaults(batchSettings.actionOrder));
+      });
+
       final preset = widget.presetActions;
-      if (preset != null && !_initialPresetConsumed && _target == widget.initialTarget) {
-        _initialPresetConsumed = true;
-        setState(() => _applyActions(preset));
+      if (preset != null) {
+        setState(() {
+          _applyActions(preset);
+          if (widget.initialPresetId != null) _selectedProfileId = widget.initialPresetId;
+        });
+        _ensureShareBaseline();
         return;
       }
-      // "Used by default" means exactly that: the sheet starts from the active
-      // profile, and the user can still change every row before running.
-      final active = profiles.where((profile) => profile.isActive).firstOrNull;
-      if (active != null && _selectedProfileId == null) _applyProfile(active);
+
+      BatchProfile? bound;
+      final requestedId = widget.initialPresetId;
+      if (requestedId != null) bound = profiles.firstWhereOrNull((profile) => profile.id == requestedId);
+      // The shortcut's bound preset is the starting point; the user can still
+      // change every row before running.
+      bound ??= await batchPresetService.boundProfile(widget.initialTarget.profileKind);
+      if (!mounted) return;
+      if (bound != null) _applyProfile(bound);
       _ensureShareBaseline();
     } catch (_) {
       if (mounted) setState(() => _profiles = const []);
     }
+  }
+
+  Future<void> _refreshProfiles() async {
+    final profiles = await batchPresetService.profiles();
+    if (mounted) setState(() => _profiles = profiles);
   }
 
   /// A share run with no enabled action would be refused by the run button.
@@ -130,17 +178,12 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     setState(() => _actions[index] = _actions[index].copyWith(enabled: true));
   }
 
-  Future<void> _changeTarget(BatchRunTarget target) async {
+  void _changeTarget(BatchRunTarget target) {
     if (_target == target) return;
-    _initialPresetConsumed = true;
-    setState(() {
-      _target = target;
-      _actions..clear()..addAll(_defaultActions());
-      _profiles = null;
-      _selectedProfileId = null;
-      _selectedPreset = null;
-    });
-    await _loadProfiles();
+    // The preset is a run parameter, not part of the target: keep the chain the
+    // user sees and only switch the destination.
+    setState(() => _target = target);
+    _ensureShareBaseline();
   }
 
   Future<void> _edit(int index) async {
@@ -150,6 +193,14 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
       _actions[index] = edited.copyWith(enabled: true);
       _selectedPreset = null;
     });
+  }
+
+  void _reorder(int oldIndex, int newIndex) {
+    setState(() {
+      reorderBatchItems(_actions, oldIndex, newIndex);
+      _selectedPreset = null;
+    });
+    unawaited(batchSettings.setActionOrder(_actions.map((action) => action.kind).toList(growable: false)));
   }
 
   /// Fills the sheet from a built-in preset.
@@ -170,27 +221,16 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     });
   }
 
-  /// Applies a chain to the sheet's fixed catalog.
-  ///
-  /// The sheet owns one row per runnable tool, so a preset only decides which
-  /// rows are enabled and with which settings; an action this build no longer
-  /// offers is ignored instead of inventing a row for it.
   void _applyActions(List<BatchAction> actions) {
-    final saved = {for (final action in actions) action.kind: action};
-    for (var index = 0; index < _actions.length; index++) {
-      final action = saved[_actions[index].kind];
-      if (action == null) continue;
-      _actions[index] = action;
-    }
+    _actions..clear()..addAll(_orderedFromChain(actions));
+    _selectedPreset = null;
   }
 
-  /// Applies a saved chain to the sheet's fixed catalog.
   void _applyProfile(BatchProfile profile) {
     setState(() {
       _selectedProfileId = profile.id;
       _selectedPreset = null;
-      _actions..clear()..addAll(_defaultActions());
-      _applyActions(profile.actions);
+      _actions..clear()..addAll(_orderedFromChain(profile.actions));
     });
   }
 
@@ -204,31 +244,29 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     );
     if (name == null || name.isEmpty || !mounted) return;
 
-    final kind = _profileKind;
+    final role = _target.profileKind;
     final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
     final now = DateTime.now();
     final profile = BatchProfile(
-      id: '${kind.name}-${now.microsecondsSinceEpoch}',
+      id: 'preset-${now.microsecondsSinceEpoch}',
       name: name,
       actionsJson: encodeBatchActions(_actions),
-      kind: kind,
+      kind: role,
       sortOrder: (_profiles?.length ?? 0) + 1,
       isActive: false,
       createdAt: now,
       updatedAt: now,
     );
     await store.saveProfile(profile);
+    await batchPresetService.bind(role, profile.id);
     if (!mounted) return;
     setState(() => _selectedProfileId = profile.id);
-    await _loadProfiles();
+    await _refreshProfiles();
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.batchProfileSaved(name))));
   }
 
-  String _profileName(BatchProfile? profile) {
-    if (profile == null) return '';
-    return profile.name.isEmpty ? context.l10n.batchProfileDefaultName : profile.name;
-  }
+  String _profileName(BatchProfile? profile) => batchPresetDisplayName(context, profile);
 
   @override
   Widget build(BuildContext context) {
@@ -264,7 +302,7 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
                 selected: {_target},
                 onSelectionChanged: (selection) {
                   final target = selection.firstOrNull;
-                  if (target != null) unawaited(_changeTarget(target));
+                  if (target != null) _changeTarget(target);
                 },
               ),
               const SizedBox(height: 8),
@@ -336,28 +374,24 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
               ],
             ),
           ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Row(
+            children: [
+              Expanded(child: Text(l10n.batchPresetActionsSection, style: Theme.of(context).textTheme.labelLarge)),
+              Text(l10n.batchActionsReorderHint, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+        ),
         Flexible(
-          child: ListView.separated(
-            shrinkWrap: true,
-            itemCount: _actions.length,
-            separatorBuilder: (context, index) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final action = _actions[index];
-              final info = batchToolInfo(action.kind);
-              return ListTile(
-                leading: Icon(info.icon),
-                title: Text(info.title(context)),
-                subtitle: Text(info.description(context)),
-                trailing: Switch(
-                  value: action.enabled,
-                  onChanged: (value) => setState(() {
-                    _actions[index] = action.copyWith(enabled: value);
-                    _selectedPreset = null;
-                  }),
-                ),
-                onTap: () => _edit(index),
-              );
-            },
+          child: BatchActionReorderableList(
+            actions: _actions,
+            onEdit: (index) => unawaited(_edit(index)),
+            onEnabledChanged: (index, value) => setState(() {
+              _actions[index] = _actions[index].copyWith(enabled: value);
+              _selectedPreset = null;
+            }),
+            onReorder: _reorder,
           ),
         ),
         Padding(

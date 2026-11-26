@@ -55,5 +55,7 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
   reminder can always be reopened, which is the part that matters.
 - Retention only sees share copies the scanner already imported. A copy written
   seconds ago has no row yet and is picked up by the next prune.
-- Copy & share has no results page and no pin: the share album is the surface,
-  and the snackbar links to it (`0013`).
+- Copy & share copies now share the results page and are recorded; the share
+  album remains the surface linked by the snackbar (`0013`, `0020`).
+- Presets are one global pool with per-entry bindings; the old per-kind active
+  flag is migrated once and then ignored (`0021`).

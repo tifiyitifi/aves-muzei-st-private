@@ -1,11 +1,11 @@
 import 'dart:async';
 
-import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/db/batch_result_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_results_navigation.dart';
 import 'package:aves/features/batch_ops/view/batch_results_page.dart';
 import 'package:aves/features/batch_ops/view/batch_share_settings_page.dart';
@@ -49,11 +49,9 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
     // A result deleted from the album must not be counted or offered anymore.
     await batchResultsService.pruneMissingResults();
     final db = await getIt<AppDatabaseProvider>().open();
-    final profileStore = BatchProfileStore(db);
-    await profileStore.ensureSeeded(BatchProfileKind.batch);
-    final profiles = await profileStore.getProfiles(BatchProfileKind.batch);
+    final profiles = await batchPresetService.profiles();
     final pending = await BatchResultStore(db).getPending();
-    final shareProfile = await batchPresetService.activeProfile(BatchProfileKind.share);
+    final shareProfile = await batchPresetService.boundProfile(BatchProfileKind.share);
     if (!mounted) return;
     setState(() {
       _profiles = profiles;
@@ -68,8 +66,7 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
   }
 
   Future<void> _activate(BatchProfile profile) async {
-    final db = await getIt<AppDatabaseProvider>().open();
-    await BatchProfileStore(db).setActive(BatchProfileKind.batch, profile.id);
+    await batchPresetService.bind(BatchProfileKind.batch, profile.id);
     await _load();
   }
 
@@ -107,12 +104,11 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final db = await getIt<AppDatabaseProvider>().open();
-    await BatchProfileStore(db).deleteProfile(profile.id);
+    await batchPresetService.deleteProfile(profile.id);
     await _load();
   }
 
-  String _nameOf(BatchProfile profile) => profile.name.isEmpty ? context.l10n.batchProfileDefaultName : profile.name;
+  String _nameOf(BatchProfile profile) => batchPresetDisplayName(context, profile);
 
   @override
   Widget build(BuildContext context) {
@@ -188,16 +184,21 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
               )
             else
               for (final profile in profiles)
-                ListTile(
-                  leading: Icon(profile.isActive ? Icons.radio_button_checked : Icons.radio_button_unchecked),
-                  title: Text(_nameOf(profile)),
-                  subtitle: Text(profile.isActive ? l10n.batchSettingsProfileActive : l10n.batchSettingsProfileInactive),
-                  onTap: () => unawaited(_activate(profile)),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline),
-                    tooltip: l10n.deleteButtonLabel,
-                    onPressed: () => unawaited(_delete(profile)),
-                  ),
+                Builder(
+                  builder: (context) {
+                    final active = batchSettings.boundPresetId(BatchProfileKind.batch) == profile.id;
+                    return ListTile(
+                      leading: Icon(active ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                      title: Text(_nameOf(profile)),
+                      subtitle: Text(active ? l10n.batchSettingsProfileActive : l10n.batchSettingsProfileInactive),
+                      onTap: () => unawaited(_activate(profile)),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline),
+                        tooltip: l10n.deleteButtonLabel,
+                        onPressed: () => unawaited(_delete(profile)),
+                      ),
+                    );
+                  },
                 ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
@@ -226,7 +227,7 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
                 ListTile(
                   leading: const Icon(AIcons.folder),
                   title: Text(l10n.batchSettingsSharePreset),
-                  subtitle: Text(_shareProfile == null || _shareProfile!.name.isEmpty ? l10n.batchProfileDefaultName : _shareProfile!.name),
+                  subtitle: Text(batchPresetDisplayName(context, _shareProfile)),
                   trailing: const Icon(AIcons.next),
                   onTap: _openShareSettings,
                 ),

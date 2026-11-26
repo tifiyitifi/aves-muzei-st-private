@@ -88,8 +88,9 @@ Batch processing and copy & share send the same job map. Only
 `Pictures/aves_share` for share copies. The native side has no notion of a run
 kind, and needs none: the relative path is the whole difference.
 
-The Dart reader still gates recording on the batch root, so a share job's
-`itemDone` events are dropped (`SHR-6`).
+The Dart recorder accepts both feature-owned roots, so a share job's `itemDone`
+events become the same rows as a batch job's (`REC-12`). The native side still
+needs no run kind: the relative path names the destination.
 
 ### Events
 

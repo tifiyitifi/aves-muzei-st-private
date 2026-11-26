@@ -67,7 +67,7 @@ void main() {
     expect(reloaded.shareRetentionDays, 1);
   });
 
-  testWidgets('lists only share profiles', (tester) async {
+  testWidgets('lists every preset in the global pool', (tester) async {
     // The profile list sits below the retention block, so the default 800x600
     // test surface would not build those rows.
     tester.view.physicalSize = const Size(1080, 2400);
@@ -75,6 +75,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     final store = BatchProfileStore(db);
+    await store.ensureAllSeeded();
     final now = DateTime.now();
     for (final (id, name, kind) in [
       ('batch-1', 'Batch chain', BatchProfileKind.batch),
@@ -98,7 +99,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Share chain'), findsOneWidget);
-    expect(find.text('Batch chain'), findsNothing);
+    expect(find.text('Batch chain'), findsOneWidget);
+    expect(find.text('Share copy'), findsOneWidget);
+    expect(find.text('Wallpaper copy'), findsOneWidget);
   });
 
   testWidgets('shows the temporary folder the explainer describes', (tester) async {

@@ -9,13 +9,55 @@ import 'package:material_ui/material_ui.dart';
 /// caller waits for [BatchRunController.settled] and the pending records after
 /// the dialog closes, which is what keeps a dismissed dialog from orphaning the
 /// results it could no longer record.
-class BatchProgressDialog extends StatelessWidget {
+///
+/// The dialog closes itself on the terminal state: a run that finished while the
+/// user was not looking must not leave a modal blocking the app. Cancel stays
+/// reachable only while the job runs, because a terminal job has nothing left to
+/// cancel.
+class BatchProgressDialog extends StatefulWidget {
   final BatchRunController controller;
 
   const new({super.key, required this.controller});
 
   @override
+  State<BatchProgressDialog> createState() => _BatchProgressDialogState();
+}
+
+class _BatchProgressDialogState extends State<BatchProgressDialog> {
+  /// Set once the terminal state is seen, so the listener, the idle check and a
+  /// late rebuild cannot schedule a second pop.
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_maybeClose);
+    // A controller that reached its terminal state before the dialog was built
+    // never notifies again, so the first check cannot wait for an event.
+    _maybeClose();
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_maybeClose);
+    super.dispose();
+  }
+
+  void _maybeClose() {
+    if (_closing || widget.controller.isRunning || !mounted) return;
+    _closing = true;
+    // The listener can fire from inside a build or a notification, where a pop
+    // would tear the navigator down under the frame that is still painting.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final navigator = Navigator.of(context);
+      if (navigator.canPop()) navigator.pop();
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     final l10n = context.l10n;
     return ListenableBuilder(
       listenable: controller,

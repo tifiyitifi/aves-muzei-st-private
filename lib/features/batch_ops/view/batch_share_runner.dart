@@ -10,6 +10,7 @@ import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/services/batch_share_service.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_progress_dialog.dart';
 import 'package:aves/features/batch_ops/view/batch_share_confirm_sheet.dart';
 import 'package:aves/features/batch_ops/view/batch_share_done_snack_bar.dart';
@@ -39,9 +40,9 @@ Future<bool> ensureBatchShareIntro(BuildContext context) async {
 
 /// Runs one batch job and owns the progress dialog and the result feedback.
 ///
-/// The target decides the output folder, the name pattern, whether results are
-/// recorded, and whether the share retention runs first. The three share presets
-/// stay separate only in which action chain the caller passes.
+/// The target decides the output folder, the name pattern and whether the share
+/// retention runs first. Both targets record their finished items; the caller
+/// only chooses which action chain to pass.
 Future<void> runBatchSelection(
   BuildContext context,
   Set<AvesEntry> entries, {
@@ -62,8 +63,10 @@ Future<void> runBatchSelection(
     if (!await ensureBatchShareIntro(context)) return;
     if (!context.mounted) return;
     // Share output expires; the cleanup is bounded to the share folder and must
-    // never delay or fail the run it precedes.
+    // never delay or fail the run it precedes. Dropping the rows of the files it
+    // just removed keeps the results page from offering an action on a gone copy.
     await batchShareService.pruneExpired();
+    await batchResultsService.pruneMissingResults();
   }
 
   final output = BatchOutput(
@@ -127,15 +130,15 @@ Future<void> runBatchSelection(
 
 /// Runs the grouped wallpaper pad's share copy for the photo on screen.
 ///
-/// It reads the `groupedWallpaper` preset kind, never the normal `share` one.
-/// The default is silent; turning the grouped setting off shows the same
-/// confirmation panel with this preset instead.
+/// It reads the preset bound to the `groupedWallpaper` entry point, never the
+/// normal share binding. The default is silent; turning the grouped setting off
+/// shows the same confirmation panel with this preset instead.
 Future<void> runGroupedWallpaperShare(BuildContext context, AvesEntry entry) async {
   await batchSettings.ensureLoaded();
   if (!await ensureBatchShareIntro(context) || !context.mounted) return;
 
-  final actions = await batchPresetService.activeActions(BatchProfileKind.groupedWallpaper);
-  final profile = await batchPresetService.activeProfile(BatchProfileKind.groupedWallpaper);
+  final actions = await batchPresetService.boundActions(BatchProfileKind.groupedWallpaper);
+  final profile = await batchPresetService.boundProfile(BatchProfileKind.groupedWallpaper);
   if (!context.mounted) return;
 
   if (batchSettings.groupedShareCopySilent) {
@@ -146,7 +149,7 @@ Future<void> runGroupedWallpaperShare(BuildContext context, AvesEntry entry) asy
   final choice = await showBatchShareConfirmSheet(
     context,
     title: context.l10n.groupedWallpaperShareTitle,
-    presetName: profile == null || profile.name.isEmpty ? context.l10n.batchProfileDefaultName : profile.name,
+    presetName: batchPresetDisplayName(context, profile),
     actions: actions,
     groupedWallpaper: true,
   );

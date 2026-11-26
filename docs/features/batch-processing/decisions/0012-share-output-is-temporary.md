@@ -1,5 +1,8 @@
 # 0012 — Share output is temporary and lives in its own folder
 
+> Superseded by [0020](0020-both-output-roots-are-recorded.md): the folder is
+> still temporary, but its copies are recorded and actionable.
+
 Status: accepted (copy & share)
 
 ## Context

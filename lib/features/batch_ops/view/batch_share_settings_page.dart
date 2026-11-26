@@ -1,15 +1,14 @@
 import 'dart:async';
 
-import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/services/batch_share_service.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_share_intro_dialog.dart';
-import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/source/collection_source.dart';
-import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
 import 'package:aves/widgets/common/basic/divider.dart';
@@ -47,10 +46,7 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
     await batchSettings.ensureLoaded();
     // Opening the page is a natural moment to honour the retention setting.
     if (prune) await batchShareService.pruneExpired();
-    final db = await getIt<AppDatabaseProvider>().open();
-    final profileStore = BatchProfileStore(db);
-    await profileStore.ensureSeeded(BatchProfileKind.share);
-    final profiles = await profileStore.getProfiles(BatchProfileKind.share);
+    final profiles = await batchPresetService.profiles();
     if (!mounted) return;
     setState(() {
       _profiles = profiles;
@@ -65,8 +61,7 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
   }
 
   Future<void> _activate(BatchProfile profile) async {
-    final db = await getIt<AppDatabaseProvider>().open();
-    await BatchProfileStore(db).setActive(BatchProfileKind.share, profile.id);
+    await batchPresetService.bind(BatchProfileKind.share, profile.id);
     await _load();
   }
 
@@ -94,8 +89,7 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    final db = await getIt<AppDatabaseProvider>().open();
-    await BatchProfileStore(db).deleteProfile(profile.id);
+    await batchPresetService.deleteProfile(profile.id);
     await _load();
   }
 
@@ -112,7 +106,7 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
     );
   }
 
-  String _nameOf(BatchProfile profile) => profile.name.isEmpty ? context.l10n.batchProfileDefaultName : profile.name;
+  String _nameOf(BatchProfile profile) => batchPresetDisplayName(context, profile);
 
   @override
   Widget build(BuildContext context) {
@@ -176,26 +170,31 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
               )
             else
               for (final profile in profiles)
-                ListTile(
-                  leading: Icon(profile.isActive ? Icons.radio_button_checked : Icons.radio_button_unchecked),
-                  title: Text(_nameOf(profile)),
-                  subtitle: Text(profile.isActive ? l10n.batchSettingsProfileActive : l10n.batchSettingsProfileInactive),
-                  onTap: () => unawaited(_activate(profile)),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        icon: const Icon(Icons.edit_outlined),
-                        tooltip: l10n.batchPresetEdit,
-                        onPressed: () => unawaited(_openPreset(profile)),
+                Builder(
+                  builder: (context) {
+                    final active = batchSettings.boundPresetId(BatchProfileKind.share) == profile.id;
+                    return ListTile(
+                      leading: Icon(active ? Icons.radio_button_checked : Icons.radio_button_unchecked),
+                      title: Text(_nameOf(profile)),
+                      subtitle: Text(active ? l10n.batchSettingsProfileActive : l10n.batchSettingsProfileInactive),
+                      onTap: () => unawaited(_activate(profile)),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.edit_outlined),
+                            tooltip: l10n.batchPresetEdit,
+                            onPressed: () => unawaited(_openPreset(profile)),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            tooltip: l10n.deleteButtonLabel,
+                            onPressed: () => unawaited(_delete(profile)),
+                          ),
+                        ],
                       ),
-                      IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        tooltip: l10n.deleteButtonLabel,
-                        onPressed: () => unawaited(_delete(profile)),
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),

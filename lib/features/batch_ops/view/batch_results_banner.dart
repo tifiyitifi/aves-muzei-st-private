@@ -4,21 +4,26 @@ import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/view/batch_results_navigation.dart';
 import 'package:aves/features/batch_ops/view/batch_results_page.dart';
+import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:material_ui/material_ui.dart';
 
 enum _BannerAction { manage, openAlbum, hide }
 
-/// The decisions offered while browsing the batch results folder.
+/// The decisions offered while browsing one batch output folder.
 ///
-/// It only appears when the folder itself is the current view, so the actions
-/// are always about the files the user is looking at. "Not now" collapses the
-/// card instead of removing it: the waiting count stays one tap away, because
-/// hiding a reminder is not a decision.
+/// It only appears when that folder itself is the current view, and it lists
+/// only the rows recorded below [directory]: now that share copies are recorded
+/// too, a single global pending list would offer actions on files the user
+/// cannot see. "Not now" collapses the card instead of removing it: the waiting
+/// count stays one tap away, because hiding a reminder is not a decision.
 class BatchResultsBannerSliver extends StatefulWidget {
   final BatchResultsService service;
 
-  const new({super.key, this.service = batchResultsService});
+  /// Absolute path of the output album currently on screen.
+  final String directory;
+
+  const new({super.key, required this.directory, this.service = batchResultsService});
 
   @override
   State<BatchResultsBannerSliver> createState() => _BatchResultsBannerSliverState();
@@ -38,7 +43,7 @@ class _BatchResultsBannerSliverState extends State<BatchResultsBannerSliver> {
   Future<void> _load() async {
     await widget.service.pruneMissingResults();
     final store = await widget.service.store();
-    final pending = await store.getPending();
+    final pending = (await store.getPending()).where((result) => pContext.dirname(result.resultPath) == widget.directory).toList(growable: false);
     if (!mounted) return;
     setState(() => _pending = pending);
   }
@@ -116,7 +121,7 @@ class _BatchResultsBannerSliverState extends State<BatchResultsBannerSliver> {
       case _BannerAction.manage:
         await _manage();
       case _BannerAction.openAlbum:
-        await openBatchResultsAlbum(context, service: widget.service);
+        await openBatchResultsAlbum(context, service: widget.service, directory: widget.directory);
       case _BannerAction.hide:
         setState(() => _collapsed = true);
     }

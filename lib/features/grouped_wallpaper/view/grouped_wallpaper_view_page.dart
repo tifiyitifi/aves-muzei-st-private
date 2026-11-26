@@ -943,6 +943,10 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
       height: groupedWallpaperControlPadCell,
       child: PopupMenuButton<_ViewAction>(
         icon: const Icon(AIcons.more, color: Colors.white),
+        // Matches `_padButton`: the menu button's default padding made this
+        // cell's glyph sit slightly off the grid the other eight share.
+        padding: EdgeInsets.zero,
+        iconSize: 24,
         tooltip: MaterialLocalizations.of(context).showMenuTooltip,
         onSelected: (action) => unawaited(_onAction(action)),
         // The order follows the thumb's reach, not importance: the menu opens
@@ -1113,6 +1117,7 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
           return _padButton(
             tooltip: label,
             icon: groupedWallpaperPadActionIcon(action),
+            iconSize: groupedWallpaperPadActionIconSize(action),
             onPressed: entry != null ? () => unawaited(runGroupedWallpaperShare(context, entry)) : null,
             pending: false,
           );
@@ -1302,13 +1307,13 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
   );
 
   /// One pad cell: a fixed square, so the 3/2/1 bands line up without measuring.
-  Widget _padButton({required String tooltip, required IconData icon, required VoidCallback? onPressed, required bool pending}) => SizedBox(
+  Widget _padButton({required String tooltip, required IconData icon, double iconSize = 24, required VoidCallback? onPressed, required bool pending}) => SizedBox(
     width: groupedWallpaperControlPadCell,
     height: groupedWallpaperControlPadCell,
     child: IconButton(
       tooltip: tooltip,
       padding: EdgeInsets.zero,
-      iconSize: 24,
+      iconSize: iconSize,
       color: Colors.white,
       disabledColor: Colors.white38,
       onPressed: onPressed,

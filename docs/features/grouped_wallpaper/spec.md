@@ -196,12 +196,13 @@ Rules: `NOP-1`, `NOP-2`, `NOP-3`.
 ### FR-17 — The view pad can copy the photo for sharing
 
 WHEN the view page's pad carries the Share copy action, THE SYSTEM SHALL run the
-active `groupedWallpaper` preset on the photo on screen. That preset SHALL be
-separate from the normal `share` preset; editing either SHALL NOT change the
-other. The grouped wallpaper settings page SHALL select the active preset and
-offer adding, editing and deleting presets; the selection is global, not per
-wallpaper group. The pad action SHALL run silently by default, and SHALL show a
-confirmation panel only when the grouped silence switch is off.
+preset bound to `groupedWallpaper` on the photo on screen. That binding SHALL
+default to its own seeded row ("Wallpaper copy"), so the normal Share copy
+binding ("Share copy") SHALL NOT change it; the same row MAY be bound to both by
+the user. The grouped wallpaper settings page SHALL list the global preset pool,
+bind one to the pad, and offer adding, editing and deleting presets; the binding
+is global, not per wallpaper group. The pad action SHALL run silently by default,
+and SHALL show a confirmation panel only when the grouped silence switch is off.
 
 A pad stored with the historical default layout SHALL gain Share copy at row 2,
 column 3 when read; a customized pad SHALL keep its arrangement and find the

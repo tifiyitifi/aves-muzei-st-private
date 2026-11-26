@@ -1,10 +1,10 @@
 import 'dart:async';
 
-import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/grouped_wallpaper/db/wallpaper_group_store.dart';
 import 'package:aves/features/grouped_wallpaper/log.dart';
@@ -80,7 +80,7 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
     }
     try {
       await batchSettings.ensureLoaded();
-      sharePresets = await batchPresetService.profiles(BatchProfileKind.groupedWallpaper);
+      sharePresets = await batchPresetService.profiles();
       shareSilent = batchSettings.groupedShareCopySilent;
     } catch (error, stack) {
       groupedWallpaperLog.e('failed to read the grouped wallpaper share preset', error, stack);
@@ -123,7 +123,7 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
     );
     if (!mounted) return;
     try {
-      final presets = await batchPresetService.profiles(BatchProfileKind.groupedWallpaper);
+      final presets = await batchPresetService.profiles();
       if (mounted) setState(() => _sharePresets = presets);
     } catch (error, stack) {
       groupedWallpaperLog.e('failed to reload the grouped wallpaper share preset', error, stack);
@@ -131,22 +131,20 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
   }
 
   Future<void> _activateSharePreset(BatchProfile profile) async {
-    final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
-    await store.setActive(BatchProfileKind.groupedWallpaper, profile.id);
+    await batchPresetService.bind(BatchProfileKind.groupedWallpaper, profile.id);
     if (!mounted) return;
-    final presets = await batchPresetService.profiles(BatchProfileKind.groupedWallpaper);
+    final presets = await batchPresetService.profiles();
     if (mounted) setState(() => _sharePresets = presets);
   }
 
   Future<void> _openSharePresetPicker() async {
-    final presets = _sharePresets ?? await batchPresetService.profiles(BatchProfileKind.groupedWallpaper);
+    final presets = _sharePresets ?? await batchPresetService.profiles();
     if (!mounted) return;
-    final active = presets.firstWhereOrNull((profile) => profile.isActive) ?? presets.firstOrNull;
     await showDialog<void>(
       context: context,
       builder: (context) => _GroupedSharePresetDialog(
         presets: presets,
-        activeId: active?.id,
+        activeId: batchSettings.boundPresetId(BatchProfileKind.groupedWallpaper),
         onActivate: (profile) => unawaited(_activateSharePreset(profile)),
         onEdit: (profile) => unawaited(_openSharePresetEditor(profile)),
         onAdd: () => unawaited(_openSharePresetEditor()),
@@ -264,7 +262,7 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
     final notification = _notification;
     final sharePresets = _sharePresets;
     // The picker dialog is a separate widget below.
-    final activeSharePreset = sharePresets?.firstWhereOrNull((profile) => profile.isActive) ?? sharePresets?.firstOrNull;
+    final activeSharePreset = sharePresets?.firstWhereOrNull((profile) => profile.id == batchSettings.boundPresetId(BatchProfileKind.groupedWallpaper));
     final shareSilent = _shareSilent;
     return AvesScaffold(
       appBar: AppBar(title: Text(l10n.groupedWallpaperSettingsTitle)),
@@ -323,7 +321,7 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
               ListTile(
                 leading: const Icon(AIcons.copy),
                 title: Text(l10n.groupedWallpaperSharePresetTile),
-                subtitle: Text(activeSharePreset == null || activeSharePreset.name.isEmpty ? l10n.groupedWallpaperSharePresetNone : activeSharePreset.name),
+                subtitle: Text(activeSharePreset == null ? l10n.groupedWallpaperSharePresetNone : batchPresetDisplayName(context, activeSharePreset)),
                 trailing: const Icon(AIcons.next),
                 onTap: sharePresets == null ? null : () => unawaited(_openSharePresetPicker()),
               ),
@@ -377,7 +375,7 @@ class _GroupedSharePresetDialog extends StatelessWidget {
                   for (final profile in presets)
                     ListTile(
                       leading: Icon(profile.id == activeId ? Icons.radio_button_checked : Icons.radio_button_unchecked),
-                      title: Text(profile.name.isEmpty ? l10n.batchProfileDefaultName : profile.name),
+                      title: Text(batchPresetDisplayName(context, profile)),
                       onTap: () {
                         onActivate(profile);
                         Navigator.of(context).pop();

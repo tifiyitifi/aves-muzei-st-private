@@ -61,6 +61,20 @@ void main() {
     });
   });
 
+  group('Action order', () {
+    test('a downward drag inserts after the removed item', () {
+      final items = ['a', 'b', 'c'];
+      reorderBatchItems(items, 0, 2);
+      expect(items, ['b', 'c', 'a']);
+    });
+
+    test('an upward drag inserts at the target index', () {
+      final items = ['a', 'b', 'c'];
+      reorderBatchItems(items, 2, 0);
+      expect(items, ['c', 'a', 'b']);
+    });
+  });
+
   group('BatchJob', () {
     test('drops disabled actions from the native job', () {
       final job = BatchJob(

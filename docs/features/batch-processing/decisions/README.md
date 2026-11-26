@@ -24,3 +24,6 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0017](0017-a-no-op-run-copies-bytes.md) | A run with no pixel work copies the bytes |
 | [0018](0018-share-copy-is-a-batch-target.md) | Share copy is a batch target, not a second engine |
 | [0019](0019-three-preset-kinds-are-independent.md) | The three preset kinds are independent |
+| [0020](0020-both-output-roots-are-recorded.md) | Both output roots are recorded |
+| [0021](0021-one-preset-pool-per-entry-binding.md) | One preset pool, one binding per entry point |
+| [0022](0022-actions-are-draggable-with-a-global-default-order.md) | Actions are draggable with a global default order |

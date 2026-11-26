@@ -11,11 +11,14 @@ import 'package:aves/l10n/l10n.dart';
 import 'package:aves/model/db/db.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/origins.dart';
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/services/media/media_fetch_service.dart';
+import 'package:aves/widgets/common/thumbnail/image.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import '../../../common.dart';
 import '../../../helpers/sqlite3_loader.dart';
@@ -88,16 +91,66 @@ void main() {
     fetch.entries['content://media/200'] = _entry(200, 'content://media/200', '/storage/emulated/0/Pictures/aves_batch_results/IMG_0001.jpg');
   }
 
-  Widget wrap(Widget child) => MaterialApp(
-        locale: const Locale('en'),
-        localizationsDelegates: AppLocalizations.localizationsDelegates,
-        supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: child),
+  Widget wrap(Widget child) => ChangeNotifierProvider<Settings>.value(
+        value: settings,
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(body: child),
+        ),
       );
+
+  Future<void> seedShareResult() async {
+    await mediaDb.init();
+    await (await service.store()).insertResult(
+      BatchResult(
+        id: 'job-1',
+        jobId: 'job',
+        sourceEntryId: 1,
+        sourceUri: 'content://media/1',
+        sourcePath: '/storage/emulated/0/DCIM/Camera/IMG_0001.jpg',
+        sourceDirectory: '/storage/emulated/0/DCIM/Camera',
+        sourceName: 'IMG_0001.jpg',
+        resultUri: 'content://media/201',
+        resultPath: '/storage/emulated/0/Pictures/aves_share/IMG_0001_20260101.jpg',
+        resultFileName: 'IMG_0001_20260101.jpg',
+        resultMimeType: 'image/jpeg',
+        resultSizeBytes: 100,
+        actionsJson: '[]',
+        createdAt: DateTime(2026),
+        status: BatchResultStatus.pending,
+      ),
+    );
+    fetch.entries['content://media/201'] = _entry(201, 'content://media/201', '/storage/emulated/0/Pictures/aves_share/IMG_0001_20260101.jpg');
+  }
+
+  testWidgets('a share copy row shows a thumbnail', (tester) async {
+    await seedShareResult();
+    await tester.pumpWidget(wrap(BatchResultsPage(service: service)));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ThumbnailImage), findsOneWidget);
+    expect(find.byIcon(Icons.broken_image_outlined), findsNothing);
+  });
+
+  testWidgets('each output album banner only counts its own rows', (tester) async {
+    await seedPendingResult();
+    await seedShareResult();
+
+    await tester.pumpWidget(wrap(CustomScrollView(slivers: [BatchResultsBannerSliver(directory: '/storage/emulated/0/Pictures/aves_share', service: service)])));
+    await tester.pumpAndSettle();
+    expect(find.text('1 result waiting'), findsOneWidget);
+
+    await tester.pumpWidget(wrap(CustomScrollView(slivers: [BatchResultsBannerSliver(directory: '/storage/emulated/0/Pictures/aves_batch_results', service: service)])));
+    await tester.pumpAndSettle();
+    expect(find.text('1 result waiting'), findsOneWidget);
+    expect(find.text('2 results waiting'), findsNothing);
+  });
 
   testWidgets('not now collapses the banner and keeps the rows pending', (tester) async {
     await seedPendingResult();
-    await tester.pumpWidget(wrap(CustomScrollView(slivers: [BatchResultsBannerSliver(service: service)])));
+    await tester.pumpWidget(wrap(CustomScrollView(slivers: [BatchResultsBannerSliver(directory: '/storage/emulated/0/Pictures/aves_batch_results', service: service)])));
     await tester.pumpAndSettle();
 
     expect(find.text('1 result waiting'), findsOneWidget);
@@ -119,7 +172,7 @@ void main() {
 
   testWidgets('the banner menu opens the results album', (tester) async {
     await seedPendingResult();
-    await tester.pumpWidget(wrap(CustomScrollView(slivers: [BatchResultsBannerSliver(service: service)])));
+    await tester.pumpWidget(wrap(CustomScrollView(slivers: [BatchResultsBannerSliver(directory: '/storage/emulated/0/Pictures/aves_batch_results', service: service)])));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byIcon(Icons.more_vert));

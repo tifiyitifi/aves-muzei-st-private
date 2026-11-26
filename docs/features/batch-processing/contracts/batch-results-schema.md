@@ -9,7 +9,7 @@ Migration: `lib/features/drift_db/migration/migration_v17.dart`
 
 ## `batch_results`
 
-One row per file the feature wrote into the results folder.
+One row per file the feature wrote into either output root (results or share). The path, not a column, tells the two lifecycles apart.
 
 | Column | Type | Null | Default | Meaning |
 | --- | --- | --- | --- | --- |
@@ -37,22 +37,22 @@ Indexes:
 
 ## `batch_profiles`
 
-A saved action chain, separated by the kind of run it belongs to.
+One global pool of saved action chains. Every picker lists the whole table; a shortcut binding, not the row, decides which preset it runs.
 
 | Column | Type | Null | Default | Meaning |
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | no | — | primary key |
 | `name` | TEXT | no | — | user name; empty means the localized default |
 | `actionsJson` | TEXT | no | `'[]'` | the chain, including disabled rows |
-| `kind` | TEXT | no | `'batch'` | `batch`, `share`, or `groupedWallpaper` |
+| `kind` | TEXT | no | `'batch'` | origin: `batch`, `share`, or `groupedWallpaper` |
 | `sortOrder` | INTEGER | no | `0` | display order |
-| `isActive` | BOOLEAN | no | `0` | the profile a run starts from |
+| `isActive` | BOOLEAN | no | `0` | legacy: read once to seed a binding |
 | `createdAt` | INTEGER | no | — | epoch milliseconds |
 | `updatedAt` | INTEGER | no | — | epoch milliseconds |
 
 Index:
 
-- `idx_batch_profiles_kind` — listing one kind.
+- `idx_batch_profiles_kind` — seed/migration lookup by origin only; the global list does not filter on it.
 
 ## Migration
 
@@ -77,7 +77,10 @@ convert.
   the source does not update them.
 - `actionsJson` is the same JSON a profile stores, so a result is explainable
   after the sheet is gone.
-- `kind` is the join key between the profile store and a shortcut. The normal
-  copy & share shortcut adds rows of `kind = 'share'`; the grouped wallpaper pad
-  adds `kind = 'groupedWallpaper'`. They are independent and add no table
-  (`PRF-2`, `PRF-10`, `C9`).
+- `kind` is the seed origin, not a partition. The normal copy & share shortcut,
+  the grouped wallpaper pad and the batch sheet all read one list; each owns an
+  id in `appMeta` (`batch.boundPreset.<role>`). The same row can serve several
+  roles; the three seeds are distinct rows (`PRF-13`, `PRF-14`, `C9`).
+- A result is recorded for both roots. `isShareCopyResult` derives the lifecycle
+  from `resultPath`; supersede only considers rows under the same root (`REC-12`,
+  `REC-14`).

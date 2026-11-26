@@ -239,6 +239,28 @@ the collection and its visibility are one data shape with two lifecycles.
 - WHEN a selection is a whole-scope mark rather than an enumerated set, THE
   SYSTEM SHALL not offer temporary visible, because the mark holds no ids.
 
+### Collection membership
+
+- WHEN the user adds selected entries to a collection, THE SYSTEM SHALL union
+  those ids into the collection's one entry set.
+- WHEN the user removes selected entries from the collection being browsed, THE
+  SYSTEM SHALL subtract those ids from its entry set.
+- WHEN a collection's last member is removed, THE SYSTEM SHALL keep it as an
+  empty collection; deleting the group is a separate action.
+- WHEN membership changes, THE SYSTEM SHALL keep the group's name, position,
+  session fields and its single source rule, replacing only the entry set.
+- WHEN a group is not exactly one active, positive entry-set source, THE SYSTEM
+  SHALL not offer membership editing.
+- WHEN a collection is temporary or locked, THE SYSTEM SHALL not edit its
+  membership.
+- WHEN the add picker opens, THE SYSTEM SHALL list permanent entry-set
+  collections with their member counts and disable locked ones.
+- WHEN a membership edit changes nothing, THE SYSTEM SHALL not write the group.
+- WHEN the current collection's membership changes, THE SYSTEM SHALL re-resolve
+  browsing from the updated set.
+- WHEN the selection is a whole-scope mark rather than an enumerated set, THE
+  SYSTEM SHALL not offer add or remove membership, because the mark holds no ids.
+
 ## Persistence
 
 - WHEN a range is saved, THE SYSTEM SHALL store the range and its rules as one

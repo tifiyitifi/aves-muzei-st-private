@@ -255,6 +255,26 @@ adding it again gives it a new id, so it drops out of a persistent collection. A
 future membership table is the place to store a second identity; it does not
 change the filter JSON or the group model.
 
+### Membership edits the collection's filter
+
+A permanent collection is curated in place: adding unions ids into its
+`EntrySetFilter`, removing subtracts ids. The rule keeps its id, role, label and
+position, so the write cannot turn the collection into a different shape or
+split it into several sources. A second source would make the group a union that
+subtraction cannot undo, so only a group whose whole definition is one active
+positive entry set is a collection; everything else is a composed filter group.
+
+The add picker lists permanent collections and leaves a locked one visible but
+disabled. The current group's lock is asked for only after the user confirms a
+target, so opening and cancelling costs no unlock. Removal is contextual: the
+collection being browsed is the only sensible source of "remove these", so it
+does not ask the user to pick a collection they may not be looking at.
+
+An empty collection is valid. The container is the group row, and deleting the
+last member should not silently delete the group; the user deletes the group
+itself. A temporary group is not curated: it is a session, and 「Keep」 is the
+point where it becomes a collection that can be edited.
+
 The schema moves to v21 even though the change is additive: a build without the
 `entry_set` filter type would drop an unknown filter and could turn the group
 into 「Unrestricted」. Refusing to open a newer database is the safe rollback
@@ -310,6 +330,15 @@ behaviour for a visibility feature.
   (`TEMP-3`, `TEMP-5`).
 - **Requiring the PIN for expiry.** The lock freezes user actions, not the
   session's own end (`TEMP-3`, `TEMP-10`).
+- **Adding a member by appending a second source rule.** It turns the collection
+  into a union that can be added to but never subtracted from (`SET-6`, `SET-8`).
+- **Treating any group that contains an entry set as a collection.** A
+  restriction, supplement or second source gives "member" no single meaning
+  (`SET-8`).
+- **Deleting a collection when its last member is removed.** The empty set is a
+  valid collection; the group row is the container (`SET-7`).
+- **Offering a temporary group for membership editing.** Keep it first; a session
+  is not a collection (`SET-9`).
 - **Reading `DateTime.now()` for expiry inside the controller.** Use the injected
   clock, or a test cannot move the session without waiting for a real timer.
 - **Calling the gallery groups just 「Groups」 next to 「Wallpaper groups」.**

@@ -86,6 +86,13 @@
     out; expect the previous group, the outside pool and browsing restored.
     Repeat with 「Keep as a collection」 and expect the same set to stay without
     a clock. (`TEMP-1`, `TEMP-3`, `TEMP-5`, `TEMP-11`, `TEMP-15`)
+13. Select a few photos, open 「Add to collection…」 and tick the collection kept
+    above. Expect its member count to grow and the new photos in it. Browse that
+    collection, select one photo, choose 「Remove from collection」 and expect it
+    gone; undo from the snackbar and expect it back. Make the collection empty
+    and expect the group to stay. Lock it: expect its picker row disabled and
+    the removal action to ask for the PIN. (`SET-6`, `SET-7`, `SET-10`,
+    `SET-12`)
 
 ## Privacy
 

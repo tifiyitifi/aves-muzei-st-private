@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:aves/features/visible_range/model/entry_set_filter.dart';
 import 'package:aves/model/filters/container/set_and.dart';
 import 'package:aves/model/filters/container/set_or.dart';
 import 'package:aves/model/filters/filters.dart';
@@ -394,6 +395,23 @@ class VisibleRange extends Equatable {
 
   /// Whether the session's clock has run out.
   bool isExpired(int now) => expiresAt != null && expiresAt! <= now;
+
+  /// The entry set that defines this group's membership, or null.
+  ///
+  /// Only a group whose whole definition is one active, positive entry-set
+  /// source is a collection. A second source, a restriction or a supplement
+  /// makes it a composed filter group whose "members" have no single meaning,
+  /// and a reversed set means "everything except", which is not a list.
+  EntrySetFilter? get entrySetFilter {
+    if (rules.length != 1) return null;
+    final rule = rules.single;
+    if (!rule.active || rule.kind != VisibleRangeRuleKind.source || rule.filters.length != 1) return null;
+    final filter = rule.filters.single;
+    return filter is EntrySetFilter && !filter.reversed ? filter : null;
+  }
+
+  /// Whether [entrySetFilter] defines this group as a collection.
+  bool get isEntrySetCollection => entrySetFilter != null;
 
   /// Whether the group narrows anything on its own.
   ///

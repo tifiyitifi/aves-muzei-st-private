@@ -6,12 +6,12 @@ import 'package:material_ui/material_ui.dart';
 /// The temporary-visible sheet chooses the lifecycle, not a different entity:
 /// temporary shows the clock and lock, permanent hides them.
 void main() {
-  Future<void> pumpSheet(WidgetTester tester) async {
+  Future<void> pumpSheet(WidgetTester tester, {bool initialTemporary = true}) async {
     await tester.pumpWidget(
-      const MaterialApp(
+      MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: Scaffold(body: VisibleRangeTemporarySheet(entryIds: {1, 2, 3})),
+        home: Scaffold(body: VisibleRangeTemporarySheet(entryIds: const {1, 2, 3}, initialTemporary: initialTemporary)),
       ),
     );
     await tester.pumpAndSettle();
@@ -35,5 +35,13 @@ void main() {
     expect(find.text('Lock while shown'), findsNothing);
     expect(find.text('Keep visible for'), findsNothing);
     expect(find.text('Keep as a collection'), findsOneWidget);
+  });
+
+  testWidgets('opening in permanent mode names a new collection', (tester) async {
+    await pumpSheet(tester, initialTemporary: false);
+
+    expect(find.text('New collection'), findsOneWidget);
+    expect(find.text('Keep as a collection'), findsOneWidget);
+    expect(find.text('Lock while shown'), findsNothing);
   });
 }

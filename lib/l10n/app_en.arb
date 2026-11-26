@@ -1803,6 +1803,52 @@
   "visibleRangeTemporaryKept": "Kept as a collection",
   "visibleRangeTemporaryEnded": "Temporary view ended",
   "visibleRangeTemporaryEndConfirm": "End this temporary view? A collection created for it is deleted.",
+  "visibleRangeCollectionAddAction": "Add to collection…",
+  "visibleRangeCollectionRemoveAction": "Remove from collection",
+  "visibleRangeCollectionAddTitle": "Add to collection",
+  "visibleRangeCollectionNewTitle": "New collection",
+  "visibleRangeCollectionMembers": "{count, plural, =1{1 member} other{{count} members}}",
+  "@visibleRangeCollectionMembers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visibleRangeCollectionAddConfirm": "Add",
+  "visibleRangeCollectionAddEmpty": "No collection yet.",
+  "visibleRangeCollectionAdded": "{count, plural, =1{Added 1 photo to {name}} other{Added {count} photos to {name}}}",
+  "@visibleRangeCollectionAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "visibleRangeCollectionAddedToTargets": "{count, plural, =1{Added to 1 collection} other{Added to {count} collections}}",
+  "@visibleRangeCollectionAddedToTargets": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visibleRangeCollectionRemoved": "{count, plural, =1{Removed 1 photo from {name}} other{Removed {count} photos from {name}}}",
+  "@visibleRangeCollectionRemoved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "visibleRangeCollectionUnchanged": "No change",
+  "visibleRangeCollectionUndo": "Undo",
   "visibleRangeGroupMoveLeft": "Move group left",
   "visibleRangeGroupMoveRight": "Move group right",
   "visibleRangeGroupZeroReadOnly": "Group 0 is Unrestricted. Create a group to save filters into.",

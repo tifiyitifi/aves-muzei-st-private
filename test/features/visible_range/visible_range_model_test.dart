@@ -99,6 +99,35 @@ void main() {
     });
   });
 
+  group('entry-set collection', () {
+    test('only a pure active positive entry-set group is a collection', () {
+      final pure = range(sources: {EntrySetFilter(const {3, 1, 2})});
+      expect(pure.entrySetFilter?.ids, [1, 2, 3]);
+      expect(pure.isEntrySetCollection, isTrue);
+
+      // A reversed set means "everything except", not a member list.
+      expect(range(sources: {EntrySetFilter(const {1}).reverse()}).entrySetFilter, isNull);
+      // Two filters in the one source are an intersection.
+      expect(range(sources: {EntrySetFilter(const {1}), image}).entrySetFilter, isNull);
+      // A restriction or supplement makes the group composed.
+      expect(range(sources: {EntrySetFilter(const {1})}, restrictions: {image}).entrySetFilter, isNull);
+      expect(range(sources: {EntrySetFilter(const {1})}, rules: [rule('s1', VisibleRangeRuleKind.supplement, {image})]).entrySetFilter, isNull);
+      // A parked collection is not applied, so it is not offered for editing.
+      expect(range(sources: {EntrySetFilter(const {1})}, sourceActive: false).entrySetFilter, isNull);
+      // An ordinary filter group has no member list.
+      expect(range(sources: {image}).entrySetFilter, isNull);
+    });
+
+    test('a second source turns the collection into a composed group', () {
+      final composed = range(
+        sources: {EntrySetFilter(const {1})},
+        rules: [rule('source.2', VisibleRangeRuleKind.source, {image}, position: 1)],
+      );
+      expect(composed.entrySetFilter, isNull);
+      expect(composed.isEntrySetCollection, isFalse);
+    });
+  });
+
   group('evaluation', () {
     test('an empty range restricts nothing', () {
       expect(range().resolve(), isNull);

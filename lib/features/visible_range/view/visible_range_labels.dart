@@ -92,6 +92,19 @@ String visibleRangeTemporaryLabel(BuildContext context, VisibleRange range) {
   return context.l10n.visibleRangeTemporaryEndsAt(time);
 }
 
+/// The name a group is shown under: its ARB key, its user name, or its fallback
+/// number.
+///
+/// The controller is injectable so a sheet that owns one names the same groups
+/// that sheet lists, instead of asking the process-wide controller.
+String visibleRangeGroupName(BuildContext context, VisibleRange group, {VisibleRangeController? controller}) {
+  final name = group.name;
+  if (name.startsWith('@')) return visibleRangePresetLabel(context, name.substring(1));
+  if (name.isNotEmpty) return name;
+  final number = (controller ?? visibleRangeController).galleryGroupNumber(group.id);
+  return number > 0 ? context.l10n.wallpaperGroupFallbackName(number) : context.l10n.visibleRangeUnrestricted;
+}
+
 /// The label of a rule: a localized default name, the user's rename, or the
 /// filters' own labels when the rule was never named.
 String visibleRangeRuleLabel(BuildContext context, VisibleRangeRule rule) {

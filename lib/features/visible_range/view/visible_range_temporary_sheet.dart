@@ -27,13 +27,15 @@ class VisibleRangeTemporaryRequest {
 ///
 /// The sheet is the only place the user creates an explicit-entry collection;
 /// the controller executes it so the sheet never writes a half-applied group.
-Future<bool> showTemporaryVisibleSheet(BuildContext context, {required Set<int> entryIds}) async {
+/// [initialTemporary] lets the add-to-collection empty state open the same sheet
+/// already in permanent mode.
+Future<bool> showTemporaryVisibleSheet(BuildContext context, {required Set<int> entryIds, bool initialTemporary = true}) async {
   if (entryIds.isEmpty) return false;
   final request = await showModalBottomSheet<VisibleRangeTemporaryRequest>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => VisibleRangeTemporarySheet(entryIds: entryIds),
+    builder: (_) => VisibleRangeTemporarySheet(entryIds: entryIds, initialTemporary: initialTemporary),
   );
   if (request == null || !context.mounted) return false;
   final controller = visibleRangeController;
@@ -96,8 +98,9 @@ enum _TemporaryLifetime {
 
 class VisibleRangeTemporarySheet extends StatefulWidget {
   final Set<int> entryIds;
+  final bool initialTemporary;
 
-  const new({super.key, required this.entryIds});
+  const new({super.key, required this.entryIds, this.initialTemporary = true});
 
   @override
   State<VisibleRangeTemporarySheet> createState() => _VisibleRangeTemporarySheetState();
@@ -105,9 +108,15 @@ class VisibleRangeTemporarySheet extends StatefulWidget {
 
 class _VisibleRangeTemporarySheetState extends State<VisibleRangeTemporarySheet> {
   late final TextEditingController _nameController = TextEditingController();
-  bool _temporary = true;
+  late bool _temporary;
   bool _lock = true;
   _TemporaryLifetime _lifetime = _TemporaryLifetime.min30;
+
+  @override
+  void initState() {
+    super.initState();
+    _temporary = widget.initialTemporary;
+  }
 
   @override
   void dispose() {
@@ -140,7 +149,7 @@ class _VisibleRangeTemporarySheetState extends State<VisibleRangeTemporarySheet>
         children: [
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(24, 16, 24, 0),
-            child: Text(l10n.visibleRangeTemporaryTitle, style: theme.textTheme.titleLarge),
+            child: Text(_temporary ? l10n.visibleRangeTemporaryTitle : l10n.visibleRangeCollectionNewTitle, style: theme.textTheme.titleLarge),
           ),
           Flexible(
             child: SingleChildScrollView(

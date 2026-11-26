@@ -126,6 +126,15 @@ class VisibleRangeController extends ChangeNotifier {
   /// The gallery group at [id], or null when it is unknown.
   VisibleRange? galleryGroupById(String id) => _galleryGroups.firstWhereOrNull((group) => group.id == id);
 
+  /// The permanent collections whose membership is one explicit entry set.
+  ///
+  /// Locked collections stay listed: the picker shows them disabled instead of
+  /// pretending they do not exist.
+  List<VisibleRange> get entrySetCollections => [
+    for (final group in _galleryGroups)
+      if (group.entrySetFilter != null && !group.isTemporary) group,
+  ];
+
   /// The 1-based number shown on a group badge.
   ///
   /// Group 0 is the 「Unrestricted」 sentinel: it is listed but never numbered as
@@ -576,6 +585,44 @@ class VisibleRangeController extends ChangeNotifier {
     _rescheduleExpiry();
     notifyListeners();
     return group;
+  }
+
+  // collection membership
+
+  /// Adds [entryIds] to the collection at [groupId].
+  ///
+  /// Returns null when the group is not an editable collection, and a result
+  /// with `changed == 0` when every id was already a member. Membership edits
+  /// rewrite the one entry set in place: a second source rule would turn the
+  /// collection into a union that cannot be subtracted from.
+  Future<({VisibleRange group, int changed})?> addEntrySetMembers(String groupId, Set<int> entryIds) {
+    return _editEntrySet(groupId, (ids) => {...ids, ...entryIds});
+  }
+
+  /// Removes [entryIds] from the collection at [groupId].
+  ///
+  /// An empty result is a valid empty collection; the user deletes the group to
+  /// remove the container itself.
+  Future<({VisibleRange group, int changed})?> removeEntrySetMembers(String groupId, Set<int> entryIds) {
+    return _editEntrySet(groupId, (ids) => ids.difference(entryIds));
+  }
+
+  Future<({VisibleRange group, int changed})?> _editEntrySet(String groupId, Set<int> Function(Set<int> ids) edit) async {
+    _ensureEditable();
+    final group = galleryGroupById(groupId);
+    final filter = group?.entrySetFilter;
+    if (group == null || filter == null || group.isTemporary || group.locked) return null;
+    final before = filter.ids.toSet();
+    final after = edit(before);
+    if (setEquals(after, before)) return (group: group, changed: 0);
+    final changed = after.difference(before).length + before.difference(after).length;
+    final updated = group.copyWith(
+      rules: [group.rules.single.copyWith(filters: {EntrySetFilter(after)})],
+      updatedAt: _now,
+    );
+    await _saveRange(updated);
+    notifyListeners();
+    return (group: updated, changed: changed);
   }
 
   /// Turns a temporary group into an ordinary collection and stops its clock.

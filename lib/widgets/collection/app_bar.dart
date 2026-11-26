@@ -10,6 +10,8 @@ import 'package:aves/features/collection_paging/view/clear_filter_button.dart';
 import 'package:aves/features/collection_paging/view/collection_select_all.dart';
 import 'package:aves/features/collection_paging/view/filter_policy_scope.dart';
 import 'package:aves/features/visible_range/model/visible_range_pin.dart';
+import 'package:aves/features/visible_range/services/visible_range_controller.dart';
+import 'package:aves/features/visible_range/view/visible_range_membership_sheet.dart';
 import 'package:aves/features/visible_range/view/visible_range_pin_sheet.dart';
 import 'package:aves/features/visible_range/view/visible_range_temporary_sheet.dart';
 import 'package:aves/model/entry/entry.dart';
@@ -59,7 +61,7 @@ import 'package:provider/provider.dart';
 
 /// The collection app bar's own overflow values; chip-set actions are
 /// [EntrySetAction], so the popup is typed `Object`.
-enum _CollectionAppBarAction { pinToVisibleRange, temporaryVisible }
+enum _CollectionAppBarAction { pinToVisibleRange, temporaryVisible, addToCollection, removeFromCollection }
 
 class const CollectionAppBar({
   super.key,
@@ -516,6 +518,9 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
     final visibleFilters = _visibleFilters(context);
     final canPin = !isSelecting && appMode == .main && !isTrash && visibleFilters.isNotEmpty;
     final canTemporary = isSelecting && appMode == .main && !isTrash && !selection.allMarked && selection.selectedItems.isNotEmpty;
+    final canAddToCollection = canTemporary;
+    final currentCollection = visibleRangeController.gallery;
+    final canRemoveFromCollection = canTemporary && currentCollection.entrySetFilter != null && !currentCollection.isTemporary;
 
     return [
       if (fabAction != null) ...[
@@ -543,6 +548,28 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
           ),
           captionText: CaptionedButtonText(text: context.l10n.visibleRangeTemporaryAction, enabled: true),
           onPressed: () => unawaited(_onTemporaryVisible(context, selection)),
+        ),
+      if (canAddToCollection)
+        CaptionedButton(
+          iconButtonBuilder: (context, focusNode) => IconButton(
+            icon: const Icon(AIcons.add),
+            tooltip: context.l10n.visibleRangeCollectionAddAction,
+            focusNode: focusNode,
+            onPressed: () => unawaited(_onAddToCollection(context, selection)),
+          ),
+          captionText: CaptionedButtonText(text: context.l10n.visibleRangeCollectionAddAction, enabled: true),
+          onPressed: () => unawaited(_onAddToCollection(context, selection)),
+        ),
+      if (canRemoveFromCollection)
+        CaptionedButton(
+          iconButtonBuilder: (context, focusNode) => IconButton(
+            icon: const Icon(AIcons.remove),
+            tooltip: context.l10n.visibleRangeCollectionRemoveAction,
+            focusNode: focusNode,
+            onPressed: () => unawaited(_onRemoveFromCollection(context, selection)),
+          ),
+          captionText: CaptionedButtonText(text: context.l10n.visibleRangeCollectionRemoveAction, enabled: true),
+          onPressed: () => unawaited(_onRemoveFromCollection(context, selection)),
         ),
       if (canPin)
         CaptionedButton(
@@ -598,6 +625,12 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
     final visibleFilters = _visibleFilters(context);
     final canPin = !isSelecting && appMode == .main && !isTrash && visibleFilters.isNotEmpty;
     final canTemporary = isSelecting && appMode == .main && !isTrash && !selection.allMarked && selection.selectedItems.isNotEmpty;
+    bool canRemoveFromCollection() {
+      if (!canTemporary) return false;
+      final current = visibleRangeController.gallery;
+      return current.entrySetFilter != null && !current.isTemporary;
+    }
+
     return [
       ...quickActionButtons,
       PopupMenuButton<Object>(
@@ -657,6 +690,15 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
                 value: _CollectionAppBarAction.temporaryVisible,
                 child: MenuRow(icon: const Icon(AIcons.visibleRange), text: l10n.visibleRangeTemporaryAction),
               ),
+              PopupMenuItem<Object>(
+                value: _CollectionAppBarAction.addToCollection,
+                child: MenuRow(icon: const Icon(AIcons.add), text: l10n.visibleRangeCollectionAddAction),
+              ),
+              if (canRemoveFromCollection())
+                PopupMenuItem<Object>(
+                  value: _CollectionAppBarAction.removeFromCollection,
+                  child: MenuRow(icon: const Icon(AIcons.remove), text: l10n.visibleRangeCollectionRemoveAction),
+                ),
             ],
             if (canPin) ...[
               const PopupMenuDivider(),
@@ -681,6 +723,10 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
             await _onPinToVisibleRange(context, _visibleFilters(context));
           } else if (value == _CollectionAppBarAction.temporaryVisible) {
             await _onTemporaryVisible(context, selection);
+          } else if (value == _CollectionAppBarAction.addToCollection) {
+            await _onAddToCollection(context, selection);
+          } else if (value == _CollectionAppBarAction.removeFromCollection) {
+            await _onRemoveFromCollection(context, selection);
           }
         },
         onCanceled: () {
@@ -701,6 +747,26 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
     if (entries.isEmpty) return;
     final created = await showTemporaryVisibleSheet(context, entryIds: {for (final entry in entries) entry.id});
     if (!context.mounted || !created) return;
+    selection.browse();
+  }
+
+  /// Adds the selected entries to one or more permanent collections.
+  Future<void> _onAddToCollection(BuildContext context, Selection<AvesEntry> selection) async {
+    if (selection.allMarked) return;
+    final entries = _getExpandedSelectedItems(selection);
+    if (entries.isEmpty) return;
+    final changed = await showVisibleRangeAddMembersSheet(context, entryIds: {for (final entry in entries) entry.id});
+    if (!context.mounted || changed == 0) return;
+    selection.browse();
+  }
+
+  /// Removes the selected entries from the collection being browsed.
+  Future<void> _onRemoveFromCollection(BuildContext context, Selection<AvesEntry> selection) async {
+    if (selection.allMarked) return;
+    final entries = _getExpandedSelectedItems(selection);
+    if (entries.isEmpty) return;
+    final changed = await removeSelectionFromCurrentCollection(context, entryIds: {for (final entry in entries) entry.id});
+    if (!context.mounted || changed == 0) return;
     selection.browse();
   }
 

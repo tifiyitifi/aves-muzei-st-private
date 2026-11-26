@@ -30,6 +30,9 @@ In scope:
 - an explicit entry-set filter, used as the source of a collection group;
 - a temporary visible group created from selected photos, with an optional
   clock and lock, and with keep/expire/end returning to the previous group;
+- editing a permanent collection's membership: add selected photos through a
+  picker, remove the browsed collection's selected photos, and keep an empty
+  collection as a container;
 - applying candidates to the media set (append by default, replace for a rule);
 - writing the current filters back over the rules a save sheet targets;
 - a lock with three permission presets that freezes a whole scope: the gallery's
@@ -43,8 +46,8 @@ Out of scope:
 - a security boundary: the lock is casual protection inside Aves;
 - narrowing the live wallpaper through the browsing overlay (it reads the saved
   group range directly);
-- adding or removing selected entries from an existing collection in this
-  release; the creation sheet is the only collection editor;
+- a full-screen member editor for a large collection; membership is edited from
+  the existing selection and the browsed collection;
 - bypassing the outside pool from a temporary group: the lock freezes the user's
   outside rules, but the feature does not edit or ignore them.
 
@@ -55,6 +58,7 @@ Out of scope:
 | Scopes | `gallery`, `wallpaper` |
 | Range kinds | `group`, `outside` |
 | Filter types | `entry_set` (explicit catalog ids) |
+| Collection membership | add/remove rewrites the source entry set in place; only a pure active set is editable |
 | Temporary fields | `expiresAt`, `transient`, `returnToGroupId` |
 | Orders | `intersectFirst`, `unionFirst` |
 | Rule kinds | `source`, `restriction`, `supplement` |
@@ -92,7 +96,7 @@ Out of scope:
 | Locks | `lib/features/visible_range/services/visible_range_locks.dart` |
 | Stats | `lib/features/visible_range/services/visible_range_candidate_stats.dart` |
 | Page layout | `lib/features/visible_range/view/visible_range_page_sections.dart` |
-| Views | `lib/features/visible_range/view/`, `visible_range_group_editor_page.dart`, `visible_range_temporary_sheet.dart` |
+| Views | `lib/features/visible_range/view/`, `visible_range_group_editor_page.dart`, `visible_range_temporary_sheet.dart`, `visible_range_membership_sheet.dart` |
 | Tests | `test/features/visible_range/` |
 
 ## Privacy note

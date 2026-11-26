@@ -453,4 +453,130 @@ void main() {
       expect(controller.currentGalleryGroupId, original);
     });
   });
+
+  group('collection membership', () {
+    test('adding entries unions them into the collection set', () async {
+      final group = await controller.createEntrySetGroup(entryIds: {1, 2}, temporary: false);
+
+      final result = await controller.addEntrySetMembers(group.id, {2, 3});
+
+      expect(result, isNotNull);
+      expect(result!.changed, 1);
+      expect(result.group.entrySetFilter!.ids, [1, 2, 3]);
+      final reloaded = await VisibleRangeStore(db).loadRange(scope: VisibleRangeScope.gallery, ownerId: group.id);
+      expect(reloaded!.entrySetFilter!.ids, [1, 2, 3]);
+    });
+
+    test('removing entries subtracts only the members present', () async {
+      final group = await controller.createEntrySetGroup(entryIds: {1, 2, 3}, temporary: false);
+
+      final result = await controller.removeEntrySetMembers(group.id, {2, 9});
+
+      expect(result!.changed, 1);
+      expect(result.group.entrySetFilter!.ids, [1, 3]);
+      expect((controller.galleryFilter! as EntrySetFilter).ids, [1, 3]);
+    });
+
+    test('removing the last member leaves an empty collection', () async {
+      final group = await controller.createEntrySetGroup(entryIds: {1}, temporary: false);
+
+      final result = await controller.removeEntrySetMembers(group.id, {1});
+
+      expect(result!.changed, 1);
+      expect(result.group.entrySetFilter!.ids, isEmpty);
+      expect(result.group.isEntrySetCollection, isTrue);
+      expect((controller.galleryFilter! as EntrySetFilter).ids, isEmpty);
+    });
+
+    test('a no-op membership edit writes nothing', () async {
+      final group = await controller.createEntrySetGroup(entryIds: {1, 2}, temporary: false);
+      final before = controller.galleryGroupById(group.id)!;
+
+      final add = await controller.addEntrySetMembers(group.id, {1});
+      final remove = await controller.removeEntrySetMembers(group.id, {9});
+
+      expect(add!.changed, 0);
+      expect(remove!.changed, 0);
+      expect(controller.galleryGroupById(group.id), before);
+    });
+
+    test('a composed group refuses membership edits', () async {
+      final group = await controller.createEntrySetGroup(entryIds: {1}, temporary: false);
+      await controller.addRule(kind: VisibleRangeRuleKind.restriction, filters: {image});
+
+      expect(await controller.addEntrySetMembers(group.id, {2}), isNull);
+      expect(await controller.removeEntrySetMembers(group.id, {1}), isNull);
+      expect(controller.galleryGroupById(group.id)!.entrySetFilter, isNull);
+    });
+
+    test('a temporary group refuses membership edits', () async {
+      final group = await controller.createEntrySetGroup(entryIds: {1}, lifetime: const Duration(minutes: 5));
+
+      expect(await controller.addEntrySetMembers(group.id, {2}), isNull);
+      expect(await controller.removeEntrySetMembers(group.id, {1}), isNull);
+    });
+
+    test('a locked current collection refuses membership edits until unlocked', () async {
+      final group = await controller.createEntrySetGroup(entryIds: {1}, temporary: false);
+      await controller.lockWithPreset(VisibleRangeLockPreset.readOnly);
+
+      await expectLater(controller.addEntrySetMembers(group.id, {2}), throwsStateError);
+      await expectLater(controller.removeEntrySetMembers(group.id, {1}), throwsStateError);
+
+      await controller.unlock();
+      expect((await controller.addEntrySetMembers(group.id, {2}))!.changed, 1);
+    });
+
+    test('a locked non-current collection is listed but not writable', () async {
+      final store = VisibleRangeStore(db);
+      const lockedId = 'group.locked';
+      await store.saveRange(
+        VisibleRange.emptyGroup(scope: VisibleRangeScope.gallery, id: lockedId, name: 'Locked', position: 1, now: now).copyWith(
+          rules: [
+            VisibleRangeRule(id: 'rule.locked', rangeId: lockedId, kind: VisibleRangeRuleKind.source, filters: {EntrySetFilter(const {1})}),
+          ],
+          locked: true,
+        ),
+      );
+      final restarted = VisibleRangeController(injectedDatabase: db, presetLoader: () async => definitions(), clock: () => now);
+      addTearDown(restarted.dispose);
+      await restarted.init();
+
+      expect(restarted.currentGalleryGroupId, isNot(lockedId));
+      expect(restarted.entrySetCollections.map((group) => group.id), contains(lockedId));
+      expect(await restarted.addEntrySetMembers(lockedId, {2}), isNull);
+      expect((await VisibleRangeStore(db).loadRange(scope: VisibleRangeScope.gallery, ownerId: lockedId))!.entrySetFilter!.ids, [1]);
+    });
+
+    test('editing membership preserves the rule and group fields', () async {
+      final group = await controller.createEntrySetGroup(entryIds: {1}, temporary: false, name: 'Trip');
+      final ruleBefore = group.rules.single;
+      now += 1000;
+
+      final result = await controller.addEntrySetMembers(group.id, {2});
+
+      final ruleAfter = result!.group.rules.single;
+      expect(ruleAfter.id, ruleBefore.id);
+      expect(ruleAfter.kind, ruleBefore.kind);
+      expect(ruleAfter.label, ruleBefore.label);
+      expect(ruleAfter.active, ruleBefore.active);
+      expect(ruleAfter.position, ruleBefore.position);
+      expect(result.group.name, 'Trip');
+      expect(result.group.position, group.position);
+      expect(result.group.updatedAt, now);
+    });
+
+    test('editing the current collection notifies browsing readers', () async {
+      final group = await controller.createEntrySetGroup(entryIds: {1}, temporary: false);
+      var notifications = 0;
+      void listener() => notifications++;
+      controller.addListener(listener);
+      addTearDown(() => controller.removeListener(listener));
+
+      await controller.addEntrySetMembers(group.id, {2});
+
+      expect(notifications, 1);
+      expect((controller.galleryFilter! as EntrySetFilter).ids, [1, 2]);
+    });
+  });
 }

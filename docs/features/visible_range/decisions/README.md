@@ -17,3 +17,4 @@ Append-only records. A reversed decision keeps its text and gains a
 | [`0010-the-base-header-uses-a-checklist-icon.md`](0010-the-base-header-uses-a-checklist-icon.md) | The base header leads with a checklist icon, not an exclusive pick |
 | [`0011-a-sheet-created-group-is-data-only.md`](0011-a-sheet-created-group-is-data-only.md) | A group staged in the save sheet is created on confirm as data only, never as a draft or an active group |
 | [`0012-explicit-sets-and-temporary-visibility.md`](0012-explicit-sets-and-temporary-visibility.md) | An explicit set is an entry-set filter; temporary/permanent is a group session, and the outside pool is not bypassed |
+| [`0013-membership-edits-the-entry-set-in-place.md`](0013-membership-edits-the-entry-set-in-place.md) | Collection membership unions/subtracts the one entry set; only a pure collection is editable |

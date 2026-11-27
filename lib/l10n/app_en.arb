@@ -3525,11 +3525,11 @@
       }
     }
   },
-  "entryActionSortMode": "Sorting mode",
-  "settingsTriageSectionTitle": "Sorting",
-  "settingsTriagePageTitle": "Sorting mode",
-  "settingsTriageExplanation": "Sort the current view one file at a time with configurable action buttons.",
-  "settingsTriageOpenViewerHint": "Open a photo, then choose Sorting mode from the viewer menu.",
+  "entryActionSortMode": "Triage",
+  "settingsTriageSectionTitle": "Triage",
+  "settingsTriagePageTitle": "Triage",
+  "settingsTriageExplanation": "Apply a batch preset to one photo at a time as you walk through the collection.",
+  "settingsTriageOpenViewerHint": "Open a photo, then choose Triage from the viewer menu.",
   "triageActionMove": "Move to folder",
   "triageActionAddTag": "Add tag",
   "triageActionRemoveTag": "Remove tag",
@@ -3551,7 +3551,7 @@
       }
     }
   },
-  "triagePadTitle": "Sorting",
+  "triagePadTitle": "Triage",
   "triagePadCounts": "{applied} applied · {kept} kept · {skipped} skipped",
   "@triagePadCounts": {
     "placeholders": {
@@ -3570,16 +3570,38 @@
   "triagePadConfigure": "Set up",
   "triageUndo": "Undo",
   "triageUndoSuccess": "Step undone",
+  "triageUndoMany": "{count, plural, =1{1 step undone} other{{count} steps undone}}",
+  "@triageUndoMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "triageUndoBlocked": "Blocked",
   "triageUndoFailure": "Could not undo this step",
   "triageActionFailed": "Action failed",
-  "triageHistoryTitle": "Sorting history",
+  "triageHistoryTitle": "Triage history",
   "triageHistoryLifoHint": "Undo always takes the newest step first.",
+  "triageHistoryUndoAll": "Undo all ({count})",
+  "@triageHistoryUndoAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "triageHistoryUndoToHere": "Undo to here",
+  "triageHistoryForget": "Forget step",
+  "triageHistoryForgetTitle": "Forget this step?",
+  "triageHistoryForgetBody": "It will stop blocking older steps, but it can no longer be undone.",
+  "triageHistoryForgotten": "forgotten",
   "triageHistoryEmpty": "No file actions yet.",
   "triageHistoryUndone": "undone",
   "triageExit": "Exit",
-  "triageStay": "Keep sorting",
-  "triageExitTitle": "Exit sorting mode?",
-  "triageExitBody": "{applied} applied · {kept} kept · {skipped} skipped. Applied actions are kept; the undo history ends with this session.",
+  "triageStay": "Stay in triage",
+  "triageExitTitle": "Exit triage?",
+  "triageExitBody": "{applied} applied · {kept} kept · {skipped} skipped. Applied actions are kept, and the history stays available for undo.",
   "@triageExitBody": {
     "placeholders": {
       "applied": {
@@ -3618,7 +3640,7 @@
     }
   },
   "triageSettingsUndoLimit": "Undo history",
-  "triageSettingsUndoLimitDescription": "How many applied steps the current session can take back.",
+  "triageSettingsUndoLimitDescription": "How many applied steps are kept for undo, across sessions.",
   "triageSettingsUndoLimitValue": "{count} steps",
   "@triageSettingsUndoLimitValue": {
     "placeholders": {
@@ -3650,8 +3672,8 @@
   "triageSettingsEditButton": "Change action",
   "triageSettingsRenameButton": "Rename button",
   "triageSettingsDeleteButton": "Remove button",
-  "triageStartNeedsCollection": "Sorting mode needs a gallery view.",
-  "triageStartFailed": "Could not open sorting mode.",
+  "triageStartNeedsCollection": "Triage needs a gallery view.",
+  "triageStartFailed": "Could not open triage.",
   "batchToolMove": "Move to album",
   "batchToolMoveDescription": "Move the file to a chosen album after processing.",
   "batchToolCopy": "Copy to album",
@@ -3689,6 +3711,18 @@
   "triageSettingsManagePresets": "Manage presets",
   "triageSettingsLayoutSection": "Wheel layout",
   "triageSettingsRings": "Rings",
+  "triageSettingsRing": "Ring {index}",
+  "@triageSettingsRing": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "triageSettingsSessionSection": "Session",
+  "triageSettingsSessionHint": "These settings apply immediately.",
+  "triageSettingsPadHint": "The pad and its buttons are saved with Save.",
+  "triageSettingsDenseButtons": "This many buttons will be small on a phone. The wheel never overlaps them; consider fewer per ring.",
   "triageSettingsSlotsPerRing": "Buttons per ring",
   "triageSettingsArcSpan": "Arc span",
   "triageSettingsArcSpanValue": "{degrees}°",
@@ -3703,9 +3737,10 @@
   "triageSettingsSizeCompact": "Compact",
   "triageSettingsSizeRegular": "Regular",
   "triageSettingsSizeLarge": "Large",
-  "triageSettingsAnchorHint": "Drag the hub in the viewer to move the wheel; it snaps to the nearest corner.",
+  "triageSettingsAnchorHint": "Drag the hub in the viewer to move the wheel; it stays in the lower half of the screen, within thumb reach.",
   "triageSettingsEmptySlot": "Empty",
   "triageWheelEmpty": "Bind a preset to this pad in Settings.",
+  "triageWheelSettings": "Triage settings",
   "triageWheelExpand": "Show presets",
   "triageWheelCollapse": "Hide presets",
   "triageWheelProcessing": "Processing…",

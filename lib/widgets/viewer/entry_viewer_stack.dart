@@ -6,6 +6,7 @@ import 'package:aves/features/collection_paging/lens/paged_viewer_copy.dart';
 import 'package:aves/features/collection_paging/lens/skeleton_entry.dart';
 import 'package:aves/features/collection_paging/view/collection_view_hooks.dart';
 import 'package:aves/features/triage/model/triage_session.dart';
+import 'package:aves/features/triage/services/triage_history_service.dart';
 import 'package:aves/features/triage/view/triage_notifications.dart';
 import 'package:aves/features/triage/view/triage_wheel.dart';
 import 'package:aves/model/entry/entry.dart';
@@ -842,7 +843,13 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
   void _startTriage(TriageStartNotification notification) {
     final previous = _triageSession;
     setState(() {
-      _triageSession = TriageSession(pad: notification.pad, undoLimit: notification.undoLimit, autoAdvance: notification.autoAdvance);
+      _triageSession = TriageSession(
+        pad: notification.pad,
+        undoLimit: notification.undoLimit,
+        autoAdvance: notification.autoAdvance,
+        journal: TriageHistoryService(),
+        initialSteps: notification.steps,
+      );
     });
     previous?.dispose();
   }

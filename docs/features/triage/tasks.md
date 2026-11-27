@@ -1,16 +1,13 @@
-# Sorting mode — open work
+# Triage — open work
 
 ## Next
 
-- Persist the journal for a resumable session. This needs a verification pass
-  (entry still at `resultUri`, inverse still matches) before it is offered, not
-  just a table.
 - Keyboard/remote digit shortcuts (1–9) while the wheel is expanded.
 - A queue model: Next currently advances; a real "later" needs an undecided set
   and a return-to-skipped pass.
 - A summary sheet with per-preset counts and a review of skipped entries.
-- A collection-level entry point ("Sort this album") and a selection start.
-- Apply one decision to a whole stack/burst instead of hiding Sorting mode.
+- A collection-level entry point ("Triage this album") and a selection start.
+- Apply one decision to a whole stack/burst instead of hiding Triage.
 - Live editing from the wheel: long-press a slot to bind a different preset
   without leaving the viewer.
 

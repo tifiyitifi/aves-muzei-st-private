@@ -20,7 +20,7 @@ enum TriageButtonSize {
   }
 }
 
-/// The shape and position of one sorting wheel.
+/// The shape of one triage wheel.
 ///
 /// The anchor is stored as a fraction of the available size, so the wheel keeps
 /// its place across rotations. The view clamps it to the safe area; the model
@@ -28,13 +28,16 @@ enum TriageButtonSize {
 class TriagePadLayout extends Equatable {
   static const int minRings = 1;
   static const int maxRings = 3;
-  static const int minSlotsPerRing = 2;
-  static const int maxSlotsPerRing = 5;
+  static const int minSlotsPerRing = 1;
+  static const int maxSlotsPerRing = 6;
   static const double minArcSpan = 60;
-  static const double maxArcSpan = 120;
 
-  final int rings;
-  final int slotsPerRing;
+  /// A quarter turn. The fan has to stay clear of the session controls below the
+  /// hub, so it can never sweep past the half-plane it is oriented in.
+  static const double maxArcSpan = 90;
+
+  /// Buttons per ring, innermost first.
+  final List<int> ringSlots;
   final double arcSpanDeg;
   final TriageButtonSize size;
 
@@ -43,37 +46,78 @@ class TriagePadLayout extends Equatable {
   final double anchorY;
 
   const new({
-    this.rings = 1,
-    this.slotsPerRing = 3,
+    this.ringSlots = const [3],
     this.arcSpanDeg = 90,
     this.size = TriageButtonSize.regular,
     this.anchorX = .86,
     this.anchorY = .78,
   });
 
-  int get slotCount => rings * slotsPerRing;
+  int get rings => ringSlots.length;
+
+  int get slotCount {
+    var count = 0;
+    for (final slots in ringSlots) {
+      count += slots;
+    }
+    return count;
+  }
 
   double get arcSpanRad => arcSpanDeg * math.pi / 180;
 
+  /// Offset of each ring's first slot in the flat slot list.
+  List<int> get ringOffsets {
+    final offsets = <int>[];
+    var offset = 0;
+    for (final count in ringSlots) {
+      offsets.add(offset);
+      offset += count;
+    }
+    return offsets;
+  }
+
   TriagePadLayout copyWith({
-    int? rings,
-    int? slotsPerRing,
+    List<int>? ringSlots,
     double? arcSpanDeg,
     TriageButtonSize? size,
     double? anchorX,
     double? anchorY,
   }) => TriagePadLayout(
-    rings: (rings ?? this.rings).clamp(minRings, maxRings),
-    slotsPerRing: (slotsPerRing ?? this.slotsPerRing).clamp(minSlotsPerRing, maxSlotsPerRing),
+    ringSlots: _normalizeRings(ringSlots ?? this.ringSlots),
     arcSpanDeg: (arcSpanDeg ?? this.arcSpanDeg).clamp(minArcSpan, maxArcSpan),
     size: size ?? this.size,
     anchorX: (anchorX ?? this.anchorX).clamp(.06, .94),
     anchorY: (anchorY ?? this.anchorY).clamp(.06, .94),
   );
 
+  /// Adds or drops rings, keeping the counts of the remaining ones.
+  TriagePadLayout withRings(int count) {
+    final target = count.clamp(minRings, maxRings);
+    final next = [...ringSlots];
+    while (next.length > target) {
+      next.removeLast();
+    }
+    while (next.length < target) {
+      next.add(3);
+    }
+    return copyWith(ringSlots: next);
+  }
+
+  TriagePadLayout withRingSlots(int ring, int count) {
+    if (ring < 0 || ring >= ringSlots.length) return this;
+    final next = [...ringSlots];
+    next[ring] = count.clamp(minSlotsPerRing, maxSlotsPerRing);
+    return copyWith(ringSlots: next);
+  }
+
+  static List<int> _normalizeRings(List<int> value) {
+    final counts = [for (final count in value) count.clamp(minSlotsPerRing, maxSlotsPerRing)];
+    if (counts.isEmpty) counts.add(3);
+    return List.unmodifiable(counts.length > maxRings ? counts.sublist(0, maxRings) : counts);
+  }
+
   Map<String, Object?> toJson() => {
-    'rings': rings,
-    'slotsPerRing': slotsPerRing,
+    'ringSlots': ringSlots,
     'arcSpanDeg': arcSpanDeg,
     'size': size.name,
     'anchorX': anchorX,
@@ -83,9 +127,16 @@ class TriagePadLayout extends Equatable {
   static TriagePadLayout tryFromJson(Map<Object?, Object?> json) {
     double asDouble(Object? value, double fallback) => value is num ? value.toDouble() : fallback;
     int asInt(Object? value, int fallback) => value is num ? value.toInt() : fallback;
+    final rawRings = json['ringSlots'];
+    List<int>? rings;
+    if (rawRings is Iterable) {
+      final counts = [for (final value in rawRings) if (value is num) value.toInt()];
+      if (counts.isNotEmpty) rings = counts;
+    }
+    // A pad saved before per-ring counts carried one count for every ring.
+    rings ??= List.filled(asInt(json['rings'], 1).clamp(minRings, maxRings), asInt(json['slotsPerRing'], 3));
     return TriagePadLayout(
-      rings: asInt(json['rings'], 1).clamp(minRings, maxRings),
-      slotsPerRing: asInt(json['slotsPerRing'], 3).clamp(minSlotsPerRing, maxSlotsPerRing),
+      ringSlots: _normalizeRings(rings),
       arcSpanDeg: asDouble(json['arcSpanDeg'], 90).clamp(minArcSpan, maxArcSpan),
       size: TriageButtonSize.parse(json['size'] as String?),
       anchorX: asDouble(json['anchorX'], .86).clamp(.06, .94),
@@ -94,5 +145,5 @@ class TriagePadLayout extends Equatable {
   }
 
   @override
-  List<Object?> get props => [rings, slotsPerRing, arcSpanDeg, size, anchorX, anchorY];
+  List<Object?> get props => [ringSlots, arcSpanDeg, size, anchorX, anchorY];
 }

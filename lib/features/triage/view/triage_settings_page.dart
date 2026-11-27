@@ -11,7 +11,10 @@ import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Manages the sorting wheels, their preset bindings and the session defaults.
+/// Lists the triage wheels and chooses the default one.
+///
+/// Editing a pad opens `TriagePadEditorPage`, which is also what the wheel's
+/// settings button opens: the pad itself is never behind a second list.
 class TriageSettingsPage extends StatefulWidget {
   static const routeName = '/settings/triage';
 
@@ -22,13 +25,10 @@ class TriageSettingsPage extends StatefulWidget {
 }
 
 class _TriageSettingsPageState extends State<TriageSettingsPage> {
-  static const _undoValues = [20, 50, 100, 200];
   static const _service = TriagePadService();
 
   List<TriagePad>? _pads;
   String? _defaultPadId;
-  int _undoLimit = TriagePadService.defaultUndoLimit;
-  bool _autoAdvance = true;
 
   @override
   void initState() {
@@ -40,17 +40,10 @@ class _TriageSettingsPageState extends State<TriageSettingsPage> {
     final pad = await _service.ensureSeeded();
     final pads = await _service.pads();
     final defaultId = await _service.defaultPadId();
-    final undoLimit = await _service.undoLimit();
-    final autoAdvance = await _service.autoAdvance();
     if (!mounted) return;
-    final normalizedLimit = _undoValues.contains(undoLimit)
-        ? undoLimit
-        : _undoValues.reduce((a, b) => (a - undoLimit).abs() <= (b - undoLimit).abs() ? a : b);
     setState(() {
       _pads = pads;
       _defaultPadId = defaultId.isEmpty ? pad.id : defaultId;
-      _undoLimit = normalizedLimit;
-      _autoAdvance = autoAdvance;
     });
   }
 
@@ -58,7 +51,7 @@ class _TriageSettingsPageState extends State<TriageSettingsPage> {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         settings: const RouteSettings(name: TriagePadEditorPage.routeName),
-        builder: (_) => TriagePadEditorPage(pad: pad),
+        builder: (_) => pad == null ? const TriagePadEditorPage.create() : TriagePadEditorPage(pad: pad),
       ),
     );
     if (changed == true && mounted) await _load();
@@ -103,18 +96,6 @@ class _TriageSettingsPageState extends State<TriageSettingsPage> {
     if (mounted) await _load();
   }
 
-  Future<void> _setUndoLimit(int value) async {
-    await _service.setUndoLimit(value);
-    if (!mounted) return;
-    setState(() => _undoLimit = value);
-  }
-
-  Future<void> _setAutoAdvance(bool value) async {
-    await _service.setAutoAdvance(value);
-    if (!mounted) return;
-    setState(() => _autoAdvance = value);
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -138,33 +119,6 @@ class _TriageSettingsPageState extends State<TriageSettingsPage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
                   child: Text(l10n.settingsTriageOpenViewerHint, style: Theme.of(context).textTheme.bodySmall),
-                ),
-                const ThinDivider(),
-                SwitchListTile(
-                  secondary: const Icon(AIcons.sortOrder),
-                  title: Text(l10n.triageAutoAdvance),
-                  subtitle: Text(l10n.triageAutoAdvanceDescription),
-                  value: _autoAdvance,
-                  onChanged: (value) => unawaited(_setAutoAdvance(value)),
-                ),
-                ListTile(
-                  leading: const Icon(AIcons.discard),
-                  title: Text(l10n.triageSettingsUndoLimit),
-                  subtitle: Text(l10n.triageSettingsUndoLimitDescription),
-                  trailing: DropdownButton<int>(
-                    value: _undoLimit,
-                    items: _undoValues
-                        .map(
-                          (value) => DropdownMenuItem(
-                            value: value,
-                            child: Text(l10n.triageSettingsUndoLimitValue(value)),
-                          ),
-                        )
-                        .toList(growable: false),
-                    onChanged: (value) {
-                      if (value != null) unawaited(_setUndoLimit(value));
-                    },
-                  ),
                 ),
                 const ThinDivider(),
                 Padding(

@@ -1,30 +1,45 @@
-import 'dart:async';
-
 import 'package:aves/features/triage/model/triage_session.dart';
 import 'package:aves/features/triage/model/triage_step.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:material_ui/material_ui.dart';
 
-Future<void> showTriageHistory({
+/// Opens the journal and returns the step the user asked to undo through.
+///
+/// The caller walks the plan; the sheet only decides which row is the target.
+Future<TriageStep?> showTriageHistory({
   required BuildContext context,
   required TriageSession session,
-  required ValueChanged<TriageStep> onUndo,
 }) {
-  return showModalBottomSheet<void>(
+  return showModalBottomSheet<TriageStep>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (context) => TriageHistorySheet(session: session, onUndo: onUndo),
+    builder: (context) => TriageHistorySheet(session: session),
   );
 }
 
 class TriageHistorySheet extends StatelessWidget {
   final TriageSession session;
-  final ValueChanged<TriageStep> onUndo;
 
-  const new({super.key, required this.session, required this.onUndo});
+  const new({super.key, required this.session});
+
+  Future<void> _forget(BuildContext context, TriageStep step) async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.triageHistoryForgetTitle),
+        content: Text(l10n.triageHistoryForgetBody),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.cancelTooltip)),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l10n.triageHistoryForget)),
+        ],
+      ),
+    );
+    if (confirmed == true && context.mounted) session.forget(step);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +52,7 @@ class TriageHistorySheet extends StatelessWidget {
           listenable: session,
           builder: (context, child) {
             final steps = session.history;
+            final plan = session.undoPlan;
             final lastApplied = session.lastApplied;
             return Column(
               mainAxisSize: MainAxisSize.min,
@@ -55,6 +71,11 @@ class TriageHistorySheet extends StatelessWidget {
                           ],
                         ),
                       ),
+                      if (plan.isNotEmpty)
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(plan.last),
+                          child: Text(l10n.triageHistoryUndoAll(plan.length)),
+                        ),
                       IconButton(
                         tooltip: l10n.triageClose,
                         icon: const Icon(Icons.close),
@@ -92,31 +113,38 @@ class TriageHistorySheet extends StatelessWidget {
                       itemCount: steps.length,
                       itemBuilder: (context, index) {
                         final step = steps[index];
-                        final undoable = step.id == lastApplied?.id && step.isUndoable && !session.busy;
-                        final nonUndoable = step.id == lastApplied?.id && !step.isUndoable && step.status == TriageStepStatus.applied;
+                        final undoable = step.isUndoable && !session.busy;
+                        final blocked = step.isUndoable && !session.canUndoThrough(step);
+                        final stuck = step.status == TriageStepStatus.applied && !step.isUndoable;
+                        final localizations = MaterialLocalizations.of(context);
+                        // The journal spans sessions, so a time alone would not
+                        // say whether a step happened today or last week.
+                        final when =
+                            '${localizations.formatShortDate(step.createdAt)} '
+                            '${localizations.formatTimeOfDay(TimeOfDay.fromDateTime(step.createdAt), alwaysUse24HourFormat: true)}';
                         return ListTile(
-                          leading: Icon(nonUndoable ? Icons.warning_amber_rounded : AIcons.sort),
+                          leading: Icon(stuck ? Icons.warning_amber_rounded : AIcons.sort),
                           title: Text(step.presetName, maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text(
                             [
                               step.entryName,
-                              MaterialLocalizations.of(context).formatTimeOfDay(
-                                TimeOfDay.fromDateTime(step.createdAt),
-                                alwaysUse24HourFormat: true,
-                              ),
+                              when,
                               if (step.status == TriageStepStatus.undone) l10n.triageHistoryUndone,
-                              if (nonUndoable) l10n.triageHistoryNonUndoable,
+                              if (step.status == TriageStepStatus.discarded) l10n.triageHistoryForgotten,
+                              if (stuck) l10n.triageHistoryNonUndoable,
                             ].join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           trailing: undoable
                               ? TextButton(
-                                  onPressed: () {
-                                    Navigator.of(context).maybePop();
-                                    onUndo(step);
-                                  },
-                                  child: Text(l10n.triageUndo),
+                                  onPressed: blocked ? null : () => Navigator.of(context).pop(step),
+                                  child: Text(blocked ? l10n.triageUndoBlocked : l10n.triageHistoryUndoToHere),
+                                )
+                              : stuck
+                              ? TextButton(
+                                  onPressed: session.busy ? null : () => _forget(context, step),
+                                  child: Text(l10n.triageHistoryForget),
                                 )
                               : null,
                         );

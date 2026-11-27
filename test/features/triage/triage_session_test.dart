@@ -1,10 +1,20 @@
+import 'dart:convert';
+
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_applied_change.dart';
+import 'package:aves/features/triage/model/triage_journal.dart';
 import 'package:aves/features/triage/model/triage_layout.dart';
 import 'package:aves/features/triage/model/triage_pad.dart';
 import 'package:aves/features/triage/model/triage_session.dart';
 import 'package:aves/features/triage/model/triage_step.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _FakeJournal implements TriageJournal {
+  final List<List<TriageStep>> saves = [];
+
+  @override
+  Future<void> save(List<TriageStep> steps) async => saves.add(List<TriageStep>.of(steps));
+}
 
 void main() {
   const pad = TriagePad(id: 'p', layout: TriagePadLayout(), slots: ['triage-1', 'triage-2', 'triage-3']);
@@ -22,12 +32,14 @@ void main() {
     );
   }
 
+  TriageStep undoable(String id) => step(id, changes: [BatchAppliedChange.moveBack('uri:$id', '/$id')]);
+
   test('undo takes the newest step first', () {
     final session = TriageSession(pad: pad);
     addTearDown(session.dispose);
 
-    final first = step('first', changes: [BatchAppliedChange.moveBack('uri:first', '/a')]);
-    final second = step('second', changes: [BatchAppliedChange.moveBack('uri:second', '/b')]);
+    final first = undoable('first');
+    final second = undoable('second');
     session.record(first);
     session.record(second);
 
@@ -41,7 +53,7 @@ void main() {
     addTearDown(session.dispose);
 
     for (final id in ['one', 'two', 'three']) {
-      session.record(step(id, changes: [BatchAppliedChange.moveBack('uri:$id', '/$id')]));
+      session.record(undoable(id));
     }
 
     expect(session.history.length, 2);
@@ -84,7 +96,7 @@ void main() {
     final session = TriageSession(pad: pad);
     addTearDown(session.dispose);
 
-    session.record(step('undoable', changes: [BatchAppliedChange.moveBack('uri:undoable', '/a')]));
+    session.record(undoable('undoable'));
     final blocked = step('blocked');
     session.record(blocked);
 
@@ -102,8 +114,110 @@ void main() {
     expect(session.countForPreset('triage-2'), 1);
   });
 
+  test('an applied step is written to the journal', () {
+    final journal = _FakeJournal();
+    final session = TriageSession(pad: pad, journal: journal);
+    addTearDown(session.dispose);
+
+    session.record(undoable('one'));
+    session.markUndone(journal.saves.single.single);
+
+    expect(journal.saves.first.map((value) => value.id), ['one']);
+    expect(journal.saves.last.single.status, TriageStepStatus.undone);
+  });
+
+  test('the journal keeps only the configured number of steps', () {
+    final initial = [for (final id in ['one', 'two', 'three']) undoable(id)];
+    final session = TriageSession(pad: pad, undoLimit: 2, initialSteps: initial);
+    addTearDown(session.dispose);
+
+    expect(session.history.map((value) => value.id), ['three', 'two']);
+  });
+
+  test('the undo plan walks from the newest step down to the chosen one', () {
+    final session = TriageSession(pad: pad);
+    addTearDown(session.dispose);
+
+    final first = undoable('first');
+    final second = undoable('second');
+    final third = undoable('third');
+    session.record(first);
+    session.record(second);
+    session.record(third);
+
+    expect(session.undoPlanTo(first).map((value) => value.id), ['third', 'second', 'first']);
+    expect(session.undoPlan.map((value) => value.id), ['third', 'second', 'first']);
+    expect(session.canUndoThrough(second), isTrue);
+    expect(session.canUndoThrough(first), isTrue);
+  });
+
+  test('the undo plan stops before a step without an inverse', () {
+    final session = TriageSession(pad: pad);
+    addTearDown(session.dispose);
+
+    final older = undoable('older');
+    session.record(older);
+    session.record(step('blocked'));
+    session.record(undoable('newest'));
+
+    expect(session.undoPlanTo(older).map((value) => value.id), ['newest']);
+    expect(session.canUndoThrough(older), isFalse);
+  });
+
+  test('a forgotten step stops blocking older steps', () {
+    final session = TriageSession(pad: pad);
+    addTearDown(session.dispose);
+
+    final older = undoable('older');
+    final blocked = step('blocked');
+    session.record(older);
+    session.record(blocked);
+
+    expect(session.canUndoThrough(older), isFalse);
+    session.forget(blocked);
+
+    expect(session.lastApplied, older);
+    expect(session.canUndoThrough(older), isTrue);
+    expect(session.history.first.status, TriageStepStatus.discarded);
+  });
+
+  test('a step round-trips through its JSON', () {
+    final original = TriageStep(
+      id: 's1',
+      presetId: 'triage-1',
+      presetName: 'one',
+      entryUri: 'content://media/1',
+      entryName: 'a.jpg',
+      actions: const [BatchAction(kind: BatchToolKind.fileMove)],
+      changes: [
+        BatchAppliedChange.moveBack('content://media/1', '/DCIM'),
+        BatchAppliedChange.restoreTags('content://media/1', {'old'}),
+        BatchAppliedChange.deleteFile('content://media/2'),
+      ],
+      resultUri: 'content://media/2',
+      createdAt: DateTime(2026, 11, 28, 10, 30),
+    );
+
+    final decoded = TriageStep.tryFromJson(jsonDecode(jsonEncode(original.toJson())) as Map<String, Object?>);
+
+    expect(decoded, isNotNull);
+    expect(decoded!.presetName, 'one');
+    expect(decoded.entryUri, 'content://media/1');
+    expect(decoded.resultUri, 'content://media/2');
+    expect(decoded.actions.single.kind, BatchToolKind.fileMove);
+    expect(decoded.changes.map((change) => change.kind), [
+      BatchAppliedChangeKind.moveBack,
+      BatchAppliedChangeKind.restoreTags,
+      BatchAppliedChangeKind.deleteFile,
+    ]);
+    expect(decoded.changes[1].tags, {'old'});
+    expect(decoded.changes[2].uri, 'content://media/2');
+    expect(decoded.createdAt, original.createdAt);
+    expect(decoded.status, TriageStepStatus.applied);
+  });
+
   test('the pad snapshot survives a slot count change', () {
-    final resized = pad.copyWith(layout: const TriagePadLayout(rings: 2, slotsPerRing: 3));
+    final resized = pad.copyWith(layout: const TriagePadLayout(ringSlots: [3, 3]));
     expect(resized.slots.length, 6);
     expect(resized.slots.take(3), ['triage-1', 'triage-2', 'triage-3']);
     expect(resized.slots.skip(3), everyElement(''));

@@ -1,7 +1,7 @@
 import 'package:aves/features/triage/model/triage_layout.dart';
 import 'package:equatable/equatable.dart';
 
-/// One sorting wheel: a layout plus one batch preset per slot.
+/// One triage wheel: a layout plus one batch preset per slot.
 ///
 /// A slot stores a preset id, not a copied action chain: editing the preset in
 /// Batch settings changes every button bound to it. An empty string is a
@@ -12,6 +12,8 @@ class TriagePad extends Equatable {
   final String id;
   final String name;
   final TriagePadLayout layout;
+
+  /// Flat slot list, in ring order.
   final List<String> slots;
 
   const new({
@@ -27,15 +29,25 @@ class TriagePad extends Equatable {
 
   int get buttonCount => slots.where((slot) => slot.isNotEmpty).length;
 
-  /// Keeps the bound presets when the number of slots changes.
+  /// Keeps the bound presets when the shape of the wheel changes.
+  ///
+  /// The resize is per ring: changing how many buttons a ring holds never
+  /// shifts the bindings of another ring. A dropped ring takes its own slots
+  /// with it.
   TriagePad copyWith({String? name, TriagePadLayout? layout, List<String>? slots}) {
     final nextLayout = layout ?? this.layout;
-    final nextSlots = slots ?? this.slots;
-    final resized = List<String>.filled(nextLayout.slotCount, '');
-    for (var index = 0; index < resized.length && index < nextSlots.length; index++) {
-      resized[index] = nextSlots[index];
+    final source = slots ?? this.slots;
+    final fromOffsets = this.layout.ringOffsets;
+    final resized = <String>[];
+    for (var ring = 0; ring < nextLayout.rings; ring++) {
+      final fromCount = ring < this.layout.rings ? this.layout.ringSlots[ring] : 0;
+      final fromStart = ring < fromOffsets.length ? fromOffsets[ring] : source.length;
+      for (var index = 0; index < nextLayout.ringSlots[ring]; index++) {
+        final bound = index < fromCount && fromStart + index < source.length ? source[fromStart + index] : '';
+        resized.add(bound);
+      }
     }
-    return TriagePad(id: id, name: name ?? this.name, layout: nextLayout, slots: resized);
+    return TriagePad(id: id, name: name ?? this.name, layout: nextLayout, slots: List.unmodifiable(resized));
   }
 
   Map<String, Object?> toJson() => {
@@ -62,7 +74,7 @@ class TriagePad extends Equatable {
       id: id,
       name: json['name'] as String? ?? '',
       layout: layout,
-      slots: resized,
+      slots: List.unmodifiable(resized),
     );
   }
 

@@ -28,6 +28,7 @@ import 'package:aves/features/collection_paging/view/browse_only_notice_bar.dart
 import 'package:aves/features/collection_paging/view/viewer_delete_policy.dart';
 import 'package:aves/features/refra_edit/model/refra_edit_paths.dart';
 import 'package:aves/features/refra_edit/view/refra_edit_flow.dart';
+import 'package:aves/features/triage/services/triage_history_service.dart';
 import 'package:aves/features/triage/services/triage_pad_service.dart';
 import 'package:aves/features/triage/view/triage_notifications.dart';
 import 'package:aves/features/visible_range/services/visible_range_gate.dart';
@@ -353,11 +354,13 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
     }
     try {
       const service = TriagePadService();
+      final history = TriageHistoryService();
       final pad = await service.defaultPad();
       final undoLimit = await service.undoLimit();
       final autoAdvance = await service.autoAdvance();
+      final steps = await history.load();
       if (!context.mounted) return;
-      TriageStartNotification(pad: pad, undoLimit: undoLimit, autoAdvance: autoAdvance).dispatch(context);
+      TriageStartNotification(pad: pad, undoLimit: undoLimit, autoAdvance: autoAdvance, steps: steps).dispatch(context);
     } catch (error, stack) {
       await reportService.recordError(error, stack);
       if (!context.mounted) return;

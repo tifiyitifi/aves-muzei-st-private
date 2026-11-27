@@ -19,4 +19,21 @@ void main() {
     final index = batchRunnableCatalog.indexWhere((info) => info.kind == BatchToolKind.copyName);
     expect(index, 3);
   });
+
+  test('the file and metadata actions are runnable and follow the common tools', () {
+    final kinds = [for (final info in batchRunnableCatalog) info.kind];
+    for (final kind in [
+      BatchToolKind.fileMove,
+      BatchToolKind.fileCopy,
+      BatchToolKind.fileTrash,
+      BatchToolKind.tagAdd,
+      BatchToolKind.tagRemove,
+      BatchToolKind.rating,
+      BatchToolKind.favourite,
+    ]) {
+      expect(kinds, contains(kind));
+    }
+    expect(kinds.indexOf(BatchToolKind.fileMove), greaterThan(kinds.indexOf(BatchToolKind.copyName)));
+    expect(kinds.indexOf(BatchToolKind.favourite), greaterThan(kinds.indexOf(BatchToolKind.fileTrash)));
+  });
 }

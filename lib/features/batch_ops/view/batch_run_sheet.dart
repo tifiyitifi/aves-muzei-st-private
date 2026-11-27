@@ -21,6 +21,7 @@ import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/props.dart';
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
@@ -94,7 +95,9 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
   String? _selectedProfileId;
   BatchPreset? _selectedPreset;
 
-  List<BatchAction> get _enabledActions => _actions.where((action) => action.enabled).toList();
+  List<BatchAction> get _enabledActions => _actions
+      .where((action) => action.enabled && action.isConfigured && (action.kind != BatchToolKind.fileTrash || settings.enableBin))
+      .toList();
 
   /// One row per runnable tool, in the user's saved order (catalog order for any
   /// kind the saved order predates).

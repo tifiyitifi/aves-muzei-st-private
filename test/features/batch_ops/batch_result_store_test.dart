@@ -90,18 +90,22 @@ void main() {
   });
 
   group('BatchProfileStore', () {
-    test('seeds all three defaults once in one global list', () async {
+    test('seeds the three defaults and the three triage buckets once in one global list', () async {
       await profiles.ensureAllSeeded();
       await profiles.ensureAllSeeded();
 
       final all = await profiles.getProfiles();
-      expect(all, hasLength(3));
-      expect([for (final profile in all) profile.id], [
+      expect(all, hasLength(6));
+      expect({for (final profile in all) profile.id}, {
         BatchProfileStore.defaultIdFor(BatchProfileKind.batch),
         BatchProfileStore.defaultIdFor(BatchProfileKind.share),
         BatchProfileStore.defaultIdFor(BatchProfileKind.groupedWallpaper),
-      ]);
-      expect(all.every((profile) => profile.name.isEmpty), isTrue, reason: 'the localized default names live in the view');
+        ...BatchProfileStore.triageSeedIds,
+      });
+      final defaults = all.where((profile) => profile.kind != BatchProfileKind.triage);
+      expect(defaults.every((profile) => profile.name.isEmpty), isTrue, reason: 'the localized default names live in the view');
+      final triage = all.where((profile) => profile.kind == BatchProfileKind.triage).toList();
+      expect([for (final profile in triage) profile.name], ['1', '2', '3']);
     });
 
     test('the share and grouped seeds start from refresh time', () async {
@@ -131,7 +135,7 @@ void main() {
 
       final all = await profiles.getProfiles();
       expect(all.map((profile) => profile.id), contains('custom'));
-      expect(all, hasLength(4));
+      expect(all, hasLength(7));
     });
 
     test('editing one seed leaves the other untouched', () async {
@@ -178,7 +182,9 @@ void main() {
     test('deletes a profile without touching the files', () async {
       await profiles.ensureAllSeeded();
       await profiles.deleteProfile(BatchProfileStore.defaultProfileId);
-      expect(await profiles.getProfiles(), hasLength(2));
+      final all = await profiles.getProfiles();
+      expect(all, hasLength(5));
+      expect(all.map((profile) => profile.id), isNot(contains(BatchProfileStore.defaultProfileId)));
     });
   });
 }

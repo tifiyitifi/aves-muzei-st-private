@@ -94,14 +94,17 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
   /// roles starting from refresh time.
   List<BatchAction> _orderedDefaults(List<BatchToolKind> order) {
     final byKind = {for (final info in batchRunnableCatalog) info.kind: info};
+    // Only the share shortcuts need a meaningful default: a triage preset is
+    // built from the buttons the user binds, not from a fresh copy.
+    final startsWithRefresh = widget.kind == BatchProfileKind.share || widget.kind == BatchProfileKind.groupedWallpaper;
     final actions = <BatchAction>[];
     for (final kind in order) {
       final info = byKind.remove(kind);
-      if (info != null) actions.add(info.createDefault().copyWith(enabled: widget.kind != BatchProfileKind.batch && kind == BatchToolKind.refreshTime));
+      if (info != null) actions.add(info.createDefault().copyWith(enabled: startsWithRefresh && kind == BatchToolKind.refreshTime));
     }
     for (final info in batchRunnableCatalog) {
       final current = byKind.remove(info.kind);
-      if (current != null) actions.add(current.createDefault().copyWith(enabled: widget.kind != BatchProfileKind.batch && info.kind == BatchToolKind.refreshTime));
+      if (current != null) actions.add(current.createDefault().copyWith(enabled: startsWithRefresh && info.kind == BatchToolKind.refreshTime));
     }
     return actions;
   }
@@ -222,8 +225,12 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
               child: Text(l10n.batchPresetActionsSection, style: theme.textTheme.titleMedium),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
               child: Text(l10n.batchActionsReorderHint, style: theme.textTheme.bodySmall),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(l10n.batchEditorFileStageHint, style: theme.textTheme.bodySmall),
             ),
             BatchActionReorderableList(
               actions: _actions,

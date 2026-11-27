@@ -49,6 +49,20 @@ times, losing quality each round and making the run time depend on the chain
 length. Tools therefore only fill `BatchPipeline`; the runner performs the work
 once.
 
+### File and metadata stage
+
+`BatchActionStage` splits a chain into `process`, `placement`, `metadata` and
+`trash`. `BatchJob.toMap` sends only `process` tools to the native registry. The
+controller applies the other stages through `BatchEntryActionsService`, after
+`itemDone` for a mixed chain, or directly when no process tool is enabled. A
+plain move therefore never copies the file into the results folder first.
+
+The stage order is fixed: process → placement → metadata → trash. Placement and
+metadata act on the current file (the produced result when there was a process
+tool), while trash always acts on the original source. An output is undone by
+deleting it; a move of a source is undone by moving it back. `BatchAppliedChange`
+is the shared inverse record.
+
 ### Item isolation
 
 `BatchExecutor` checks cancellation before each item and never in the middle of

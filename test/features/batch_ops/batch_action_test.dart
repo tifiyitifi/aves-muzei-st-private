@@ -60,6 +60,35 @@ void main() {
       expect(action.toToolSpec()['id'], 'decorate.footer.trim');
     });
 
+    test('file and metadata actions run in Dart, pixel tools stay native', () {
+      final move = BatchActions.moveTo('Pictures/aves_batch_results/1');
+      expect(move.kind, BatchToolKind.fileMove);
+      expect(move.stage, BatchActionStage.placement);
+      expect(move.runsInDart, isTrue);
+
+      final copy = BatchActions.copyTo('Pictures/trips');
+      expect(copy.stage, BatchActionStage.placement);
+      expect(copy.runsInDart, isTrue);
+
+      final trash = BatchActions.trash();
+      expect(trash.stage, BatchActionStage.trash);
+      expect(trash.runsInDart, isTrue);
+
+      expect(BatchActions.addTag('Trip').stage, BatchActionStage.metadata);
+      expect(BatchActions.setRating(4).stage, BatchActionStage.metadata);
+      expect(BatchActions.setFavourite(false).stage, BatchActionStage.metadata);
+      expect(BatchActions.rotate().runsInDart, isFalse);
+    });
+
+    test('a file or tag action is not configured until its target is chosen', () {
+      expect(BatchActions.moveTo('').isConfigured, isFalse);
+      expect(BatchActions.copyTo('   ').isConfigured, isFalse);
+      expect(BatchActions.addTag('').isConfigured, isFalse);
+      expect(BatchActions.moveTo('Pictures/aves_batch_results/1').isConfigured, isTrue);
+      expect(BatchActions.addTag('Trip').isConfigured, isTrue);
+      expect(BatchActions.trash().isConfigured, isTrue);
+    });
+
     test('copy-name tool copies the source stem by default', () {
       final action = BatchActions.copyName();
       expect(action.kind, BatchToolKind.copyName);
@@ -102,6 +131,24 @@ void main() {
       final tools = job.toMap()['tools'] as List;
       expect(tools, hasLength(1));
       expect((tools.single as Map)['id'], 'refra.filter');
+    });
+
+    test('never sends a Dart action to the native tool registry', () {
+      final job = BatchJob(
+        jobId: 'job',
+        items: const [
+          BatchItem(entryId: 1, uri: 'content://media/1', displayName: 'IMG_0001.jpg'),
+        ],
+        actions: [
+          BatchActions.rotate(),
+          BatchActions.moveTo('Pictures/aves_batch_results/1'),
+          BatchActions.addTag('Trip'),
+        ],
+      );
+
+      final tools = job.toMap()['tools'] as List;
+      expect(tools, hasLength(1));
+      expect((tools.single as Map)['id'], 'refra.rotate');
     });
 
     test('sends the default output folder', () {

@@ -1,7 +1,13 @@
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/l10n/l10n.dart';
+import 'package:aves/model/filters/covered/stored_album.dart';
+import 'package:aves/model/settings/settings.dart';
+import 'package:aves/utils/android_file_utils.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
+import 'package:aves/widgets/dialogs/pick_dialogs/album_pick_page.dart';
+import 'package:aves/widgets/filter_grids/common/enums.dart';
+import 'package:aves_model/aves_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
@@ -73,11 +79,13 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
   late BatchAction _action = widget.action;
   late final TextEditingController _footerText = TextEditingController(text: _action.settings['text'] as String? ?? '');
   late final TextEditingController _resizeLongEdge = TextEditingController(text: '${(_action.settings['maxLongEdge'] as num?)?.toInt() ?? 0}');
+  late final TextEditingController _tag = TextEditingController(text: _action.settings['tag'] as String? ?? '');
 
   @override
   void dispose() {
     _footerText.dispose();
     _resizeLongEdge.dispose();
+    _tag.dispose();
     super.dispose();
   }
 
@@ -132,7 +140,125 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
         return const SizedBox.shrink();
       case BatchToolKind.recipe:
         return Text(l10n.batchEditorRecipeReadOnly);
+      case BatchToolKind.fileMove:
+      case BatchToolKind.fileCopy:
+        return _buildDestination(context, l10n);
+      case BatchToolKind.fileTrash:
+        return _buildTrash(l10n);
+      case BatchToolKind.tagAdd:
+      case BatchToolKind.tagRemove:
+        return _buildTag(l10n);
+      case BatchToolKind.rating:
+        return _buildRating(l10n);
+      case BatchToolKind.favourite:
+        return _buildFavourite(l10n);
     }
+  }
+
+  /// Picks a stored album and stores its primary-volume relative path.
+  ///
+  /// The native batch writer addresses output with a MediaStore relative path,
+  /// so the absolute album path the picker returns is normalised once here
+  /// instead of at run time.
+  Future<void> _pickDestination(BuildContext context) async {
+    final filter = await pickAlbum(
+      context: context,
+      moveType: _action.kind == BatchToolKind.fileCopy ? MoveType.copy : MoveType.move,
+      chipTypes: {AlbumChipType.stored},
+      initialGroup: null,
+    );
+    if (filter is! StoredAlbumFilter || !context.mounted) return;
+    final relative = androidFileUtils.relativeDirectoryFromPath(filter.album);
+    if (relative == null || relative.relativeDir.isEmpty) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.batchEditorDestinationUnsupported)));
+      return;
+    }
+    setState(() => _action = _action.copyWith(settings: {..._action.settings, 'relativePath': relative.relativeDir}));
+  }
+
+  Widget _buildDestination(BuildContext context, AppLocalizations l10n) {
+    final current = _action.settings['relativePath'] as String? ?? '';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(current.isEmpty ? l10n.batchEditorDestinationUnset : current),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: () => _pickDestination(context),
+          icon: const Icon(Icons.folder_outlined),
+          label: Text(l10n.batchEditorPickDestination),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTrash(AppLocalizations l10n) {
+    final enabled = settings.enableBin;
+    return Text(enabled ? l10n.batchEditorTrashDescription : l10n.batchEditorTrashBinDisabled);
+  }
+
+  Widget _buildTag(AppLocalizations l10n) {
+    return TextField(
+      controller: _tag,
+      decoration: InputDecoration(
+        labelText: l10n.batchEditorTagLabel,
+        hintText: l10n.batchEditorTagHint,
+      ),
+      onChanged: (value) {
+        final settings = {..._action.settings};
+        if (value.trim().isEmpty) {
+          settings.remove('tag');
+        } else {
+          settings['tag'] = value.trim();
+        }
+        _update(settings);
+      },
+    );
+  }
+
+  Widget _buildRating(AppLocalizations l10n) {
+    final rating = (_action.settings['rating'] as num?)?.toInt() ?? 0;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(l10n.batchEditorRatingLabel),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (var value = 0; value <= 5; value++)
+              ChoiceChip(
+                label: Text(value == 0 ? l10n.triageRatingNone : l10n.triageRatingValue(value)),
+                selected: rating == value,
+                onSelected: (_) {
+                  final settings = {..._action.settings};
+                  if (value == 0) {
+                    settings.remove('rating');
+                  } else {
+                    settings['rating'] = value;
+                  }
+                  _update(settings);
+                },
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildFavourite(AppLocalizations l10n) {
+    final value = _action.settings['value'] != false;
+    return SegmentedButton<bool>(
+      segments: [
+        ButtonSegment(value: true, label: Text(l10n.triageSettingsFavouriteAdd)),
+        ButtonSegment(value: false, label: Text(l10n.triageSettingsFavouriteRemove)),
+      ],
+      selected: {value},
+      onSelectionChanged: (values) => _update({..._action.settings, 'value': values.first}),
+    );
   }
 
   Widget _buildFilter(AppLocalizations l10n) {

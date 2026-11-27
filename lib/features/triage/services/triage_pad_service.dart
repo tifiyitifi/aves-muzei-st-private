@@ -1,9 +1,10 @@
 import 'dart:convert';
 
+import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/triage/db/triage_pad_store.dart';
 import 'package:aves/features/triage/log.dart';
-import 'package:aves/features/triage/model/triage_action.dart';
+import 'package:aves/features/triage/model/triage_layout.dart';
 import 'package:aves/features/triage/model/triage_pad.dart';
 import 'package:aves/services/common/services.dart';
 
@@ -18,8 +19,9 @@ class TriagePadService {
   static const int maxUndoLimit = 200;
 
   final AppDatabaseProvider? provider;
+  final BatchPresetService presetService;
 
-  const new({this.provider});
+  const new({this.provider, this.presetService = const BatchPresetService()});
 
   AppDatabaseProvider get _provider => provider ?? getIt<AppDatabaseProvider>();
 
@@ -47,6 +49,9 @@ class TriagePadService {
   }
 
   Future<TriagePad> ensureSeeded() async {
+    // The three move presets are batch rows: seed them before the pad binds
+    // them, so a fresh install opens a usable wheel.
+    await presetService.profiles();
     final existing = await pads();
     if (existing.isNotEmpty) {
       final defaultId = await (await _store()).readDefaultPadId();
@@ -54,11 +59,8 @@ class TriagePadService {
     }
     final pad = TriagePad(
       id: 'default',
-      buttons: [
-        TriageButton(id: TriageButton.newId(), action: TriageAction.keep()),
-        TriageButton(id: TriageButton.newId(), action: TriageAction.setFavourite(true)),
-        TriageButton(id: TriageButton.newId(), action: TriageAction.setRating(5)),
-      ],
+      layout: const TriagePadLayout(),
+      slots: List<String>.from(TriagePad.defaultSeedPresetIds),
     );
     await savePads([pad], defaultPadId: pad.id);
     return pad;
@@ -128,5 +130,10 @@ class TriagePadService {
   Future<void> setUndoLimit(int value) async {
     await (await _store()).writeUndoLimit(value.clamp(minUndoLimit, maxUndoLimit));
   }
-}
 
+  Future<bool> autoAdvance() async => await (await _store()).readAutoAdvance() ?? true;
+
+  Future<void> setAutoAdvance(bool value) async {
+    await (await _store()).writeAutoAdvance(value);
+  }
+}

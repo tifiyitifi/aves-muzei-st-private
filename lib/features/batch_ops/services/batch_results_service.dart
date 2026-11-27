@@ -8,6 +8,7 @@ import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_result_recorder.dart';
 import 'package:aves/features/batch_ops/services/batch_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/services/batch_transfer_sync.dart';
 import 'package:aves/features/collection_paging/summary/paged_summary_registry.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/model/db/db.dart';
@@ -282,46 +283,10 @@ class BatchResultsService implements BatchResultRecorder {
 
   /// Points the app's rows at what the native operation changed.
   ///
-  /// The MediaStore is already updated; without this, a moved result would keep
-  /// serving a path that no longer exists and a replaced source would keep its
-  /// old size and name.
-  Future<void> _syncAfterTransfer(Set<MoveOpEvent> ops, Set<AvesEntry> sources, {required bool copy}) async {
-    final byUri = {for (final entry in sources) entry.uri: entry};
-    final inserts = <AvesEntry>{};
-    final updates = <int, AvesEntry>{};
-    final removals = <int>{};
-    for (final op in ops) {
-      final newUri = op.newFields['uri'] as String?;
-      if (newUri == null) continue;
-      AvesEntry? entry;
-      try {
-        entry = await _fetchService.getEntry(newUri, null);
-      } catch (error, stack) {
-        batchLog.w('failed to read the transferred entry $newUri', error, stack);
-      }
-      if (entry == null) continue;
-      final source = byUri[op.uri];
-      if (!copy && source != null && source.uri == newUri) {
-        // The volume kept the id and only the path or name changed.
-        entry.id = source.id;
-        updates[source.id] = entry;
-        continue;
-      }
-      entry
-        ..origin = EntryOrigins.mediaStoreContent
-        ..id = _localDb.nextId;
-      inserts.add(entry);
-      if (!copy && source != null) removals.add(source.id);
-    }
-    for (final update in updates.entries) {
-      await _localDb.updateEntry(update.key, update.value);
-    }
-    if (inserts.isNotEmpty) {
-      await _localDb.insertEntries(inserts);
-    }
-    if (removals.isNotEmpty) {
-      await _localDb.removeIds(removals);
-    }
+  /// The shared helper owns the rule so a file operation applied from the batch
+  /// sheet and from a sorting pad cannot drift apart.
+  Future<void> _syncAfterTransfer(Set<MoveOpEvent> ops, Set<AvesEntry> sources, {required bool copy}) {
+    return syncAfterTransfer(ops, sources, copy: copy);
   }
 
   Future<void> _refreshSource(BatchResult result) async {

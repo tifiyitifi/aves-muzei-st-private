@@ -7,7 +7,7 @@ import 'package:aves/features/collection_paging/lens/skeleton_entry.dart';
 import 'package:aves/features/collection_paging/view/collection_view_hooks.dart';
 import 'package:aves/features/triage/model/triage_session.dart';
 import 'package:aves/features/triage/view/triage_notifications.dart';
-import 'package:aves/features/triage/view/triage_pad.dart';
+import 'package:aves/features/triage/view/triage_wheel.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/multipage.dart';
 import 'package:aves/model/entry/extensions/props.dart';
@@ -302,6 +302,8 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
                           const SideGestureAreaProtector(),
                           const BottomGestureAreaProtector(),
                         ]);
+                        final triage = _triageSession;
+                        if (triage != null) children.add(_buildTriageOverlay(triage));
                       }
 
                       return BackdropGroup(
@@ -480,11 +482,34 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
     return child;
   }
 
+  /// The sorting wheel is a free-floating overlay, not part of the bottom bar:
+  /// its hub can sit anywhere the thumb reaches and its fan needs the full
+  /// screen, above the edge gesture protectors.
+  Widget _buildTriageOverlay(TriageSession session) {
+    return Positioned.fill(
+      child: ValueListenableBuilder<AvesEntry?>(
+        valueListenable: entryNotifier,
+        builder: (context, mainEntry, child) {
+          if (mainEntry == null) return const SizedBox.shrink();
+          return TriageWheel(
+            session: session,
+            entry: mainEntry,
+            collection: collection,
+            onExit: () => const TriageStopNotification().dispatch(context),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildViewerBottomOverlay(Size availableSize) {
     Widget child = ValueListenableBuilder<AvesEntry?>(
       valueListenable: entryNotifier,
       builder: (context, mainEntry, child) {
         if (mainEntry == null) return const SizedBox();
+        // Sorting is a different surface: the wheel owns the bottom edge, and the
+        // normal viewer controls would compete with its preset buttons.
+        if (_triageSession != null) return const SizedBox.shrink();
 
         final multiPageController = mainEntry.isMultiPage ? context.read<MultiPageConductor>().getController(mainEntry) : null;
 
@@ -533,7 +558,6 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
               )
             : _buildExtraBottomOverlay();
 
-        final triage = _triageSession;
         return TooltipTheme(
           data: TooltipTheme.of(context).copyWith(
             preferBelow: false,
@@ -542,24 +566,16 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
             children: [
               ?CollectionViewHooksScope.read(context)?.buildViewerAction(context, mainEntry),
               ?extraBottomOverlay,
-              if (triage != null)
-                TriagePad(
-                  session: triage,
-                  entry: mainEntry,
-                  collection: collection,
-                  onExit: () => const TriageStopNotification().dispatch(context),
-                )
-              else
-                ViewerBottomOverlay(
-                  entries: entries,
-                  index: _currentEntryIndex,
-                  collection: collection,
-                  animationController: _overlayAnimationController,
-                  availableSize: availableSize,
-                  viewInsets: _frozenViewInsets,
-                  viewPadding: _frozenViewPadding,
-                  multiPageController: multiPageController,
-                ),
+              ViewerBottomOverlay(
+                entries: entries,
+                index: _currentEntryIndex,
+                collection: collection,
+                animationController: _overlayAnimationController,
+                availableSize: availableSize,
+                viewInsets: _frozenViewInsets,
+                viewPadding: _frozenViewPadding,
+                multiPageController: multiPageController,
+              ),
             ],
           ),
         );
@@ -826,7 +842,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
   void _startTriage(TriageStartNotification notification) {
     final previous = _triageSession;
     setState(() {
-      _triageSession = TriageSession(pad: notification.pad, undoLimit: notification.undoLimit);
+      _triageSession = TriageSession(pad: notification.pad, undoLimit: notification.undoLimit, autoAdvance: notification.autoAdvance);
     });
     previous?.dispose();
   }

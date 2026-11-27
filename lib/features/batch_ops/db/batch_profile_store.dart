@@ -20,8 +20,14 @@ class BatchProfileStore {
   static String defaultIdFor(BatchProfileKind kind) => kind == BatchProfileKind.batch ? defaultProfileId : '$defaultProfileId-${kind.name}';
 
   /// The action chain a fresh kind starts from.
-  static String defaultActionsJsonFor(BatchProfileKind kind) =>
-      kind == BatchProfileKind.batch ? '[]' : encodeBatchActions([BatchActions.refreshTime()]);
+  static String defaultActionsJsonFor(BatchProfileKind kind) => switch (kind) {
+    BatchProfileKind.batch => '[]',
+    BatchProfileKind.triage => encodeBatchActions([BatchActions.moveTo('Pictures/aves_batch_results/1')]),
+    BatchProfileKind.share || BatchProfileKind.groupedWallpaper => encodeBatchActions([BatchActions.refreshTime()]),
+  };
+
+  /// The three move buckets a fresh sorting pad binds.
+  static const List<String> triageSeedIds = ['triage-1', 'triage-2', 'triage-3'];
 
   final AppDatabase db;
 
@@ -60,6 +66,10 @@ class BatchProfileStore {
 
   /// Seeds the default profile once per kind.
   Future<void> ensureSeeded(BatchProfileKind kind) async {
+    if (kind == BatchProfileKind.triage) {
+      await _ensureTriageSeeded();
+      return;
+    }
     final existing = await (db.select(db.batchProfileRows)..where((t) => t.kind.equals(kind.name))..limit(1)).getSingleOrNull();
     if (existing != null) {
       await _upgradeSeededDefault(kind, existing);
@@ -83,6 +93,32 @@ class BatchProfileStore {
       ),
       mode: InsertMode.insertOrReplace,
     );
+  }
+
+  /// Seeds the three move buckets a fresh sorting pad binds.
+  ///
+  /// Seeding is all-or-nothing: once a triage row exists, a deleted bucket is
+  /// the user's choice and is not resurrected on the next settings read.
+  Future<void> _ensureTriageSeeded() async {
+    final existing = await (db.select(db.batchProfileRows)..where((t) => t.kind.equals(BatchProfileKind.triage.name))).get();
+    if (existing.isNotEmpty) return;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (var index = 0; index < triageSeedIds.length; index++) {
+      final bucket = index + 1;
+      await db.into(db.batchProfileRows).insert(
+        BatchProfileRowsCompanion.insert(
+          id: triageSeedIds[index],
+          name: '$bucket',
+          actionsJson: Value(encodeBatchActions([BatchActions.moveTo('Pictures/aves_batch_results/$bucket')])),
+          kind: Value(BatchProfileKind.triage.name),
+          sortOrder: Value(index),
+          isActive: const Value(false),
+          createdAt: now,
+          updatedAt: now,
+        ),
+        mode: InsertMode.insertOrReplace,
+      );
+    }
   }
 
   /// The share kinds used to be seeded with an empty chain before their preset

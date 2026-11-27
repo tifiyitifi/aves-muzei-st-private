@@ -45,7 +45,11 @@ enum BatchProfileKind {
   share,
 
   /// The grouped wallpaper view page's pad, output to the share folder.
-  groupedWallpaper;
+  groupedWallpaper,
+
+  /// The sorting pad's preset pool. The presets are still global; the kind only
+  /// records that the 1/2/3 move seeds were created for the pad.
+  triage;
 
   static BatchProfileKind parse(String? value) => values.firstWhere((kind) => kind.name == value, orElse: () => batch);
 }

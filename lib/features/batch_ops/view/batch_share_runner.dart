@@ -6,6 +6,8 @@ import 'package:aves/features/batch_ops/db/batch_run_history_store.dart';
 import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_paths.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/services/batch_entry_actions.dart';
+import 'package:aves/features/batch_ops/services/batch_placement_permissions.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_run_controller.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
@@ -22,6 +24,7 @@ import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/props.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
+import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
@@ -64,6 +67,43 @@ Future<void> runBatchSelection(
   if (actions.isEmpty) return;
 
   await batchSettings.ensureLoaded();
+
+  // A trash action cannot run while the recycle bin is disabled. The editor
+  // greys the row; this is the last gate for a preset saved before the setting
+  // changed.
+  final effectiveActions = actions.where((action) => action.kind != BatchToolKind.fileTrash || settings.enableBin).toList(growable: false);
+  if (effectiveActions.isEmpty) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.batchEditorTrashBinDisabled)));
+    return;
+  }
+
+  // A file action needs write access to its destination and, for a move or a
+  // trash, to its origin. A metadata action needs the origin too. Ask once for
+  // the whole selection before the job opens its progress dialog, where a
+  // permission prompt has no place.
+  const entryActions = BatchEntryActionsService();
+  final fileActions = effectiveActions
+      .where((action) => action.enabled && (action.stage == BatchActionStage.placement || action.kind == BatchToolKind.fileTrash))
+      .toList(growable: false);
+  final metadataActions = effectiveActions.where((action) => action.enabled && action.stage == BatchActionStage.metadata).toList(growable: false);
+  if (fileActions.isNotEmpty || metadataActions.isNotEmpty) {
+    final destinations = fileActions
+        .where((action) => action.kind == BatchToolKind.fileMove || action.kind == BatchToolKind.fileCopy)
+        .map(entryActions.destinationDirectory)
+        .nonNulls
+        .toSet();
+    final changesOrigins = fileActions.any((action) => action.kind != BatchToolKind.fileCopy) || metadataActions.isNotEmpty;
+    if (!await batchPlacementPermissions.ensure(
+      context,
+      destinationDirectories: destinations,
+      entries: images,
+      includeOrigins: changesOrigins,
+    )) {
+      return;
+    }
+    if (!context.mounted) return;
+  }
+
   if (share) {
     if (!await ensureBatchShareIntro(context)) return;
     if (!context.mounted) return;
@@ -88,7 +128,7 @@ Future<void> runBatchSelection(
     try {
       final db = await getIt<AppDatabaseProvider>().open();
       await BatchRunHistoryStore(db).record(
-        actions: actions,
+        actions: effectiveActions,
         target: target,
         fileCount: images.length,
         limit: batchSettings.runHistoryLimit,
@@ -99,7 +139,7 @@ Future<void> runBatchSelection(
   }
 
   final controller = BatchRunController();
-  unawaited(controller.run(entries: images, actions: actions, output: output));
+  unawaited(controller.run(entries: images, actions: effectiveActions, output: output));
   await showDialog<void>(
     context: context,
     barrierDismissible: false,

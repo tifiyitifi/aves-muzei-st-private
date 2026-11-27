@@ -69,7 +69,7 @@ Out of scope for v1:
 | Share settings page | `/settings/batch/share` |
 | Run targets | `batchResults`, `shareCopy` |
 | Presets | one global pool; per-entry bindings (`batch`, `share`, `groupedWallpaper`) |
-| Seeded presets | `default` (Default), `default-share` (Share copy), `default-groupedWallpaper` (Wallpaper copy) |
+| Seeded presets | `default` (Default), `default-share` (Share copy), `default-groupedWallpaper` (Wallpaper copy), `triage-1..3` (sorting buckets) |
 | Action order | global default in `batch.actionOrder`; a preset keeps its own order |
 | Normal share default | confirm panel, silent switch off |
 | Grouped wallpaper default | silent, its bound preset |

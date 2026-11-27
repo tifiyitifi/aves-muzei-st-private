@@ -1,38 +1,38 @@
-import 'package:aves/features/triage/model/triage_action.dart';
 import 'package:aves/features/triage/model/triage_pad.dart';
 import 'package:aves/features/triage/model/triage_step.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 
 /// The live state of one sorting session: the pad, the undo window and the
-/// counters the pad shows.
+/// counters the wheel shows.
 ///
 /// The session is deliberately not persisted: the journal is the user's safety
 /// net while they are sorting, and a step that survives a restart could no
-/// longer be verified against files another app may have moved. Persisting the
-/// journal is a later decision, not an accident of this model.
+/// longer be verified against files another app may have moved.
 class TriageSession extends ChangeNotifier {
   /// The pad snapshot the session runs. Only [updatePad] replaces it.
   TriagePad pad;
   final int undoLimit;
+  bool autoAdvance;
 
   final List<TriageStep> _history = [];
   final Map<String, int> _counts = {};
 
   bool _busy = false;
+  bool _expanded = true;
   int _kept = 0;
   int _skipped = 0;
 
-  new({required this.pad, this.undoLimit = 100});
+  new({required this.pad, this.undoLimit = 100, this.autoAdvance = true});
 
-  /// Replaces the pad snapshot, for a session that was started before its pad
-  /// was configured. The history and the undo window are untouched.
   void updatePad(TriagePad value) {
     pad = value;
     notifyListeners();
   }
 
   bool get busy => _busy;
+
+  bool get expanded => _expanded;
 
   bool get hasDecisions => _history.isNotEmpty || _kept > 0 || _skipped > 0;
 
@@ -53,7 +53,7 @@ class TriageSession extends ChangeNotifier {
   /// of letting the file states drift apart.
   TriageStep? get lastApplied => _history.reversed.firstWhereOrNull((step) => step.status == TriageStepStatus.applied);
 
-  int countFor(TriageAction action) => _counts[action.signature] ?? 0;
+  int countForPreset(String presetId) => _counts[presetId] ?? 0;
 
   void setBusy(bool value) {
     if (_busy == value) return;
@@ -61,29 +61,39 @@ class TriageSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  void record(TriageStep step, TriageButton button) {
+  void setAutoAdvance(bool value) {
+    if (autoAdvance == value) return;
+    autoAdvance = value;
+    notifyListeners();
+  }
+
+  void setExpanded(bool value) {
+    if (_expanded == value) return;
+    _expanded = value;
+    notifyListeners();
+  }
+
+  void record(TriageStep step) {
     _history.add(step);
-    _bump(button.action);
+    _bump(step.presetId);
     _prune();
     notifyListeners();
   }
 
-  /// Counts an action that changed nothing (already in that state, already in
-  /// that folder) without adding an undo step.
-  void recordNoop(TriageButton button) {
-    _bump(button.action);
+  /// Counts a preset press that changed nothing (already in that folder,
+  /// already tagged) without adding an undo step.
+  void recordNoop(String presetId) {
+    _bump(presetId);
     notifyListeners();
   }
 
-  void markKept(TriageButton? button) {
+  void markKept() {
     _kept++;
-    if (button != null) _bump(button.action);
     notifyListeners();
   }
 
-  void markSkipped(TriageButton? button) {
+  void markSkipped() {
     _skipped++;
-    if (button != null) _bump(button.action);
     notifyListeners();
   }
 
@@ -94,12 +104,11 @@ class TriageSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _bump(TriageAction action) {
-    _counts.update(action.signature, (value) => value + 1, ifAbsent: () => 1);
+  void _bump(String presetId) {
+    _counts.update(presetId, (value) => value + 1, ifAbsent: () => 1);
   }
 
-  /// The oldest step leaves the window first, whether or not it was undone:
-  /// the window bounds the history the user can still act on.
+  /// The oldest step leaves the window first, whether or not it was undone.
   void _prune() {
     while (_history.length > undoLimit) {
       _history.removeAt(0);

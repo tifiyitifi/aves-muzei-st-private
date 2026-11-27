@@ -355,8 +355,9 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
       const service = TriagePadService();
       final pad = await service.defaultPad();
       final undoLimit = await service.undoLimit();
+      final autoAdvance = await service.autoAdvance();
       if (!context.mounted) return;
-      TriageStartNotification(pad: pad, undoLimit: undoLimit).dispatch(context);
+      TriageStartNotification(pad: pad, undoLimit: undoLimit, autoAdvance: autoAdvance).dispatch(context);
     } catch (error, stack) {
       await reportService.recordError(error, stack);
       if (!context.mounted) return;

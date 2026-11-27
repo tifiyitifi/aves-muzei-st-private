@@ -11,6 +11,7 @@ class TriagePadStore {
   static const String keyPads = 'triage.pads.v1';
   static const String keyDefaultPadId = 'triage.defaultPadId';
   static const String keyUndoLimit = 'triage.undoLimit';
+  static const String keyAutoAdvance = 'triage.autoAdvance';
 
   final AppDatabase db;
 
@@ -32,4 +33,11 @@ class TriagePadStore {
   }
 
   Future<void> writeUndoLimit(int value) => _meta.write({keyUndoLimit: '$value'});
+
+  Future<bool?> readAutoAdvance() async {
+    final raw = (await _meta.read({keyAutoAdvance}))[keyAutoAdvance];
+    return raw == null ? null : raw == 'true';
+  }
+
+  Future<void> writeAutoAdvance(bool value) => _meta.write({keyAutoAdvance: '$value'});
 }

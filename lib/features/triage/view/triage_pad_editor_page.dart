@@ -1,23 +1,26 @@
 import 'dart:async';
+import 'dart:math' as math;
 
-import 'package:aves/features/triage/model/triage_action.dart';
+import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
+import 'package:aves/features/triage/log.dart';
+import 'package:aves/features/triage/model/triage_layout.dart';
 import 'package:aves/features/triage/model/triage_pad.dart';
 import 'package:aves/features/triage/services/triage_pad_service.dart';
-import 'package:aves/features/triage/view/triage_action_labels.dart';
-import 'package:aves/model/filters/covered/stored_album.dart';
-import 'package:aves/model/settings/settings.dart';
+import 'package:aves/features/triage/view/triage_labels.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:aves/widgets/dialogs/pick_dialogs/album_pick_page.dart';
-import 'package:aves/widgets/filter_grids/common/enums.dart';
-import 'package:aves_model/aves_model.dart';
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Creates or edits one pad.
+/// Binds one batch preset to each slot of a wheel and edits its shape.
 ///
-/// Buttons are deliberately a flat ordered list: the viewer renders the same
-/// order, and a long-press drag here is the only way the order changes.
+/// The page never edits a preset's chain: it opens the batch preset editor, so
+/// the same chain is configured in one place and reused by both batch and
+/// sorting.
 class TriagePadEditorPage extends StatefulWidget {
   static const routeName = '/settings/triage/pad';
 
@@ -31,11 +34,12 @@ class TriagePadEditorPage extends StatefulWidget {
 
 class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
   static const _service = TriagePadService();
-  static const int _maxButtons = 9;
+  static const _presets = BatchPresetService();
 
-  late final TextEditingController _nameController;
-  late final TriagePad _pad;
-  late final List<TriageButton> _buttons;
+  late final TextEditingController _name = TextEditingController(text: widget.pad?.name ?? '');
+  late TriagePadLayout _layout = widget.pad?.layout ?? const TriagePadLayout();
+  late List<String> _slots = List<String>.from(widget.pad?.slots ?? TriagePad.defaultSeedPresetIds);
+  List<BatchProfile> _profiles = const [];
   bool _saving = false;
 
   bool get _isNew => widget.pad == null;
@@ -43,389 +47,387 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
   @override
   void initState() {
     super.initState();
-    final source = widget.pad;
-    _pad = source ?? TriagePad(id: TriagePad.newId(), buttons: const []);
-    _nameController = TextEditingController(text: _pad.name);
-    _buttons = List.of(_pad.buttons);
+    unawaited(_loadPresets());
   }
 
   @override
   void dispose() {
-    _nameController.dispose();
+    _name.dispose();
     super.dispose();
   }
 
-  Future<void> _save() async {
-    final l10n = context.l10n;
-    if (_buttons.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.triageSettingsNeedButton)));
-      return;
-    }
-    setState(() => _saving = true);
+  Future<void> _loadPresets() async {
     try {
-      await _service.savePad(
-        _pad.copyWith(
-          name: _nameController.text.trim(),
-          buttons: List.unmodifiable(_buttons),
-        ),
-      );
-      if (mounted) Navigator.of(context).pop(true);
-    } finally {
-      if (mounted) setState(() => _saving = false);
+      final profiles = await _presets.profiles();
+      if (!mounted) return;
+      setState(() => _profiles = profiles);
+    } catch (error, stack) {
+      triageLog.w('failed to load batch presets', error, stack);
     }
   }
 
-  Future<void> _addButton() async {
-    if (_buttons.length >= _maxButtons) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.triageSettingsMaxButtons(_maxButtons))));
-      return;
-    }
-    final kind = await _pickKind();
-    if (kind == null || !mounted) return;
-    final action = await _configure(kind);
-    if (action == null || !mounted) return;
+  BatchProfile? _profileOf(String id) => _profiles.firstWhereOrNull((profile) => profile.id == id);
+
+  void _resize(TriagePadLayout next) {
     setState(() {
-      _buttons.add(TriageButton(id: TriageButton.newId(), action: action));
+      _layout = next;
+      final resized = List<String>.filled(next.slotCount, '');
+      for (var index = 0; index < resized.length && index < _slots.length; index++) {
+        resized[index] = _slots[index];
+      }
+      _slots = resized;
     });
   }
 
-  Future<void> _editButton(int index) async {
-    final current = _buttons[index];
-    final action = await _configure(current.action.kind, initial: current.action);
-    if (action == null || !mounted) return;
-    setState(() {
-      _buttons[index] = current.copyWith(action: action);
-    });
-  }
-
-  Future<void> _renameButton(int index) async {
-    final current = _buttons[index];
-    final label = await _showTextDialog(
-      title: context.l10n.triageSettingsButtonLabel,
-      hint: context.l10n.triageSettingsButtonLabelHint,
-      initial: current.label,
-    );
-    if (label == null || !mounted) return;
-    setState(() {
-      _buttons[index] = current.copyWith(label: label.trim());
-    });
-  }
-
-  void _removeButton(int index) {
-    setState(() => _buttons.removeAt(index));
-  }
-
-  Future<TriageActionKind?> _pickKind() {
-    final kinds = <TriageActionKind>[
-      .moveTo,
-      .addTag,
-      .removeTag,
-      .setRating,
-      .favourite,
-      if (settings.enableBin) .deleteToBin,
-      .keep,
-    ];
-    return showModalBottomSheet<TriageActionKind>(
+  Future<void> _pickPreset(int index) async {
+    final selected = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        top: false,
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            for (final kind in kinds)
-              ListTile(
-                leading: Icon(_iconForKind(kind)),
-                title: Text(_labelForKind(context, kind)),
-                onTap: () => Navigator.of(context).pop(kind),
-              ),
-          ],
-        ),
+      useSafeArea: true,
+      builder: (context) => _PresetPicker(
+        profiles: _profiles,
+        currentId: _slots[index],
       ),
     );
-  }
-
-  Future<TriageAction?> _configure(TriageActionKind kind, {TriageAction? initial}) async {
-    final l10n = context.l10n;
-    switch (kind) {
-      case .moveTo:
-        final filter = await pickAlbum(
-          context: context,
-          moveType: MoveType.move,
-          chipTypes: {AlbumChipType.stored},
-          initialGroup: null,
-        );
-        if (filter is! StoredAlbumFilter) return null;
-        return TriageAction.moveTo(filter.album);
-      case .addTag || .removeTag:
-        final tag = await _showTextDialog(
-          title: kind == TriageActionKind.addTag ? l10n.triageActionAddTag : l10n.triageActionRemoveTag,
-          hint: l10n.triageSettingsTagHint,
-          initial: initial?.target ?? '',
-        );
-        if (tag == null || tag.trim().isEmpty) return null;
-        return kind == TriageActionKind.addTag ? TriageAction.addTag(tag.trim()) : TriageAction.removeTag(tag.trim());
-      case .setRating:
-        final rating = await _pickRating(initial?.rating);
-        if (rating == null) return null;
-        return TriageAction.setRating(rating == 0 ? null : rating);
-      case .favourite:
-        final favourite = await _pickFavourite(initial?.favourite ?? true);
-        if (favourite == null) return null;
-        return TriageAction.setFavourite(favourite);
-      case .deleteToBin:
-        return TriageAction.deleteToBin();
-      case .keep:
-        return TriageAction.keep();
-      case .skip:
-        return TriageAction.skip();
-      case .restoreTags || .restoreRating || .restoreFavourite || .restoreFromBin:
-        return null;
+    if (selected == null || !mounted) return;
+    if (selected == _PresetPicker.create) {
+      await _createPreset(index);
+      return;
     }
+    setState(() => _slots[index] = selected);
   }
 
-  Future<int?> _pickRating(int? initial) {
-    final l10n = context.l10n;
-    return showDialog<int>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(l10n.triageActionRating),
-        children: [
-          for (var value = 0; value <= 5; value++)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(context).pop(value),
-              child: Row(
-                children: [
-                  Icon(value == 0 ? AIcons.ratingUnrated : AIcons.rating, color: value == (initial ?? 0) ? Theme.of(context).colorScheme.primary : null),
-                  const SizedBox(width: 12),
-                  Text(value == 0 ? l10n.triageRatingNone : l10n.triageRatingValue(value)),
-                ],
-              ),
-            ),
-        ],
+  Future<void> _createPreset(int index) async {
+    final before = _profiles.map((profile) => profile.id).toSet();
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
+        builder: (_) => const BatchPresetEditorPage(kind: BatchProfileKind.triage),
       ),
     );
+    if (created != true || !mounted) return;
+    await _loadPresets();
+    if (!mounted) return;
+    final newest = _profiles
+        .where((profile) => !before.contains(profile.id))
+        .sortedBy((profile) => profile.createdAt)
+        .lastOrNull;
+    if (newest != null) setState(() => _slots[index] = newest.id);
   }
 
-  Future<bool?> _pickFavourite(bool initial) {
-    final l10n = context.l10n;
-    return showDialog<bool>(
-      context: context,
-      builder: (context) => SimpleDialog(
-        title: Text(l10n.triageActionFavourite),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Row(
-              children: [
-                Icon(initial ? Icons.check : null),
-                const SizedBox(width: 12),
-                Text(l10n.triageSettingsFavouriteAdd),
-              ],
-            ),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: Row(
-              children: [
-                Icon(!initial ? Icons.check : null),
-                const SizedBox(width: 12),
-                Text(l10n.triageSettingsFavouriteRemove),
-              ],
-            ),
-          ),
-        ],
+  Future<void> _editPreset(BatchProfile profile) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
+        builder: (_) => BatchPresetEditorPage(kind: profile.kind, profile: profile),
       ),
     );
+    if (mounted) await _loadPresets();
   }
 
-  Future<String?> _showTextDialog({
-    required String title,
-    required String hint,
-    required String initial,
-  }) {
-    return showDialog<String>(
-      context: context,
-      builder: (context) => _TriageTextDialog(
-        title: title,
-        hint: hint,
-        initial: initial,
-      ),
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    final pad = TriagePad(
+      id: widget.pad?.id ?? TriagePad.newId(),
+      name: _name.text.trim(),
+      layout: _layout,
+      slots: List.unmodifiable(_slots),
     );
+    try {
+      await _service.savePad(pad);
+      if (!mounted) return;
+      Navigator.of(context).pop(true);
+    } catch (error, stack) {
+      triageLog.w('failed to save the sorting pad', error, stack);
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.genericFailureFeedback)));
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
     return AvesScaffold(
       appBar: AppBar(
         title: Text(_isNew ? l10n.triageSettingsNewPad : l10n.triageSettingsEditPad),
         actions: [
           TextButton(
             onPressed: _saving ? null : () => unawaited(_save()),
-            child: Text(l10n.applyButtonLabel),
+            child: Text(l10n.saveTooltip),
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => unawaited(_addButton()),
-        icon: const Icon(AIcons.add),
-        label: Text(l10n.triageSettingsAddButton),
-      ),
-      body: Column(
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 32),
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+            padding: const EdgeInsets.all(16),
             child: TextField(
-              controller: _nameController,
-              decoration: InputDecoration(
-                labelText: l10n.triageSettingsPadName,
-                hintText: l10n.triageDefaultPadName,
-              ),
+              controller: _name,
+              decoration: InputDecoration(labelText: l10n.triageSettingsPadName, border: const OutlineInputBorder()),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                l10n.triageSettingsButtonsSection,
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Text(l10n.triageSettingsLayoutSection, style: theme.textTheme.titleMedium),
+          ),
+          _TriagePadPreview(layout: _layout, slots: _slots, profiles: _profiles),
+          _buildStepper(
+            title: l10n.triageSettingsRings,
+            value: _layout.rings,
+            min: TriagePadLayout.minRings,
+            max: TriagePadLayout.maxRings,
+            onChanged: (value) => _resize(_layout.copyWith(rings: value)),
+          ),
+          _buildStepper(
+            title: l10n.triageSettingsSlotsPerRing,
+            value: _layout.slotsPerRing,
+            min: TriagePadLayout.minSlotsPerRing,
+            max: TriagePadLayout.maxSlotsPerRing,
+            onChanged: (value) => _resize(_layout.copyWith(slotsPerRing: value)),
+          ),
+          ListTile(
+            title: Text(l10n.triageSettingsArcSpan),
+            subtitle: Slider(
+              value: _layout.arcSpanDeg,
+              min: TriagePadLayout.minArcSpan,
+              max: TriagePadLayout.maxArcSpan,
+              divisions: 6,
+              label: l10n.triageSettingsArcSpanValue(_layout.arcSpanDeg.round()),
+              onChanged: (value) => setState(() => _layout = _layout.copyWith(arcSpanDeg: value)),
+            ),
+            trailing: Text(l10n.triageSettingsArcSpanValue(_layout.arcSpanDeg.round())),
+          ),
+          ListTile(
+            title: Text(l10n.triageSettingsButtonSize),
+            trailing: DropdownButton<TriageButtonSize>(
+              value: _layout.size,
+              items: [
+                DropdownMenuItem(value: TriageButtonSize.compact, child: Text(l10n.triageSettingsSizeCompact)),
+                DropdownMenuItem(value: TriageButtonSize.regular, child: Text(l10n.triageSettingsSizeRegular)),
+                DropdownMenuItem(value: TriageButtonSize.large, child: Text(l10n.triageSettingsSizeLarge)),
+              ],
+              onChanged: (value) {
+                if (value != null) setState(() => _layout = _layout.copyWith(size: value));
+              },
             ),
           ),
-          Expanded(
-            child: _buttons.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(l10n.triageSettingsNoButtons),
-                    ),
-                  )
-                : ReorderableListView.builder(
-                    padding: const EdgeInsets.only(bottom: 96),
-                    itemCount: _buttons.length,
-                    onReorderItem: (oldIndex, newIndex) {
-                      setState(() {
-                        final button = _buttons.removeAt(oldIndex);
-                        _buttons.insert(newIndex, button);
-                      });
-                    },
-                    itemBuilder: (context, index) {
-                      final button = _buttons[index];
-                      return ListTile(
-                        key: ValueKey(button.id),
-                        leading: Icon(triageActionIcon(button.action)),
-                        title: Text(triageButtonLabel(context, button)),
-                        subtitle: Text(
-                          triageActionDescription(context, button.action),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        onTap: () => unawaited(_editButton(index)),
-                        trailing: PopupMenuButton<_ButtonAction>(
-                          onSelected: (action) {
-                            switch (action) {
-                              case .rename:
-                                unawaited(_renameButton(index));
-                              case .delete:
-                                _removeButton(index);
-                            }
-                          },
-                          itemBuilder: (context) => [
-                            PopupMenuItem(value: _ButtonAction.rename, child: Text(l10n.triageSettingsRenameButton)),
-                            PopupMenuItem(value: _ButtonAction.delete, child: Text(l10n.triageSettingsDeleteButton)),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
+          const Divider(height: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text(l10n.triageSettingsPresetsSection, style: theme.textTheme.titleMedium),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(l10n.triageSettingsPresetsHint, style: theme.textTheme.bodySmall),
+          ),
+          for (var index = 0; index < _slots.length; index++) _buildSlotTile(context, index),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            child: OutlinedButton.icon(
+              onPressed: () => _pickPreset(_slots.indexWhere((slot) => slot.isEmpty).clamp(0, _slots.length - 1)),
+              icon: const Icon(AIcons.add),
+              label: Text(l10n.triageSettingsBindPreset),
+            ),
           ),
         ],
       ),
     );
   }
 
-  static IconData _iconForKind(TriageActionKind kind) => triageActionIcon(
-    switch (kind) {
-      .moveTo => TriageAction.moveTo(''),
-      .addTag => TriageAction.addTag(''),
-      .removeTag => TriageAction.removeTag(''),
-      .setRating => TriageAction.setRating(null),
-      .favourite => TriageAction.setFavourite(true),
-      .deleteToBin => TriageAction.deleteToBin(),
-      .keep => TriageAction.keep(),
-      .skip => TriageAction.skip(),
-      .restoreTags => TriageAction.restoreTags(const {}),
-      .restoreRating => TriageAction.restoreRating(null),
-      .restoreFavourite => TriageAction.restoreFavourite(false),
-      .restoreFromBin => TriageAction.restoreFromBin(''),
-    },
-  );
-
-  static String _labelForKind(BuildContext context, TriageActionKind kind) {
+  Widget _buildSlotTile(BuildContext context, int index) {
     final l10n = context.l10n;
-    return switch (kind) {
-      .moveTo => l10n.triageActionMove,
-      .addTag => l10n.triageActionAddTag,
-      .removeTag => l10n.triageActionRemoveTag,
-      .setRating => l10n.triageActionRating,
-      .favourite => l10n.triageActionFavourite,
-      .deleteToBin => l10n.triageActionDeleteToBin,
-      .keep => l10n.triageActionKeep,
-      .skip => l10n.triageActionSkip,
-      .restoreTags || .restoreRating || .restoreFavourite || .restoreFromBin => l10n.triageActionRestore,
-    };
+    final id = _slots[index];
+    final profile = _profileOf(id);
+    final missing = id.isNotEmpty && profile == null;
+    return ListTile(
+      leading: Icon(profile == null ? AIcons.add : triagePresetIcon(profile)),
+      title: Text(l10n.triageSlotTitle(index + 1)),
+      subtitle: Text(
+        missing
+            ? l10n.triageSettingsPresetMissingDescription
+            : profile == null
+            ? l10n.triageSettingsEmptySlot
+            : triagePresetDescription(context, profile),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (profile != null)
+            IconButton(
+              tooltip: l10n.triageSettingsEditPad,
+              icon: const Icon(AIcons.settings),
+              onPressed: () => unawaited(_editPreset(profile)),
+            ),
+          IconButton(
+            tooltip: l10n.triageSettingsBindPreset,
+            icon: const Icon(AIcons.edit),
+            onPressed: () => unawaited(_pickPreset(index)),
+          ),
+        ],
+      ),
+      onTap: () => unawaited(_pickPreset(index)),
+    );
+  }
+
+  Widget _buildStepper({
+    required String title,
+    required int value,
+    required int min,
+    required int max,
+    required ValueChanged<int> onChanged,
+  }) {
+    return ListTile(
+      title: Text(title),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(AIcons.remove),
+            onPressed: value > min ? () => onChanged(value - 1) : null,
+          ),
+          Text('$value'),
+          IconButton(
+            icon: const Icon(AIcons.add),
+            onPressed: value < max ? () => onChanged(value + 1) : null,
+          ),
+        ],
+      ),
+    );
   }
 }
 
-enum _ButtonAction { rename, delete }
+/// A compact schematic of the wheel: hub, rings and the first action icon.
+class _TriagePadPreview extends StatelessWidget {
+  final TriagePadLayout layout;
+  final List<String> slots;
+  final List<BatchProfile> profiles;
 
-class _TriageTextDialog extends StatefulWidget {
-  final String title;
-  final String hint;
-  final String initial;
-
-  const new({
-    required this.title,
-    required this.hint,
-    required this.initial,
-  });
-
-  @override
-  State<_TriageTextDialog> createState() => _TriageTextDialogState();
-}
-
-class _TriageTextDialogState extends State<_TriageTextDialog> {
-  late final TextEditingController _controller = TextEditingController(text: widget.initial);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
+  const new({required this.layout, required this.slots, required this.profiles});
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        decoration: InputDecoration(hintText: widget.hint),
-        onSubmitted: (value) => Navigator.of(context).pop(value),
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: AspectRatio(
+        aspectRatio: 1.4,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: .4),
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: CustomPaint(
+            painter: _WheelPreviewPainter(
+              layout: layout,
+              slots: slots,
+              profiles: profiles,
+              hubColor: theme.colorScheme.primary,
+              dotColor: theme.colorScheme.secondaryContainer,
+              textStyle: theme.textTheme.labelSmall ?? const TextStyle(fontSize: 9),
+            ),
+          ),
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(context.l10n.cancelTooltip),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(_controller.text),
-          child: Text(context.l10n.applyButtonLabel),
-        ),
-      ],
     );
   }
 }
 
+class _WheelPreviewPainter extends CustomPainter {
+  final TriagePadLayout layout;
+  final List<String> slots;
+  final List<BatchProfile> profiles;
+  final Color hubColor;
+  final Color dotColor;
+  final TextStyle textStyle;
+
+  const new({
+    required this.layout,
+    required this.slots,
+    required this.profiles,
+    required this.hubColor,
+    required this.dotColor,
+    required this.textStyle,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final hub = Offset(size.width - 44, size.height - 32);
+    final radius = layout.size.diameter / 2 * .8;
+    canvas.drawCircle(hub, 15, Paint()..color = hubColor);
+    const base = 225 * 3.1415926 / 180;
+    final count = layout.slotsPerRing;
+    final step = count <= 1 ? 0.0 : layout.arcSpanRad / (count - 1);
+    final ringStep = layout.size.diameter * .85;
+    for (var ring = 0; ring < layout.rings; ring++) {
+      for (var index = 0; index < count; index++) {
+        final slotIndex = ring * count + index;
+        if (slotIndex >= slots.length) continue;
+        final angle = base + (index - (count - 1) / 2) * step;
+        final distance = 40 + ring * ringStep;
+        final centre = hub + Offset(math.cos(angle), math.sin(angle)) * distance;
+        canvas.drawCircle(centre, radius, Paint()..color = dotColor);
+        final profile = profiles.firstWhereOrNull((profile) => profile.id == slots[slotIndex]);
+        if (profile != null) {
+          final label = profile.name.isEmpty ? '•' : (profile.name.length > 2 ? profile.name.substring(0, 2) : profile.name);
+          final painter = TextPainter(
+            text: TextSpan(text: label, style: textStyle.copyWith(color: hubColor)),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          painter.paint(canvas, centre - Offset(painter.width / 2, painter.height / 2));
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _WheelPreviewPainter oldDelegate) =>
+      oldDelegate.layout != layout || oldDelegate.slots != slots || oldDelegate.profiles != profiles;
+}
+
+class _PresetPicker extends StatelessWidget {
+  static const String create = '__create__';
+
+  final List<BatchProfile> profiles;
+  final String currentId;
+
+  const new({required this.profiles, required this.currentId});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    return SafeArea(
+      top: false,
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          ListTile(
+            leading: const Icon(AIcons.add),
+            title: Text(l10n.triageSettingsNewPreset),
+            onTap: () => Navigator.of(context).pop(create),
+          ),
+          ListTile(
+            leading: const Icon(AIcons.remove),
+            title: Text(l10n.triageSettingsNoPreset),
+            selected: currentId.isEmpty,
+            onTap: () => Navigator.of(context).pop(''),
+          ),
+          const Divider(height: 1),
+          for (final profile in profiles)
+            ListTile(
+              leading: Icon(triagePresetIcon(profile)),
+              title: Text(batchPresetDisplayName(context, profile)),
+              subtitle: Text(triagePresetDescription(context, profile), maxLines: 1, overflow: TextOverflow.ellipsis),
+              selected: profile.id == currentId,
+              trailing: profile.id == currentId ? const Icon(AIcons.checked) : null,
+              onTap: () => Navigator.of(context).pop(profile.id),
+            ),
+        ],
+      ),
+    );
+  }
+}

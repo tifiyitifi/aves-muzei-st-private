@@ -23,12 +23,14 @@ Each requirement is one observable behaviour. The acceptance criterion is writte
 as `WHEN <trigger>, THE SYSTEM SHALL <response>`; the `Rules:` line names the
 register rows that hold it.
 
-### FR-1 — A run writes only to the results folder
+### FR-1 — A run writes only to an app-owned or explicitly chosen folder
 
-WHEN a user starts a batch run, THE SYSTEM SHALL write every output below the
-results folder and SHALL NOT write any source file.
+WHEN a user starts a normal batch run, THE SYSTEM SHALL write every pixel output
+below the results folder and SHALL NOT overwrite any source file. A `file.move`
+or `file.copy` action MAY then move or copy that output to the album the user
+chose in the action.
 
-Rules: `RUN-1`.
+Rules: `RUN-1`, `ACT-1`, `ACT-2`.
 
 ### FR-2 — Only standard images are processed
 
@@ -37,12 +39,14 @@ before the job is built and SHALL run only on standard images.
 
 Rules: `RUN-2`.
 
-### FR-3 — The chain runs in the order the user arranged
+### FR-3 — Pixel tools run in the order the user arranged
 
-WHEN several tools are enabled, THE SYSTEM SHALL apply them in the sheet's order
-in one decode and one encode per image.
+WHEN several pixel tools are enabled, THE SYSTEM SHALL apply them in the sheet's
+order in one decode and one encode per image. File placement and metadata SHALL
+run after the pixel stage, in the fixed stage order process → placement →
+metadata → trash.
 
-Rules: `RUN-3`, `RUN-7`, `RUN-8`.
+Rules: `RUN-3`, `RUN-7`, `RUN-8`, `ACT-1`.
 
 ### FR-4 — A failure is isolated to its item
 
@@ -389,6 +393,47 @@ sheet SHALL offer the history, and the batch settings page SHALL offer the limit
 and a way to clear the list.
 
 Rules: `HIS-2`, `HIS-3`, `HIS-4`, `UI-11`, `SCH-3`.
+
+### FR-45 �� File and metadata actions are first-class chain entries
+
+WHEN a chain enables a move, copy, trash, tag, rating or favourite action, THE
+SYSTEM SHALL treat it as a chain entry that the preset editor configures like a
+pixel tool. THE SYSTEM SHALL NOT send its id to the native tool registry.
+
+Rules: `ACT-1`, `ACT-2`.
+
+### FR-46 �� A chain without pixel work is not copied first
+
+WHEN a chain has no pixel tool, THE SYSTEM SHALL apply its file and metadata
+actions directly to the sources and SHALL NOT write results into the results
+folder. A plain move is one file operation, not a copy and a move.
+
+Rules: `ACT-3`.
+
+### FR-47 �� A move or copy names its destination album
+
+WHEN a move or copy action is added or edited, THE SYSTEM SHALL require a stored
+album and SHALL store its primary-volume relative path, so the native writer can
+address it. Name conflicts SHALL be renamed, never overwritten.
+
+Rules: `ACT-4`.
+
+### FR-48 �� Trash is gated by the recycle bin
+
+WHEN the recycle bin is disabled, THE SYSTEM SHALL not enable a trash row and
+SHALL not run a preset containing one. Permanent delete SHALL NOT be offered as
+a chain action.
+
+Rules: `ACT-5`.
+
+### FR-49 �� The sorting seeds are normal presets
+
+WHEN a fresh install opens the sorting wheel, THE SYSTEM SHALL seed three
+`triage` presets `1`, `2` and `3` that move to three buckets under the results
+folder. They SHALL be normal rows in the global preset pool and SHALL be editable
+from Batch settings.
+
+Rules: `ACT-6`.
 
 ## Non-goals
 

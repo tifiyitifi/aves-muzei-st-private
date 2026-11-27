@@ -1,5 +1,8 @@
+import 'package:aves/features/batch_ops/model/batch_applied_change.dart';
+import 'package:aves/features/batch_ops/services/batch_placement_permissions.dart';
+import 'package:aves/features/batch_ops/services/batch_service.dart';
+import 'package:aves/features/batch_ops/services/batch_transfer_sync.dart';
 import 'package:aves/features/triage/log.dart';
-import 'package:aves/features/triage/model/triage_action.dart';
 import 'package:aves/features/triage/model/triage_step.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/favourites.dart';
@@ -25,66 +28,120 @@ class TriageUndoResult {
 ///
 /// The entry is resolved from the URI the step recorded *after* the action, not
 /// from the in-memory entry: a move changes the MediaStore identity, and the
-/// source row the pad started with may no longer describe the file. LIFO is the
-/// caller's contract, so the undo never has to reconcile two newer steps that
-/// touched the same file.
+/// source row the wheel started with may no longer describe the file. LIFO is
+/// the caller's contract, so the undo never has to reconcile two newer steps
+/// that touched the same file.
 class TriageUndoService {
-  const new();
+  final BatchService native;
+
+  const new({this.native = const BatchService()});
 
   Future<TriageUndoResult> undo({
     required BuildContext context,
     required TriageStep step,
     required CollectionLens? collection,
   }) async {
-    final inverse = step.inverse;
-    if (inverse == null) return const TriageUndoResult.failure();
+    if (step.changes.isEmpty) return const TriageUndoResult.failure();
 
-    final entry = await _resolveEntry(step, collection);
-    if (entry == null) {
-      triageLog.w('cannot undo ${step.action.kind.name}: ${step.resultUri ?? step.entryUri} is gone');
-      return const TriageUndoResult.failure();
+    // A move back and a bin restore write to a directory, so ask once before
+    // walking the inverse list. A failure here leaves every change untouched.
+    final destinations = step.changes
+        .where((change) => change.kind == BatchAppliedChangeKind.moveBack || change.kind == BatchAppliedChangeKind.restoreFromBin)
+        .map((change) => change.directory)
+        .nonNulls
+        .toSet();
+    final targets = <AvesEntry>{};
+    for (final change in step.changes) {
+      final entry = await _resolveEntry(change.entryUri, collection);
+      if (entry != null) targets.add(entry);
+    }
+    if (destinations.isNotEmpty && targets.isNotEmpty) {
+      if (!await batchPlacementPermissions.ensure(context, destinationDirectories: destinations, entries: targets, includeOrigins: false)) {
+        return const TriageUndoResult.failure();
+      }
+      if (!context.mounted) return const TriageUndoResult.failure();
     }
 
-    final delegate = EntryActionDelegate(entry, entry, collection);
-    switch (inverse.kind) {
-      case .moveTo || .restoreFromBin:
-        final destination = inverse.target ?? '';
-        if (destination.isEmpty) return const TriageUndoResult.failure();
-        if (entry.directory == destination) return const TriageUndoResult(success: true);
+    for (final change in step.changes.reversed) {
+      final ok = await _applyChange(context: context, change: change, collection: collection);
+      if (!ok) {
+        triageLog.w('failed to undo ${step.presetId}: ${change.kind.name}');
+        return const TriageUndoResult.failure();
+      }
+    }
+    return const TriageUndoResult(success: true);
+  }
+
+  Future<bool> _applyChange({
+    required BuildContext context,
+    required BatchAppliedChange change,
+    required CollectionLens? collection,
+  }) async {
+    switch (change.kind) {
+      case BatchAppliedChangeKind.deleteFile:
+        final uri = change.uri;
+        if (uri == null || uri.isEmpty) return false;
+        final deleted = await native.deleteResult(uri);
+        if (!deleted) return false;
+        final rows = await localMediaDb.loadEntriesByUris({uri});
+        if (rows.isNotEmpty) await localMediaDb.removeIds(rows.map((entry) => entry.id).toSet());
+        return true;
+      case BatchAppliedChangeKind.moveBack:
+      case BatchAppliedChangeKind.restoreFromBin:
+        final entry = await _resolveEntry(change.entryUri, collection);
+        final destination = change.directory;
+        if (entry == null || destination == null || destination.isEmpty) return false;
+        if (entry.directory == destination) return true;
         return _move(
           context: context,
-          delegate: delegate,
+          collection: collection,
           entry: entry,
           destination: destination,
-          moveType: inverse.kind == TriageActionKind.restoreFromBin ? MoveType.fromBin : MoveType.move,
+          moveType: change.kind == BatchAppliedChangeKind.restoreFromBin ? MoveType.fromBin : MoveType.move,
         );
-      case .restoreTags:
-        final ok = await delegate.edit(context, entry, () => entry.editTags(inverse.tags ?? const <String>{}), quiet: true, shouldCheckUndatedItems: false);
-        return TriageUndoResult(success: ok);
-      case .restoreRating:
-        final ok = await delegate.edit(context, entry, () => entry.editRating(inverse.rating), quiet: true, shouldCheckUndatedItems: false);
-        return TriageUndoResult(success: ok);
-      case .restoreFavourite:
-        final desired = inverse.favourite ?? false;
-        if (desired) {
+      case BatchAppliedChangeKind.restoreTags:
+        final entry = await _resolveEntry(change.entryUri, collection);
+        if (entry == null) return false;
+        final delegate = EntryActionDelegate(entry, entry, collection);
+        return delegate.edit(
+          context,
+          entry,
+          () => entry.editTags(change.tags ?? const <String>{}),
+          quiet: true,
+          shouldCheckUndatedItems: false,
+        );
+      case BatchAppliedChangeKind.restoreRating:
+        final entry = await _resolveEntry(change.entryUri, collection);
+        if (entry == null) return false;
+        final delegate = EntryActionDelegate(entry, entry, collection);
+        return delegate.edit(
+          context,
+          entry,
+          () => entry.editRating(change.rating),
+          quiet: true,
+          shouldCheckUndatedItems: false,
+        );
+      case BatchAppliedChangeKind.restoreFavourite:
+        final entry = await _resolveEntry(change.entryUri, collection);
+        if (entry == null) return false;
+        if (change.favourite == true) {
           await entry.addToFavourites();
         } else {
           await entry.removeFromFavourites();
         }
-        return const TriageUndoResult(success: true);
-      case .addTag || .removeTag || .setRating || .favourite || .deleteToBin || .keep || .skip:
-        return const TriageUndoResult.failure();
+        return true;
     }
   }
 
-  Future<TriageUndoResult> _move({
+  Future<bool> _move({
     required BuildContext context,
-    required EntryActionDelegate delegate,
+    required CollectionLens? collection,
     required AvesEntry entry,
     required String destination,
     required MoveType moveType,
   }) async {
     MoveOpEvent? moved;
+    final delegate = EntryActionDelegate(entry, entry, collection);
     final completed = await delegate.doQuickMove(
       context,
       moveType: moveType,
@@ -98,18 +155,13 @@ class TriageUndoService {
         moved = processed.firstWhereOrNull((op) => op.success && !op.deleted && !op.skipped);
       },
     );
-    return TriageUndoResult(success: completed && moved != null);
+    return completed && moved != null;
   }
 
-  Future<AvesEntry?> _resolveEntry(TriageStep step, CollectionLens? collection) async {
-    final uris = <String>{if (step.resultUri != null) step.resultUri!, step.entryUri};
-    final rows = await localMediaDb.loadEntriesByUris(uris);
-    final row = rows.firstOrNull;
-    if (row != null) return row;
-    final lens = collection;
-    if (lens != null) {
-      return lens.sortedEntries.firstWhereOrNull((entry) => uris.contains(entry.uri));
-    }
-    return null;
+  Future<AvesEntry?> _resolveEntry(String? uri, CollectionLens? collection) async {
+    if (uri == null || uri.isEmpty) return null;
+    final resolved = await resolveTransferredEntry(uri);
+    if (resolved != null) return resolved;
+    return collection?.sortedEntries.firstWhereOrNull((entry) => entry.uri == uri);
   }
 }

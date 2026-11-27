@@ -1,4 +1,5 @@
-import 'package:aves/features/triage/model/triage_action.dart';
+import 'package:aves/features/batch_ops/model/batch_action.dart';
+import 'package:aves/features/batch_ops/model/batch_applied_change.dart';
 import 'package:equatable/equatable.dart';
 
 enum TriageStepStatus {
@@ -6,23 +7,27 @@ enum TriageStepStatus {
   undone,
 }
 
-/// One applied sorting decision, with the information needed to take it back.
+/// One applied preset, with everything needed to take it back.
 ///
-/// [inverse] is null when the platform could not tell us how to reverse the
-/// action (for example a move out of a content URI without a directory). The
-/// step still shows in the history; it simply cannot be undone.
+/// [changes] is empty when the platform could not describe a reliable inverse
+/// (for example a content URI with no source directory). The step still shows in
+/// the history; it simply cannot be undone, and the pad warns about it.
 class TriageStep extends Equatable {
   final String id;
+  final String presetId;
+  final String presetName;
 
-  /// Identity of the file when the action was applied.
+  /// Identity of the file when the preset was applied.
   final String entryUri;
   final String? entryPath;
   final String entryName;
 
-  final TriageAction action;
-  final TriageAction? inverse;
+  /// The concrete chain that ran, kept so the history can explain the step even
+  /// after the preset is renamed or deleted.
+  final List<BatchAction> actions;
+  final List<BatchAppliedChange> changes;
 
-  /// Where the file went, when the action moved it.
+  /// Where the file ended up, when the chain moved or produced one.
   final String? resultUri;
   final String? resultPath;
 
@@ -31,12 +36,14 @@ class TriageStep extends Equatable {
 
   const new({
     required this.id,
+    required this.presetId,
+    required this.presetName,
     required this.entryUri,
     required this.entryName,
-    required this.action,
+    required this.actions,
+    required this.changes,
     required this.createdAt,
     this.entryPath,
-    this.inverse,
     this.resultUri,
     this.resultPath,
     this.status = TriageStepStatus.applied,
@@ -46,15 +53,17 @@ class TriageStep extends Equatable {
 
   static String newId() => 's${DateTime.now().microsecondsSinceEpoch}_${_sequence++}';
 
-  bool get isUndoable => inverse != null && status == TriageStepStatus.applied;
+  bool get isUndoable => changes.isNotEmpty && status == TriageStepStatus.applied;
 
   TriageStep copyWith({TriageStepStatus? status}) => TriageStep(
     id: id,
+    presetId: presetId,
+    presetName: presetName,
     entryUri: entryUri,
     entryPath: entryPath,
     entryName: entryName,
-    action: action,
-    inverse: inverse,
+    actions: actions,
+    changes: changes,
     resultUri: resultUri,
     resultPath: resultPath,
     createdAt: createdAt,
@@ -62,5 +71,5 @@ class TriageStep extends Equatable {
   );
 
   @override
-  List<Object?> get props => [id, entryUri, entryPath, entryName, action, inverse, resultUri, resultPath, createdAt, status];
+  List<Object?> get props => [id, presetId, entryUri, entryName, resultUri, resultPath, createdAt, status];
 }

@@ -3651,5 +3651,85 @@
   "triageSettingsRenameButton": "Rename button",
   "triageSettingsDeleteButton": "Remove button",
   "triageStartNeedsCollection": "Sorting mode needs a gallery view.",
-  "triageStartFailed": "Could not open sorting mode."
+  "triageStartFailed": "Could not open sorting mode.",
+  "batchToolMove": "Move to album",
+  "batchToolMoveDescription": "Move the file to a chosen album after processing.",
+  "batchToolCopy": "Copy to album",
+  "batchToolCopyDescription": "Copy the file to a chosen album after processing.",
+  "batchToolTrash": "Move to bin",
+  "batchToolTrashDescription": "Move the source to the recycle bin after processing.",
+  "batchToolTagAdd": "Add tag",
+  "batchToolTagAddDescription": "Add a tag to the file.",
+  "batchToolTagRemove": "Remove tag",
+  "batchToolTagRemoveDescription": "Remove a tag from the file.",
+  "batchToolRating": "Set rating",
+  "batchToolRatingDescription": "Set the file's star rating.",
+  "batchToolFavourite": "Favourite",
+  "batchToolFavouriteDescription": "Add the file to or remove it from favourites.",
+  "batchEditorDestinationUnsupported": "This album cannot be used as a batch destination.",
+  "batchEditorDestinationUnset": "No album selected yet.",
+  "batchEditorPickDestination": "Choose album",
+  "batchEditorTrashDescription": "The source file moves to the recycle bin after the other actions.",
+  "batchEditorTrashBinDisabled": "The recycle bin is off. Enable it in Settings to use this action, or use Move to album instead.",
+  "batchEditorTagLabel": "Tag",
+  "batchEditorTagHint": "Tag name",
+  "batchEditorRatingLabel": "Rating",
+  "batchEditorFileStageHint": "Image actions run first; file and metadata actions run after the output is written.",
+  "batchEditorActionUnconfigured": "Open this action and choose its target first.",
+  "triageAutoAdvance": "Advance automatically",
+  "triageAutoAdvanceDescription": "Show the next file after an action. When off, use Next.",
+  "triageNext": "Next",
+  "triageKept": "Kept",
+  "triageSettingsPresetsSection": "Preset buttons",
+  "triageSettingsBindPreset": "Bind preset",
+  "triageSettingsNewPreset": "New preset",
+  "triageSettingsNoPreset": "Empty slot",
+  "triageSettingsPresetMissing": "Preset unavailable",
+  "triageSettingsPresetMissingDescription": "The preset was deleted. Bind another one.",
+  "triageSettingsManagePresets": "Manage presets",
+  "triageSettingsLayoutSection": "Wheel layout",
+  "triageSettingsRings": "Rings",
+  "triageSettingsSlotsPerRing": "Buttons per ring",
+  "triageSettingsArcSpan": "Arc span",
+  "triageSettingsArcSpanValue": "{degrees}°",
+  "@triageSettingsArcSpanValue": {
+    "placeholders": {
+      "degrees": {
+        "type": "int"
+      }
+    }
+  },
+  "triageSettingsButtonSize": "Button size",
+  "triageSettingsSizeCompact": "Compact",
+  "triageSettingsSizeRegular": "Regular",
+  "triageSettingsSizeLarge": "Large",
+  "triageSettingsAnchorHint": "Drag the hub in the viewer to move the wheel; it snaps to the nearest corner.",
+  "triageSettingsEmptySlot": "Empty",
+  "triageWheelEmpty": "Bind a preset to this pad in Settings.",
+  "triageWheelExpand": "Show presets",
+  "triageWheelCollapse": "Hide presets",
+  "triageWheelProcessing": "Processing…",
+  "triageWheelTrashUnavailable": "Recycle bin is off",
+  "triagePresetFailed": "Preset failed",
+  "triageHistoryNonUndoable": "Cannot be undone",
+  "triageHistoryNonUndoableHint": "This step has no reliable inverse. Prefer a copy or a move.",
+  "triageActionNonUndoableWarning": "This step cannot be undone.",
+  "triagePresetNoActions": "This preset has no enabled actions.",
+  "triageSettingsPresetsHint": "Each wheel button runs a batch preset. Edit the preset to change what it does.",
+  "triageSettingsPresetCount": "{count, plural, =1{1 preset} other{{count} presets}}",
+  "@triageSettingsPresetCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "triageSlotTitle": "Button {index}",
+  "@triageSlotTitle": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  }
 }

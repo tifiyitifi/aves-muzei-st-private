@@ -1,25 +1,30 @@
+import 'dart:async';
+
 import 'package:aves/features/triage/model/triage_session.dart';
 import 'package:aves/features/triage/model/triage_step.dart';
-import 'package:aves/features/triage/view/triage_action_labels.dart';
-import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/theme/icons.dart';
+import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The session's decisions, newest first, with one undo action.
-///
-/// Undo is strict LIFO: only the newest applied step can be taken back, because
-/// reverting an older step while a newer one still points at the same file would
-/// leave the two states disagreeing. The sheet says so instead of offering a
-/// button that would fail.
+Future<void> showTriageHistory({
+  required BuildContext context,
+  required TriageSession session,
+  required ValueChanged<TriageStep> onUndo,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (context) => TriageHistorySheet(session: session, onUndo: onUndo),
+  );
+}
+
 class TriageHistorySheet extends StatelessWidget {
   final TriageSession session;
   final ValueChanged<TriageStep> onUndo;
 
-  const new({
-    super.key,
-    required this.session,
-    required this.onUndo,
-  });
+  const new({super.key, required this.session, required this.onUndo});
 
   @override
   Widget build(BuildContext context) {
@@ -37,7 +42,7 @@ class TriageHistorySheet extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Padding(
-                  padding: const EdgeInsetsDirectional.fromSTEB(20, 16, 8, 8),
+                  padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 8, 8),
                   child: Row(
                     children: [
                       Expanded(
@@ -58,6 +63,22 @@ class TriageHistorySheet extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (lastApplied != null && !lastApplied.isUndoable)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 8),
+                    child: Row(
+                      children: [
+                        Icon(Icons.warning_amber_rounded, size: 18, color: Theme.of(context).colorScheme.error),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l10n.triageHistoryNonUndoableHint,
+                            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.error),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 const Divider(height: 1),
                 if (steps.isEmpty)
                   Padding(
@@ -72,9 +93,10 @@ class TriageHistorySheet extends StatelessWidget {
                       itemBuilder: (context, index) {
                         final step = steps[index];
                         final undoable = step.id == lastApplied?.id && step.isUndoable && !session.busy;
+                        final nonUndoable = step.id == lastApplied?.id && !step.isUndoable && step.status == TriageStepStatus.applied;
                         return ListTile(
-                          leading: Icon(triageActionIcon(step.action)),
-                          title: Text(triageActionLabel(context, step.action), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          leading: Icon(nonUndoable ? Icons.warning_amber_rounded : AIcons.sort),
+                          title: Text(step.presetName, maxLines: 1, overflow: TextOverflow.ellipsis),
                           subtitle: Text(
                             [
                               step.entryName,
@@ -83,6 +105,7 @@ class TriageHistorySheet extends StatelessWidget {
                                 alwaysUse24HourFormat: true,
                               ),
                               if (step.status == TriageStepStatus.undone) l10n.triageHistoryUndone,
+                              if (nonUndoable) l10n.triageHistoryNonUndoable,
                             ].join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -108,41 +131,3 @@ class TriageHistorySheet extends StatelessWidget {
     );
   }
 }
-
-/// A small badge used by the pad header for the undo count.
-class TriageUndoBadge extends StatelessWidget {
-  final int count;
-  final Widget child;
-
-  const new({
-    super.key,
-    required this.count,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (count <= 0) return child;
-    return Badge(
-      label: Text('$count'),
-      child: child,
-    );
-  }
-}
-
-/// The history entry point used by the pad.
-Future<void> showTriageHistory({
-  required BuildContext context,
-  required TriageSession session,
-  required ValueChanged<TriageStep> onUndo,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (context) => TriageHistorySheet(session: session, onUndo: onUndo),
-  );
-}
-
-/// The undo icon and its count, kept here so the pad and the sheet agree.
-Widget triageUndoIcon(int count) => TriageUndoBadge(count: count, child: const Icon(AIcons.discard));

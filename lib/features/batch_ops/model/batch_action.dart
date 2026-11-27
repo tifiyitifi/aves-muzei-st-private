@@ -17,7 +17,14 @@ enum BatchToolKind {
   footer('decorate.footer'),
   footerTrim('decorate.footer.trim'),
   refreshTime('file.time'),
-  copyName('file.copyName');
+  copyName('file.copyName'),
+  fileMove('file.move'),
+  fileCopy('file.copy'),
+  fileTrash('file.trash'),
+  tagAdd('meta.tagAdd'),
+  tagRemove('meta.tagRemove'),
+  rating('meta.rating'),
+  favourite('meta.favourite');
 
   final String id;
 
@@ -29,6 +36,26 @@ enum BatchToolKind {
     }
     return null;
   }
+}
+
+/// Where one action runs in a chain.
+///
+/// The native engine only applies pixel tools in one decode/encode. File
+/// placement and metadata are applied afterwards by Dart, so a chain is always
+/// executed in this stage order regardless of the row order the editor shows.
+enum BatchActionStage {
+  /// Pixel work, handled by the native batch engine.
+  process,
+
+  /// Move/copy the current file (the result when the chain processed pixels,
+  /// otherwise the source).
+  placement,
+
+  /// Tags, rating and favourite on the current file.
+  metadata,
+
+  /// Move the source to the recycle bin, always after the other stages.
+  trash,
 }
 
 /// One configured action in a batch chain.
@@ -46,6 +73,39 @@ class BatchAction {
     this.settings = const {},
     this.enabled = true,
   });
+
+  /// The stage this action runs in, independent of its row order.
+  BatchActionStage get stage => switch (kind) {
+    .fileMove || .fileCopy => BatchActionStage.placement,
+    .tagAdd || .tagRemove || .rating || .favourite => BatchActionStage.metadata,
+    .fileTrash => BatchActionStage.trash,
+    .recipe ||
+    .filter ||
+    .adjust ||
+    .rotate ||
+    .flip ||
+    .crop ||
+    .resize ||
+    .convert ||
+    .footer ||
+    .footerTrim ||
+    .refreshTime ||
+    .copyName => BatchActionStage.process,
+  };
+
+  /// Whether Dart applies this action after the native job, instead of sending
+  /// it to the native tool registry.
+  bool get runsInDart => stage != BatchActionStage.process;
+
+  /// Whether the action has the target it needs before it can run.
+  ///
+  /// A row can be added before its album or tag is chosen; the editor and the
+  /// run sheet keep such a row visibly disabled instead of failing mid-run.
+  bool get isConfigured => switch (kind) {
+    .fileMove || .fileCopy => (settings['relativePath'] as String? ?? '').trim().isNotEmpty,
+    .tagAdd || .tagRemove => (settings['tag'] as String? ?? '').trim().isNotEmpty,
+    _ => true,
+  };
 
   Map<String, Object?> toToolSpec() => {'id': kind.id, 'settings': settings};
 
@@ -170,4 +230,31 @@ abstract final class BatchActions {
     kind: BatchToolKind.copyName,
     settings: {'includeExtension': includeExtension},
   );
+
+  /// Moves the current file to [relativePath] (a MediaStore relative path such
+  /// as `Pictures/aves_triage/1`).
+  static BatchAction moveTo(String relativePath) => BatchAction(
+    kind: BatchToolKind.fileMove,
+    settings: {'relativePath': relativePath},
+  );
+
+  /// Copies the current file to [relativePath].
+  static BatchAction copyTo(String relativePath) => BatchAction(
+    kind: BatchToolKind.fileCopy,
+    settings: {'relativePath': relativePath},
+  );
+
+  /// Moves the source to the recycle bin. Only offered when the bin is enabled.
+  static BatchAction trash() => const BatchAction(kind: BatchToolKind.fileTrash, settings: {'enabled': true});
+
+  static BatchAction addTag(String tag) => BatchAction(kind: BatchToolKind.tagAdd, settings: {'tag': tag});
+
+  static BatchAction removeTag(String tag) => BatchAction(kind: BatchToolKind.tagRemove, settings: {'tag': tag});
+
+  static BatchAction setRating(int? rating) => BatchAction(
+    kind: BatchToolKind.rating,
+    settings: {'rating': ?rating},
+  );
+
+  static BatchAction setFavourite(bool value) => BatchAction(kind: BatchToolKind.favourite, settings: {'value': value});
 }

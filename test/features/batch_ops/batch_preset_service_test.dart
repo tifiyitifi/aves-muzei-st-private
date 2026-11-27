@@ -47,15 +47,17 @@ void main() {
     return profile;
   }
 
-  test('seeds the three defaults into one global list', () async {
+  test('seeds the three defaults and the triage buckets into one global list', () async {
     final profiles = await service.profiles();
 
-    expect([for (final profile in profiles) profile.id], [
+    expect({for (final profile in profiles) profile.id}, {
       BatchProfileStore.defaultIdFor(BatchProfileKind.batch),
       BatchProfileStore.defaultIdFor(BatchProfileKind.share),
       BatchProfileStore.defaultIdFor(BatchProfileKind.groupedWallpaper),
-    ]);
-    expect(profiles.every((profile) => profile.name.isEmpty), isTrue);
+      ...BatchProfileStore.triageSeedIds,
+    });
+    final defaults = profiles.where((profile) => profile.kind != BatchProfileKind.triage);
+    expect(defaults.every((profile) => profile.name.isEmpty), isTrue);
   });
 
   test('each entry point keeps its own bound preset', () async {

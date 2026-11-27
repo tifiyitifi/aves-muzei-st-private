@@ -93,7 +93,9 @@ class BatchJob {
   Map<String, Object?> toMap() => {
     'jobId': jobId,
     'items': items.map((item) => item.toMap()).toList(),
-    'tools': actions.where((action) => action.enabled).map((action) => action.toToolSpec()).toList(),
+    // File placement and metadata run in Dart after the native job; sending
+    // their ids to the native registry would fail the item as an unknown tool.
+    'tools': actions.where((action) => action.enabled && !action.runsInDart).map((action) => action.toToolSpec()).toList(),
     'output': output.toMap(),
   };
 }

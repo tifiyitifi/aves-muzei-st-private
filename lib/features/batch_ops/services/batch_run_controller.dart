@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
+import 'package:aves/features/batch_ops/services/batch_entry_actions.dart';
 import 'package:aves/features/batch_ops/services/batch_result_recorder.dart';
-import 'package:aves/features/batch_ops/services/batch_service.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
+import 'package:aves/features/batch_ops/services/batch_service.dart';
+import 'package:aves/features/batch_ops/services/batch_transfer_sync.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/props.dart';
 import 'package:aves/services/common/services.dart';
@@ -22,8 +24,13 @@ enum BatchRunState { idle, running, done, cancelled, failed }
 class BatchRunController extends ChangeNotifier {
   final BatchService service;
   final BatchResultRecorder recorder;
+  final BatchEntryActionsService entryActions;
 
-  new({this.service = const BatchService(), this.recorder = batchResultsService});
+  new({
+    this.service = const BatchService(),
+    this.recorder = batchResultsService,
+    this.entryActions = const BatchEntryActionsService(),
+  });
 
   BatchRunState _state = BatchRunState.idle;
   String? _jobId;
@@ -32,6 +39,8 @@ class BatchRunController extends ChangeNotifier {
   int _done = 0;
   int _failed = 0;
   int _skipped = 0;
+  int _dartFailed = 0;
+  bool _cancelRequested = false;
   int _copiedNames = 0;
   String? _lastOutputUri;
   String? _error;
@@ -39,13 +48,17 @@ class BatchRunController extends ChangeNotifier {
   List<BatchItem> _items = const [];
   List<BatchAction> _actions = const [];
   BatchOutput _output = const BatchOutput();
+  Map<String, AvesEntry> _sourceByUri = const {};
   Future<void> _recordQueue = Future.value();
   final Completer<void> _settled = Completer<void>();
 
   BatchRunState get state => _state;
   int get total => _total;
-  int get done => _done;
-  int get failed => _failed;
+
+  /// Items whose whole chain, including the Dart-side file/metadata stage,
+  /// succeeded. A Dart failure moves one item from done to failed.
+  int get done => (_done - _dartFailed).clamp(0, _total);
+  int get failed => _failed + _dartFailed;
   int get skipped => _skipped;
 
   /// How many source names the run put on the clipboard, if the chain asked
@@ -88,23 +101,34 @@ class BatchRunController extends ChangeNotifier {
     _jobId = DateTime.now().microsecondsSinceEpoch.toString();
     _actions = actions;
     _output = output;
+    _sourceByUri = {for (final entry in images) entry.uri: entry};
     _items = images.map((entry) {
       final path = entry.path;
       final displayName = path != null && path.isNotEmpty ? pContext.basename(path) : (entry.bestTitle ?? 'image');
       return BatchItem(entryId: entry.id, uri: entry.uri, displayName: displayName, mimeType: entry.mimeType);
     }).toList(growable: false);
-    final job = BatchJob(jobId: _jobId!, items: _items, actions: actions, output: output);
 
     _total = _items.length;
     _done = 0;
     _failed = 0;
     _skipped = 0;
+    _dartFailed = 0;
+    _cancelRequested = false;
     _copiedNames = 0;
     _lastOutputUri = null;
     _error = null;
     _state = BatchRunState.running;
     notifyListeners();
 
+    // A chain with no pixel tool needs no native job at all. Running it directly
+    // is what makes "move", "copy", "trash" and metadata presets cheap: the file
+    // is not copied into the results folder first.
+    if (!actions.any((action) => action.enabled && !action.runsInDart)) {
+      await _runDartOnly(images, actions);
+      return;
+    }
+
+    final job = BatchJob(jobId: _jobId!, items: _items, actions: actions, output: output);
     try {
       _subscription = service.run(job).listen(
         _onEvent,
@@ -127,7 +151,34 @@ class BatchRunController extends ChangeNotifier {
     }
   }
 
+  /// Applies a chain made only of Dart actions, one entry at a time.
+  ///
+  /// The progress stream is not involved, so the controller still has to settle
+  /// itself: the progress dialog and the caller await [settled].
+  Future<void> _runDartOnly(List<AvesEntry> images, List<BatchAction> actions) async {
+    try {
+      for (final entry in images) {
+        if (_cancelRequested) break;
+        final result = await entryActions.apply(entry: entry, actions: actions);
+        if (_cancelRequested) break;
+        if (result.success) {
+          _done++;
+          _lastOutputUri = result.entry?.uri ?? entry.uri;
+        } else {
+          _failed++;
+        }
+        notifyListeners();
+      }
+      _finish(_cancelRequested ? BatchRunState.cancelled : BatchRunState.done);
+    } catch (error, stack) {
+      batchLog.e('dart-only batch run failed', error, stack);
+      _error = error.toString();
+      _finish(BatchRunState.failed);
+    }
+  }
+
   void cancel() {
+    _cancelRequested = true;
     final jobId = _jobId;
     if (jobId != null && isRunning) {
       unawaited(service.cancel(jobId));
@@ -162,26 +213,61 @@ class BatchRunController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Queues one record, keeping the table in item order and off the event loop.
+  /// Applies the Dart stage of one finished item, then records it.
+  ///
+  /// The native engine wrote a result (or finished the source when the chain had
+  /// no pixel tool); placement and metadata run here, in item order, so a move
+  /// to another album cannot race the recorder and the recorded URI is the file
+  /// the user actually has.
   void _enqueueRecord(BatchEvent event) {
     final jobId = _jobId;
     final index = event.index;
     final uri = event.uri;
     if (jobId == null || index == null || uri == null || index < 0 || index >= _items.length) return;
+    _recordQueue = _recordQueue.then((_) => _applyDartAndRecord(jobId, index, event, uri));
+  }
 
-    final recorded = BatchRecordedItem(
-      jobId: jobId,
-      index: index,
-      item: _items[index],
-      actions: _actions,
-      resultUri: uri,
-      resultPath: event.path,
-      resultName: event.name,
-      resultSize: event.size,
-      resultMimeType: event.mimeType,
-      outputRelativePath: _output.relativePath,
+  Future<void> _applyDartAndRecord(String jobId, int index, BatchEvent event, String resultUri) async {
+    final source = _sourceByUri[event.uri];
+    var current = await resolveTransferredEntry(resultUri);
+    final dartActions = _actions.where((action) => action.enabled && action.runsInDart).toList(growable: false);
+    if (dartActions.isNotEmpty) {
+      final target = current ?? source;
+      if (target == null) {
+        _dartFailed++;
+        notifyListeners();
+        return;
+      }
+      final outcome = await entryActions.apply(entry: target, actions: dartActions, source: source);
+      if (!outcome.success) {
+        _dartFailed++;
+        notifyListeners();
+        return;
+      }
+      current = outcome.entry ?? target;
+      if (current.uri != resultUri) _lastOutputUri = current.uri;
+    }
+
+    // A copy leaves the processed result in the results folder and puts a second
+    // file in the album. The row must point at the result: recording the copy
+    // would leave the result unactionable, and the copy is outside the results
+    // tree anyway.
+    final copied = dartActions.any((action) => action.kind == BatchToolKind.fileCopy);
+    final recorded = copied ? await resolveTransferredEntry(resultUri) : current;
+    await _record(
+      BatchRecordedItem(
+        jobId: jobId,
+        index: index,
+        item: _items[index],
+        actions: _actions,
+        resultUri: recorded?.uri ?? resultUri,
+        resultPath: recorded?.path ?? event.path,
+        resultName: recorded?.bestTitle ?? event.name,
+        resultSize: recorded?.sizeBytes ?? event.size,
+        resultMimeType: recorded?.mimeType ?? event.mimeType,
+        outputRelativePath: _output.relativePath,
+      ),
     );
-    _recordQueue = _recordQueue.then((_) => _record(recorded));
   }
 
   Future<void> _record(BatchRecordedItem recorded) async {

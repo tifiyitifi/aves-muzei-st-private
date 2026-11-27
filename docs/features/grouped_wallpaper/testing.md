@@ -140,7 +140,7 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
   reopening the page.
 - **`PAD-1` – `PAD-3`** — open the view page: row 2, column 3 must be **Share
   copy** on a fresh or untouched legacy pad. Tap it: the current photo is copied
-  to `Pictures/aves_share` silently. The picker lists the global pool and marks
+  to `Pictures/aves_copied_to_share` silently. The picker lists the global pool and marks
   **Wallpaper copy**; edit that row from **Grouped wallpaper settings** and
   confirm the normal Share copy shortcut still runs **Share copy**. Turn the
   grouped silence switch off and confirm the panel appears before the run. A

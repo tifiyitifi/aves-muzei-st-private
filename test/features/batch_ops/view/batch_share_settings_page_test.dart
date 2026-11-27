@@ -108,6 +108,6 @@ void main() {
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Pictures/aves_share'), findsOneWidget);
+    expect(find.textContaining('Pictures/aves_copied_to_share'), findsOneWidget);
   });
 }

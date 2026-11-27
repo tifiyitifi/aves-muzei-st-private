@@ -199,7 +199,7 @@ case. The relative variant is exact (the folder itself), because it decides
 whether an item belongs to the batch table before an absolute path exists.
 
 Copy & share always uses `{name}_{date}` and writes below
-`batchShareRelativeRoot` (`Pictures/aves_share`). It has no supersede pass, so
+`batchShareRelativeRoot` (`Pictures/aves_copied_to_share`). It has no supersede pass, so
 the dated name is what keeps two runs on the same source apart. The two roots
 are siblings, and neither predicate matches the other's folder.
 
@@ -395,7 +395,7 @@ drive them against an in-memory database instead of the app's singletons.
 `startBatchShare` shows the one-time explainer, reads the preset bound to
 `share`, and delegates to `startBatch`. The run differs only in:
 
-- output: `Pictures/aves_share`, named `{name}_{date}`;
+- output: `Pictures/aves_copied_to_share`, named `{name}_{date}`;
 - recording: both roots record; a share row keeps its dated name and skips the
   supersede pass;
 - housekeeping: `BatchShareService.pruneExpired` runs before the run, followed by

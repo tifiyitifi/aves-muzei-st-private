@@ -25,7 +25,7 @@ import '../../common.dart';
 const _sourceUri = 'content://media/1';
 const _sourceDir = '/storage/emulated/0/DCIM';
 const _resultsDir = '/storage/emulated/0/Pictures/aves_batch_results';
-const _shareDir = '/storage/emulated/0/Pictures/aves_share';
+const _shareDir = '/storage/emulated/0/Pictures/aves_copied_to_share';
 
 /// Batch results are recorded, superseded and applied without touching storage
 /// in the test: the native and media-edit services are faked, the row bookkeeping
@@ -122,7 +122,7 @@ void main() {
   });
 
   test('ignores a run that writes outside the results folder', () async {
-    await record(output: 'Pictures/aves_share_batch');
+    await record(output: 'Pictures/aves_copied_to_share_batch');
     expect(await (await service.store()).getResults(), isEmpty);
   });
 

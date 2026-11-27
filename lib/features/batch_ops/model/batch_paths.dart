@@ -10,7 +10,7 @@ const String batchResultsRelativeRoot = 'Pictures/aves_batch_results';
 /// It is deliberately a sibling of the results root: share output is temporary
 /// and never actionable, so it must not be recorded as a batch result or offered
 /// the results page's replace/move-back decisions.
-const String batchShareRelativeRoot = 'Pictures/aves_share';
+const String batchShareRelativeRoot = 'Pictures/aves_copied_to_share';
 
 /// Suffix a superseded result takes while the newer one claims its name.
 ///

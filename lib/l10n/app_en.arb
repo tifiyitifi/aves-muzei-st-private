@@ -3377,7 +3377,7 @@
     }
   },
   "batchShareIntroTitle": "Sharing works on a copy",
-  "batchShareIntroBody": "The selected photos are copied to Pictures/aves_share, and only those copies are shared. The originals are not changed.",
+  "batchShareIntroBody": "The selected photos are copied to Pictures/aves_copied_to_share, and only those copies are shared. The originals are not changed.",
   "batchShareIntroRetention": "This folder is temporary: copies older than {days} days are removed automatically.",
   "@batchShareIntroRetention": {
     "placeholders": {

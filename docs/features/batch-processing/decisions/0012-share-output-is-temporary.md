@@ -2,6 +2,10 @@
 
 > Superseded by [0020](0020-both-output-roots-are-recorded.md): the folder is
 > still temporary, but its copies are recorded and actionable.
+>
+> The folder name is superseded by
+> [0027](0027-the-share-folder-names-its-copies.md): it is now
+> `Pictures/aves_copied_to_share`.
 
 Status: accepted (copy & share)
 

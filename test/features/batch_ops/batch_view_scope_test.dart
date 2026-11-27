@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// folder would put actions on screen for rows the user cannot see.
 void main() {
   const resultsDir = '/storage/emulated/0/Pictures/aves_batch_results';
-  const shareDir = '/storage/emulated/0/Pictures/aves_share';
+  const shareDir = '/storage/emulated/0/Pictures/aves_copied_to_share';
   const cameraDir = '/storage/emulated/0/DCIM/Camera';
 
   test('names either output folder as the banner scope', () {

@@ -846,7 +846,7 @@ view page, not to the group on screen.
 deleted) in the global grouped wallpaper settings page. It is a separate kind
 from the normal `share` preset: changing one chain never changes the other. The
 action is silent by default; the settings page has a switch that restores the
-confirmation panel. Both share kinds write to the same `Pictures/aves_share`
+confirmation panel. Both share kinds write to the same `Pictures/aves_copied_to_share`
 folder and use the same global retention; only the action chains are independent.
 A pad stored with the historical default layout gains Share copy at row 2,
 column 3 when read; a customized pad keeps its arrangement.

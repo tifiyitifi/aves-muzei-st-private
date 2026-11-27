@@ -52,7 +52,7 @@ Out of scope for v1:
 | Stream channel | `deckers.thibault/aves/batch_stream` |
 | Method channel | `deckers.thibault/aves/batch` |
 | Results folder | `Pictures/aves_batch_results` |
-| Share folder | `Pictures/aves_share` |
+| Share folder | `Pictures/aves_copied_to_share` |
 | Share retention | off / 1 / 7 / 30 days, default 7 |
 | Supersede suffix | `-to-remove` |
 | Name pattern, replace previous | `{name}` |

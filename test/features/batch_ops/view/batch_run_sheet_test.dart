@@ -71,7 +71,7 @@ void main() {
     await tester.tap(find.text('Share copy').first);
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Pictures/aves_share'), findsOneWidget);
+    expect(find.textContaining('Pictures/aves_copied_to_share'), findsOneWidget);
     expect(find.textContaining('older than 7 days'), findsOneWidget);
   });
 

@@ -85,7 +85,7 @@ already carry their EXIF (`0017`).
 
 Batch processing and copy & share send the same job map. Only
 `output.relativePath` differs: `Pictures/aves_batch_results` for batch results,
-`Pictures/aves_share` for share copies. The native side has no notion of a run
+`Pictures/aves_copied_to_share` for share copies. The native side has no notion of a run
 kind, and needs none: the relative path is the whole difference.
 
 The Dart recorder accepts both feature-owned roots, so a share job's `itemDone`

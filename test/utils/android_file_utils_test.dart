@@ -27,8 +27,8 @@ void main() {
   });
 
   test('app album classification', () {
-    expect(androidFileUtils.getAlbumType('${FakeStorageService.primaryPath}Pictures/aves_share'), AlbumType.app);
+    expect(androidFileUtils.getAlbumType('${FakeStorageService.primaryPath}Pictures/aves_copied_to_share'), AlbumType.app);
     expect(androidFileUtils.getAlbumType('${FakeStorageService.primaryPath}Pictures/aves_batch_results'), AlbumType.app);
-    expect(androidFileUtils.getAlbumType('${FakeStorageService.primaryPath}Pictures/aves_share_old'), AlbumType.regular);
+    expect(androidFileUtils.getAlbumType('${FakeStorageService.primaryPath}Pictures/aves_copied_to_share_old'), AlbumType.regular);
   });
 }

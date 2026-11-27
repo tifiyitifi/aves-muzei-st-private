@@ -1,5 +1,9 @@
 # 0020 — Both output roots are recorded
 
+> The share root's name is superseded by
+> [0027](0027-the-share-folder-names-its-copies.md): it is now
+> `Pictures/aves_copied_to_share`.
+
 ## Context
 
 Copy & share originally left `batch_results` empty: its copies were temporary and

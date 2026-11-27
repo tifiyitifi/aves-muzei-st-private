@@ -113,7 +113,7 @@ void main() {
         sourceDirectory: '/storage/emulated/0/DCIM/Camera',
         sourceName: 'IMG_0001.jpg',
         resultUri: 'content://media/201',
-        resultPath: '/storage/emulated/0/Pictures/aves_share/IMG_0001_20260101.jpg',
+        resultPath: '/storage/emulated/0/Pictures/aves_copied_to_share/IMG_0001_20260101.jpg',
         resultFileName: 'IMG_0001_20260101.jpg',
         resultMimeType: 'image/jpeg',
         resultSizeBytes: 100,
@@ -122,7 +122,7 @@ void main() {
         status: BatchResultStatus.pending,
       ),
     );
-    fetch.entries['content://media/201'] = _entry(201, 'content://media/201', '/storage/emulated/0/Pictures/aves_share/IMG_0001_20260101.jpg');
+    fetch.entries['content://media/201'] = _entry(201, 'content://media/201', '/storage/emulated/0/Pictures/aves_copied_to_share/IMG_0001_20260101.jpg');
   }
 
   testWidgets('a share copy row shows a thumbnail', (tester) async {
@@ -138,7 +138,7 @@ void main() {
     await seedPendingResult();
     await seedShareResult();
 
-    await tester.pumpWidget(wrap(CustomScrollView(slivers: [BatchResultsBannerSliver(directory: '/storage/emulated/0/Pictures/aves_share', service: service)])));
+    await tester.pumpWidget(wrap(CustomScrollView(slivers: [BatchResultsBannerSliver(directory: '/storage/emulated/0/Pictures/aves_copied_to_share', service: service)])));
     await tester.pumpAndSettle();
     expect(find.text('1 result waiting'), findsOneWidget);
 

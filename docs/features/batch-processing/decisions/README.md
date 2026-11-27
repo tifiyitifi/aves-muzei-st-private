@@ -31,3 +31,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0024](0024-one-clipboard-write-per-run.md) | One clipboard write per run, made of source names |
 | [0025](0025-ad-hoc-runs-get-a-history.md) | Ad-hoc normal runs get a history; saved presets and share runs do not |
 | [0026](0026-editing-a-preset-keeps-its-name.md) | Editing a preset keeps its label; a new preset gets a serial + time suggestion |
+| [0027](0027-the-share-folder-names-its-copies.md) | The share folder names its copies |

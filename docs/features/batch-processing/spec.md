@@ -15,7 +15,7 @@ register in `rules.md` maps every requirement to the test that holds it.
 | **Preset** | A built-in action chain offered by the run sheet; it becomes a profile only when saved. |
 | **Results folder** | `Pictures/aves_batch_results`, an app-owned album. |
 | **Share copy** | A file a copy & share run produced, always below the share folder. |
-| **Share folder** | `Pictures/aves_share`, an app-owned temporary folder. |
+| **Share folder** | `Pictures/aves_copied_to_share`, an app-owned temporary folder. |
 
 ## Requirements
 
@@ -434,6 +434,14 @@ folder. They SHALL be normal rows in the global preset pool and SHALL be editabl
 from Batch settings.
 
 Rules: `ACT-6`.
+
+### FR-50 — The share folder names its copies
+
+WHEN the run sheet or the share explainer shows the share target, THE SYSTEM
+SHALL name it `Pictures/aves_copied_to_share`. An older `Pictures/aves_share`
+directory SHALL be left untouched and SHALL NOT be treated as the share tree.
+
+Rules: `SHR-24`.
 
 ## Non-goals
 

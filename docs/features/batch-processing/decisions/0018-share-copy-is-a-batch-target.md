@@ -2,6 +2,9 @@
 
 > The "records nothing" clause is superseded by
 > [0020](0020-both-output-roots-are-recorded.md); the target model stays.
+>
+> The `shareCopy` folder name is superseded by
+> [0027](0027-the-share-folder-names-its-copies.md).
 
 ## Context
 

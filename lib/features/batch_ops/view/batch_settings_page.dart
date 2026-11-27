@@ -1,12 +1,15 @@
 import 'dart:async';
 
 import 'package:aves/features/batch_ops/db/batch_result_store.dart';
+import 'package:aves/features/batch_ops/db/batch_run_history_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_run_history.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_results_navigation.dart';
+import 'package:aves/features/batch_ops/view/batch_run_history_limit_dialog.dart';
 import 'package:aves/features/batch_ops/view/batch_results_page.dart';
 import 'package:aves/features/batch_ops/view/batch_share_settings_page.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
@@ -37,6 +40,7 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
   List<BatchProfile>? _profiles;
   BatchProfile? _shareProfile;
   int _pendingCount = 0;
+  int _historyLimit = BatchRunHistoryLimit.defaultLimit;
 
   @override
   void initState() {
@@ -57,6 +61,7 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
       _profiles = profiles;
       _shareProfile = shareProfile;
       _pendingCount = pending.length;
+      _historyLimit = batchSettings.runHistoryLimit;
     });
   }
 
@@ -83,6 +88,47 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
   Future<void> _setDoneAutoClose(bool value) async {
     await batchSettings.setDoneAutoClose(value);
     if (mounted) setState(() {});
+  }
+
+  Future<void> _editHistoryLimit() async {
+    final value = await showBatchRunHistoryLimitDialog(context, limit: _historyLimit);
+    if (value == null || !mounted) return;
+    await batchSettings.setRunHistoryLimit(value);
+    if (value > 0) {
+      try {
+        final db = await getIt<AppDatabaseProvider>().open();
+        await BatchRunHistoryStore(db).prune(value);
+      } catch (_) {
+        // The next recorded run prunes again; a failed prune must not block the
+        // preference.
+      }
+    }
+    if (mounted) setState(() => _historyLimit = batchSettings.runHistoryLimit);
+  }
+
+  Future<void> _clearHistory() async {
+    final l10n = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.batchRunHistoryClear),
+        content: Text(l10n.batchRunHistoryClearConfirm),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text(l10n.cancelTooltip)),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: Text(l10n.deleteButtonLabel)),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final db = await getIt<AppDatabaseProvider>().open();
+      await BatchRunHistoryStore(db).clear();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.batchRunHistoryCleared)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.genericFailureFeedback)));
+    }
   }
 
   Future<void> _openShareSettings() async {
@@ -183,6 +229,17 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
               subtitle: Text(l10n.batchDoneAutoCloseDescription),
               value: batchSettings.doneAutoClose,
               onChanged: (value) => unawaited(_setDoneAutoClose(value)),
+            ),
+            ListTile(
+              leading: const Icon(AIcons.history),
+              title: Text(l10n.batchRunHistoryLimit),
+              subtitle: Text(l10n.batchRunHistoryLimitValue(_historyLimit)),
+              onTap: () => unawaited(_editHistoryLimit()),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: Text(l10n.batchRunHistoryClear),
+              onTap: () => unawaited(_clearHistory()),
             ),
             const ThinDivider(),
             Padding(

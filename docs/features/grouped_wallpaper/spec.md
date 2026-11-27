@@ -242,3 +242,13 @@ behind. The search condition SHALL carry that snapshot so its in-memory predicat
 and its SQL `IN` list agree.
 
 Rules: `HIST-1`, `HIST-2`.
+
+### FR-21 — A random order visits the whole group before repeating
+
+WHEN a surface uses the random ordering, or the random fallback of
+"new then random", THE SYSTEM SHALL walk a permutation of the whole group and
+SHALL show every photo once before any photo repeats. The permutation SHALL be
+derived from a persisted seed and cursor, so a restart resumes the same cycle,
+and SHALL start over when the group, range, ordering or pool size changes.
+
+Rules: `ORD-10`, `ORD-11`.

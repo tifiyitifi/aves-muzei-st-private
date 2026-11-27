@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
+import 'package:aves/features/batch_ops/db/batch_run_history_store.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
 import 'package:aves/features/batch_ops/model/batch_presets.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_run_history.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
@@ -13,6 +15,7 @@ import 'package:aves/features/batch_ops/view/batch_action_editor.dart';
 import 'package:aves/features/batch_ops/view/batch_action_list.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_catalog.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
+import 'package:aves/features/batch_ops/view/batch_run_history_dialog.dart';
 import 'package:aves/features/batch_ops/view/batch_share_runner.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
@@ -47,7 +50,7 @@ Future<void> startBatch(
   await batchSettings.ensureLoaded();
   final selection = await showBatchRunSheet(context, images.length, initialTarget: initialTarget, initialPresetId: initialPresetId, presetActions: presetActions);
   if (selection == null || selection.actions.isEmpty || !context.mounted) return;
-  await runBatchSelection(context, images, target: selection.target, actions: selection.actions);
+  await runBatchSelection(context, images, target: selection.target, actions: selection.actions, recordHistory: selection.recordHistory);
 }
 
 Future<BatchRunSelection?> showBatchRunSheet(
@@ -87,6 +90,7 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
   final List<BatchAction> _actions = [];
   late BatchRunTarget _target = widget.initialTarget;
   List<BatchProfile>? _profiles;
+  List<BatchRunHistoryEntry>? _history;
   String? _selectedProfileId;
   BatchPreset? _selectedPreset;
 
@@ -138,6 +142,14 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
         _profiles = profiles;
         _actions..clear()..addAll(_orderedDefaults(batchSettings.actionOrder));
       });
+
+      try {
+        final db = await getIt<AppDatabaseProvider>().open();
+        final history = await BatchRunHistoryStore(db).list(limit: batchSettings.runHistoryLimit);
+        if (mounted) setState(() => _history = history);
+      } catch (_) {
+        if (mounted) setState(() => _history = const []);
+      }
 
       final preset = widget.presetActions;
       if (preset != null) {
@@ -192,6 +204,9 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     setState(() {
       _actions[index] = edited.copyWith(enabled: true);
       _selectedPreset = null;
+      // An edited chain is no longer the saved preset it started from, so the
+      // run becomes an ad-hoc configuration the history should keep.
+      _selectedProfileId = null;
     });
   }
 
@@ -199,6 +214,7 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     setState(() {
       reorderBatchItems(_actions, oldIndex, newIndex);
       _selectedPreset = null;
+      _selectedProfileId = null;
     });
     unawaited(batchSettings.setActionOrder(_actions.map((action) => action.kind).toList(growable: false)));
   }
@@ -224,6 +240,7 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
   void _applyActions(List<BatchAction> actions) {
     _actions..clear()..addAll(_orderedFromChain(actions));
     _selectedPreset = null;
+    _selectedProfileId = null;
   }
 
   void _applyProfile(BatchProfile profile) {
@@ -234,15 +251,30 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     });
   }
 
+  Future<void> _openHistory() async {
+    final entries = _history ?? const <BatchRunHistoryEntry>[];
+    final entry = await showBatchRunHistoryDialog(context, entries: entries);
+    if (entry == null || !mounted) return;
+    setState(() {
+      _target = entry.target;
+      _selectedProfileId = null;
+      _selectedPreset = null;
+      _actions..clear()..addAll(_orderedFromChain(entry.actions));
+    });
+  }
+
   Future<void> _saveProfile() async {
     final l10n = context.l10n;
-    final name = await showDialog<String>(
+    final defaultName = batchPresetDefaultName(context, (_profiles?.length ?? 0) + 1, DateTime.now());
+    final entered = await showDialog<String>(
       context: context,
       // Always a new profile: re-using the current name would silently create a
       // duplicate, and editing an existing profile is a separate action.
-      builder: (context) => const _ProfileNameDialog(initialName: ''),
+      builder: (context) => _ProfileNameDialog(initialName: defaultName),
     );
-    if (name == null || name.isEmpty || !mounted) return;
+    if (entered == null || !mounted) return;
+    final name = entered.isEmpty ? defaultName : entered.trim();
+    if (name.isEmpty) return;
 
     final role = _target.profileKind;
     final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
@@ -371,6 +403,11 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
                   icon: const Icon(Icons.bookmark_add_outlined, size: 18),
                   label: Text(l10n.batchProfileSave),
                 ),
+                IconButton(
+                  tooltip: l10n.batchRunHistoryOpen,
+                  icon: const Icon(AIcons.history),
+                  onPressed: _history == null ? null : () => unawaited(_openHistory()),
+                ),
               ],
             ),
           ),
@@ -390,6 +427,7 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
             onEnabledChanged: (index, value) => setState(() {
               _actions[index] = _actions[index].copyWith(enabled: value);
               _selectedPreset = null;
+              _selectedProfileId = null;
             }),
             onReorder: _reorder,
           ),
@@ -411,7 +449,16 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
               ),
               const SizedBox(width: 12),
               FilledButton(
-                onPressed: _enabledActions.isEmpty ? null : () => Navigator.pop(context, BatchRunSelection(actions: _enabledActions, target: _target)),
+                onPressed: _enabledActions.isEmpty
+                    ? null
+                    : () => Navigator.pop(
+                          context,
+                          BatchRunSelection(
+                            actions: _enabledActions,
+                            target: _target,
+                            recordHistory: shouldRecordBatchRunHistory(target: _target, fromSavedPreset: _selectedProfileId != null),
+                          ),
+                        ),
                 child: Text(l10n.batchRunButton),
               ),
             ],

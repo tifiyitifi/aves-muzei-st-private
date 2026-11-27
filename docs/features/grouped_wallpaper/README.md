@@ -16,6 +16,8 @@ In scope:
 - a three-slot promotion queue baked by Dart and drawn by the native renderer;
 - photo steps from a wallpaper gesture, the notification bar and the view page;
 - auto-advance, usage history, group switching and the effects pages;
+- a whole-group random cycle that does not repeat a photo until the group has
+  been shown once;
 - keeping the wallpaper alive across an OEM that resets it on update;
 - copy & share from the notification bar through the app's grouped share
   preset;
@@ -36,9 +38,9 @@ Out of scope:
 | Native service | `GroupedLiveWallpaperService` |
 | Method channel | `deckers.thibault/aves/grouped_wallpaper` |
 | State root | `filesDir/grouped_wallpaper` |
-| Dart state file | `state.json` (schema `currentVersion = 7`) |
+| Dart state file | `state.json` (schema `currentVersion = 7`; the random seed/cursor were added without a version bump) |
 | Renderer runtime file | `runtime.json` |
-| Database schema | 17 (`wallpaper_groups`, `grouped_wallpaper_history`; grouped migrations v12–v14) |
+| Database schema | 22 (`wallpaper_groups`, `grouped_wallpaper_history`; grouped migrations v12–v14) |
 | Entry point | collection action, wallpaper group page, notification |
 | View route | `/grouped_wallpaper/view` |
 | Share route | `/grouped_wallpaper/share` |

@@ -64,12 +64,18 @@ abstract interface class GroupedWallpaperEntrySource {
   /// [newestEntryId] is the highest entry id shown so far (Muzei's
   /// `maxLoadedArtworkId`) and [excludeEntryIds] the queued photos plus the
   /// recently shown ones, so the random ordering does not repeat itself.
+  ///
+  /// [shuffleSeed] names the permutation a random ordering walks: together with
+  /// [cursor] it visits every photo once before the next cycle. A zero seed
+  /// keeps the legacy uniform pick, which tests may use when they do not care
+  /// about the cycle.
   Future<GroupedWallpaperPick> pick(
     VisibleRange? range, {
     required GroupedWallpaperOrdering ordering,
     required int cursor,
     int attempt = 0,
     int newestEntryId = 0,
+    int shuffleSeed = 0,
     Set<int> excludeEntryIds = const {},
   });
 
@@ -98,10 +104,22 @@ class GroupedWallpaperDbEntrySource implements GroupedWallpaperEntrySource {
   /// How many new entries to scan past an unusable one in a single pick.
   static const int maxNewScan = 8;
 
+  /// How many recently used permutations are kept in memory.
+  ///
+  /// A wallpaper switches groups and surfaces rarely, so two or three entries
+  /// cover them; the oldest is dropped rather than letting a long session grow.
+  static const int _maxCachedPermutations = 4;
+
   final LocalMediaDb? database;
 
   /// Seeded in tests so random ordering stays reproducible.
   final Random _random;
+
+  /// Shuffle permutations keyed by `seed:total`.
+  ///
+  /// The permutation is only offsets, never entry ids: a changed pool is a new
+  /// key, so a stale offset can never address another photo.
+  final Map<String, List<int>> _permutations = {};
 
   new({this.database, Random? random}) : _random = random ?? Random();
 
@@ -149,6 +167,7 @@ class GroupedWallpaperDbEntrySource implements GroupedWallpaperEntrySource {
     required int cursor,
     int attempt = 0,
     int newestEntryId = 0,
+    int shuffleSeed = 0,
     Set<int> excludeEntryIds = const {},
   }) async {
     final predicate = _predicateFor(range);
@@ -180,7 +199,9 @@ class GroupedWallpaperDbEntrySource implements GroupedWallpaperEntrySource {
       db,
       predicate,
       total: total,
+      cursor: cursor,
       attempt: attempt,
+      shuffleSeed: shuffleSeed,
       excludeEntryIds: excludeEntryIds,
     );
     if (randomPick == null) return GroupedWallpaperPick(total: total);
@@ -237,25 +258,71 @@ class GroupedWallpaperDbEntrySource implements GroupedWallpaperEntrySource {
 
   /// A random photo, avoiding the one on screen and the recently shown ones.
   ///
-  /// Rejection sampling, like Muzei's shuffled sequence: the exclusion set is
-  /// small, so a handful of tries is enough. A group barely larger than the set
-  /// can exhaust the tries, and repeating is better than a blank wallpaper.
+  /// A seeded ordering walks a deterministic permutation of the whole group, so
+  /// every photo is shown once before any repeats. The cursor is the position in
+  /// that permutation, not the date-order offset; a bake retry moves to the next
+  /// position. A group barely larger than the exclusion set can exhaust the
+  /// remaining cycle, and repeating is better than a blank wallpaper.
   Future<({AvesEntry entry, int offset})?> _pickRandom(
     LocalMediaDb db,
     CollectionWindowPredicate predicate, {
     required int total,
+    required int cursor,
     required int attempt,
+    required int shuffleSeed,
     required Set<int> excludeEntryIds,
   }) async {
-    for (var i = 0; i < maxRandomAttempts; i++) {
-      final offset = _normalize(_random.nextInt(total) + attempt + i, total);
+    if (shuffleSeed == 0) {
+      // A caller that does not keep a cycle still gets Muzei's rejection
+      // sampling; only the engine's persisted ordering uses a permutation.
+      for (var i = 0; i < maxRandomAttempts; i++) {
+        final offset = _normalize(_random.nextInt(total) + attempt + i, total);
+        final entry = await _entryAt(db, predicate, offset);
+        if (entry == null || excludeEntryIds.contains(entry.id)) continue;
+        return (entry: entry, offset: offset);
+      }
+      final offset = _normalize(_random.nextInt(total) + attempt, total);
       final entry = await _entryAt(db, predicate, offset);
-      if (entry == null || excludeEntryIds.contains(entry.id)) continue;
-      return (entry: entry, offset: offset);
+      return entry == null ? null : (entry: entry, offset: offset);
     }
-    final offset = _normalize(_random.nextInt(total) + attempt, total);
-    final entry = await _entryAt(db, predicate, offset);
-    return entry == null ? null : (entry: entry, offset: offset);
+
+    final permutation = _permutation(shuffleSeed, total);
+    final start = cursor + attempt;
+    for (var step = 0; step < total; step++) {
+      final position = (start + step) % total;
+      final entry = await _entryAt(db, predicate, permutation[position]);
+      if (entry == null || excludeEntryIds.contains(entry.id)) continue;
+      return (entry: entry, offset: position);
+    }
+    // The remaining cycle is entirely queued or gone. Repeating the position the
+    // cursor points at keeps the wallpaper showing a photo instead of blanking.
+    final position = cursor % total;
+    final entry = await _entryAt(db, predicate, permutation[position]);
+    return entry == null ? null : (entry: entry, offset: position);
+  }
+
+  /// The permutation [seed] describes for a pool of [total] photos.
+  ///
+  /// The PRNG is local and deterministic instead of `Random(seed)`: a Flutter
+  /// upgrade must not reshuffle a cycle that `state.json` is already halfway
+  /// through.
+  List<int> _permutation(int seed, int total) {
+    final key = '$seed:$total';
+    final cached = _permutations[key];
+    if (cached != null) return cached;
+    final offsets = List<int>.generate(total, (index) => index);
+    final random = _Xorshift32(seed);
+    for (var i = total - 1; i > 0; i--) {
+      final j = random.nextInt(i + 1);
+      final value = offsets[i];
+      offsets[i] = offsets[j];
+      offsets[j] = value;
+    }
+    if (_permutations.length >= _maxCachedPermutations) {
+      _permutations.remove(_permutations.keys.first);
+    }
+    _permutations[key] = offsets;
+    return offsets;
   }
 
   Future<AvesEntry?> _entryAt(LocalMediaDb db, CollectionWindowPredicate predicate, int offset) async {
@@ -290,4 +357,26 @@ class GroupedWallpaperDbEntrySource implements GroupedWallpaperEntrySource {
 
   /// Wraps [value] into `[0, total)`, including negative cursors.
   static int _normalize(int value, int total) => ((value % total) + total) % total;
+}
+
+/// Small deterministic PRNG for a shuffle cycle.
+///
+/// `dart:math`'s `Random(seed)` is not a cross-version contract; a persisted
+/// cycle must survive an app update with the same permutation, so the source
+/// carries its own xorshift32.
+class _Xorshift32 {
+  static const int _mask = 0xffffffff;
+
+  int _state;
+
+  new(int seed) : _state = (seed & _mask) == 0 ? 0x9e3779b9 : seed & _mask;
+
+  int nextInt(int max) {
+    var value = _state;
+    value ^= (value << 13) & _mask;
+    value ^= value >> 17;
+    value ^= (value << 5) & _mask;
+    _state = value & _mask;
+    return _state % max;
+  }
 }

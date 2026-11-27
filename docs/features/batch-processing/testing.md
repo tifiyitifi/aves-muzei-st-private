@@ -33,6 +33,7 @@ The batch feature and its schema migration:
 ```sh
 ./flutterw test test/features/batch_ops
 ./flutterw test test/features/drift_db/migration_v17_test.dart
+./flutterw test test/features/drift_db/migration_v22_test.dart
 ```
 
 Which file holds which rule family:
@@ -46,15 +47,18 @@ Which file holds which rule family:
 | `test/features/batch_ops/batch_run_controller_test.dart` | `RUN-2`, `RUN-17`, `RUN-20`, `REC-1`, `REC-2`, `REC-6` |
 | `test/features/batch_ops/batch_result_store_test.dart` | `REC-7` … `REC-9`, `REP-4`, `PRF-1` … `PRF-4`, `SHR-17` |
 | `test/features/batch_ops/batch_results_service_test.dart` | `REC-3` … `REC-5`, `REP-1`, `REP-2`, `REP-3`, `APP-1`, `APP-2`, `APP-4`, `APP-5`, `HOU-1` … `HOU-3`, `SHR-6` |
-| `test/features/batch_ops/batch_settings_test.dart` | `SHR-15`, `SHR-16`, `SHR-18`, `UI-10` |
+| `test/features/batch_ops/batch_settings_test.dart` | `SHR-15`, `SHR-16`, `SHR-18`, `UI-10`, `HIS-2` |
+| `test/features/batch_ops/batch_run_history_store_test.dart` | `HIS-1`, `HIS-2`, `HIS-5` |
+| `test/features/batch_ops/view/batch_preset_editor_test.dart` | `PRF-20` |
 | `test/features/batch_ops/batch_share_service_test.dart` | `SHR-9` … `SHR-14` |
 | `test/features/batch_ops/view/batch_results_view_test.dart` | `UI-1`, `UI-2`, `UI-5`, `UI-7` |
-| `test/features/batch_ops/view/batch_run_sheet_test.dart` | `PRF-5`, `PRF-8` |
+| `test/features/batch_ops/view/batch_run_sheet_test.dart` | `PRF-5`, `PRF-8`, `HIS-3`, `HIS-4` |
 | `test/features/batch_ops/view/batch_progress_dialog_test.dart` | `RUN-18`, `UI-10` |
 | `test/features/batch_ops/view/batch_share_intro_dialog_test.dart` | `SHR-20` |
 | `test/features/batch_ops/view/batch_share_done_snack_bar_test.dart` | `SHR-19` |
 | `test/features/batch_ops/view/batch_share_settings_page_test.dart` | `SHR-15`, `SHR-16`, `SHR-17` |
 | `test/features/drift_db/migration_v17_test.dart` | `SCH-1`, `SCH-2` |
+| `test/features/drift_db/migration_v22_test.dart` | `SCH-3` |
 | `test/utils/android_file_utils_test.dart` | `SHR-7` |
 | `android/app/src/test/kotlin/.../features/batch/FooterBandDetectorTest.kt` | `RUN-14`, `RUN-15` |
 | `android/app/src/test/kotlin/.../features/batch/BatchNamesTest.kt` | `RUN-20` |
@@ -185,6 +189,20 @@ file name.
     multi-select run, without an extension; turn the tool's switch on and run
     again: the extension is kept. Cancel after one item: the finished names are
     still copied. (`RUN-20`)
+31. Start a normal batch from a temporary chain and cancel it. Open the run
+    sheet's history: the configuration is there, labelled with the time and the
+    selected count; tap it and the same chain and target return. (`HIS-1`,
+    `HIS-3`, `HIS-4`)
+32. Run from an untouched saved preset and from Share copy: neither adds a
+    history row. (`HIS-1`)
+33. Set the history limit to 2 and record three runs: only the newest two remain.
+    Set it to 0: new runs are no longer recorded, and the existing rows stay.
+    Clear the list from the settings page: it is empty. (`HIS-2`, `HIS-5`,
+    `UI-11`)
+34. Open New preset: the name field already holds a serial and the current time.
+    Save without editing it. Edit a seeded default preset and save without
+    touching the name: the list still shows Default, not a frozen translated
+    label. (`PRF-20`)
 
 ## 6. Privacy gate
 

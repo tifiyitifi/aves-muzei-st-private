@@ -3439,12 +3439,52 @@
   "batchPresetNewTitle": "New preset",
   "batchPresetEditTitle": "Edit preset",
   "batchPresetNameRequired": "Enter a preset name.",
+  "batchPresetDefaultName": "Preset {number} · {dateTime}",
+  "@batchPresetDefaultName": {
+    "description": "Suggested name for a new batch preset; the user may accept it or type another.",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "dateTime": {
+        "type": "String"
+      }
+    }
+  },
   "batchPresetTarget": "Target folder",
   "batchPresetActionsSection": "Actions",
   "batchActionsReorderHint": "Long-press a row to reorder the chain.",
   "batchPresetAdd": "Add preset",
   "batchPresetEdit": "Edit preset",
   "batchPresetDelete": "Delete preset",
+  "batchRunHistoryTitle": "Run history",
+  "batchRunHistoryEmpty": "No run history yet. Start a batch run without saving a preset to keep its configuration here.",
+  "batchRunHistoryName": "{dateTime} · {count, plural, =1{1 file} other{{count} files}}",
+  "@batchRunHistoryName": {
+    "description": "Label of one batch run history entry.",
+    "placeholders": {
+      "dateTime": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchRunHistoryOpen": "Open run history",
+  "batchRunHistoryLimit": "Run history limit",
+  "batchRunHistoryLimitValue": "{count, plural, =0{Off} =1{1 run} other{{count} runs}}",
+  "@batchRunHistoryLimitValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchRunHistoryLimitHint": "0–1000. 0 turns recording off without deleting existing runs.",
+  "batchRunHistoryClear": "Clear run history",
+  "batchRunHistoryClearConfirm": "Clear every recorded run? This cannot be undone.",
+  "batchRunHistoryCleared": "Run history cleared.",
   "groupedWallpaperShareTitle": "Grouped wallpaper share",
   "groupedWallpaperViewShareCopy": "Share copy",
   "groupedWallpaperSharePresetSection": "Share copy preset",

@@ -1,11 +1,13 @@
-# Batch results schema (v17)
+# Batch results schema (v22)
 
-Schema version 17 adds two tables. The migration creates them and their indexes;
-it rewrites no existing row. A v16 database upgrades in place, and a fresh
-install creates the same shape (`SCH-1`, `SCH-2`).
+Schema version 17 added the result and profile tables; version 22 adds the run
+history. The migrations create tables and indexes and rewrite no existing row. A
+v16 database still upgrades through v17, and a v21 database gains only the
+history table (`SCH-1` … `SCH-3`).
 
-Owner: `lib/features/batch_ops/db/batch_result_tables.dart`
-Migration: `lib/features/drift_db/migration/migration_v17.dart`
+Owner: `lib/features/batch_ops/db/batch_result_tables.dart`,
+`batch_run_history_table.dart`
+Migration: `migration_v17.dart`, `migration_v22.dart`
 
 ## `batch_results`
 
@@ -54,14 +56,32 @@ Index:
 
 - `idx_batch_profiles_kind` — seed/migration lookup by origin only; the global list does not filter on it.
 
+## `batch_run_history`
+
+One ad-hoc normal-run configuration. The label is derived from the time and file
+count, so no localized text or user name is stored.
+
+| Column | Type | Null | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | no | — | primary key, `history-<microseconds>` |
+| `actionsJson` | TEXT | no | — | the chain the run started with |
+| `target` | TEXT | no | — | `BatchRunTarget.name`; only `batchResults` is recorded today |
+| `fileCount` | INTEGER | no | — | selected image count when the run started |
+| `createdAt` | INTEGER | no | — | epoch milliseconds |
+
+Index:
+
+- `idx_batch_run_history_created_at` — newest-first listing and prune.
+
 ## Migration
 
-`MigrationV17.run` calls `createTable` for both tables, then
-`createNewIndexes`. The same `createNewIndexes` runs on a fresh database, so an
-upgrade and a fresh install cannot drift.
+`MigrationV17.run` calls `createTable` for the result and profile tables, then
+`createNewIndexes`. `MigrationV22.run` adds `batch_run_history` and its index.
+The same `createNewIndexes` methods run on a fresh database, so an upgrade and a
+fresh install cannot drift.
 
-The migration is forward-only and has no data step: v16 has no batch rows to
-convert.
+Both migrations are forward-only and have no data step: there is no older batch
+row to convert.
 
 ## Semantics
 
@@ -84,3 +104,6 @@ convert.
 - A result is recorded for both roots. `isShareCopyResult` derives the lifecycle
   from `resultPath`; supersede only considers rows under the same root (`REC-12`,
   `REC-14`).
+- A run-history row is written when an ad-hoc normal batch starts; a saved preset
+  and a share run are skipped (`HIS-1`). `fileCount` is the selected count, not
+  the finished count. The store prunes beyond the configured limit (`HIS-2`).

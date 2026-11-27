@@ -1,5 +1,6 @@
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_run_history.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
@@ -92,6 +93,28 @@ void main() {
     expect(await settings.hasSeenShareIntro(), isTrue);
     final reloaded = BatchSettings(provider: provider);
     expect(await reloaded.hasSeenShareIntro(), isTrue);
+  });
+
+  test('parses the run-history limit and clamps it to the supported range', () {
+    expect(BatchSettings.parseRunHistoryLimit('0'), 0);
+    expect(BatchSettings.parseRunHistoryLimit('250'), 250);
+    expect(BatchSettings.parseRunHistoryLimit(null), BatchRunHistoryLimit.defaultLimit);
+    expect(BatchSettings.parseRunHistoryLimit('soon'), BatchRunHistoryLimit.defaultLimit);
+    expect(BatchSettings.parseRunHistoryLimit('9999'), BatchRunHistoryLimit.maxLimit);
+  });
+
+  test('round-trips the run-history limit', () async {
+    expect(settings.runHistoryLimit, BatchRunHistoryLimit.defaultLimit);
+
+    await settings.setRunHistoryLimit(25);
+
+    expect(settings.runHistoryLimit, 25);
+    final reloaded = BatchSettings(provider: provider);
+    await reloaded.ensureLoaded();
+    expect(reloaded.runHistoryLimit, 25);
+
+    await settings.setRunHistoryLimit(-5);
+    expect(settings.runHistoryLimit, 0);
   });
 
   test('round-trips the completion page auto-close choice', () async {

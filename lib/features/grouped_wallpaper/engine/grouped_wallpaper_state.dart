@@ -343,6 +343,16 @@ class GroupedWallpaperLockFrame extends Equatable {
   /// walks this list instead of a baked neighbour.
   final List<GroupedWallpaperRecentEntry> recent;
 
+  /// Deterministic seed of the random cycle this frame was picked in.
+  ///
+  /// The picker turns it into a permutation of the lock range; together with
+  /// [cursor] it walks every photo once before the cycle starts over. Zero means
+  /// a state written before the cycle existed, which re-seeds on the next pick.
+  final int shuffleSeed;
+
+  /// Size of the lock range the permutation in [shuffleSeed] was generated for.
+  final int shuffleTotal;
+
   /// Seed of the decoy's one random rotation direction.
   ///
   /// Kept so re-baking the same photo for an effect change cannot flip it.
@@ -369,6 +379,8 @@ class GroupedWallpaperLockFrame extends Equatable {
     this.newestEntryId = 0,
     this.markerSeeded = false,
     this.recent = const [],
+    this.shuffleSeed = 0,
+    this.shuffleTotal = 0,
     this.rotationSeed,
     this.quarterTurns,
   });
@@ -388,6 +400,8 @@ class GroupedWallpaperLockFrame extends Equatable {
         'newestEntryId': newestEntryId,
         'markerSeeded': markerSeeded,
         'recent': recent.map((entry) => entry.toJsonMap()).toList(),
+        'shuffleSeed': shuffleSeed,
+        'shuffleTotal': shuffleTotal,
         if (rotationSeed != null) 'rotationSeed': rotationSeed,
         if (quarterTurns != null) 'quarterTurns': quarterTurns! % 4,
       };
@@ -419,6 +433,8 @@ class GroupedWallpaperLockFrame extends Equatable {
       newestEntryId: GroupedWallpaperSlot._slotInt(json['newestEntryId']) ?? 0,
       markerSeeded: json['markerSeeded'] == true,
       recent: List.unmodifiable(recent),
+      shuffleSeed: GroupedWallpaperSlot._slotInt(json['shuffleSeed']) ?? 0,
+      shuffleTotal: GroupedWallpaperSlot._slotInt(json['shuffleTotal']) ?? 0,
       rotationSeed: GroupedWallpaperSlot._slotInt(json['rotationSeed']),
       quarterTurns: GroupedWallpaperSlot._slotTurns(json['quarterTurns']),
     );
@@ -441,12 +457,14 @@ class GroupedWallpaperLockFrame extends Equatable {
         newestEntryId: newestEntryId,
         markerSeeded: markerSeeded,
         recent: recent,
+        shuffleSeed: shuffleSeed,
+        shuffleTotal: shuffleTotal,
         rotationSeed: rotationSeed,
         quarterTurns: quarterTurns,
       );
 
   @override
-  List<Object?> get props => [entryId, uri, title, photo, width, height, darkness, bakedAt, cursor, newestEntryId, markerSeeded, recent, rotationSeed, quarterTurns];
+  List<Object?> get props => [entryId, uri, title, photo, width, height, darkness, bakedAt, cursor, newestEntryId, markerSeeded, recent, shuffleSeed, shuffleTotal, rotationSeed, quarterTurns];
 }
 
 /// Dart-owned `state.json` of the grouped wallpaper.
@@ -556,8 +574,25 @@ class GroupedWallpaperState extends Equatable {
   /// engine to rewrite `state.json` once, so the native bar sees `canPrevious`.
   final bool needsUpgrade;
 
-  /// Position of the next in-order pick within the group.
+  /// Position of the next pick within the group.
+  ///
+  /// For [GroupedWallpaperOrdering.inOrder] it is a date-order offset; for a
+  /// random ordering it is the position in the permutation generated from
+  /// [shuffleSeed], so advancing it walks every photo once.
   final int cursor;
+
+  /// Deterministic seed of the current random cycle.
+  ///
+  /// Zero means the state predates the cycle (or a different ordering was just
+  /// applied), so the next random pick starts a fresh permutation.
+  final int shuffleSeed;
+
+  /// Size of the group the permutation in [shuffleSeed] was generated for.
+  ///
+  /// A changed pool (an import, a deletion, a filter edit) invalidates the
+  /// permutation, so the engine starts a new cycle instead of reusing offsets
+  /// that now point at another photo.
+  final int shuffleTotal;
 
   /// Highest entry id shown, so photos added afterwards are served first.
   final int newestEntryId;
@@ -681,6 +716,8 @@ class GroupedWallpaperState extends Equatable {
     this.navigated = false,
     this.needsUpgrade = false,
     this.cursor = 0,
+    this.shuffleSeed = 0,
+    this.shuffleTotal = 0,
     this.newestEntryId = 0,
     this.markerSeeded = false,
     this.ordering = GroupedWallpaperOrdering.defaultOrdering,
@@ -782,6 +819,8 @@ class GroupedWallpaperState extends Equatable {
     bool? navigated,
     bool? needsUpgrade,
     int? cursor,
+    int? shuffleSeed,
+    int? shuffleTotal,
     int? newestEntryId,
     bool? markerSeeded,
     GroupedWallpaperOrdering? ordering,
@@ -819,6 +858,8 @@ class GroupedWallpaperState extends Equatable {
         navigated: navigated ?? this.navigated,
         needsUpgrade: needsUpgrade ?? this.needsUpgrade,
         cursor: cursor ?? this.cursor,
+        shuffleSeed: shuffleSeed ?? this.shuffleSeed,
+        shuffleTotal: shuffleTotal ?? this.shuffleTotal,
         newestEntryId: newestEntryId ?? this.newestEntryId,
         markerSeeded: markerSeeded ?? this.markerSeeded,
         ordering: ordering ?? this.ordering,
@@ -875,6 +916,8 @@ class GroupedWallpaperState extends Equatable {
         'canPrevious': canGoPrevious,
         'navigated': navigated,
         'cursor': cursor,
+        'shuffleSeed': shuffleSeed,
+        'shuffleTotal': shuffleTotal,
         'newestEntryId': newestEntryId,
         'markerSeeded': markerSeeded,
         'ordering': ordering.name,
@@ -1023,6 +1066,8 @@ class GroupedWallpaperState extends Equatable {
       rewindCursor: rewindCursor,
       navigated: json['navigated'] == true,
       cursor: _int(json['cursor']) ?? 0,
+      shuffleSeed: _int(json['shuffleSeed']) ?? 0,
+      shuffleTotal: _int(json['shuffleTotal']) ?? 0,
       newestEntryId: _int(json['newestEntryId']) ?? 0,
       markerSeeded: json['markerSeeded'] == true,
       ordering: GroupedWallpaperOrdering.tryParse(json['ordering']),
@@ -1070,7 +1115,7 @@ class GroupedWallpaperState extends Equatable {
   static String _string(Object? value) => value is String ? value : '';
 
   @override
-  List<Object?> get props => [version, generation, status, groupId, groupNumber, groupName, count, current, previous, next, slots, recent, rewind, rewindCursor, navigated, needsUpgrade, cursor, newestEntryId, markerSeeded, ordering, gestures, notification, notificationActions, surfaceWidth, surfaceHeight, scrollEffect, historyLimit, transitionMs, frameRetention, switchLocked, switchLockedGroupId, groups, lock, lockRangeId, bakedAt];
+  List<Object?> get props => [version, generation, status, groupId, groupNumber, groupName, count, current, previous, next, slots, recent, rewind, rewindCursor, navigated, needsUpgrade, cursor, shuffleSeed, shuffleTotal, newestEntryId, markerSeeded, ordering, gestures, notification, notificationActions, surfaceWidth, surfaceHeight, scrollEffect, historyLimit, transitionMs, frameRetention, switchLocked, switchLockedGroupId, groups, lock, lockRangeId, bakedAt];
 }
 
 /// Native-owned `runtime.json`.

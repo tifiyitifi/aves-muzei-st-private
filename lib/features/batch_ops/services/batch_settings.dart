@@ -1,6 +1,7 @@
 import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_run_history.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/drift_db/app_meta/app_meta_store.dart';
 import 'package:aves/services/common/services.dart';
@@ -24,6 +25,7 @@ class BatchSettings extends ChangeNotifier {
   static const String actionOrderKey = 'batch.actionOrder';
   static const String presetBindingsMigratedKey = 'batch.presetBindingsMigrated';
   static const String doneAutoCloseKey = 'batch.doneAutoClose';
+  static const String runHistoryLimitKey = 'batch.runHistoryLimit';
 
   /// The preset id bound to one shortcut.
   ///
@@ -49,6 +51,7 @@ class BatchSettings extends ChangeNotifier {
   bool _shareCopySilent = false;
   bool _groupedShareCopySilent = true;
   bool _doneAutoClose = false;
+  int _runHistoryLimit = BatchRunHistoryLimit.defaultLimit;
   final Map<BatchProfileKind, String?> _boundPresetIds = {};
   List<BatchToolKind> _actionOrder = const [];
   bool _presetBindingsMigrated = false;
@@ -89,6 +92,9 @@ class BatchSettings extends ChangeNotifier {
   /// user can see what was written and opt into auto-closing it.
   bool get doneAutoClose => _doneAutoClose;
 
+  /// How many ad-hoc normal batch runs the history keeps; `0` turns it off.
+  int get runHistoryLimit => _runHistoryLimit;
+
   /// Reads a stored retention choice, falling back to the default.
   ///
   /// Only an offered value is honoured: a hand-edited or older row must not
@@ -99,6 +105,13 @@ class BatchSettings extends ChangeNotifier {
   }
 
   /// Reads the stored action order, dropping tool names this build no longer has.
+  /// Reads the stored run-history limit, falling back to the default for a
+  /// missing or malformed row.
+  static int parseRunHistoryLimit(String? value) {
+    final limit = int.tryParse(value ?? '');
+    return limit == null ? BatchRunHistoryLimit.defaultLimit : BatchRunHistoryLimit.sanitize(limit);
+  }
+
   static List<BatchToolKind> parseActionOrder(String? value) {
     if (value == null || value.isEmpty) return const [];
     return value.split(',').map(BatchToolKind.tryParse).whereType<BatchToolKind>().toList(growable: false);
@@ -123,6 +136,7 @@ class BatchSettings extends ChangeNotifier {
         actionOrderKey,
         presetBindingsMigratedKey,
         doneAutoCloseKey,
+        runHistoryLimitKey,
         ...bindingKeys,
       });
       _resultMode = BatchResultMode.parse(values[resultModeKey]);
@@ -131,6 +145,7 @@ class BatchSettings extends ChangeNotifier {
       _shareCopySilent = _parseBool(values[shareCopySilentKey], defaultValue: false);
       _groupedShareCopySilent = _parseBool(values[groupedShareCopySilentKey], defaultValue: true);
       _doneAutoClose = _parseBool(values[doneAutoCloseKey], defaultValue: false);
+      _runHistoryLimit = parseRunHistoryLimit(values[runHistoryLimitKey]);
       for (final kind in BatchProfileKind.values) {
         final id = values[boundPresetKey(kind)];
         _boundPresetIds[kind] = id == null || id.isEmpty ? null : id;
@@ -187,6 +202,14 @@ class BatchSettings extends ChangeNotifier {
     _doneAutoClose = value;
     notifyListeners();
     await _write({doneAutoCloseKey: '$value'});
+  }
+
+  Future<void> setRunHistoryLimit(int limit) async {
+    final value = BatchRunHistoryLimit.sanitize(limit);
+    if (_runHistoryLimit == value) return;
+    _runHistoryLimit = value;
+    notifyListeners();
+    await _write({runHistoryLimitKey: '$value'});
   }
 
   Future<void> setBoundPresetId(BatchProfileKind kind, String? id) async {

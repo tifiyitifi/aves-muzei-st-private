@@ -529,6 +529,34 @@ void main() {
       expect(seen, {for (var id = 50; id >= 38; id--) id});
     });
 
+    test('a random cycle plays every photo before repeating', () async {
+      planStore.plan = const GroupedWallpaperPlan(group: noScrollGroup, ordering: GroupedWallpaperOrdering.random, historyLimit: 50);
+      serve(entries(12));
+      await engine.prepare();
+      final seen = <int>{};
+
+      for (var i = 0; i < 12; i++) {
+        seen.add((await store.readState())!.currentSlot!.entryId);
+        if (i < 11) expect(await engine.syncNow(), GroupedWallpaperSyncResult.baked);
+      }
+
+      expect(seen, hasLength(12));
+    });
+
+    test('a changed pool starts a new random cycle', () async {
+      planStore.plan = const GroupedWallpaperPlan(group: noScrollGroup, ordering: GroupedWallpaperOrdering.random);
+      serve(entries(12));
+      await engine.prepare();
+      final before = (await store.readState())!;
+
+      serve(entries(6));
+      await engine.syncNow();
+
+      final after = (await store.readState())!;
+      expect(after.shuffleTotal, 6);
+      expect(after.shuffleSeed, isNot(before.shuffleSeed));
+    });
+
     test('the in-order cursor walks the group and wraps around', () async {
       planStore.plan = const GroupedWallpaperPlan(group: dcimGroup, ordering: GroupedWallpaperOrdering.inOrder);
       serve(entries(3));
@@ -938,9 +966,9 @@ void main() {
       serve(entries(12));
       await engine.prepare();
       final first = (await store.readState())!;
-      // A missing frame forces a bake; the renderer promotes the queued
+      // A missing current frame forces a bake; the renderer promotes the queued
       // neighbour while that bake runs.
-      await store.slotPhotoOf(first.nextSlot!)!.delete();
+      await store.slotPhotoOf(first.currentSlot!)!.delete();
       baker.onBake = () => store.runtimeFile.writeAsString(
         '{"generation":${first.generation},"current":${first.next},"next":-1,"refillRequested":true}',
       );
@@ -2608,6 +2636,7 @@ class _FakeEntrySource implements GroupedWallpaperEntrySource {
     required int cursor,
     int attempt = 0,
     int newestEntryId = 0,
+    int shuffleSeed = 0,
     Set<int> excludeEntryIds = const {},
   }) async {
     lastRange = range;
@@ -2628,10 +2657,14 @@ class _FakeEntrySource implements GroupedWallpaperEntrySource {
       final offset = (cursor + attempt) % entries.length;
       return GroupedWallpaperPick(entry: entries[offset], total: total, offset: offset);
     }
-    final candidates = entries.where(usable).toList();
-    if (candidates.isEmpty) return GroupedWallpaperPick(total: total);
-    final pick = candidates[attempt % candidates.length];
-    return GroupedWallpaperPick(entry: pick, total: total, offset: entries.indexOf(pick));
+    // The fake's "permutation" is the list order: the engine still has to honor
+    // the cursor it persists, so a full cycle stays repeat-free.
+    for (var step = 0; step < entries.length; step++) {
+      final position = (cursor + attempt + step) % entries.length;
+      final candidate = entries[position];
+      if (usable(candidate)) return GroupedWallpaperPick(entry: candidate, total: total, offset: position);
+    }
+    return GroupedWallpaperPick(total: total);
   }
 
   @override

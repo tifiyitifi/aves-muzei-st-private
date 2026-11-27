@@ -1,4 +1,5 @@
 import 'package:aves/features/batch_ops/db/batch_result_tables.dart';
+import 'package:aves/features/batch_ops/db/batch_run_history_table.dart';
 import 'package:aves/features/drift_db/addresses/address_table.dart';
 import 'package:aves/features/drift_db/app_meta/app_meta_table.dart';
 import 'package:aves/features/drift_db/catalog/catalog_tables.dart';
@@ -26,6 +27,7 @@ import 'package:aves/features/drift_db/migration/migration_v18.dart';
 import 'package:aves/features/drift_db/migration/migration_v19.dart';
 import 'package:aves/features/drift_db/migration/migration_v20.dart';
 import 'package:aves/features/drift_db/migration/migration_v21.dart';
+import 'package:aves/features/drift_db/migration/migration_v22.dart';
 import 'package:aves/features/drift_db/migration/migration_v9.dart';
 import 'package:aves/features/drift_db/trash/trash_table.dart';
 import 'package:aves/features/drift_db/vaults/vault_table.dart';
@@ -76,6 +78,7 @@ part 'app_database.g.dart';
     RefraEditOutputRows,
     BatchResultRows,
     BatchProfileRows,
+    BatchRunHistoryRows,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -86,7 +89,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 21;
+  int get schemaVersion => 22;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -116,6 +119,7 @@ class AppDatabase extends _$AppDatabase {
           if (from < 19) await MigrationV19(this).run(m);
           if (from < 20) await MigrationV20(this).run(m);
           if (from < 21) await MigrationV21(this).run(m);
+          if (from < 22) await MigrationV22(this).run(m);
         },
         beforeOpen: (details) async {
           // The main isolate and the analysis background isolate each open
@@ -143,5 +147,6 @@ class AppDatabase extends _$AppDatabase {
     await MigrationV16.createNewIndexes(this);
     await MigrationV17.createNewIndexes(this);
     await MigrationV18.createNewIndexes(this);
+    await MigrationV22.createNewIndexes(this);
   }
 }

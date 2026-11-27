@@ -7,13 +7,15 @@ itself is specified in `spec.md`; the testable cases are in `rules.md`.
 
 ```
 lib/features/batch_ops/
-  model/     batch_action, batch_job, batch_paths, batch_presets, batch_result
-  db/        batch_result_store, batch_profile_store, batch_result_tables
+  model/     batch_action, batch_job, batch_paths, batch_presets, batch_result,
+             batch_run_history
+  db/        batch_result_store, batch_profile_store, batch_run_history_store,
+             batch_result_tables, batch_run_history_table
   services/  batch_service (channel), batch_run_controller, batch_results_service,
              batch_result_recorder, batch_settings, batch_share_service
   view/      run sheet, action editor, progress dialog, results page,
              results banner, settings pages, share flow, share explainer,
-             tool catalog, preset catalog, results navigation
+             tool catalog, preset catalog, results navigation, run history
 ```
 
 The Dart side owns selection, configuration, progress and every database write.
@@ -72,13 +74,16 @@ produces one, and the clipboard is attached to that run rather than replacing it
 
 ## 3. Data model
 
-Two tables, schema 17 (see `contracts/batch-results-schema.md`):
+Three tables, schema 22 (see `contracts/batch-results-schema.md`):
 
 - `batch_results` — one row per result file, keyed by `${jobId}-${index}`, from
   either feature-owned output root. `isShareCopyResult` is derived from the path.
 - `batch_profiles` — one global preset pool, keyed by id. The `kind` column only
   records which entry point seeded the row; the shortcut bindings live in
   `BatchSettings` (`batch.boundPreset.<role>`), not in the table.
+- `batch_run_history` — one ad-hoc normal-run configuration, keyed by a
+  microsecond id. It stores the chain, target and selected count; the label is
+  derived, never stored.
 
 **The table is the source of truth, not the folder.** The folder cannot say
 which source a copy came from, so "replace the original" and "move it back"
@@ -115,6 +120,20 @@ The action list order is the native chain order. A long press reorders a row and
 the new order is written to `batch.actionOrder`; a saved preset keeps its own
 order in `actionsJson`. The default catalog starts with refresh time and the two
 footer tools.
+
+### Run history
+
+A normal batch started from a temporary chain records one row before the job
+starts; an untouched saved preset and every share target are skipped. The run
+sheet clears `_selectedProfileId` whenever an action is edited, toggled or
+reordered, so the same chain becomes ad-hoc again. Recording at start, not at
+completion, keeps a cancelled run recoverable.
+
+`BatchRunHistoryStore` writes and prunes in one operation. The limit is
+`batch.runHistoryLimit` (default 100, `0` off); lowering it prunes immediately
+from the settings page. The row stores no title: the view formats
+`createdAt + fileCount` with the current locale and 12/24-hour preference, so a
+history entry does not freeze a language.
 
 `BatchResult` exposes the two predicates every action uses:
 
@@ -169,6 +188,14 @@ Copy & share always uses `{name}_{date}` and writes below
 `batchShareRelativeRoot` (`Pictures/aves_share`). It has no supersede pass, so
 the dated name is what keeps two runs on the same source apart. The two roots
 are siblings, and neither predicate matches the other's folder.
+
+### Preset names
+
+A seeded profile stores an empty name; `batchPresetDisplayName` resolves it from
+the stable id, so the label follows the locale. The editor prefills that resolved
+label and writes the empty name back when it is unchanged. A new profile is
+suggested as `serial + localized time`; an empty field falls back to the same
+suggestion instead of blocking the save.
 
 ### Footers and their removal
 

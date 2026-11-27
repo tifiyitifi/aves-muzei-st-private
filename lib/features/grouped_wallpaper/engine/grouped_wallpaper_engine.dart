@@ -20,6 +20,7 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_gestures
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_limit.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_ordering.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_capability.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_frame_geometry.dart';
@@ -897,6 +898,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
           cursor: current?.cursor ?? 0,
           newestEntryId: math.max(current?.newestEntryId ?? 0, entry.id),
           promote: true,
+          shuffleSeed: current?.shuffleSeed,
+          shuffleTotal: current?.shuffleTotal,
           rotationSeed: current != null && current.entryId == entry.id ? current.rotationSeed : null,
         );
         await _writeLock(store, plan, state, frame);
@@ -933,6 +936,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
             cursor: reusable.cursor,
             newestEntryId: math.max(reusable.newestEntryId, entry.id),
             promote: false,
+            shuffleSeed: reusable.shuffleSeed,
+            shuffleTotal: reusable.shuffleTotal,
             rotationSeed: reusable.rotationSeed,
           );
           await _writeLock(store, plan, state, frame);
@@ -952,6 +957,25 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
         markerSeed = await entrySource.newPhotoMarker(lockRange);
         markerSeeded = markerSeed > 0;
       }
+      // The decoy owns the same no-repeat cycle as the home queue, but with its
+      // own range and its own seed: a split lock must never reveal how far the
+      // home cycle has walked.
+      var shuffleSeed = current?.shuffleSeed ?? 0;
+      var shuffleTotal = current?.shuffleTotal ?? 0;
+      var cursor = current?.cursor ?? 0;
+      if (current == null || rangeChanged || orderingChanged) {
+        cursor = 0;
+        shuffleSeed = 0;
+        shuffleTotal = 0;
+      }
+      if (plan.ordering == GroupedWallpaperOrdering.inOrder) {
+        shuffleSeed = 0;
+        shuffleTotal = 0;
+      } else if (shuffleSeed <= 0 || shuffleTotal != total || cursor >= total) {
+        cursor = 0;
+        shuffleSeed = _newShuffleSeed();
+        shuffleTotal = total;
+      }
       final excluded = <int>{
         if (current != null) current.entryId,
         for (final entry in current?.recent ?? const <GroupedWallpaperRecentEntry>[]) entry.entryId,
@@ -960,9 +984,10 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
         final pick = await entrySource.pick(
           lockRange,
           ordering: plan.ordering,
-          cursor: current?.cursor ?? 0,
+          cursor: cursor,
           attempt: attempt,
           newestEntryId: markerSeed,
+          shuffleSeed: shuffleSeed,
           excludeEntryIds: excluded,
         );
         final entry = pick.entry;
@@ -974,10 +999,12 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
             entry,
             surface,
             previous: current,
-            cursor: pick.offset >= 0 ? pick.offset + 1 : (current?.cursor ?? 0),
+            cursor: pick.offset >= 0 ? pick.offset + 1 : cursor,
             newestEntryId: math.max(markerSeed, entry.id),
             promote: true,
             markerSeeded: markerSeeded,
+            shuffleSeed: shuffleSeed,
+            shuffleTotal: shuffleTotal,
           );
           await _writeLock(store, plan, state, frame);
           if (current?.entryId != frame.entryId) await _recordLockShown(plan, frame);
@@ -1036,6 +1063,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     required int cursor,
     required int newestEntryId,
     required bool promote,
+    int? shuffleSeed,
+    int? shuffleTotal,
     int? rotationSeed,
     bool? markerSeeded,
   }) async {
@@ -1091,6 +1120,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       newestEntryId: newestEntryId,
       markerSeeded: markerSeeded ?? previous?.markerSeeded ?? false,
       recent: recent,
+      shuffleSeed: shuffleSeed ?? previous?.shuffleSeed ?? 0,
+      shuffleTotal: shuffleTotal ?? previous?.shuffleTotal ?? 0,
       rotationSeed: seed,
       quarterTurns: geometry.quarterTurns,
     );
@@ -1318,6 +1349,27 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       final marker = await entrySource.newPhotoMarker(plan.range);
       if (marker > 0) base = base.copyWith(newestEntryId: marker, markerSeeded: true);
     }
+    // A random ordering walks a permutation of the whole group. A new group, a
+    // changed ordering, a changed pool or a finished cycle starts a fresh one;
+    // an in-order walk keeps its own date-order cursor and needs no seed.
+    var shuffleSeed = base.shuffleSeed;
+    var shuffleTotal = base.shuffleTotal;
+    if (!sameGroup || base.ordering != plan.ordering) {
+      base = base.copyWith(cursor: 0, shuffleSeed: 0, shuffleTotal: 0);
+      shuffleSeed = 0;
+      shuffleTotal = 0;
+    }
+    if (plan.ordering == GroupedWallpaperOrdering.inOrder) {
+      shuffleSeed = 0;
+      shuffleTotal = 0;
+    } else {
+      // Starting over means a fresh walk, not resuming the position the old
+      // queue had reached: the caller is here because the range or group changed
+      // or the photo on screen vanished.
+      shuffleSeed = _newShuffleSeed();
+      shuffleTotal = total;
+      base = base.copyWith(cursor: 0, shuffleSeed: shuffleSeed, shuffleTotal: shuffleTotal);
+    }
     // [exclude] holds the entry that just failed to resolve: picking it again
     // would loop between "the photo is gone" and "start over".
     final excluded = <int>{for (final entry in base.recent) entry.entryId, ...exclude};
@@ -1328,6 +1380,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
         cursor: base.cursor,
         attempt: attempt,
         newestEntryId: base.newestEntryId,
+        shuffleSeed: shuffleSeed,
         excludeEntryIds: excluded,
       );
       final entry = pick.entry;
@@ -1351,6 +1404,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
           rewind: rewind,
           rewindCursor: 0,
           cursor: pick.offset >= 0 ? pick.offset + 1 : base.cursor,
+          shuffleSeed: shuffleSeed,
+          shuffleTotal: shuffleTotal,
           count: total,
           newestEntryId: entry.id > base.newestEntryId ? entry.id : base.newestEntryId,
           ordering: plan.ordering,
@@ -1486,16 +1541,24 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     var cursor = state.rewindCursor.clamp(0, rewind.isEmpty ? 0 : rewind.length - 1);
     GroupedWallpaperSlot? previousSlot = state.previousSlot;
     GroupedWallpaperSlot? nextSlot = state.nextSlot;
+    // A queued next frame keeps its id even when the older neighbour is re-baked
+    // first: an upgraded state can point both sides at that id, and stealing it
+    // would turn the valid next frame into a fresh photo.
+    final reservedIds = <int>{
+      if (nextSlot != null) nextSlot.id,
+    };
 
     /// The id a re-baked neighbour takes: its own while it is free, a fresh one
     /// otherwise. Reusing an id the other side already claimed would make both
     /// neighbours the same slot.
-    int claimId(GroupedWallpaperSlot? queued) {
+    int claimId(GroupedWallpaperSlot? queued, {bool allowReserved = false}) {
       final id = queued?.id;
-      if (id != null && !usedIds.contains(id)) return id;
-      return _nextSlotId(usedIds);
+      if (id != null && !usedIds.contains(id) && (allowReserved || !reservedIds.contains(id))) return id;
+      return _nextSlotId({...usedIds, if (!allowReserved) ...reservedIds});
     }
     var pickCursor = state.cursor;
+    var pickShuffleSeed = state.shuffleSeed;
+    var pickShuffleTotal = state.shuffleTotal;
     var newestEntryId = state.newestEntryId;
     var markerSeeded = state.markerSeeded;
     // Ordering edits do not re-bake the frame, so a set-up state can still carry
@@ -1548,7 +1611,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
           cursor = 0;
           nextSlot = null;
         } else {
-          nextSlot = await _slotForEntry(store, plan, entry, claimId(queued), surface, scrollEffect, rotationSeed: queued != null && queued.entryId == entry.id ? queued.rotationSeed : null);
+          nextSlot = await _slotForEntry(store, plan, entry, claimId(queued, allowReserved: true), surface, scrollEffect, rotationSeed: queued != null && queued.entryId == entry.id ? queued.rotationSeed : null);
           usedIds.add(nextSlot.id);
           slots[nextSlot.id] = nextSlot;
         }
@@ -1561,10 +1624,12 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
         slots[queued.id] = queued;
         usedIds.add(queued.id);
       } else {
-        final picked = await _pickNext(store, plan, state, currentSlot, previousSlot, slots, usedIds, surface: surface, scrollEffect: scrollEffect);
+        final picked = await _pickNext(store, plan, state, currentSlot, previousSlot, slots, usedIds, total: total, surface: surface, scrollEffect: scrollEffect);
         nextSlot = picked?.slot;
         if (picked != null) {
           pickCursor = picked.cursor;
+          pickShuffleSeed = picked.shuffleSeed;
+          pickShuffleTotal = picked.shuffleTotal;
           slots[picked.slot.id] = picked.slot;
         }
       }
@@ -1617,6 +1682,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       rewindCursor: cursor,
       navigated: navigated,
       cursor: pickCursor,
+      shuffleSeed: pickShuffleSeed,
+      shuffleTotal: pickShuffleTotal,
       newestEntryId: newestEntryId,
       markerSeeded: markerSeeded,
       ordering: plan.ordering,
@@ -1652,7 +1719,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   /// It is baked now, so the next wallpaper tap or interval is instant. A photo that
   /// already belongs to the walk is not a new record: [_moveTo] then moves the
   /// cursor to it instead.
-  Future<({GroupedWallpaperSlot slot, int cursor})?> _pickNext(
+  Future<({GroupedWallpaperSlot slot, int cursor, int shuffleSeed, int shuffleTotal})?> _pickNext(
     GroupedWallpaperStateStore store,
     GroupedWallpaperPlan plan,
     GroupedWallpaperState state,
@@ -1660,6 +1727,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     GroupedWallpaperSlot? previousSlot,
     Map<int, GroupedWallpaperSlot> slots,
     Set<int> usedIds, {
+    required int total,
     required Size surface,
     required bool scrollEffect,
   }) async {
@@ -1670,6 +1738,21 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       for (final entry in state.recent) entry.entryId,
     };
     var cursor = state.cursor;
+    var shuffleSeed = state.shuffleSeed;
+    var shuffleTotal = state.shuffleTotal;
+    if (state.ordering != plan.ordering) {
+      cursor = 0;
+      shuffleSeed = 0;
+      shuffleTotal = 0;
+    }
+    if (plan.ordering == GroupedWallpaperOrdering.inOrder) {
+      shuffleSeed = 0;
+      shuffleTotal = 0;
+    } else if (shuffleSeed <= 0 || shuffleTotal != total || cursor >= total) {
+      cursor = 0;
+      shuffleSeed = _newShuffleSeed();
+      shuffleTotal = total;
+    }
     for (var attempt = 0; attempt < maxBakeAttempts; attempt++) {
       final pick = await entrySource.pick(
         plan.range,
@@ -1677,6 +1760,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
         cursor: cursor,
         attempt: attempt,
         newestEntryId: state.newestEntryId,
+        shuffleSeed: shuffleSeed,
         excludeEntryIds: excluded,
       );
       final entry = pick.entry;
@@ -1686,7 +1770,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       try {
         final slot = await _slotForEntry(store, plan, entry, id, surface, scrollEffect, rotationSeed: _seedForEntry(entry));
         usedIds.add(id);
-        return (slot: slot, cursor: cursor);
+        return (slot: slot, cursor: cursor, shuffleSeed: shuffleSeed, shuffleTotal: shuffleTotal);
       } on GroupedWallpaperBakeException catch (error, stack) {
         groupedWallpaperLog.w('neighbour bake failed entry=${entry.id} attempt=$attempt', error, stack);
         excluded.add(entry.id);
@@ -1712,7 +1796,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     if (current == null) return;
     final slots = {for (final slot in state.slots) slot.id: slot};
     final usedIds = slots.keys.toSet();
-    final picked = await _pickNext(store, plan, state, current, state.previousSlot, slots, usedIds, surface: surface, scrollEffect: scrollEffect);
+    final picked = await _pickNext(store, plan, state, current, state.previousSlot, slots, usedIds, total: state.count, surface: surface, scrollEffect: scrollEffect);
     if (picked == null) return;
     _prewarmed = picked.slot;
     groupedWallpaperLog.d('frames.prewarm entry=${picked.slot.entryId} photo=${picked.slot.photo}');
@@ -1883,6 +1967,11 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     final effects = jsonEncode([plan.effects.effectiveLock.toJsonMap(), geometry.toJsonMap()]);
     return 'lock.${target.width.round()}x${target.height.round()}-${_fingerprint(effects)}';
   }
+
+  /// A fresh deterministic seed for a random ordering cycle.
+  ///
+  /// Zero is reserved for "no cycle yet", so the value is never zero.
+  static int _newShuffleSeed() => math.Random().nextInt((1 << 31) - 1) + 1;
 
   /// A fresh random direction for a photo the wallpaper just selected.
   static int _newRotationSeed() => math.Random().nextInt(1 << 31);

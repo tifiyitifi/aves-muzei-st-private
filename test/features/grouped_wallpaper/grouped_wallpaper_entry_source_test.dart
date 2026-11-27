@@ -165,6 +165,44 @@ void main() {
     expect(retried.entry!.id, isNot(first.entry!.id));
   });
 
+  test('a seeded random ordering walks every photo once before repeating', () async {
+    final source = GroupedWallpaperDbEntrySource(database: db(30));
+
+    final picks = [
+      for (var cursor = 0; cursor < 30; cursor++)
+        await source.pick(
+          null,
+          ordering: GroupedWallpaperOrdering.random,
+          cursor: cursor,
+          shuffleSeed: 1234,
+        ),
+    ];
+
+    expect(picks.map((pick) => pick.entry!.id).toSet(), hasLength(30));
+    expect(picks.map((pick) => pick.offset).toList(), [for (var i = 0; i < 30; i++) i]);
+  });
+
+  test('a seeded random ordering skips an excluded photo at its position', () async {
+    final source = GroupedWallpaperDbEntrySource(database: db(5));
+
+    final first = await source.pick(
+      null,
+      ordering: GroupedWallpaperOrdering.random,
+      cursor: 0,
+      shuffleSeed: 1234,
+    );
+    final second = await source.pick(
+      null,
+      ordering: GroupedWallpaperOrdering.random,
+      cursor: 0,
+      shuffleSeed: 1234,
+      excludeEntryIds: {first.entry!.id},
+    );
+
+    expect(second.entry!.id, isNot(first.entry!.id));
+    expect(second.offset, greaterThan(0));
+  });
+
   test('a remembered photo is reloaded only while it is still in the media set', () async {
     final source = GroupedWallpaperDbEntrySource(database: db(3));
 

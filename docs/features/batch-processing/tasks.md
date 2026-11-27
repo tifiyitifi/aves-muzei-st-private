@@ -42,6 +42,9 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
       the viewer, and reopen the collapsed waiting card (`UI-5` … `UI-7`).
 - [x] Native detector fixtures under
       `android/app/src/test/kotlin/.../features/batch/`.
+- [x] Run history: ad-hoc normal-run recording (`HIS-1`), limit and prune
+      (`HIS-2`), derived label and restore (`HIS-3`, `HIS-4`), clear (`HIS-5`),
+      schema v22 (`SCH-3`) and the suggested preset name (`PRF-20`).
 
 ## Accepted gaps
 

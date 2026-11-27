@@ -53,6 +53,8 @@ void main() {
       GroupedWallpaperRecentEntry(entryId: 6, uri: 'content://media/6', title: 'IMG_6', groupId: 'wallpaper.group.dcim'),
     ],
     cursor: 5,
+    shuffleSeed: 99,
+    shuffleTotal: 42,
     newestEntryId: 9,
     ordering: GroupedWallpaperOrdering.inOrder,
     rewind: [
@@ -89,6 +91,8 @@ void main() {
     expect(parsed.recent.map((entry) => entry.entryId), [7, 6]);
     expect(parsed.recent.first.groupId, 'wallpaper.group.dcim');
     expect(parsed.cursor, 5);
+    expect(parsed.shuffleSeed, 99);
+    expect(parsed.shuffleTotal, 42);
     expect(parsed.newestEntryId, 9);
     expect(parsed.ordering, GroupedWallpaperOrdering.inOrder);
     expect(parsed.rewind.map((entry) => entry.entryId), [7, 6]);
@@ -387,6 +391,8 @@ void main() {
       darkness: .4,
       bakedAt: 5,
       cursor: 3,
+      shuffleSeed: 77,
+      shuffleTotal: 12,
       newestEntryId: 12,
       recent: [GroupedWallpaperRecentEntry(entryId: 12), GroupedWallpaperRecentEntry(entryId: 11)],
       quarterTurns: 3,

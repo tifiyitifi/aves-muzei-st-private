@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
+import 'package:aves/features/batch_ops/db/batch_run_history_store.dart';
+import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/view/batch_run_sheet.dart';
@@ -109,6 +111,33 @@ void main() {
 
     final runButton = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Run'));
     expect(runButton.onPressed, isNotNull, reason: 'the rest of the chain still runs');
+  });
+
+  testWidgets('a run history entry restores its chain and target', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await BatchRunHistoryStore(db).record(
+      actions: [BatchActions.copyName()],
+      target: BatchRunTarget.batchResults,
+      fileCount: 5,
+      limit: 10,
+      now: DateTime(2026, 1, 1, 12),
+    );
+
+    await tester.pumpWidget(wrap(target: BatchRunTarget.batchResults));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Open run history'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('5 files'));
+    await tester.pumpAndSettle();
+
+    final copyName = tester.widget<Switch>(
+      find.descendant(of: find.widgetWithText(ListTile, 'Copy file names'), matching: find.byType(Switch)),
+    );
+    expect(copyName.value, isTrue);
   });
 
   testWidgets('a preset fills the sheet and leaves the other rows off', (tester) async {

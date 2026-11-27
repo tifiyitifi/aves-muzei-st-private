@@ -26,13 +26,26 @@ class BatchItem {
   };
 }
 
+/// Whether a run belongs in the ad-hoc history.
+///
+/// Share output and an untouched saved preset are already recoverable from their
+/// own lists, so only a normal batch started from a temporary chain is recorded.
+bool shouldRecordBatchRunHistory({required BatchRunTarget target, required bool fromSavedPreset}) =>
+    target == BatchRunTarget.batchResults && !fromSavedPreset;
+
 /// What the run sheet hands back: the action chain and where it writes.
 @immutable
 class BatchRunSelection {
   final List<BatchAction> actions;
   final BatchRunTarget target;
 
-  const new({required this.actions, required this.target});
+  /// Whether this chain is an ad-hoc normal batch run worth remembering.
+  ///
+  /// Share targets and untouched saved presets are already recoverable, so the
+  /// sheet leaves this false for them.
+  final bool recordHistory;
+
+  const new({required this.actions, required this.target, this.recordHistory = false});
 }
 
 /// Where the processed images go and how they are named.

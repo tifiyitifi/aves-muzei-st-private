@@ -26,6 +26,10 @@ In scope:
   fresh dates or the filename footer;
 - a completion page that stays after a successful run until the user opts into
   auto-closing it, with the same switch on the settings page for reversing it;
+- an ad-hoc normal-run history, labelled by time and file count, kept to a
+  configurable limit (default 100); saved presets and share runs stay out of it;
+- suggested preset names (`serial + time`) for new rows, while editing a seed
+  keeps its localized label;
 - a results folder that behaves like an app album, reachable from the results
   page and the settings page, with a "show in album" action in the viewer;
 - copy & share: the same chain into a temporary share folder, with retention;
@@ -44,7 +48,7 @@ Out of scope for v1:
 
 | Fact | Value |
 | --- | --- |
-| Database schema | 17 (`batch_results`, `batch_profiles`; unchanged by copy & share) |
+| Database schema | 22 (`batch_results`, `batch_profiles`, `batch_run_history`) |
 | Stream channel | `deckers.thibault/aves/batch_stream` |
 | Method channel | `deckers.thibault/aves/batch` |
 | Results folder | `Pictures/aves_batch_results` |
@@ -56,6 +60,8 @@ Out of scope for v1:
 | Name pattern, copy & share | `{name}_{date}` |
 | Clipboard tool | `file.copyName`, one main-thread write per run, source names only |
 | Completion page | kept after a successful run; `batch.doneAutoClose` default off |
+| Run history | ad-hoc normal batch only; default 100, `batch.runHistoryLimit` 0–1000 |
+| Preset name suggestion | serial + localized time; seeded rows keep an empty name |
 | Name-copying presets | fresh dates + file names; filename footer + file names |
 | Entry points | collection multi-select action, viewer action, Settings › Batch, grouped wallpaper view pad |
 | Settings page | `/settings/batch` |
@@ -91,8 +97,8 @@ says where the change belongs.
 | Dart services | `lib/features/batch_ops/services/` |
 | Dart views | `lib/features/batch_ops/view/` |
 | Native engine | `android/app/src/main/kotlin/deckers/thibault/aves/features/batch/` |
-| Schema | `lib/features/drift_db/migration/migration_v17.dart` |
-| Tests | `test/features/batch_ops/`, `test/features/drift_db/migration_v17_test.dart`, `test/utils/android_file_utils_test.dart`, `android/app/src/test/kotlin/deckers/thibault/aves/features/batch/` (including `BatchNamesTest`) |
+| Schema | `lib/features/drift_db/migration/migration_v17.dart`, `migration_v22.dart` |
+| Tests | `test/features/batch_ops/`, `test/features/drift_db/migration_v17_test.dart`, `migration_v22_test.dart`, `test/utils/android_file_utils_test.dart`, `android/app/src/test/kotlin/deckers/thibault/aves/features/batch/` (including `BatchNamesTest`) |
 | L10n keys | `lib/l10n/app_en.arb` (`batch*`, `batchShare*`, `settingsBatch*`, `aboutKnownIssues5..7`) |
 
 The feature is a self-contained slice: upstream trees only gain the action

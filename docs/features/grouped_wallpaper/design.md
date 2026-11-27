@@ -26,6 +26,20 @@ neighbours baked so a tap is a texture swap.
 `current`, `previous` and `next` name slot ids. `slotById` is the only way to
 resolve one.
 
+## Ordering and the random cycle
+
+`inOrder` walks the collection offset, so its cursor is a date-order position.
+`newThenRandom` serves photos added after the group's marker first; once none are
+left, both it and `random` walk a permutation of the whole range.
+
+The permutation is generated locally from `shuffleSeed` (a deterministic
+xorshift32, not `Random(seed)`, so a Flutter upgrade cannot reshuffle an
+in-flight cycle). `shuffleTotal` records the pool size it was built for and
+`cursor` is the position in it. A changed group, range, ordering or pool starts
+a new cycle; a restart rebuilds the same permutation from the persisted seed.
+Home and lock carry separate seeds, because their ranges differ and the decoy
+must not reveal how far the home queue has walked.
+
 ## The generation invariant
 
 Every `state.json` write bumps `generation`. The renderer records the generation

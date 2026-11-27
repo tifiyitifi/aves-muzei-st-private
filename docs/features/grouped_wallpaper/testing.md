@@ -31,7 +31,9 @@ Which file holds which rule family:
 
 | File | Rule families |
 | --- | --- |
-| `test/features/grouped_wallpaper/grouped_wallpaper_engine_test.dart` | `DISP-1` … `DISP-7`, `PROM-1`, `SIZE-1`, `SIZE-2` |
+| `test/features/grouped_wallpaper/grouped_wallpaper_engine_test.dart` | `DISP-1` … `DISP-7`, `PROM-1`, `SIZE-1`, `SIZE-2`, `ORD-10` |
+| `test/features/grouped_wallpaper/grouped_wallpaper_entry_source_test.dart` | `ORD-10` (the permutation itself) |
+| `test/features/grouped_wallpaper/grouped_wallpaper_state_test.dart` | `ORD-9`, `ORD-11` (the seed and cursor round-trip) |
 | `test/features/grouped_wallpaper/grouped_wallpaper_restore_notice_test.dart` | `RSTR-1`, `RSTR-2` |
 | `test/features/grouped_wallpaper/wallpaper_capability_test.dart` or `model/wallpaper_capability_test.dart` | supporting cases for `SIZE-2` |
 | `test/features/grouped_wallpaper/grouped_wallpaper_engine_test.dart` (`displayed slot` group) | the display rules |

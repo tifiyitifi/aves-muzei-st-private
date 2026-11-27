@@ -359,6 +359,37 @@ same switch so the choice can be reversed.
 
 Rules: `UI-10`.
 
+### FR-42 — A new or edited preset has a usable name
+
+WHEN the user opens a new preset, THE SYSTEM SHALL suggest a name made of its
+serial and the current time, and THE SYSTEM SHALL accept the empty field by
+falling back to that suggestion. WHEN the user edits an existing preset, THE
+SYSTEM SHALL prefill its name; a seeded row's localized label SHALL NOT be
+persisted as a new name unless the user changes it.
+
+Rules: `PRF-20`.
+
+### FR-43 — An ad-hoc normal batch run is remembered
+
+WHEN a normal batch run starts from a chain that is not an untouched saved preset,
+THE SYSTEM SHALL record the chain, the target and the selected file count before
+the job starts. A run to the share folder, or one started from an untouched saved
+preset, SHALL NOT be recorded. The record SHALL survive a cancelled or failed
+run.
+
+Rules: `HIS-1`.
+
+### FR-44 — Run history has a limit and a local label
+
+WHEN the user sets the run-history limit, THE SYSTEM SHALL keep at most that many
+records, defaulting to 100 and accepting `0` as off without deleting existing
+records. Each record's label SHALL be derived from its time and file count, not
+stored as text, so a locale or 12/24-hour change renames the same row. The run
+sheet SHALL offer the history, and the batch settings page SHALL offer the limit
+and a way to clear the list.
+
+Rules: `HIS-2`, `HIS-3`, `HIS-4`, `UI-11`, `SCH-3`.
+
 ## Non-goals
 
 - Editing pixels of a source during a run.

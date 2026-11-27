@@ -39,8 +39,38 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
   late final TextEditingController _name = TextEditingController(text: widget.profile?.name ?? '');
   late final List<BatchAction> _actions = _initialActions();
   bool _saving = false;
+  bool _nameInitialized = false;
+  bool _defaultNameRequested = false;
 
   bool get _isNew => widget.profile == null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final profile = widget.profile;
+    if (!_nameInitialized) {
+      _nameInitialized = true;
+      // A seeded row stores no name so the label can follow the locale; show
+      // that label instead of an empty field when the user edits it.
+      if (profile != null && _name.text.isEmpty) _name.text = batchPresetDisplayName(context, profile);
+    }
+    if (_isNew && !_defaultNameRequested) {
+      _defaultNameRequested = true;
+      unawaited(_loadDefaultName());
+    }
+  }
+
+  /// Fills a new preset's field with a serial and the current time, while
+  /// leaving anything the user has already typed alone.
+  Future<void> _loadDefaultName() async {
+    try {
+      final profiles = await batchPresetService.profiles();
+      if (!mounted || _name.text.isNotEmpty) return;
+      _name.text = batchPresetDefaultName(context, profiles.length + 1, DateTime.now());
+    } catch (error) {
+      batchLog.w('failed to suggest a batch preset name', error);
+    }
+  }
 
   List<BatchAction> _initialActions() {
     final saved = widget.profile?.actions;
@@ -94,18 +124,22 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
   }
 
   Future<void> _save() async {
-    final l10n = context.l10n;
-    final name = _name.text.trim();
-    if (name.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.batchPresetNameRequired)));
-      return;
-    }
     setState(() => _saving = true);
     try {
       final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
       final profiles = await batchPresetService.profiles();
+      if (!mounted) return;
       final now = DateTime.now();
       final existing = widget.profile;
+      var name = _name.text.trim();
+      final keepsSeedName = existing != null && existing.name.isEmpty && name == batchPresetDisplayName(context, existing);
+      if (keepsSeedName) {
+        // The displayed text is the localized seed label, not a new name: keep
+        // the row nameless so the label keeps following the locale.
+        name = '';
+      } else if (name.isEmpty) {
+        name = existing != null && existing.name.isNotEmpty ? existing.name : batchPresetDefaultName(context, profiles.length + 1, now);
+      }
       final profile = BatchProfile(
         id: existing?.id ?? 'preset-${now.microsecondsSinceEpoch}',
         name: name,

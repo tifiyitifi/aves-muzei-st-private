@@ -11098,6 +11098,378 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
   }
 }
 
+class $BatchRunHistoryRowsTable extends BatchRunHistoryRows
+    with TableInfo<$BatchRunHistoryRowsTable, BatchRunHistoryRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BatchRunHistoryRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _actionsJsonMeta = const VerificationMeta(
+    'actionsJson',
+  );
+  @override
+  late final GeneratedColumn<String> actionsJson = GeneratedColumn<String>(
+    'actionsJson',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetMeta = const VerificationMeta('target');
+  @override
+  late final GeneratedColumn<String> target = GeneratedColumn<String>(
+    'target',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fileCountMeta = const VerificationMeta(
+    'fileCount',
+  );
+  @override
+  late final GeneratedColumn<int> fileCount = GeneratedColumn<int>(
+    'fileCount',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'createdAt',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    actionsJson,
+    target,
+    fileCount,
+    createdAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'batch_run_history';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BatchRunHistoryRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('actionsJson')) {
+      context.handle(
+        _actionsJsonMeta,
+        actionsJson.isAcceptableOrUnknown(
+          data['actionsJson']!,
+          _actionsJsonMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_actionsJsonMeta);
+    }
+    if (data.containsKey('target')) {
+      context.handle(
+        _targetMeta,
+        target.isAcceptableOrUnknown(data['target']!, _targetMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_targetMeta);
+    }
+    if (data.containsKey('fileCount')) {
+      context.handle(
+        _fileCountMeta,
+        fileCount.isAcceptableOrUnknown(data['fileCount']!, _fileCountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileCountMeta);
+    }
+    if (data.containsKey('createdAt')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['createdAt']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BatchRunHistoryRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BatchRunHistoryRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      actionsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}actionsJson'],
+      )!,
+      target: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target'],
+      )!,
+      fileCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fileCount'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}createdAt'],
+      )!,
+    );
+  }
+
+  @override
+  $BatchRunHistoryRowsTable createAlias(String alias) {
+    return $BatchRunHistoryRowsTable(attachedDatabase, alias);
+  }
+}
+
+class BatchRunHistoryRow extends DataClass
+    implements Insertable<BatchRunHistoryRow> {
+  /// A microsecond timestamp, unique for one run.
+  final String id;
+  final String actionsJson;
+
+  /// `BatchRunTarget.name`; only [BatchRunTarget.batchResults] is recorded today.
+  final String target;
+
+  /// How many images the run was started on.
+  final int fileCount;
+  final int createdAt;
+  const BatchRunHistoryRow({
+    required this.id,
+    required this.actionsJson,
+    required this.target,
+    required this.fileCount,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['actionsJson'] = Variable<String>(actionsJson);
+    map['target'] = Variable<String>(target);
+    map['fileCount'] = Variable<int>(fileCount);
+    map['createdAt'] = Variable<int>(createdAt);
+    return map;
+  }
+
+  BatchRunHistoryRowsCompanion toCompanion(bool nullToAbsent) {
+    return BatchRunHistoryRowsCompanion(
+      id: Value(id),
+      actionsJson: Value(actionsJson),
+      target: Value(target),
+      fileCount: Value(fileCount),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory BatchRunHistoryRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BatchRunHistoryRow(
+      id: serializer.fromJson<String>(json['id']),
+      actionsJson: serializer.fromJson<String>(json['actionsJson']),
+      target: serializer.fromJson<String>(json['target']),
+      fileCount: serializer.fromJson<int>(json['fileCount']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'actionsJson': serializer.toJson<String>(actionsJson),
+      'target': serializer.toJson<String>(target),
+      'fileCount': serializer.toJson<int>(fileCount),
+      'createdAt': serializer.toJson<int>(createdAt),
+    };
+  }
+
+  BatchRunHistoryRow copyWith({
+    String? id,
+    String? actionsJson,
+    String? target,
+    int? fileCount,
+    int? createdAt,
+  }) => BatchRunHistoryRow(
+    id: id ?? this.id,
+    actionsJson: actionsJson ?? this.actionsJson,
+    target: target ?? this.target,
+    fileCount: fileCount ?? this.fileCount,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  BatchRunHistoryRow copyWithCompanion(BatchRunHistoryRowsCompanion data) {
+    return BatchRunHistoryRow(
+      id: data.id.present ? data.id.value : this.id,
+      actionsJson: data.actionsJson.present
+          ? data.actionsJson.value
+          : this.actionsJson,
+      target: data.target.present ? data.target.value : this.target,
+      fileCount: data.fileCount.present ? data.fileCount.value : this.fileCount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BatchRunHistoryRow(')
+          ..write('id: $id, ')
+          ..write('actionsJson: $actionsJson, ')
+          ..write('target: $target, ')
+          ..write('fileCount: $fileCount, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, actionsJson, target, fileCount, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BatchRunHistoryRow &&
+          other.id == this.id &&
+          other.actionsJson == this.actionsJson &&
+          other.target == this.target &&
+          other.fileCount == this.fileCount &&
+          other.createdAt == this.createdAt);
+}
+
+class BatchRunHistoryRowsCompanion extends UpdateCompanion<BatchRunHistoryRow> {
+  final Value<String> id;
+  final Value<String> actionsJson;
+  final Value<String> target;
+  final Value<int> fileCount;
+  final Value<int> createdAt;
+  final Value<int> rowid;
+  const BatchRunHistoryRowsCompanion({
+    this.id = const Value.absent(),
+    this.actionsJson = const Value.absent(),
+    this.target = const Value.absent(),
+    this.fileCount = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BatchRunHistoryRowsCompanion.insert({
+    required String id,
+    required String actionsJson,
+    required String target,
+    required int fileCount,
+    required int createdAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       actionsJson = Value(actionsJson),
+       target = Value(target),
+       fileCount = Value(fileCount),
+       createdAt = Value(createdAt);
+  static Insertable<BatchRunHistoryRow> custom({
+    Expression<String>? id,
+    Expression<String>? actionsJson,
+    Expression<String>? target,
+    Expression<int>? fileCount,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (actionsJson != null) 'actionsJson': actionsJson,
+      if (target != null) 'target': target,
+      if (fileCount != null) 'fileCount': fileCount,
+      if (createdAt != null) 'createdAt': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BatchRunHistoryRowsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? actionsJson,
+    Value<String>? target,
+    Value<int>? fileCount,
+    Value<int>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return BatchRunHistoryRowsCompanion(
+      id: id ?? this.id,
+      actionsJson: actionsJson ?? this.actionsJson,
+      target: target ?? this.target,
+      fileCount: fileCount ?? this.fileCount,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (actionsJson.present) {
+      map['actionsJson'] = Variable<String>(actionsJson.value);
+    }
+    if (target.present) {
+      map['target'] = Variable<String>(target.value);
+    }
+    if (fileCount.present) {
+      map['fileCount'] = Variable<int>(fileCount.value);
+    }
+    if (createdAt.present) {
+      map['createdAt'] = Variable<int>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BatchRunHistoryRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('actionsJson: $actionsJson, ')
+          ..write('target: $target, ')
+          ..write('fileCount: $fileCount, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -11144,6 +11516,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $BatchProfileRowsTable batchProfileRows = $BatchProfileRowsTable(
     this,
   );
+  late final $BatchRunHistoryRowsTable batchRunHistoryRows =
+      $BatchRunHistoryRowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -11173,6 +11547,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     refraEditOutputRows,
     batchResultRows,
     batchProfileRows,
+    batchRunHistoryRows,
   ];
 }
 
@@ -17053,6 +17428,224 @@ typedef $$BatchProfileRowsTableProcessedTableManager =
       BatchProfileRow,
       PrefetchHooks Function()
     >;
+typedef $$BatchRunHistoryRowsTableCreateCompanionBuilder =
+    BatchRunHistoryRowsCompanion Function({
+      required String id,
+      required String actionsJson,
+      required String target,
+      required int fileCount,
+      required int createdAt,
+      Value<int> rowid,
+    });
+typedef $$BatchRunHistoryRowsTableUpdateCompanionBuilder =
+    BatchRunHistoryRowsCompanion Function({
+      Value<String> id,
+      Value<String> actionsJson,
+      Value<String> target,
+      Value<int> fileCount,
+      Value<int> createdAt,
+      Value<int> rowid,
+    });
+
+class $$BatchRunHistoryRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $BatchRunHistoryRowsTable> {
+  $$BatchRunHistoryRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get actionsJson => $composableBuilder(
+    column: $table.actionsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get target => $composableBuilder(
+    column: $table.target,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fileCount => $composableBuilder(
+    column: $table.fileCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BatchRunHistoryRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BatchRunHistoryRowsTable> {
+  $$BatchRunHistoryRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get actionsJson => $composableBuilder(
+    column: $table.actionsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get target => $composableBuilder(
+    column: $table.target,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fileCount => $composableBuilder(
+    column: $table.fileCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BatchRunHistoryRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BatchRunHistoryRowsTable> {
+  $$BatchRunHistoryRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get actionsJson => $composableBuilder(
+    column: $table.actionsJson,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get target =>
+      $composableBuilder(column: $table.target, builder: (column) => column);
+
+  GeneratedColumn<int> get fileCount =>
+      $composableBuilder(column: $table.fileCount, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$BatchRunHistoryRowsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BatchRunHistoryRowsTable,
+          BatchRunHistoryRow,
+          $$BatchRunHistoryRowsTableFilterComposer,
+          $$BatchRunHistoryRowsTableOrderingComposer,
+          $$BatchRunHistoryRowsTableAnnotationComposer,
+          $$BatchRunHistoryRowsTableCreateCompanionBuilder,
+          $$BatchRunHistoryRowsTableUpdateCompanionBuilder,
+          (
+            BatchRunHistoryRow,
+            BaseReferences<
+              _$AppDatabase,
+              $BatchRunHistoryRowsTable,
+              BatchRunHistoryRow
+            >,
+          ),
+          BatchRunHistoryRow,
+          PrefetchHooks Function()
+        > {
+  $$BatchRunHistoryRowsTableTableManager(
+    _$AppDatabase db,
+    $BatchRunHistoryRowsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BatchRunHistoryRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BatchRunHistoryRowsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$BatchRunHistoryRowsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> actionsJson = const Value.absent(),
+                Value<String> target = const Value.absent(),
+                Value<int> fileCount = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BatchRunHistoryRowsCompanion(
+                id: id,
+                actionsJson: actionsJson,
+                target: target,
+                fileCount: fileCount,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String actionsJson,
+                required String target,
+                required int fileCount,
+                required int createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => BatchRunHistoryRowsCompanion.insert(
+                id: id,
+                actionsJson: actionsJson,
+                target: target,
+                fileCount: fileCount,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BatchRunHistoryRowsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BatchRunHistoryRowsTable,
+      BatchRunHistoryRow,
+      $$BatchRunHistoryRowsTableFilterComposer,
+      $$BatchRunHistoryRowsTableOrderingComposer,
+      $$BatchRunHistoryRowsTableAnnotationComposer,
+      $$BatchRunHistoryRowsTableCreateCompanionBuilder,
+      $$BatchRunHistoryRowsTableUpdateCompanionBuilder,
+      (
+        BatchRunHistoryRow,
+        BaseReferences<
+          _$AppDatabase,
+          $BatchRunHistoryRowsTable,
+          BatchRunHistoryRow
+        >,
+      ),
+      BatchRunHistoryRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -17115,4 +17708,6 @@ class $AppDatabaseManager {
       $$BatchResultRowsTableTableManager(_db, _db.batchResultRows);
   $$BatchProfileRowsTableTableManager get batchProfileRows =>
       $$BatchProfileRowsTableTableManager(_db, _db.batchProfileRows);
+  $$BatchRunHistoryRowsTableTableManager get batchRunHistoryRows =>
+      $$BatchRunHistoryRowsTableTableManager(_db, _db.batchRunHistoryRows);
 }

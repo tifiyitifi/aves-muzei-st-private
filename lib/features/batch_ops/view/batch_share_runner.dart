@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
+import 'package:aves/features/batch_ops/db/batch_run_history_store.dart';
+import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_paths.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
@@ -16,10 +18,12 @@ import 'package:aves/features/batch_ops/view/batch_share_confirm_sheet.dart';
 import 'package:aves/features/batch_ops/view/batch_share_done_snack_bar.dart';
 import 'package:aves/features/batch_ops/view/batch_share_intro_dialog.dart';
 import 'package:aves/features/batch_ops/view/batch_results_page.dart';
+import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/props.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/source/collection_source.dart';
+import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,6 +52,7 @@ Future<void> runBatchSelection(
   Set<AvesEntry> entries, {
   required BatchRunTarget target,
   required List<BatchAction> actions,
+  bool recordHistory = false,
 }) async {
   final l10n = context.l10n;
   final share = target.isShareCopy;
@@ -76,6 +81,22 @@ Future<void> runBatchSelection(
     // a distinct name per run so the older result is not overwritten in place.
     namePattern: share || batchSettings.resultMode == BatchResultMode.keepVersions ? '{name}_{date}' : '{name}',
   );
+
+  // An ad-hoc normal batch is recorded when it starts, not when it finishes: a
+  // cancelled run still used the configuration and may need to be retried.
+  if (recordHistory && !share) {
+    try {
+      final db = await getIt<AppDatabaseProvider>().open();
+      await BatchRunHistoryStore(db).record(
+        actions: actions,
+        target: target,
+        fileCount: images.length,
+        limit: batchSettings.runHistoryLimit,
+      );
+    } catch (error, stack) {
+      batchLog.w('failed to record the batch run history', error, stack);
+    }
+  }
 
   final controller = BatchRunController();
   unawaited(controller.run(entries: images, actions: actions, output: output));

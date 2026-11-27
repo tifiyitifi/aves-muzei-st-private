@@ -32,6 +32,7 @@ class BatchRunController extends ChangeNotifier {
   int _done = 0;
   int _failed = 0;
   int _skipped = 0;
+  int _copiedNames = 0;
   String? _lastOutputUri;
   String? _error;
 
@@ -46,6 +47,10 @@ class BatchRunController extends ChangeNotifier {
   int get done => _done;
   int get failed => _failed;
   int get skipped => _skipped;
+
+  /// How many source names the run put on the clipboard, if the chain asked
+  /// for them.
+  int get copiedNames => _copiedNames;
   String? get lastOutputUri => _lastOutputUri;
   String? get error => _error;
   bool get isRunning => _state == BatchRunState.running;
@@ -94,6 +99,7 @@ class BatchRunController extends ChangeNotifier {
     _done = 0;
     _failed = 0;
     _skipped = 0;
+    _copiedNames = 0;
     _lastOutputUri = null;
     _error = null;
     _state = BatchRunState.running;
@@ -149,6 +155,7 @@ class BatchRunController extends ChangeNotifier {
         _done = event.done ?? _done;
         _failed = event.failed ?? _failed;
         _skipped = event.skipped ?? _skipped;
+        _copiedNames = event.copiedNames ?? _copiedNames;
         _finish(event.cancelled ? BatchRunState.cancelled : BatchRunState.done);
         return;
     }

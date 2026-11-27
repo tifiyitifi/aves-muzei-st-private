@@ -27,3 +27,5 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0020](0020-both-output-roots-are-recorded.md) | Both output roots are recorded |
 | [0021](0021-one-preset-pool-per-entry-binding.md) | One preset pool, one binding per entry point |
 | [0022](0022-actions-are-draggable-with-a-global-default-order.md) | Actions are draggable with a global default order |
+| [0023](0023-the-first-done-dialog-stays.md) | The first completed run keeps its completion page |
+| [0024](0024-one-clipboard-write-per-run.md) | One clipboard write per run, made of source names |

@@ -323,12 +323,41 @@ remember that order for the next sheet. A saved preset SHALL keep its own order.
 
 Rules: `RUN-19`, `PRF-8`.
 
-### FR-38 — The progress dialog closes itself
+### FR-38 — A successful run keeps its completion page
 
-WHEN a run reaches a terminal state, THE SYSTEM SHALL close the progress dialog
-without a tap, while Cancel stays available until then.
+WHEN a run finishes successfully, THE SYSTEM SHALL keep the progress dialog on
+its completion page unless auto-close was chosen, and SHALL close it without a
+tap when auto-close is on. WHEN a run is cancelled or fails, THE SYSTEM SHALL
+close the dialog without a tap. Cancel SHALL stay available until the run reaches
+a terminal state.
 
-Rules: `RUN-18`.
+Rules: `RUN-18`, `UI-10`.
+
+### FR-39 — The copy-name tool puts the source names on the clipboard
+
+WHEN the copy-name tool is enabled, THE SYSTEM SHALL collect the source file name
+of every item that finishes, SHALL write them once as newline-separated text at
+the end of the run, and SHALL include a known image extension only when the
+tool's switch asks for it. A failed, skipped or cancelled item SHALL NOT add a
+name.
+
+Rules: `RUN-20`.
+
+### FR-40 — Built-in presets offer name-copying chains
+
+WHEN the user picks a built-in preset, THE SYSTEM SHALL offer the fresh-dates +
+file-names chain and the filename-footer + file-names chain, with the same
+ordering rule as every other preset.
+
+Rules: `PRF-19`.
+
+### FR-41 — The completion page and its opt-out are reversible
+
+WHEN the completion page is shown, THE SYSTEM SHALL offer an auto-close checkbox
+whose choice persists for later runs, and the batch settings page SHALL offer the
+same switch so the choice can be reversed.
+
+Rules: `UI-10`.
 
 ## Non-goals
 

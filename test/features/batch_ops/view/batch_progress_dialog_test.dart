@@ -14,9 +14,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../common.dart';
 
-/// The progress dialog is the only feedback a batch run has, so it must not
-/// outlive the job: a run that finished while the user was not looking used to
-/// leave a modal blocking the app until it was tapped away.
+/// The progress dialog is the only feedback a batch run has. A cancelled or
+/// failed run must not leave a modal blocking the app; a successful run keeps
+/// its completion page until the user closes it or has opted into auto-close.
 void main() {
   setUpAll(() async {
     await setUpAllServices();
@@ -39,21 +39,27 @@ void main() {
     await service.close();
   });
 
-  Future<void> openDialog(WidgetTester tester) async {
+  Future<void> openDialog(
+    WidgetTester tester, {
+    required bool autoCloseOnDone,
+    ValueChanged<bool>? onAutoCloseChanged,
+  }) async {
     await controller.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: [BatchActions.rotate()]);
     await tester.pumpWidget(_host());
     unawaited(
       _showProgressDialog(
         context: tester.element(find.byType(Scaffold)),
         controller: controller,
+        autoCloseOnDone: autoCloseOnDone,
+        onAutoCloseChanged: onAutoCloseChanged ?? (_) {},
       ),
     );
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget);
   }
 
-  testWidgets('the dialog closes by itself when the job is done', (tester) async {
-    await openDialog(tester);
+  testWidgets('the dialog closes by itself when auto-close is on', (tester) async {
+    await openDialog(tester, autoCloseOnDone: true);
 
     service.emit(const BatchEvent(type: BatchEventType.jobDone, done: 1));
     await tester.pumpAndSettle();
@@ -62,8 +68,31 @@ void main() {
     expect(controller.state, BatchRunState.done);
   });
 
+  testWidgets('a completed run keeps its completion page until it is closed', (tester) async {
+    final choices = <bool>[];
+    await openDialog(tester, autoCloseOnDone: false, onAutoCloseChanged: choices.add);
+
+    service.emit(const BatchEvent(type: BatchEventType.jobDone, done: 1, copiedNames: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Auto-close the progress dialog when done'), findsOneWidget);
+    expect(find.textContaining('Copied 1 file name'), findsOneWidget);
+
+    await tester.tap(find.text('Auto-close the progress dialog when done'));
+    await tester.pumpAndSettle();
+
+    // The choice applies to the next run; this page stays until Close.
+    expect(choices, [true]);
+    expect(find.byType(AlertDialog), findsOneWidget);
+
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+  });
+
   testWidgets('cancel reaches the job and the dialog stays until the job reports it', (tester) async {
-    await openDialog(tester);
+    await openDialog(tester, autoCloseOnDone: false);
 
     await tester.tap(find.text('Cancel'));
     await tester.pump();
@@ -76,12 +105,13 @@ void main() {
     service.emit(const BatchEvent(type: BatchEventType.jobDone, done: 0, cancelled: true));
     await tester.pumpAndSettle();
 
+    // A cancelled run is not a completion: it still closes itself.
     expect(find.byType(AlertDialog), findsNothing);
     expect(controller.state, BatchRunState.cancelled);
   });
 
   testWidgets('a stream error also closes the dialog', (tester) async {
-    await openDialog(tester);
+    await openDialog(tester, autoCloseOnDone: false);
 
     service.emitError(StateError('channel closed'));
     await tester.pumpAndSettle();
@@ -92,18 +122,27 @@ void main() {
 }
 
 Widget _host() => const MaterialApp(
-      locale: Locale('en'),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: Scaffold(body: SizedBox.expand()),
-    );
+  locale: Locale('en'),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: Scaffold(body: SizedBox.expand()),
+);
 
 /// Mirrors the production call site: the dialog is modal and not dismissible.
-Future<void> _showProgressDialog({required BuildContext context, required BatchRunController controller}) {
+Future<void> _showProgressDialog({
+  required BuildContext context,
+  required BatchRunController controller,
+  required bool autoCloseOnDone,
+  required ValueChanged<bool> onAutoCloseChanged,
+}) {
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => BatchProgressDialog(controller: controller),
+    builder: (_) => BatchProgressDialog(
+      controller: controller,
+      autoCloseOnDone: autoCloseOnDone,
+      onAutoCloseChanged: onAutoCloseChanged,
+    ),
   );
 }
 

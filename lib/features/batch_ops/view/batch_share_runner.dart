@@ -82,7 +82,11 @@ Future<void> runBatchSelection(
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (context) => BatchProgressDialog(controller: controller),
+    builder: (context) => BatchProgressDialog(
+      controller: controller,
+      autoCloseOnDone: batchSettings.doneAutoClose,
+      onAutoCloseChanged: (value) => unawaited(batchSettings.setDoneAutoClose(value)),
+    ),
   );
   // The dialog can go away while the native job is still writing. Wait for a
   // terminal state and the pending records before disposing: the controller is

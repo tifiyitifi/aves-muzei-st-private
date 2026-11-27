@@ -23,6 +23,7 @@ class BatchSettings extends ChangeNotifier {
   static const String groupedShareCopySilentKey = 'wallpaper.groupedShareCopySilent';
   static const String actionOrderKey = 'batch.actionOrder';
   static const String presetBindingsMigratedKey = 'batch.presetBindingsMigrated';
+  static const String doneAutoCloseKey = 'batch.doneAutoClose';
 
   /// The preset id bound to one shortcut.
   ///
@@ -47,6 +48,7 @@ class BatchSettings extends ChangeNotifier {
   bool _shareCopyButtonVisible = true;
   bool _shareCopySilent = false;
   bool _groupedShareCopySilent = true;
+  bool _doneAutoClose = false;
   final Map<BatchProfileKind, String?> _boundPresetIds = {};
   List<BatchToolKind> _actionOrder = const [];
   bool _presetBindingsMigrated = false;
@@ -81,6 +83,12 @@ class BatchSettings extends ChangeNotifier {
   /// Whether the grouped wallpaper pad's Share copy action skips confirmation.
   bool get groupedShareCopySilent => _groupedShareCopySilent;
 
+  /// Whether the progress dialog closes itself as soon as a run is done.
+  ///
+  /// Off by default: the first completed run keeps its completion page so the
+  /// user can see what was written and opt into auto-closing it.
+  bool get doneAutoClose => _doneAutoClose;
+
   /// Reads a stored retention choice, falling back to the default.
   ///
   /// Only an offered value is honoured: a hand-edited or older row must not
@@ -114,6 +122,7 @@ class BatchSettings extends ChangeNotifier {
         groupedShareCopySilentKey,
         actionOrderKey,
         presetBindingsMigratedKey,
+        doneAutoCloseKey,
         ...bindingKeys,
       });
       _resultMode = BatchResultMode.parse(values[resultModeKey]);
@@ -121,6 +130,7 @@ class BatchSettings extends ChangeNotifier {
       _shareCopyButtonVisible = _parseBool(values[shareCopyButtonVisibleKey], defaultValue: true);
       _shareCopySilent = _parseBool(values[shareCopySilentKey], defaultValue: false);
       _groupedShareCopySilent = _parseBool(values[groupedShareCopySilentKey], defaultValue: true);
+      _doneAutoClose = _parseBool(values[doneAutoCloseKey], defaultValue: false);
       for (final kind in BatchProfileKind.values) {
         final id = values[boundPresetKey(kind)];
         _boundPresetIds[kind] = id == null || id.isEmpty ? null : id;
@@ -170,6 +180,13 @@ class BatchSettings extends ChangeNotifier {
     _groupedShareCopySilent = value;
     notifyListeners();
     await _write({groupedShareCopySilentKey: '$value'});
+  }
+
+  Future<void> setDoneAutoClose(bool value) async {
+    if (_doneAutoClose == value) return;
+    _doneAutoClose = value;
+    notifyListeners();
+    await _write({doneAutoCloseKey: '$value'});
   }
 
   Future<void> setBoundPresetId(BatchProfileKind kind, String? id) async {

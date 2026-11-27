@@ -33,6 +33,7 @@ object BatchToolRegistry {
         FooterLabelTool,
         FooterTrimTool,
         FileTimeTool,
+        ClipboardNameTool,
     ).associateBy { it.id }
 
     fun get(id: String): BatchTool? = tools[id]
@@ -176,5 +177,20 @@ private object FileTimeTool : BatchTool {
 
     override fun apply(pipeline: BatchPipeline, settings: Map<String, Any?>) {
         pipeline.refreshTime = settings["enabled"] != false
+    }
+}
+
+/**
+ * Collects the source file names of the items the run finishes.
+ *
+ * The tool itself writes nothing: it only asks the executor to put the collected
+ * names on the clipboard once, after the loop, so a multi-item run leaves one
+ * newline-separated list instead of overwriting the clipboard per item.
+ */
+private object ClipboardNameTool : BatchTool {
+    override val id = "file.copyName"
+
+    override fun apply(pipeline: BatchPipeline, settings: Map<String, Any?>) {
+        pipeline.copyName = CopyNameSpec(includeExtension = settings["includeExtension"] == true)
     }
 }

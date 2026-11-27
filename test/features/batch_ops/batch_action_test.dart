@@ -59,6 +59,17 @@ void main() {
       expect(action.settings['tolerancePercent'], 8);
       expect(action.toToolSpec()['id'], 'decorate.footer.trim');
     });
+
+    test('copy-name tool copies the source stem by default', () {
+      final action = BatchActions.copyName();
+      expect(action.kind, BatchToolKind.copyName);
+      expect(action.settings['includeExtension'], isFalse);
+      expect(action.toToolSpec()['id'], 'file.copyName');
+
+      final restored = BatchAction.tryFromJson(BatchActions.copyName(includeExtension: true).toJson());
+      expect(restored, isNotNull);
+      expect(restored!.settings['includeExtension'], isTrue);
+    });
   });
 
   group('Action order', () {

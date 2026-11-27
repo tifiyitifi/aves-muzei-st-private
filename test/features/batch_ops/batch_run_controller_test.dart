@@ -93,6 +93,16 @@ void main() {
     expect(controller.state, BatchRunState.done);
   });
 
+  test('surfaces how many names the native side copied', () async {
+    await controller.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: [BatchActions.copyName()]);
+
+    service.emit(const BatchEvent(type: BatchEventType.jobDone, done: 1, copiedNames: 2));
+
+    await controller.settled;
+
+    expect(controller.copiedNames, 2);
+  });
+
   test('runs only on standard images, skipping videos and RAW', () async {
     final entries = {
       _entry(1, 'IMG_0001.jpg'),

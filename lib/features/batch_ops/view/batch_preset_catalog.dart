@@ -44,6 +44,16 @@ final List<BatchPresetInfo> batchPresetCatalog = [
     title: (context) => context.l10n.batchPresetConvertToJpeg,
     description: (context) => context.l10n.batchPresetConvertToJpegDescription,
   ),
+  BatchPresetInfo(
+    preset: BatchPreset.copyNameWithFreshDates,
+    title: (context) => context.l10n.batchPresetCopyNameWithFreshDates,
+    description: (context) => context.l10n.batchPresetCopyNameWithFreshDatesDescription,
+  ),
+  BatchPresetInfo(
+    preset: BatchPreset.footerAndCopyName,
+    title: (context) => context.l10n.batchPresetFooterAndCopyName,
+    description: (context) => context.l10n.batchPresetFooterAndCopyNameDescription,
+  ),
 ];
 
 BatchPresetInfo batchPresetInfo(BatchPreset preset) => batchPresetCatalog.firstWhere((info) => info.preset == preset);

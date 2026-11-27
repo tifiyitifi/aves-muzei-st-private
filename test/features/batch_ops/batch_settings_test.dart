@@ -93,4 +93,15 @@ void main() {
     final reloaded = BatchSettings(provider: provider);
     expect(await reloaded.hasSeenShareIntro(), isTrue);
   });
+
+  test('round-trips the completion page auto-close choice', () async {
+    expect(settings.doneAutoClose, isFalse);
+
+    await settings.setDoneAutoClose(true);
+
+    expect(settings.doneAutoClose, isTrue);
+    final reloaded = BatchSettings(provider: provider);
+    await reloaded.ensureLoaded();
+    expect(reloaded.doneAutoClose, isTrue);
+  });
 }

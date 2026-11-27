@@ -12,6 +12,8 @@ enum BatchPreset {
   removeFooterBottom,
   shrinkForSharing,
   convertToJpeg,
+  copyNameWithFreshDates,
+  footerAndCopyName,
 }
 
 /// The chain [preset] fills into the run sheet.
@@ -26,4 +28,6 @@ List<BatchAction> batchPresetActions(BatchPreset preset) => switch (preset) {
   BatchPreset.removeFooterBottom => [BatchActions.footerTrim()],
   BatchPreset.shrinkForSharing => [BatchActions.resize(maxLongEdge: 2048), BatchActions.convert(format: 'jpeg', quality: 85)],
   BatchPreset.convertToJpeg => [BatchActions.convert(format: 'jpeg', quality: 90)],
+  BatchPreset.copyNameWithFreshDates => [BatchActions.refreshTime(), BatchActions.copyName()],
+  BatchPreset.footerAndCopyName => [BatchActions.footer(), BatchActions.copyName()],
 };

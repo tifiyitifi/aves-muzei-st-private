@@ -123,7 +123,7 @@ class RefraBakeRunner(private val context: Context) {
         val extension = sourceName.substringAfterLast('.', "")
         val mimeType = item.mimeType
         if (extension.isEmpty() || mimeType.isNullOrBlank()) return null
-        if (KNOWN_EXTENSIONS.none { extension.equals(it, ignoreCase = true) }) return null
+        if (BatchNames.KNOWN_EXTENSIONS.none { extension.equals(it, ignoreCase = true) }) return null
 
         val displayName = buildCopyName(output.namePattern, sourceName, extension)
         val sourceUri = item.uri.toUri()
@@ -352,7 +352,7 @@ class RefraBakeRunner(private val context: Context) {
         canvas.drawRect(Rect(0, bandTop, source.width, bandTop + bandHeight), bandPaint)
 
         val label = spec.text?.takeIf { it.isNotBlank() }
-            ?: if (spec.includeExtension) fileName else stripKnownExtension(fileName)
+            ?: if (spec.includeExtension) fileName else BatchNames.stripKnownExtension(fileName)
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = spec.foreground
             textAlign = Paint.Align.CENTER
@@ -371,13 +371,6 @@ class RefraBakeRunner(private val context: Context) {
 
         source.recycle()
         return output
-    }
-
-    private fun stripKnownExtension(name: String): String {
-        val dot = name.lastIndexOf('.')
-        if (dot <= 0 || dot == name.length - 1) return name
-        val extension = name.substring(dot + 1).lowercase(Locale.US)
-        return if (KNOWN_EXTENSIONS.contains(extension)) name.substring(0, dot) else name
     }
 
     // -- footer removal ---------------------------------------------------------
@@ -450,14 +443,14 @@ class RefraBakeRunner(private val context: Context) {
         // A dot anywhere is not an extension: `2024.05.vacation` used to be left
         // without one. Only a known image extension at the end counts.
         val lower = name.lowercase(Locale.US)
-        return if (KNOWN_EXTENSIONS.any { lower.endsWith(".$it") }) name else "$name.${format.fileExtension}"
+        return if (BatchNames.KNOWN_EXTENSIONS.any { lower.endsWith(".$it") }) name else "$name.${format.fileExtension}"
     }
 
     private fun buildCopyName(pattern: String, sourceName: String, extension: String): String {
         val base = sourceName.substringBeforeLast('.', sourceName).ifBlank { "batch" }
         val name = applyNamePattern(pattern, base)
         val lower = name.lowercase(Locale.US)
-        return if (KNOWN_EXTENSIONS.any { lower.endsWith(".$it") }) name else "$name.$extension"
+        return if (BatchNames.KNOWN_EXTENSIONS.any { lower.endsWith(".$it") }) name else "$name.$extension"
     }
 
     /**
@@ -530,8 +523,5 @@ class RefraBakeRunner(private val context: Context) {
     companion object {
         private const val DESCRIBE_ATTEMPTS = 3
         private const val DESCRIBE_RETRY_MILLIS = 50L
-
-        /** Extensions a result name may already end with, so none is appended twice. */
-        private val KNOWN_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "heic", "heif", "avif", "jxl", "bmp", "gif", "tif", "tiff", "dng")
     }
 }

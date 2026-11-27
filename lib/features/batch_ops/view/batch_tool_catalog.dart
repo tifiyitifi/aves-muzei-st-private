@@ -51,6 +51,13 @@ final List<BatchToolInfo> batchToolCatalog = [
     createDefault: BatchActions.footerTrim,
   ),
   BatchToolInfo(
+    kind: BatchToolKind.copyName,
+    title: (context) => context.l10n.batchToolCopyName,
+    description: (context) => context.l10n.batchToolCopyNameDescription,
+    icon: AIcons.clipboard,
+    createDefault: BatchActions.copyName,
+  ),
+  BatchToolInfo(
     kind: BatchToolKind.filter,
     title: (context) => context.l10n.batchToolFilter,
     description: (context) => context.l10n.batchToolFilterDescription,

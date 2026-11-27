@@ -31,6 +31,20 @@ void main() {
       expect(actions.single.settings['edge'], 'bottom');
     });
 
+    test('the fresh-dates-and-names preset copies the names too', () {
+      final actions = batchPresetActions(BatchPreset.copyNameWithFreshDates);
+
+      expect(actions.map((action) => action.kind), [BatchToolKind.refreshTime, BatchToolKind.copyName]);
+      expect(actions.last.settings['includeExtension'], isFalse);
+    });
+
+    test('the footer-and-names preset keeps the footer first', () {
+      final actions = batchPresetActions(BatchPreset.footerAndCopyName);
+
+      expect(actions.map((action) => action.kind), [BatchToolKind.footer, BatchToolKind.copyName]);
+      expect(actions.last.settings['includeExtension'], isFalse);
+    });
+
     test('every preset follows the run sheet tool order', () {
       final catalogOrder = {for (final (index, info) in batchRunnableCatalog.indexed) info.kind: index};
 

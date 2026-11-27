@@ -80,6 +80,11 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _setDoneAutoClose(bool value) async {
+    await batchSettings.setDoneAutoClose(value);
+    if (mounted) setState(() {});
+  }
+
   Future<void> _openShareSettings() async {
     await Navigator.of(context).push(
       MaterialPageRoute(
@@ -171,6 +176,13 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
                   ),
                 ],
               ),
+            ),
+            SwitchListTile(
+              secondary: const Icon(AIcons.autoAdvance),
+              title: Text(l10n.batchDoneAutoClose),
+              subtitle: Text(l10n.batchDoneAutoCloseDescription),
+              value: batchSettings.doneAutoClose,
+              onChanged: (value) => unawaited(_setDoneAutoClose(value)),
             ),
             const ThinDivider(),
             Padding(

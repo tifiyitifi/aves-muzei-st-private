@@ -3141,6 +3141,8 @@
   "batchToolFooterTrimDescription": "Crop the solid band a footer left, detected image by image.",
   "batchToolRefreshTime": "Refresh time",
   "batchToolRefreshTimeDescription": "Make other apps' pickers list the copy as their newest item.",
+  "batchToolCopyName": "Copy file names",
+  "batchToolCopyNameDescription": "Put the source file names on the clipboard when the run ends.",
   "batchEditorFilterIntensity": "Intensity",
   "batchEditorAdjustValue": "Value",
   "batchEditorRotateAngle": "Angle",
@@ -3161,6 +3163,8 @@
   "batchEditorFooterAtTop": "Place at the top",
   "batchEditorFooterIncludeExtension": "Include the file extension",
   "batchEditorFooterIncludeExtensionDescription": "Off by default: the band shows the name without its extension.",
+  "batchEditorCopyNameIncludeExtension": "Include the extension",
+  "batchEditorCopyNameIncludeExtensionDescription": "Off by default: the clipboard holds the name without its extension.",
   "batchEditorFooterTrimBottom": "Band at the bottom",
   "batchEditorFooterTrimTop": "Band at the top",
   "batchEditorFooterTrimBoth": "Bands at both edges",
@@ -3211,6 +3215,16 @@
   "batchResultsReview": "Review",
   "batchResultsOpenAlbum": "Open results album",
   "batchSkippedSummary": "{count, plural, =1{{count} photo skipped} other{{count} photos skipped}}",
+  "batchNamesCopied": "{count, plural, =1{Copied 1 file name to the clipboard} other{Copied {count} file names to the clipboard}}",
+  "@batchNamesCopied": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "batchDoneAutoClose": "Auto-close the progress dialog when done",
+  "batchDoneAutoCloseDescription": "Off by default: a completed run keeps its summary so you can review it. Turn on to close the dialog automatically.",
   "batchResultsReplaceConfirmTitle": "Replace originals?",
   "batchResultsReplaceConfirmBody": "{count, plural, =1{The original photo will be overwritten by its batch result. This cannot be undone.} other{The {count} original photos will be overwritten by their batch results. This cannot be undone.}}",
   "@batchResultsReplaceConfirmBody": {
@@ -3306,6 +3320,10 @@
   "batchPresetShrinkForSharingDescription": "Limit the long edge to 2048 px and save JPEG at quality 85.",
   "batchPresetConvertToJpeg": "Convert to JPEG",
   "batchPresetConvertToJpegDescription": "Keep the pixel size and save JPEG at quality 90.",
+  "batchPresetCopyNameWithFreshDates": "Fresh dates + file names",
+  "batchPresetCopyNameWithFreshDatesDescription": "Refresh the modified time and put the source file names on the clipboard.",
+  "batchPresetFooterAndCopyName": "Filename footer + file names",
+  "batchPresetFooterAndCopyNameDescription": "Add the filename footer and put the source file names on the clipboard.",
   "batchProfileSave": "Save as profile",
   "batchProfileSaved": "Saved profile {name}",
   "@batchProfileSaved": {

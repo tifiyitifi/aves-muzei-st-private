@@ -14,4 +14,9 @@ void main() {
     final kinds = [for (final info in batchRunnableCatalog) info.kind];
     expect(kinds.toSet(), hasLength(kinds.length));
   });
+
+  test('the copy-name tool follows the footer tools', () {
+    final index = batchRunnableCatalog.indexWhere((info) => info.kind == BatchToolKind.copyName);
+    expect(index, 3);
+  });
 }

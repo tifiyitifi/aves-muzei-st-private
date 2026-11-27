@@ -126,6 +126,8 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
         return _buildFooter(l10n);
       case BatchToolKind.footerTrim:
         return _buildFooterTrim(l10n);
+      case BatchToolKind.copyName:
+        return _buildCopyName(l10n);
       case BatchToolKind.refreshTime:
         return const SizedBox.shrink();
       case BatchToolKind.recipe:
@@ -389,6 +391,23 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
             value: includeExtension,
             onChanged: (value) => _update({..._action.settings, 'includeExtension': value}),
           ),
+      ],
+    );
+  }
+
+  Widget _buildCopyName(AppLocalizations l10n) {
+    final includeExtension = _action.settings['includeExtension'] == true;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.batchEditorCopyNameIncludeExtension),
+          subtitle: Text(l10n.batchEditorCopyNameIncludeExtensionDescription),
+          value: includeExtension,
+          onChanged: (value) => _update({..._action.settings, 'includeExtension': value}),
+        ),
       ],
     );
   }

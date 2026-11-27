@@ -21,6 +21,11 @@ In scope:
 - a long-press reorder of the action chain with a remembered default order;
 - removing the filename footer a previous run (or another app) added, detected
   per image;
+- a copy-name action that puts the finished source names on the clipboard once
+  per run, with an optional extension, and built-in presets that combine it with
+  fresh dates or the filename footer;
+- a completion page that stays after a successful run until the user opts into
+  auto-closing it, with the same switch on the settings page for reversing it;
 - a results folder that behaves like an app album, reachable from the results
   page and the settings page, with a "show in album" action in the viewer;
 - copy & share: the same chain into a temporary share folder, with retention;
@@ -49,6 +54,9 @@ Out of scope for v1:
 | Name pattern, replace previous | `{name}` |
 | Name pattern, keep versions | `{name}_{date}` |
 | Name pattern, copy & share | `{name}_{date}` |
+| Clipboard tool | `file.copyName`, one main-thread write per run, source names only |
+| Completion page | kept after a successful run; `batch.doneAutoClose` default off |
+| Name-copying presets | fresh dates + file names; filename footer + file names |
 | Entry points | collection multi-select action, viewer action, Settings › Batch, grouped wallpaper view pad |
 | Settings page | `/settings/batch` |
 | Results page | `/settings/batch/results` |
@@ -84,7 +92,7 @@ says where the change belongs.
 | Dart views | `lib/features/batch_ops/view/` |
 | Native engine | `android/app/src/main/kotlin/deckers/thibault/aves/features/batch/` |
 | Schema | `lib/features/drift_db/migration/migration_v17.dart` |
-| Tests | `test/features/batch_ops/`, `test/features/drift_db/migration_v17_test.dart`, `test/utils/android_file_utils_test.dart`, `android/app/src/test/kotlin/deckers/thibault/aves/features/batch/` |
+| Tests | `test/features/batch_ops/`, `test/features/drift_db/migration_v17_test.dart`, `test/utils/android_file_utils_test.dart`, `android/app/src/test/kotlin/deckers/thibault/aves/features/batch/` (including `BatchNamesTest`) |
 | L10n keys | `lib/l10n/app_en.arb` (`batch*`, `batchShare*`, `settingsBatch*`, `aboutKnownIssues5..7`) |
 
 The feature is a self-contained slice: upstream trees only gain the action

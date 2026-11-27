@@ -30,9 +30,10 @@ collection/viewer action
   -> BatchRunController.run()          builds BatchJob, subscribes to the stream
   -> batch_stream channel              arguments are the whole job
   -> BatchStreamHandler                parses, launches on the IO scope
-  -> BatchExecutor                     one item at a time, cancellation between items
+  -> BatchExecutor                     one item at a time, cancellation between items,
+                                       collects names, one clipboard write at the end
   -> BatchToolRegistry                 tools describe work, they never touch pixels
-  -> BatchPipeline                     adjustments/resize/footer/footerTrim/format
+  -> BatchPipeline                     adjustments/resize/footer/footerTrim/format/refreshTime/copyName
   -> RefraBakeRunner                   no-pixel chain: byte copy
                                        otherwise: one decode, trim, replay, composite, one encode
   -> MediaStore insert                 relative path + name pattern + format
@@ -56,6 +57,18 @@ A conditional tool can also decide an image needs nothing: removing a footer
 answers "no band" for a photo that has none. That is neither a success (it would
 write an unchanged copy) nor a failure (a mixed batch would look broken), so it
 is `itemSkipped`, counted separately and never recorded.
+
+### The clipboard is a run-level side effect
+
+`file.copyName` does not touch pixels: it asks the executor to collect the source
+name of every item that finished. After the loop, before `jobDone`, the executor
+writes one newline-separated list on the main thread, so a multi-item run leaves
+one list instead of overwriting the clipboard per item. The write suspends rather
+than posting fire-and-forget, so the terminal event reports the names it really
+copied; a clipboard failure is logged and never turns a written file into a
+failed item. A cancelled run still copies the names of the items it finished. A
+chain with no pixel work still writes a result copy: a batch action always
+produces one, and the clipboard is attached to that run rather than replacing it.
 
 ## 3. Data model
 
@@ -162,7 +175,8 @@ are siblings, and neither predicate matches the other's folder.
 `decorate.footer` appends a solid band carrying the result file name (or a custom
 label). The automatic label drops a known image extension unless
 `includeExtension` is set, so `IMG_1234.jpg` reads as `IMG_1234` while
-`2024.05.vacation` is left alone.
+`2024.05.vacation` is left alone. The clipboard tool uses the same `BatchNames`
+rule, so both surfaces show or copy the same stem.
 
 `decorate.footer.trim` reverses it. A fixed height uses the same percentage
 meaning as the footer's band height, so 8% in both directions returns the
@@ -176,13 +190,13 @@ decode (orientation already normal) and before the adjustment replay.
 
 ### A chain with no pixel work
 
-When the only tool is `file.time` and the output format is kept, the runner
-copies the source bytes into a new MediaStore row instead of decoding and
-encoding. EXIF is already in those bytes, so the copy step is skipped; only the
-modified time is written. An explicit convert tool defeats this path even when it
-says "keep", because the user may have chosen a quality. A provider or a name the
-copy path cannot handle falls back to the stream/bitmap path, so the item still
-finishes.
+When the enabled tools need no pixels (`file.time`, `file.copyName`) and the
+output format is kept, the runner copies the source bytes into a new MediaStore
+row instead of decoding and encoding. EXIF is already in those bytes, so the copy
+step is skipped; only the modified time is written. An explicit convert tool
+defeats this path even when it says "keep", because the user may have chosen a
+quality. A provider or a name the copy path cannot handle falls back to the
+stream/bitmap path, so the item still finishes.
 
 ## 6. Applying a result
 

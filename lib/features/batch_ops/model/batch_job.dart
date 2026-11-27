@@ -115,6 +115,10 @@ class BatchEvent {
   final int? done;
   final int? failed;
   final int? skipped;
+
+  /// How many source names the run put on the clipboard, when the chain asked
+  /// for them. Zero or absent means the clipboard was not touched.
+  final int? copiedNames;
   final bool cancelled;
 
   /// Result file facts carried by `itemDone`, read back from the MediaStore row
@@ -135,6 +139,7 @@ class BatchEvent {
     this.done,
     this.failed,
     this.skipped,
+    this.copiedNames,
     this.cancelled = false,
     this.path,
     this.name,
@@ -157,6 +162,7 @@ class BatchEvent {
       done: asInt(map['done']),
       failed: asInt(map['failed']),
       skipped: asInt(map['skipped']),
+      copiedNames: asInt(map['copiedNames']),
       cancelled: map['cancelled'] == true,
       path: map['path'] as String?,
       name: map['name'] as String?,

@@ -16,7 +16,8 @@ enum BatchToolKind {
   convert('image.convert'),
   footer('decorate.footer'),
   footerTrim('decorate.footer.trim'),
-  refreshTime('file.time');
+  refreshTime('file.time'),
+  copyName('file.copyName');
 
   final String id;
 
@@ -159,4 +160,14 @@ abstract final class BatchActions {
   );
 
   static BatchAction refreshTime() => const BatchAction(kind: BatchToolKind.refreshTime, settings: {'enabled': true});
+
+  /// Copies the source file names of the finished items to the clipboard.
+  ///
+  /// [includeExtension] is off by default: the copied name is the stem, so
+  /// `IMG_1234.jpg` is copied as `IMG_1234`, while `2024.05.vacation` is left
+  /// alone because only a known image extension counts.
+  static BatchAction copyName({bool includeExtension = false}) => BatchAction(
+    kind: BatchToolKind.copyName,
+    settings: {'includeExtension': includeExtension},
+  );
 }

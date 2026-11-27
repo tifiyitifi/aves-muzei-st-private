@@ -46,7 +46,9 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
 ## Accepted gaps
 
 - The native executor has no host test; `RUN-4`, `RUN-5` and `APP-3` are `M` or
-  `-:` in the register.
+  `-:` in the register. The clipboard write is native too: only the name
+  formatting is covered by `BatchNamesTest`; the write itself stays `-:`/`M`
+  until an instrumentation harness exists.
 - The byte-copy path and the skip event are native and were verified on a device;
   their register rows stay `-:`/`M` until a harness exists.
 - `status` keeps `applied` and `discarded` for a future tombstone, but v1 never

@@ -13,6 +13,7 @@ enum EntryAction {
   share,
   batchProcess,
   batchShare,
+  sortMode,
   toggleFavourite,
   // raster
   rotateCCW,
@@ -67,6 +68,7 @@ class EntryActions {
     .share,
     .batchProcess,
     .batchShare,
+    .sortMode,
     .edit,
     .rename,
     .delete,

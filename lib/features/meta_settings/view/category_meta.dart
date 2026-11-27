@@ -89,4 +89,11 @@ final Map<SettingsCategory, MetaCategoryMeta> metaCategoryMeta = {
           color: context.select<AvesColorsData, Color>((v) => v.fromHue(40)),
         ),
   ),
+  SettingsCategory.triage: (
+    title: (context) => context.l10n.settingsTriageSectionTitle,
+    icon: (context) => MetaTileLeading(
+          icon: AIcons.sort,
+          color: context.select<AvesColorsData, Color>((v) => v.fromHue(120)),
+        ),
+  ),
 };

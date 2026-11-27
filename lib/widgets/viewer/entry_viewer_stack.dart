@@ -5,6 +5,9 @@ import 'package:aves/app_mode.dart';
 import 'package:aves/features/collection_paging/lens/paged_viewer_copy.dart';
 import 'package:aves/features/collection_paging/lens/skeleton_entry.dart';
 import 'package:aves/features/collection_paging/view/collection_view_hooks.dart';
+import 'package:aves/features/triage/model/triage_session.dart';
+import 'package:aves/features/triage/view/triage_notifications.dart';
+import 'package:aves/features/triage/view/triage_pad.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/multipage.dart';
 import 'package:aves/model/entry/extensions/props.dart';
@@ -73,6 +76,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
   final ValueNotifier<bool> _overlayVisible = ValueNotifier(true);
   final ValueNotifier<bool> _viewLocked = ValueNotifier(false);
   final ValueNotifier<bool> _overlayExpandedNotifier = ValueNotifier(false);
+  TriageSession? _triageSession;
   late AnimationController _verticalPageAnimationController, _overlayAnimationController;
   late CurvedAnimation _overlayButtonScale, _overlayVideoControlScale, _overlayOpacity, _overlayTopOffsetAnimation;
   late Animation<Offset> _overlayTopOffset;
@@ -200,6 +204,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
   @override
   void dispose() {
     AvesApp.pageRouteObserver.unsubscribe(this);
+    _triageSession?.dispose();
     cleanEntryControllers(entryNotifier.value);
     _playingVideoControllerNotifier.removeListener(_onPlayingVideoControllerChanged);
     updatePictureInPicture(context);
@@ -528,6 +533,7 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
               )
             : _buildExtraBottomOverlay();
 
+        final triage = _triageSession;
         return TooltipTheme(
           data: TooltipTheme.of(context).copyWith(
             preferBelow: false,
@@ -536,16 +542,24 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
             children: [
               ?CollectionViewHooksScope.read(context)?.buildViewerAction(context, mainEntry),
               ?extraBottomOverlay,
-              ViewerBottomOverlay(
-                entries: entries,
-                index: _currentEntryIndex,
-                collection: collection,
-                animationController: _overlayAnimationController,
-                availableSize: availableSize,
-                viewInsets: _frozenViewInsets,
-                viewPadding: _frozenViewPadding,
-                multiPageController: multiPageController,
-              ),
+              if (triage != null)
+                TriagePad(
+                  session: triage,
+                  entry: mainEntry,
+                  collection: collection,
+                  onExit: () => const TriageStopNotification().dispatch(context),
+                )
+              else
+                ViewerBottomOverlay(
+                  entries: entries,
+                  index: _currentEntryIndex,
+                  collection: collection,
+                  animationController: _overlayAnimationController,
+                  availableSize: availableSize,
+                  viewInsets: _frozenViewInsets,
+                  viewPadding: _frozenViewPadding,
+                  multiPageController: multiPageController,
+                ),
             ],
           ),
         );
@@ -646,6 +660,10 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
       _goToHorizontalPageByDelta(delta: 1, animate: notification.animate);
     } else if (notification is ShowEntryNotification) {
       _goToHorizontalPageByIndex(page: notification.index, animate: notification.animate);
+    } else if (notification is TriageStartNotification) {
+      _startTriage(notification);
+    } else if (notification is TriageStopNotification) {
+      _stopTriage();
     } else {
       return false;
     }
@@ -803,6 +821,21 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
 
   void _onCollectionChanged() {
     _updateEntry();
+  }
+
+  void _startTriage(TriageStartNotification notification) {
+    final previous = _triageSession;
+    setState(() {
+      _triageSession = TriageSession(pad: notification.pad, undoLimit: notification.undoLimit);
+    });
+    previous?.dispose();
+  }
+
+  void _stopTriage() {
+    final session = _triageSession;
+    if (session == null) return;
+    setState(() => _triageSession = null);
+    session.dispose();
   }
 
   void _onEntryRestored(Set<AvesEntry> restoredEntries) {

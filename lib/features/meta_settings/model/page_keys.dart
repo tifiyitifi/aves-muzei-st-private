@@ -24,5 +24,6 @@ abstract final class MetaPageKeys {
   static const String refraEdit = '/settings/refra_edit';
   static const String batch = '/settings/batch';
   static const String batchShare = '/settings/batch/share';
+  static const String triage = '/settings/triage';
   static const String knownIssues = '/settings/known_issues';
 }

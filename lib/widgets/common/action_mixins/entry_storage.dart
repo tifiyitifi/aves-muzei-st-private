@@ -208,6 +208,11 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin, 
     // Lets a caller tell "completed" from "every item failed": the return value
     // is true in both cases, because the user already saw the per-item report.
     ValueChanged<int>? onMoveOutcome,
+    // A sorting session applies one file per tap: the blocking report and the
+    // success snackbar would break the flow. The source update, the collection
+    // notification and `onMoveOutcome` stay identical.
+    bool quiet = false,
+    ValueChanged<Set<MoveOpEvent>>? onOpsProcessed,
   }) async {
     if (moveType == MoveType.move) {
       // skip moving entries to their directory
@@ -263,7 +268,7 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin, 
 
     final l10n = context.l10n;
     var nameConflictStrategy = NameConflictStrategy.rename;
-    if (!toBin && destinationAlbums.length == 1) {
+    if (!toBin && destinationAlbums.length == 1 && !quiet) {
       final destinationDirectory = Directory(destinationAlbums.single);
       final names = [
         ...entries.map((v) => '${v.fileNameWithoutExtension}${v.extension}'),
@@ -304,45 +309,44 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin, 
     final source = context.read<CollectionSource>();
     source.pauseMonitoring();
     final opId = mediaEditService.newOpId;
-    await showOpReport<MoveOpEvent>(
-      context: context,
-      opStream: mediaEditService.move(
-        opId: opId,
-        entriesByDestination: entriesByDestination,
-        copy: copy,
-        nameConflictStrategy: nameConflictStrategy,
-      ),
-      itemCount: todoCount,
-      onCancel: () => mediaEditService.cancelFileOp(opId),
-      onDone: (processed) async {
-        await recordMediaOpOutcome(processed);
-        final successOps = processed.where((op) => op.success).toSet();
+    final opStream = mediaEditService.move(
+      opId: opId,
+      entriesByDestination: entriesByDestination,
+      copy: copy,
+      nameConflictStrategy: nameConflictStrategy,
+    );
+    Future<void> handleProcessed(Set<MoveOpEvent> processed) async {
+      await recordMediaOpOutcome(processed);
+      final successOps = processed.where((op) => op.success).toSet();
 
-        // move
-        final movedOps = successOps.where((op) => !op.skipped && !op.deleted).toSet();
-        final movedEntries = movedOps.map((op) => op.uri).map((uri) => entries.firstWhereOrNull((entry) => entry.uri == uri)).nonNulls.toSet();
-        await source.updateAfterMove(
-          todoEntries: entries,
-          moveType: moveType,
-          destinationAlbums: destinationAlbums,
-          movedOps: movedOps,
-        );
-        onMoveOutcome?.call(movedOps.length);
+      // move
+      final movedOps = successOps.where((op) => !op.skipped && !op.deleted).toSet();
+      final movedEntries = movedOps.map((op) => op.uri).map((uri) => entries.firstWhereOrNull((entry) => entry.uri == uri)).nonNulls.toSet();
+      await source.updateAfterMove(
+        todoEntries: entries,
+        moveType: moveType,
+        destinationAlbums: destinationAlbums,
+        movedOps: movedOps,
+      );
+      onMoveOutcome?.call(movedOps.length);
+      onOpsProcessed?.call(processed);
 
-        // delete (when trying to move to bin obsolete entries)
-        final deletedOps = successOps.where((op) => op.deleted).toSet();
-        final deletedUris = deletedOps.map((op) => op.uri).toSet();
-        await source.removeEntries(deletedUris, includeTrash: true);
+      // delete (when trying to move to bin obsolete entries)
+      final deletedOps = successOps.where((op) => op.deleted).toSet();
+      final deletedUris = deletedOps.map((op) => op.uri).toSet();
+      await source.removeEntries(deletedUris, includeTrash: true);
 
-        source.resumeMonitoring();
+      source.resumeMonitoring();
 
-        // cleanup
-        if (cleanupEmptySourceDirectories && {MoveType.move, MoveType.toBin}.contains(moveType)) {
-          await storageService.deleteEmptyRegularDirectories(originAlbums);
-        }
+      // cleanup
+      if (cleanupEmptySourceDirectories && {MoveType.move, MoveType.toBin}.contains(moveType)) {
+        await storageService.deleteEmptyRegularDirectories(originAlbums);
+      }
 
+      final successCount = EntryFeedRun.displaySuccessCount(successOps.length);
+      final allSucceeded = successCount >= todoCount;
+      if (!quiet) {
         // use navigation context for top-level messaging
-        final successCount = EntryFeedRun.displaySuccessCount(successOps.length);
         if (successCount < todoCount) {
           final count = todoCount - successCount;
           showFeedback(
@@ -387,13 +391,40 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin, 
               action,
             );
           }
-
-          // use local context for handling up the tree
-          EntryMovedNotification(moveType, movedEntries).dispatch(context);
-          onSuccess?.call();
         }
-      },
-    );
+      }
+
+      // use local context for handling up the tree
+      if (allSucceeded) {
+        EntryMovedNotification(moveType, movedEntries).dispatch(context);
+        onSuccess?.call();
+      }
+    }
+
+    if (quiet) {
+      // A sorting session advances after every file: the blocking progress
+      // dialog and the success snackbar would turn a one-tap flow into a
+      // modal one. The source update and notification above stay identical.
+      final processed = <MoveOpEvent>{};
+      try {
+        await for (final event in opStream) {
+          processed.add(event);
+        }
+        await handleProcessed(processed);
+      } catch (error, stack) {
+        source.resumeMonitoring();
+        await reportService.recordError(error, stack);
+        return false;
+      }
+    } else {
+      await showOpReport<MoveOpEvent>(
+        context: context,
+        opStream: opStream,
+        itemCount: todoCount,
+        onCancel: () => mediaEditService.cancelFileOp(opId),
+        onDone: handleProcessed,
+      );
+    }
     return true;
   }
 

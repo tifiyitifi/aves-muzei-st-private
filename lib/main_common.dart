@@ -17,6 +17,7 @@ import 'package:aves/features/muzei_wallpaper/log.dart';
 import 'package:aves/features/nav_drawer/log.dart';
 import 'package:aves/features/refra_edit/log.dart';
 import 'package:aves/features/session_restore/log.dart';
+import 'package:aves/features/triage/log.dart';
 import 'package:aves/features/visible_range/services/visible_range_controller.dart';
 import 'package:aves/features/wallpaper_auto_advance/log.dart';
 import 'package:aves/features/wallpaper_lock/log.dart';
@@ -45,6 +46,7 @@ void mainCommon(AppFlavor flavor, {Map<String, Object?>? debugIntentData}) {
       ...wallpaperLockDebugLogKeys,
       ...refraEditDebugLogKeys,
       ...sessionRestoreDebugLogKeys,
+      ...triageDebugLogKeys,
     ],
   );
   const appLog = AreaKeyLog(LogKeys.app);

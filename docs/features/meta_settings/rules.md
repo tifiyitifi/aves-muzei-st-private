@@ -92,7 +92,7 @@ token.
 | CAT-2 | Unique keys | WHEN two defs share a key, THE SYSTEM SHALL reject the catalog | a key routes one value | `F:catalog_test#keys are unique` |
 | CAT-3 | Category header | WHEN a category has defs, THE SYSTEM SHALL give it a header | the surface groups by category | `F:catalog_test#every populated category has a header` |
 | CAT-4 | Full coverage | WHEN a category exists, THE SYSTEM SHALL populate it | an empty category is an unfinished migration | `F:catalog_test#every category is populated` |
-| CAT-5 | Category order | WHEN categories are rendered, THE SYSTEM SHALL place the wallpaper category before Advanced | the engine selector stays last | `F:catalog_test#Batch processing sits between Visible & wallpaper and Advanced` |
+| CAT-5 | Category order | WHEN categories are rendered, THE SYSTEM SHALL place the wallpaper category before Advanced | the engine selector stays last | `F:catalog_test#Sorting and batch sit between Visible & wallpaper and Advanced` |
 | CAT-6 | Sort order | WHEN defs are read, THE SYSTEM SHALL return them in sort order | the surface renders the list as-is | `F:catalog_test#defs are returned in sort order` |
 | CAT-7 | Well-formed catalog | WHEN a catalog is well formed, THE SYSTEM SHALL report no problem | the validator must not cry wolf | `F:catalog_validation_test#accepts a well-formed catalog` |
 | CAT-8 | Broken def | WHEN a def is duplicated or misses a per-kind field, THE SYSTEM SHALL report it | the compiler cannot check widget-kind completeness | `F:catalog_validation_test#flags duplicates and missing per-kind fields` |

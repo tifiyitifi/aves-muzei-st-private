@@ -28,6 +28,8 @@ import 'package:aves/features/collection_paging/view/browse_only_notice_bar.dart
 import 'package:aves/features/collection_paging/view/viewer_delete_policy.dart';
 import 'package:aves/features/refra_edit/model/refra_edit_paths.dart';
 import 'package:aves/features/refra_edit/view/refra_edit_flow.dart';
+import 'package:aves/features/triage/services/triage_pad_service.dart';
+import 'package:aves/features/triage/view/triage_notifications.dart';
 import 'package:aves/features/visible_range/services/visible_range_gate.dart';
 import 'package:aves/features/visible_range/services/visible_range_locks.dart';
 import 'package:aves/widgets/common/action_mixins/feedback.dart';
@@ -150,6 +152,11 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
           return targetEntry.isImage && VisibleRangeGate.allows(VisibleRangeMutation.share);
         case .batchShare:
           return targetEntry.isImage && batchSettings.shareCopyButtonVisible && VisibleRangeGate.allows(VisibleRangeMutation.share);
+        case .sortMode:
+          // A stack is several files shown as one card; sorting the card would
+          // move only its representative, so v1 leaves stacks out until the pad
+          // can apply a decision to the whole stack.
+          return canWrite && collection != null && targetEntry.canEdit && !targetEntry.isStack;
         case .restore:
           return false;
         case .editDate:
@@ -257,6 +264,8 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
         unawaited(startBatch(context, {targetEntry}));
       case .batchShare:
         unawaited(startBatchShare(context, {targetEntry}));
+      case .sortMode:
+        unawaited(_startTriage(context));
       case .toggleFavourite:
         // `isVisible` already gates this, but a stale menu or a shortcut can
         // still reach the action: never write a browse row's synthetic id.
@@ -336,8 +345,26 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
   }
 
 
-  Future<void> quickMove(BuildContext context, String destinationAlbum, {required bool copy}) async {
-    if (!await unlockAlbum(context, destinationAlbum)) return;
+  Future<void> _startTriage(BuildContext context) async {
+    final lens = collection;
+    if (lens == null) {
+      showFeedback(context, FeedbackType.warn, context.l10n.triageStartNeedsCollection);
+      return;
+    }
+    try {
+      const service = TriagePadService();
+      final pad = await service.defaultPad();
+      final undoLimit = await service.undoLimit();
+      if (!context.mounted) return;
+      TriageStartNotification(pad: pad, undoLimit: undoLimit).dispatch(context);
+    } catch (error, stack) {
+      await reportService.recordError(error, stack);
+      if (!context.mounted) return;
+      showFeedback(context, FeedbackType.warn, context.l10n.triageStartFailed);
+    }
+  }
+
+  Future<void> quickMove(BuildContext context, String destinationAlbum, {required bool copy}) async {    if (!await unlockAlbum(context, destinationAlbum)) return;
 
     final targetEntry = _getTargetEntry(context, copy ? EntryAction.copy : EntryAction.move);
     if (!copy && targetEntry.directory == destinationAlbum) return;

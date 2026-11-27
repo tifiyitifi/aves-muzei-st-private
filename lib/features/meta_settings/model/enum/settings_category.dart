@@ -14,6 +14,7 @@ enum SettingsCategory {
   display,
   language,
   wallpaper,
+  triage,
   batch,
   advanced,
 }

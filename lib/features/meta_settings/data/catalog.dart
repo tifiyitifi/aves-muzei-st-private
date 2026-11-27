@@ -36,6 +36,7 @@ final List<SettingDef> metaSettingsCatalog = [
   ..._thumbnailsDefs,
   ..._navigationDefs,
   ..._wallpaperDefs,
+  ..._triageDefs,
   ..._batchDefs,
   ..._advancedDefs,
 ];
@@ -620,10 +621,23 @@ final List<SettingDef> _wallpaperDefs = [
   ),
 ];
 
+// Sorting
+
+final List<SettingDef> _triageDefs = [
+  SettingDef(
+    key: MetaPageKeys.triage,
+    category: SettingsCategory.triage,
+    widgetKind: SettingWidgetKind.subPage,
+    title: (context) => context.l10n.settingsTriagePageTitle,
+    subtitle: (context) => context.l10n.settingsTriageExplanation,
+    routeName: MetaPageKeys.triage,
+    sortOrder: 10,
+  ),
+];
+
 // Batch
 
-final List<SettingDef> _batchDefs = [
-  SettingDef(
+final List<SettingDef> _batchDefs = [  SettingDef(
     key: MetaPageKeys.batch,
     category: SettingsCategory.batch,
     widgetKind: SettingWidgetKind.subPage,

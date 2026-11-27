@@ -77,7 +77,7 @@ invocation shape: `check-batch-rules.ps1`, `check-grouped-wallpaper-rules.ps1`,
 `check-drift-db-rules.ps1`, `check-browse-only-rules.ps1`,
 `check-search-filters-rules.ps1`, `check-session-restore-rules.ps1`,
 `check-selection-xor-rules.ps1`, `check-stacking-rules.ps1`,
-`check-known-issues-rules.ps1`, `check-logging-rules.ps1`. Run the matching one
+`check-known-issues-rules.ps1`, `check-logging-rules.ps1`, `check-triage-rules.ps1`. Run the matching one
 after editing a register.
 Tokens are backticked, and the checker reads the backticked segments, so a test
 name may itself contain `;`.
@@ -128,6 +128,7 @@ that owns its behaviour, so the gap stays visible instead of being omitted.
 | `selection_xor` | in progress | [`selection_xor/`](features/selection_xor/README.md) |
 | `session_restore` | in progress | [`session_restore/`](features/session_restore/README.md) |
 | `stacking` | in progress | [`stacking/`](features/stacking/README.md) |
+| `triage` | in progress | [`triage/`](features/triage/README.md) |
 | `wallpaper_auto_advance` | in progress | [`wallpaper/`](features/wallpaper/README.md) |
 | `wallpaper_lock` | in progress | [`wallpaper/`](features/wallpaper/README.md) |
 

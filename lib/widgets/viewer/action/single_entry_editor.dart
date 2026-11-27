@@ -17,15 +17,21 @@ import 'package:provider/provider.dart';
 mixin SingleEntryEditorMixin on FeedbackMixin, PermissionAwareMixin, EntryEditorMixin {
   bool _isMainMode(BuildContext context) => context.read<ValueNotifier<AppMode>>().value == .main;
 
-  Future<void> edit(
+  /// Applies [applyOp] to one entry and refreshes the collections it affects.
+  ///
+  /// Returns whether the operation reported a change. [quiet] suppresses the
+  /// generic snackbar so a sorting session can advance without a toast per file;
+  /// permission and failure handling are unchanged.
+  Future<bool> edit(
     BuildContext context,
     AvesEntry targetEntry,
     Future<Set<EntryDataType>> Function() applyOp, {
     bool shouldCheckUndatedItems = true,
+    bool quiet = false,
   }) async {
-    if (!await checkStoragePermission(context, {targetEntry})) return;
+    if (!await checkStoragePermission(context, {targetEntry})) return false;
 
-    if (shouldCheckUndatedItems && !await checkUndatedItems(context, {targetEntry})) return;
+    if (shouldCheckUndatedItems && !await checkUndatedItems(context, {targetEntry})) return false;
 
     // check before applying, because it relies on provider
     // but the widget tree may be disposed if the user navigated away
@@ -71,13 +77,16 @@ mixin SingleEntryEditorMixin on FeedbackMixin, PermissionAwareMixin, EntryEditor
             geocoderLocale: settings.avesLocale,
           );
         }
-        showFeedback(context, FeedbackType.info, l10n.genericSuccessFeedback);
+        if (!quiet) showFeedback(context, FeedbackType.info, l10n.genericSuccessFeedback);
       } else {
-        showFeedback(context, FeedbackType.warn, l10n.genericFailureFeedback);
+        if (!quiet) showFeedback(context, FeedbackType.warn, l10n.genericFailureFeedback);
       }
     } catch (error, stack) {
       await reportService.recordError(error, stack);
+      return false;
+    } finally {
+      source?.resumeMonitoring();
     }
-    source?.resumeMonitoring();
+    return success;
   }
 }

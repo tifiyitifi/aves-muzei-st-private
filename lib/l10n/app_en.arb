@@ -3466,6 +3466,132 @@
         "format": "decimalPattern"
       }
     }
-  }
+  },
+  "entryActionSortMode": "Sorting mode",
+  "settingsTriageSectionTitle": "Sorting",
+  "settingsTriagePageTitle": "Sorting mode",
+  "settingsTriageExplanation": "Sort the current view one file at a time with configurable action buttons.",
+  "settingsTriageOpenViewerHint": "Open a photo, then choose Sorting mode from the viewer menu.",
+  "triageActionMove": "Move to folder",
+  "triageActionAddTag": "Add tag",
+  "triageActionRemoveTag": "Remove tag",
+  "triageActionRating": "Set rating",
+  "triageActionFavourite": "Favourite",
+  "triageActionUnfavourite": "Remove favourite",
+  "triageActionDeleteToBin": "Move to bin",
+  "triageActionKeep": "Keep",
+  "triageActionSkip": "Skip",
+  "triageActionRestore": "Restore",
+  "triageActionKeepDescription": "Mark this file as reviewed without changing it.",
+  "triageActionSkipDescription": "Leave this file for later and move on.",
+  "triageRatingNone": "No rating",
+  "triageRatingValue": "{count, plural, =1{1 star} other{{count} stars}}",
+  "@triageRatingValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "triagePadTitle": "Sorting",
+  "triagePadCounts": "{applied} applied · {kept} kept · {skipped} skipped",
+  "@triagePadCounts": {
+    "placeholders": {
+      "applied": {
+        "type": "int"
+      },
+      "kept": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "triagePadNoButtons": "This pad has no buttons yet.",
+  "triagePadConfigure": "Set up",
+  "triageUndo": "Undo",
+  "triageUndoSuccess": "Step undone",
+  "triageUndoFailure": "Could not undo this step",
+  "triageActionFailed": "Action failed",
+  "triageHistoryTitle": "Sorting history",
+  "triageHistoryLifoHint": "Undo always takes the newest step first.",
+  "triageHistoryEmpty": "No file actions yet.",
+  "triageHistoryUndone": "undone",
+  "triageExit": "Exit",
+  "triageStay": "Keep sorting",
+  "triageExitTitle": "Exit sorting mode?",
+  "triageExitBody": "{applied} applied · {kept} kept · {skipped} skipped. Applied actions are kept; the undo history ends with this session.",
+  "@triageExitBody": {
+    "placeholders": {
+      "applied": {
+        "type": "int"
+      },
+      "kept": {
+        "type": "int"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "triageClose": "Close",
+  "triageDefaultPadName": "Default",
+  "triageSettingsPadsSection": "Pads",
+  "triageSettingsAddPad": "Add pad",
+  "triageSettingsEditPad": "Edit pad",
+  "triageSettingsDeletePad": "Delete pad",
+  "triageSettingsDeletePadTitle": "Delete this pad?",
+  "triageSettingsDeletePadBody": "\"{name}\" and its buttons will be removed.",
+  "@triageSettingsDeletePadBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "triageSettingsSetDefault": "Use by default",
+  "triageSettingsButtonCount": "{count, plural, =1{1 button} other{{count} buttons}}",
+  "@triageSettingsButtonCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "triageSettingsUndoLimit": "Undo history",
+  "triageSettingsUndoLimitDescription": "How many applied steps the current session can take back.",
+  "triageSettingsUndoLimitValue": "{count} steps",
+  "@triageSettingsUndoLimitValue": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "triageSettingsDeleteLastPad": "Keep at least one pad.",
+  "triageSettingsNewPad": "New pad",
+  "triageSettingsPadName": "Pad name",
+  "triageSettingsButtonsSection": "Buttons",
+  "triageSettingsAddButton": "Add button",
+  "triageSettingsNoButtons": "Add a button to make this pad usable.",
+  "triageSettingsNeedButton": "Add at least one button.",
+  "triageSettingsMaxButtons": "A pad can hold at most {count} buttons.",
+  "@triageSettingsMaxButtons": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "triageSettingsButtonLabel": "Button label",
+  "triageSettingsButtonLabelHint": "Optional, for example Travel",
+  "triageSettingsTagHint": "Tag name",
+  "triageSettingsFavouriteAdd": "Add to favourites",
+  "triageSettingsFavouriteRemove": "Remove from favourites",
+  "triageSettingsEditButton": "Change action",
+  "triageSettingsRenameButton": "Rename button",
+  "triageSettingsDeleteButton": "Remove button",
+  "triageStartNeedsCollection": "Sorting mode needs a gallery view.",
+  "triageStartFailed": "Could not open sorting mode."
 }
-

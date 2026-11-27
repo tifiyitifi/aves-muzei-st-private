@@ -47,6 +47,8 @@ const Map<String, List<String>> metaPageSearchKeys = {
   MetaPageKeys.batch: <String>[],
   // Copy & share owns its folder, retention and profiles in the batch engine.
   MetaPageKeys.batchShare: <String>[],
+  // Sorting pads and the undo window are AppMeta values, not v1 settings.
+  MetaPageKeys.triage: <String>[],
   // Known issues is a read-only list, so it highlights no setting.
   MetaPageKeys.knownIssues: <String>[],
 };

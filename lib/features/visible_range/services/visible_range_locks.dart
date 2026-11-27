@@ -35,6 +35,7 @@ bool visibleRangeLocksEntryAction(EntryAction action) => switch (action) {
   .rename => !VisibleRangeGate.allows(VisibleRangeMutation.rename),
   .restore => !VisibleRangeGate.allows(VisibleRangeMutation.trash),
   .share || .batchProcess || .batchShare || .copyToClipboard => !VisibleRangeGate.allows(VisibleRangeMutation.share),
+  .sortMode => !VisibleRangeGate.allows(VisibleRangeMutation.move) || !VisibleRangeGate.allows(VisibleRangeMutation.edit),
   .edit ||
   .rotateCCW ||
   .rotateCW ||

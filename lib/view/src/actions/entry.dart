@@ -22,6 +22,7 @@ extension ExtraEntryActionView on EntryAction {
       .share => l10n.entryActionShare,
       .batchProcess => l10n.entryActionBatchProcess,
       .batchShare => l10n.entryActionBatchShare,
+      .sortMode => l10n.entryActionSortMode,
       .toggleFavourite =>
         // different data depending on toggle state
         l10n.entryActionAddFavourite,
@@ -104,6 +105,7 @@ extension ExtraEntryActionView on EntryAction {
       .share => AIcons.share,
       .batchProcess => AIcons.convert,
       .batchShare => Icons.ios_share,
+      .sortMode => AIcons.sort,
       .toggleFavourite =>
         // different data depending on toggle state
         AIcons.favourite,

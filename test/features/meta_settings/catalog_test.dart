@@ -40,11 +40,16 @@ void main() {
       }
     });
 
-    test('Batch processing sits between Visible & wallpaper and Advanced', () {
+    test('Sorting and batch sit between Visible & wallpaper and Advanced', () {
       const values = SettingsCategory.values;
-      expect(values.indexOf(SettingsCategory.wallpaper), values.indexOf(SettingsCategory.batch) - 1);
-      expect(values.indexOf(SettingsCategory.batch), values.indexOf(SettingsCategory.advanced) - 1);
-      expect(values.indexOf(SettingsCategory.language), values.indexOf(SettingsCategory.wallpaper) - 1);
+      final wallpaper = values.indexOf(SettingsCategory.wallpaper);
+      final triage = values.indexOf(SettingsCategory.triage);
+      final batch = values.indexOf(SettingsCategory.batch);
+      final advanced = values.indexOf(SettingsCategory.advanced);
+      expect(triage, wallpaper + 1);
+      expect(batch, triage + 1);
+      expect(advanced, batch + 1);
+      expect(values.indexOf(SettingsCategory.language), wallpaper - 1);
     });
 
     test('Display is fully migrated', () {

@@ -184,8 +184,8 @@ file name.
     one and confirm the other still runs its own chain. Bind the same row to
     both and edit it: both follow. (`PRF-14`, `PRF-17`)
 27. Run Share copy on a photo, then open Batch results: the copy has a thumbnail
-    and offers Replace / Move back. Do the same from the share album's banner.
-    (`REC-12`, `REC-13`, `UI-9`)
+    and offers Replace / Move back. From the share album's banner it offers only
+    Move back, never Replace. (`REC-12`, `REC-13`, `UI-9`, `UI-12`)
 28. Long-press an action row in the run sheet and move it; run and confirm the
     native chain follows the new order. Reopen the sheet: the order is kept.
     Repeat in the preset editor. (`RUN-19`)

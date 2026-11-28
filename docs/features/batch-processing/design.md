@@ -332,7 +332,7 @@ reuses it instead of inventing a second prompt policy.
 | --- | --- | --- |
 | Run sheet | runnable catalog, profiles | a profile on save |
 | Progress dialog | controller counts and state | cancel |
-| Results album banner | pending rows | replace / move back |
+| Results album banner | pending rows, output folder | replace (batch folder only) / move back |
 | Results page | all rows, app entries for thumbnails | replace / move back, selection |
 | Settings › Batch | settings, profiles, pending count | result mode, active profile, add/edit/delete profile, preset serial mode |
 | Settings › Copy & share | retention, share profiles, share folder | retention, active share profile, add/edit/delete share profile |
@@ -377,8 +377,8 @@ drive them against an in-memory database instead of the app's singletons.
 - **I7** A row's `resultUri` always names the file's current URI.
 - **I8** A superseded result is parked before its plain name is reused.
 - **I9** A replaced source keeps its date columns.
-- **I10** Both output roots are recorded in `batch_results`; a share copy is
-  actionable with the same replace/move-back rules as a batch result.
+- **I10** Both output roots are recorded in `batch_results`; a share copy offers
+  move back, but its banner never offers replace.
 - **I11** Retention deletes only share copies older than the cutoff, judged by
   the file's modified time; the next prune drops their rows.
 - **I12** The banner appears only in an output folder's own view and lists only

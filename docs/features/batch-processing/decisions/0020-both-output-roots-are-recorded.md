@@ -3,6 +3,10 @@
 > The share root's name is superseded by
 > [0027](0027-the-share-folder-names-its-copies.md): it is now
 > `Pictures/aves_copied_to_share`.
+>
+> The share banner's replace decision is superseded by
+> [0031](0031-the-share-banner-never-replaces-the-original.md): a share copy stays
+> move-back-only in the banner.
 
 ## Context
 

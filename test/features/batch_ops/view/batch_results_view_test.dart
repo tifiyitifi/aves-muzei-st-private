@@ -148,6 +148,18 @@ void main() {
     expect(find.text('2 results waiting'), findsNothing);
   });
 
+  testWidgets('the share folder banner does not offer replace original', (tester) async {
+    await seedShareResult();
+    await tester.pumpWidget(wrap(CustomScrollView(slivers: [BatchResultsBannerSliver(directory: '/storage/emulated/0/Pictures/aves_copied_to_share', service: service)])));
+    await tester.pumpAndSettle();
+
+    // A share copy is temporary and may be resized, so overwriting its source
+    // with it is never a decision this banner offers.
+    expect(find.text('1 result waiting'), findsOneWidget);
+    expect(find.text('Replace original'), findsNothing);
+    expect(find.text('Move to source folder'), findsOneWidget);
+  });
+
   testWidgets('not now collapses the banner and keeps the rows pending', (tester) async {
     await seedPendingResult();
     await tester.pumpWidget(wrap(CustomScrollView(slivers: [BatchResultsBannerSliver(directory: '/storage/emulated/0/Pictures/aves_batch_results', service: service)])));

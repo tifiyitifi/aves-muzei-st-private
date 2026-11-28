@@ -35,3 +35,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0028](0028-a-preset-has-a-serial-and-a-description.md) | A preset has a serial and a description |
 | [0029](0029-the-share-panel-is-a-menu.md) | The share panel is a menu, not a static summary |
 | [0030](0030-the-triage-seeds-are-named-sample-move.md) | The triage seeds are named sample move |
+| [0031](0031-the-share-banner-never-replaces-the-original.md) | The share banner never replaces the original |

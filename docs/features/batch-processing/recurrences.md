@@ -37,6 +37,7 @@ touches. `decisions/` records the ones that needed a judgement, not a fix.
 | R17 | Removing a footer leaves a seam or eats the picture | The footer's band percentage is relative to the body, while a removal percentage measured on the whole result is smaller by the band | `RUN-14`: both percentages mean "band relative to the body left behind" | The trim formula is changed to a share of the total height, or only one side is updated | footer tools |
 | R18 | A mixed batch reports a wall of failures | A photo without a footer is not a failure, but the executor had only done/failed outcomes | `RUN-17`: `itemSkipped` is counted separately and writes no row | A new conditional tool reports "nothing to do" as `itemFailed`, or the Dart reader drops `itemSkipped` | footer removal |
 | R19 | A timestamp-only run loses quality | The chain went through decode and encode although no tool needed pixels | `RUN-16`: copy the bytes when the format is kept and no pixel tool is enabled | The byte-copy path is removed, or a new pixel tool is not added to `needsPixels` | `0017` |
+| R20 | The share banner offers to overwrite the original with a temporary copy | Both output roots share one banner and one pending list, so the share folder inherited the batch folder's decisions | `UI-12`: the banner hides replace when its directory is the share tree | A new banner surface scopes by rows alone and forgets which output folder it belongs to | `0031` |
 
 ## C — the couplings
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:aves/features/batch_ops/model/batch_paths.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/view/batch_results_navigation.dart';
@@ -193,7 +194,11 @@ class _BatchResultsBannerSliverState extends State<BatchResultsBannerSliver> {
               Wrap(
                 spacing: 8,
                 children: [
-                  FilledButton.tonal(onPressed: _busy ? null : _replace, child: Text(l10n.batchResultsReplace)),
+                  // A share copy is temporary and may be resized for sending, so
+                  // overwriting its source with it is never offered here. The
+                  // results page keeps the decision for real batch outputs.
+                  if (!isBatchSharePath(widget.directory))
+                    FilledButton.tonal(onPressed: _busy ? null : _replace, child: Text(l10n.batchResultsReplace)),
                   OutlinedButton(onPressed: _busy ? null : _moveBack, child: Text(l10n.batchResultsMoveBack)),
                   TextButton(
                     onPressed: () => setState(() => _collapsed = true),

@@ -474,6 +474,13 @@ never renumber an existing row.
 
 Rules: `PRF-23`.
 
+### FR-54 — The share album banner never replaces the original
+
+WHEN the results banner is built for the copy & share output folder, THE SYSTEM
+SHALL NOT offer to replace the original, and SHALL keep the move-back decision.
+
+Rules: `UI-12`.
+
 ## Non-goals
 
 - Editing pixels of a source during a run.

@@ -61,6 +61,7 @@ Future<void> setUpAllServices() async {
 }
 
 Future<void> setUpServices() async {
+  (getIt<AppService>() as FakeAppService).reset();
   (getIt<MediaStoreService>() as FakeMediaStoreService).reset();
 
   await settings.reset(includeInternalKeys: true);

@@ -1348,6 +1348,8 @@
 
   "viewerInfoPageTitle": "Info",
   "viewerInfoBackToViewerTooltip": "Back to viewer",
+  "viewerInfoCopyFileNameTooltip": "Copy file name",
+  "viewerInfoCopyFileNameSuccess": "File name copied to clipboard",
 
   "viewerInfoUnknown": "unknown",
   "viewerInfoLabelDescription": "Description",

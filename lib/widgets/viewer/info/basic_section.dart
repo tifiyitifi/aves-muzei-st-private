@@ -1,4 +1,5 @@
 import 'package:aves/app_mode.dart';
+import 'package:aves/features/copy_file_name/view/copy_file_name_button.dart';
 import 'package:aves/image_providers/app_icon_image_provider.dart';
 import 'package:aves/locale/aves_locale.dart';
 import 'package:aves/locale/calendar/calendar_utils.dart';
@@ -350,6 +351,7 @@ class _BasicInfoState extends State<_BasicInfo> {
                 l10n.viewerInfoLabelOwner: ?ownerPackage,
               },
               spanBuilders: {
+                l10n.viewerInfoLabelTitle: buildCopyFileNameSpan(entry),
                 l10n.viewerInfoLabelOwner: _ownerHandler(ownerPackage),
               },
             );

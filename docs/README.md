@@ -73,7 +73,7 @@ invocation shape: `check-batch-rules.ps1`, `check-grouped-wallpaper-rules.ps1`,
 `check-nav-drawer-rules.ps1`, `check-media-ops-rules.ps1`,
 `check-album-contents-rules.ps1`, `check-refra-edit-rules.ps1`,
 `check-meta-settings-rules.ps1`, `check-visible-range-rules.ps1`,
-`check-collection-paging-rules.ps1`, `check-wallpaper-rules.ps1`,
+`check-collection-paging-rules.ps1`, `check-copy-file-name-rules.ps1`, `check-wallpaper-rules.ps1`,
 `check-wallpaper-auto-switch-rules.ps1`,
 `check-drift-db-rules.ps1`, `check-browse-only-rules.ps1`,
 `check-search-filters-rules.ps1`, `check-session-restore-rules.ps1`,
@@ -113,6 +113,7 @@ that owns its behaviour, so the gap stays visible instead of being omitted.
 | `album_contents_transfer` | in progress | [`album_contents_transfer/`](features/album_contents_transfer/README.md) |
 | `batch_ops` | in progress | [`batch-processing/`](features/batch-processing/README.md) |
 | `collection_paging` | in progress | [`collection_paging/`](features/collection_paging/README.md) |
+| `copy_file_name` | in progress | [`copy_file_name/`](features/copy_file_name/README.md) |
 | `grouped_wallpaper` | in progress | [`grouped_wallpaper/`](features/grouped_wallpaper/README.md) |
 | `media_ops` | in progress | [`media_ops/`](features/media_ops/README.md) |
 | `meta_settings` | in progress | [`meta_settings/`](features/meta_settings/README.md) |

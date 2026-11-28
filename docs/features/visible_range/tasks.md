@@ -16,6 +16,10 @@ register, in priority order.
 | Remove through a target picker | today removal is contextual to the browsed collection; deleting from a collection the user is not looking at needs a safe target list | `SET-7` |
 | Carry a stable identity for persistent collections | catalog ids survive a rescan but not delete-and-re-add; a URI/contentId fallback would keep the collection whole | `SET-2` |
 | Move very large explicit sets to a membership table | the first release inlines ids into `e.id IN (...)`; a large permanent collection deserves an indexed subquery | `SET-4` |
+| Device pass over the range shortcut dialog and the native pin/update | the launch state machine and the payload parsing are covered on the host; the launcher pin sheet, the icon update and the one-time PIN gate only exist on a device | `SC-23`, `SC-24`, `SC-25` |
+| Host widget test for the range shortcut dialog | the policy values and the authorization predicate are pure; the dialog's submit and cover-keep path are only exercised manually | `SC-24`, `SC-25` |
+| Disable a deleted group's pinned shortcut | deleting a group leaves the icon; the launch is safe but the launcher still shows it | `SC-19` |
+| Verify that a switchable launch matches a pinned shortcut | the payload is accepted from an explicit intent too; the lock is casual, so this is only needed if the threat model changes | `SC-16` |
 
 Not planned: a password or biometric lock. The lock is documented as casual
 protection inside Aves (`0004`).

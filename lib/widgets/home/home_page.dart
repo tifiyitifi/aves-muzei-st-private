@@ -18,6 +18,7 @@ import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_view_page
 import 'package:aves/features/muzei_wallpaper/view/muzei_wallpaper_page.dart';
 import 'package:aves/features/session_restore/session_restore_plan.dart';
 import 'package:aves/features/session_restore/session_restore_store.dart';
+import 'package:aves/features/visible_range/services/range_shortcut_launch.dart';
 import 'package:aves/features/visible_range/services/visible_range_editor_session.dart';
 import 'package:aves/features/visible_range/view/visible_range_destination.dart';
 import 'package:aves/features/visible_range/view/visible_range_group_editor_page.dart';
@@ -312,6 +313,11 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
           _initialFilters = serializedFilters?.map(CollectionFilter.fromJson).nonNulls.toSet();
         }
         _initialExplorerPath = intentData[IntentDataKeys.explorerPath] as String?;
+
+        // A range shortcut is an app entry point: apply it before the collection
+        // resolves, so the first load is already the target range and the lock
+        // state instead of flashing the previous one. The helper never throws.
+        await applyRangeShortcutIntent(intentData);
 
         switch (appMode) {
           case .view:

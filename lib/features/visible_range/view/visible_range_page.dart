@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:aves/app_mode.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_open.dart';
@@ -8,6 +9,7 @@ import 'package:aves/features/visible_range/services/visible_range_candidate_sta
 import 'package:aves/features/visible_range/services/visible_range_apply.dart';
 import 'package:aves/features/visible_range/services/visible_range_controller.dart';
 import 'package:aves/features/visible_range/services/visible_range_gate.dart';
+import 'package:aves/features/visible_range/view/range_shortcut_actions.dart';
 import 'package:aves/features/visible_range/view/visible_range_about_page.dart';
 import 'package:aves/features/visible_range/view/visible_range_action_delegate.dart';
 import 'package:aves/features/visible_range/view/visible_range_active_footer.dart';
@@ -22,6 +24,7 @@ import 'package:aves/features/visible_range/view/widgets/visible_range_lock_dial
 import 'package:aves/features/visible_range/view/widgets/visible_range_rule_actions.dart';
 import 'package:aves/features/visible_range/view/widgets/visible_range_tile.dart';
 import 'package:aves/features/wallpaper_lock/view/wallpaper_lock_prompt.dart';
+import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/selection.dart';
 import 'package:aves/model/settings/settings.dart';
@@ -65,6 +68,7 @@ enum _MoreAction {
   endTemporary,
   moveGroupLeft,
   moveGroupRight,
+  shortcut,
   applyToMediaSet,
   reAddDefaults,
   exportGroups,
@@ -489,6 +493,7 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
             _menuItem<_MoreAction>(context, _MoreAction.renameGroup, AIcons.edit, context.l10n.visibleRangeGroupRename),
             _menuItem<_MoreAction>(context, _MoreAction.moveGroupLeft, Icons.chevron_left, context.l10n.visibleRangeGroupMoveLeft),
             _menuItem<_MoreAction>(context, _MoreAction.moveGroupRight, Icons.chevron_right, context.l10n.visibleRangeGroupMoveRight),
+            if (!temporary && Platform.isAndroid) _menuItem<_MoreAction>(context, _MoreAction.shortcut, AIcons.addShortcut, context.l10n.visibleRangeShortcutAction),
             if (temporary) ...[
               _menuItem<_MoreAction>(context, _MoreAction.keepTemporary, AIcons.visibleRangeActive, context.l10n.visibleRangeTemporaryKeepAction),
               _menuItem<_MoreAction>(context, _MoreAction.endTemporary, AIcons.visibleRangeInactive, context.l10n.visibleRangeTemporaryEndAction),
@@ -516,6 +521,7 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
         enabled: !_controller.isGroupZero(_controller.currentGalleryGroupId),
         child: _menuRow(context, AIcons.edit, l10n.visibleRangeGroupEditCurrent),
       ),
+      if (Platform.isAndroid && !_controller.isGroupZero(_controller.currentGalleryGroupId) && !_controller.gallery.isTemporary) _menuItem(context, _MoreAction.shortcut, AIcons.addShortcut, l10n.visibleRangeShortcutAction),
       if (_controller.gallery.isTemporary) ...[
         _menuItem(context, _MoreAction.keepTemporary, AIcons.visibleRangeActive, l10n.visibleRangeTemporaryKeepAction),
         _menuItem(context, _MoreAction.endTemporary, AIcons.visibleRangeInactive, l10n.visibleRangeTemporaryEndAction),
@@ -982,6 +988,16 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
     _selection.browse();
   }
 
+  /// The group's tile cover, already loaded for the page.
+  ///
+  /// Creating a shortcut must not repeat the count/cover query the grid just
+  /// ran; a missing stat simply opens the dialog without a default cover.
+  AvesEntry? _shortcutCover(VisibleRange group) {
+    final resolved = group.resolve(outside: _controller.outside);
+    final filters = resolved == null ? const <CollectionFilter>{} : <CollectionFilter>{resolved};
+    return _stats[filterFingerprint(filters)]?.cover ?? (group.id == _controller.currentGalleryGroupId ? _resultStats?.cover : null);
+  }
+
   Future<void> _onExtraMenuSelected(Object value) async {
     if (value is! _MoreAction) return;
     switch (value) {
@@ -1009,6 +1025,13 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
       case _MoreAction.moveGroupRight:
         final id = _editGroupId(_selection);
         if (id != null) await _moveGroup(id, 1);
+      case _MoreAction.shortcut:
+        final id = _editGroupId(_selection);
+        final group = id == null ? null : _controller.galleryGroupById(id);
+        if (group != null && !_controller.isGroupZero(group.id) && !group.isTemporary) {
+          _browseSelection();
+          await createOrEditRangeShortcut(context, group, defaultCover: _shortcutCover(group));
+        }
       case _MoreAction.applyToMediaSet:
         await _applySelectionToMediaSet();
       case _MoreAction.reAddDefaults:

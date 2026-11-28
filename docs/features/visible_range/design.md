@@ -86,6 +86,47 @@ mutation to the permission it needs, and returns true immediately for an unlocke
 range, so callers need no separate check. The lock is casual protection inside
 Aves and is documented as such in the UI.
 
+## A range shortcut is a pinned intent, not a saved entry
+
+Android stores the whole shortcut, so a range shortcut keeps its configuration
+in the pinned intent instead of a database row:
+
+```
+RangeShortcutSpec (groupId, behavior, preset, whenLocked)
+        │ toJsonString()
+        ▼
+pinned intent extra `rangeShortcut`   +   stable id `aves_range_<groupId>`
+        │
+        ├──► native RangeShortcutHandler: pin / update / list
+        └──► HomePage intent data: planRangeShortcutLaunch → applyRangeShortcutPlan
+```
+
+A group owns one shortcut id, so re-creating it updates the pinned entry instead
+of stacking duplicates, and the editor re-reads the label and policy from the
+platform. Deleting a group leaves a stale shortcut: the launch ignores a missing
+group, and the user removes the icon as any other pinned shortcut.
+
+`HomePage` applies the shortcut before the collection resolves, so the first
+load is already the target range and lock state instead of flashing the previous
+one. The helper never throws: a stale group, a corrupt payload or a failed write
+falls back to the normal launch and is logged on `log.visible_range`.
+
+The state machine is pure (`planRangeShortcutLaunch`) and is applied through the
+controller:
+
+| At launch | lock | toggle | accept |
+| --- | --- | --- | --- |
+| unlocked | select + lock(preset) | select + lock(preset) | select only |
+| locked on target | re-apply preset | unlock | keep |
+| locked elsewhere, keep | no change | no change | keep |
+| locked elsewhere, switch | unlock, select, lock(preset) | unlock, select, stay unlocked | keep |
+
+The lock is global: it freezes the current group and the pointer, so a normal
+launcher icon keeps showing the locked range until the range is unlocked. A
+switch-capable shortcut asks for the visible-range PIN once when it is
+configured; its later launches are already authorized and never prompt. That is
+a configuration gate, not a security boundary, consistent with `0004`.
+
 ## Visibility groups: three tiers, one formula
 
 A gallery scope stores N mutually exclusive groups plus one `outside` row; a
@@ -310,6 +351,12 @@ behaviour for a visibility feature.
   advanced edit; the location it will overwrite is not (`SAVE-6`).
 - **Preselecting the current group.** A save is an explicit act; beginning with a
   tick silently assigns the group the user happens to be viewing (`SAVE-7`).
+- **Keeping range-shortcut configuration in a second store.** The pinned intent
+  is the configuration Android persists; a shadow row would drift from the icon
+  the launcher actually starts (`SC-1`, `SC-3`).
+- **Letting a shortcut switch away from a locked group without the switch
+  policy.** The lock is what keeps the browsing inside the range; only an entry
+  the user authorized once may move it (`SC-15`, `SC-16`).
 - **Creating a draft group the sheet cannot save.** The sheet closes on confirm;
   a group left in another surface's draft would be discarded by a page the user
   may never visit (`SAVE-9`, `SAVE-13`).

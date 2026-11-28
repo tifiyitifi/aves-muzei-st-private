@@ -94,6 +94,32 @@
     the removal action to ask for the PIN. (`SET-6`, `SET-7`, `SET-10`,
     `SET-12`)
 
+## Range shortcuts
+
+15. From a group's overflow, create a shortcut with a name, a cover, the lock
+    behavior, the read-only preset and the keep policy. Expect the launcher pin
+    dialog; after pinning, open it and expect that group current and locked.
+    Open the app from its normal icon and expect the same locked range. (`SC-22`,
+    `SC-23`)
+16. Edit the shortcut from the same overflow. Expect the label and policy
+    pre-filled; change the preset to manageable without choosing a new cover and
+    update. Expect the icon unchanged, and the next launch to re-apply the new
+    preset. (`SC-1`, `SC-12`, `SC-24`)
+17. While the range is locked, create a shortcut for another group with the
+    toggle behavior and the switch policy. Expect the visible-range PIN once on
+    save; cancel and expect nothing pinned, then confirm. Launch it and expect
+    the target range unlocked without a second PIN prompt; launch again and
+    expect it locked. (`SC-5`, `SC-13`, `SC-17`, `SC-25`)
+18. Lock group A, then launch a keep shortcut for group B, then an accept
+    shortcut for B. Expect both to stay on group A with its lock. (`SC-15`,
+    `SC-18`)
+19. Delete group A and launch its still-pinned shortcut. Expect the app to open
+    normally on the current range; remove the stale icon by long-pressing it on
+    the launcher. (`SC-19`)
+20. On an Android version or launcher without pinned-shortcut support, expect
+    the action to report that the platform cannot pin, without changing the
+    range. (`SC-26`)
+
 ## Import and export
 
 14. Export the ranges, delete a group, then import the file. Expect the deleted

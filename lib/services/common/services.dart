@@ -3,6 +3,7 @@ import 'package:aves/features/album_contents_transfer/services/album_directory_r
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/drift_db/drift_local_media_db.dart';
 import 'package:aves/features/meta_settings/store/settings_store_router.dart';
+import 'package:aves/features/visible_range/services/range_shortcut_service.dart';
 import 'package:aves/model/db/db.dart';
 import 'package:aves/services/app_profile_service.dart';
 import 'package:aves/services/app_service.dart';
@@ -96,4 +97,6 @@ void initPlatformServices() {
   getIt.registerLazySingleton<WindowService>(PlatformWindowService.new);
   // fork slice: whole-directory rename for albums the platform can move
   getIt.registerLazySingleton<AlbumDirectoryRenameService>(PlatformAlbumDirectoryRenameService.new);
+  // fork slice: home-screen shortcuts that open a visible range
+  getIt.registerLazySingleton<RangeShortcutService>(PlatformRangeShortcutService.new);
 }

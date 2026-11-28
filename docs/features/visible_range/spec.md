@@ -310,6 +310,59 @@ the collection and its visibility are one data shape with two lifecycles.
 - WHEN the wallpaper group lock is on, THE SYSTEM SHALL hide the other groups,
   refuse switching and freeze edits to every group, the locked one included.
 
+## Range shortcuts
+
+A range shortcut is an Android home-screen shortcut that opens the gallery
+through one gallery group and applies its lock policy. A group owns one
+shortcut, and its configuration lives in the pinned intent instead of a
+database row.
+
+- WHEN a range shortcut is created for a gallery group, THE SYSTEM SHALL pin one
+  home-screen shortcut whose intent carries the group, the open behavior, the
+  lock preset and the existing-lock policy.
+- WHEN a shortcut is created again for the same group, THE SYSTEM SHALL update
+  the pinned shortcut instead of pinning a duplicate.
+- WHEN a shortcut is configured, THE SYSTEM SHALL let the user choose its name,
+  cover, behavior, lock preset and existing-lock policy.
+- WHEN the user updates a shortcut without choosing a new cover, THE SYSTEM
+  SHALL keep the icon already pinned.
+- WHEN a shortcut targets group 0 or a temporary group, THE SYSTEM SHALL refuse
+  to create it.
+- WHEN a shortcut is launched for a group that no longer exists, THE SYSTEM
+  SHALL leave the current range untouched.
+- WHEN an unlocked shortcut opens with the lock behavior, THE SYSTEM SHALL
+  select the target group and lock it with the shortcut's preset.
+- WHEN an unlocked shortcut opens with the toggle behavior, THE SYSTEM SHALL
+  select the target group and lock it with the shortcut's preset.
+- WHEN an unlocked shortcut opens with the accept behavior, THE SYSTEM SHALL
+  select the target group and leave it unlocked.
+- WHEN a locked shortcut opens on its own group with the lock behavior, THE
+  SYSTEM SHALL re-apply the shortcut's preset.
+- WHEN a locked shortcut opens on its own group with the toggle behavior, THE
+  SYSTEM SHALL unlock it.
+- WHEN a locked shortcut opens on its own group with the accept behavior, THE
+  SYSTEM SHALL keep the lock.
+- WHEN a locked shortcut targets another group and its existing-lock policy is
+  keep, THE SYSTEM SHALL not change the current group or the lock.
+- WHEN a locked shortcut targets another group and its existing-lock policy is
+  switch, THE SYSTEM SHALL unlock the current group, select the target group and
+  apply the behavior's lock step.
+- WHEN the accept behavior meets an existing lock, THE SYSTEM SHALL never switch
+  the group or the lock, even when the existing-lock policy is switch.
+- WHEN a shortcut opens after the user unlocked the range, THE SYSTEM SHALL
+  apply its lock behavior again.
+- WHEN a switch-capable shortcut is configured, THE SYSTEM SHALL require the
+  visible-range PIN once at configuration and SHALL NOT ask again on launch.
+- WHEN a normal launch carries no range shortcut, THE SYSTEM SHALL keep the
+  persisted current group and lock.
+- WHEN the launch carries a shortcut payload that is missing, corrupt or from an
+  unknown schema version, THE SYSTEM SHALL ignore it.
+- WHEN the platform cannot pin and update shortcuts, THE SYSTEM SHALL explain
+  that instead of pinning.
+- WHEN the app is not Android, THE SYSTEM SHALL not offer the action.
+- WHEN the platform lists a pinned shortcut whose payload is unreadable, THE
+  SYSTEM SHALL skip it.
+
 ## Browsing and the wallpaper overlay
 
 - WHEN the gallery range is set or cleared, THE SYSTEM SHALL apply or clear it

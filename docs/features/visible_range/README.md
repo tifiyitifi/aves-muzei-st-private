@@ -37,6 +37,8 @@ In scope:
 - writing the current filters back over the rules a save sheet targets;
 - a lock with three permission presets that freezes a whole scope: the gallery's
   groups and outside pool, or the wallpaper group set;
+- Android home-screen shortcuts that open the gallery through one group, with a
+  per-shortcut lock behavior and preset, authorized once when configured;
 - the wallpaper page's browsing overlay, which joins the gallery group instead of
   replacing it;
 - bundled default groups and outside rules, versioned and re-seeded on a bump;
@@ -46,6 +48,7 @@ In scope:
 Out of scope:
 
 - a security boundary: the lock is casual protection inside Aves;
+- range shortcuts for wallpaper groups, temporary groups or the group 0 sentinel;
 - narrowing the live wallpaper through the browsing overlay (it reads the saved
   group range directly);
 - a full-screen member editor for a large collection; membership is edited from
@@ -67,6 +70,12 @@ Out of scope:
 | Injection modes | `auto`, `enable`, `park` |
 | Pin write modes | `append`, `replace` |
 | Lock presets | `readOnly`, `manageable`, `full` |
+| Shortcut behaviors | `lock`, `toggle`, `accept` |
+| Shortcut existing-lock policies | `switchToThis`, `keep` |
+| Shortcut presets | shortcut-owned; not `lock.preset` |
+| Shortcut id | `aves_range_<groupId>` |
+| Shortcut channel | `deckers.thibault/aves/range_shortcut` |
+| Shortcut platform | Android 8+ with launcher pin support |
 | Active styles | `section`, `compactChips`, `tiles` |
 | Defaults bundle | `assets/visible_range_presets.json` |
 | Defaults version | 4 (`VisibleRangeStore.defaultsVersion`) |
@@ -97,6 +106,8 @@ Out of scope:
 | Editor session / nav | `lib/features/visible_range/services/visible_range_editor_session.dart`, `view/visible_range_group_open.dart` |
 | Browsing gate | `lib/features/visible_range/services/visible_range_gate.dart` |
 | Locks | `lib/features/visible_range/services/visible_range_locks.dart` |
+| Shortcuts | `lib/features/visible_range/model/range_shortcut.dart`, `services/range_shortcut_launch.dart`, `services/range_shortcut_service.dart`, `view/range_shortcut_dialog.dart`, `view/range_shortcut_actions.dart` |
+| Native shortcut channel | `android/app/src/main/kotlin/deckers/thibault/aves/features/visible_range/RangeShortcutHandler.kt` |
 | Stats | `lib/features/visible_range/services/visible_range_candidate_stats.dart` |
 | Page layout | `lib/features/visible_range/view/visible_range_page_sections.dart` |
 | Views | `lib/features/visible_range/view/`, `visible_range_group_editor_page.dart`, `visible_range_temporary_sheet.dart`, `visible_range_membership_sheet.dart` |

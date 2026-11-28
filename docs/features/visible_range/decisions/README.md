@@ -19,3 +19,4 @@ Append-only records. A reversed decision keeps its text and gains a
 | [`0012-explicit-sets-and-temporary-visibility.md`](0012-explicit-sets-and-temporary-visibility.md) | An explicit set is an entry-set filter; temporary/permanent is a group session, and the outside pool is not bypassed |
 | [`0013-membership-edits-the-entry-set-in-place.md`](0013-membership-edits-the-entry-set-in-place.md) | Collection membership unions/subtracts the one entry set; only a pure collection is editable |
 | [`0014-import-appends-with-fresh-ids.md`](0014-import-appends-with-fresh-ids.md) | Import appends groups with fresh ids; the outside rules merge and the current pointer is not restored |
+| [`0015-range-shortcuts-are-pinned-intents.md`](0015-range-shortcuts-are-pinned-intents.md) | A range shortcut stores its configuration in the pinned intent; a switch-capable one is authorized once, not on every launch |

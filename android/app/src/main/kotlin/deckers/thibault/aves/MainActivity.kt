@@ -66,6 +66,7 @@ import deckers.thibault.aves.features.grouped_wallpaper.GroupedWallpaperRestore
 import deckers.thibault.aves.features.live_wallpaper_refill.LiveWallpaperRefillHandler
 import deckers.thibault.aves.features.muzei_wallpaper.LiveWallpaperHandler
 import deckers.thibault.aves.features.muzei_wallpaper.WallpaperAppBridge
+import deckers.thibault.aves.features.visible_range.RangeShortcutHandler
 import deckers.thibault.aves.model.FieldMap
 import deckers.thibault.aves.storage.apis.SafPermissions
 import deckers.thibault.aves.utils.LogUtils
@@ -209,6 +210,8 @@ open class MainActivity : FlutterFragmentActivity() {
         MethodChannel(messenger, WindowHandler.CHANNEL).setMethodCallHandler(ActivityWindowHandler(this))
         // - batch processing: cancel a running job and apply its results
         MethodChannel(messenger, BatchHandler.CHANNEL).setMethodCallHandler(BatchHandler(this))
+        // - home-screen shortcuts bound to a visible range
+        MethodChannel(messenger, RangeShortcutHandler.CHANNEL).setMethodCallHandler(RangeShortcutHandler(this))
 
         // result streaming: dart -> platform ->->-> dart
         // - need Context
@@ -417,6 +420,8 @@ open class MainActivity : FlutterFragmentActivity() {
                     INTENT_DATA_KEY_PAGE to intent.getStringExtra(EXTRA_KEY_PAGE),
                     INTENT_DATA_KEY_FILTERS to extractFiltersFromIntent(intent),
                     INTENT_DATA_KEY_EXPLORER_PATH to intent.getStringExtra(EXTRA_KEY_EXPLORER_PATH),
+                    INTENT_DATA_KEY_RANGE_SHORTCUT to intent.getStringExtra(EXTRA_KEY_RANGE_SHORTCUT),
+                    INTENT_DATA_KEY_RANGE_SHORTCUT_ID to intent.getStringExtra(EXTRA_KEY_RANGE_SHORTCUT_ID),
                     INTENT_DATA_KEY_DEBUG to intent.getBooleanExtra(EXTRA_KEY_DEBUG, false),
                 )
             }
@@ -738,6 +743,8 @@ open class MainActivity : FlutterFragmentActivity() {
         const val INTENT_DATA_KEY_PICK_IN_ORDER = "pickInOrder"
         const val INTENT_DATA_KEY_PICK_LOCAL_ONLY = "pickLocalOnly"
         const val INTENT_DATA_KEY_QUERY = "query"
+        const val INTENT_DATA_KEY_RANGE_SHORTCUT = "rangeShortcut"
+        const val INTENT_DATA_KEY_RANGE_SHORTCUT_ID = "rangeShortcutId"
         const val INTENT_DATA_KEY_SECURE_URIS = "secureUris"
         const val INTENT_DATA_KEY_URI = "uri"
         const val INTENT_DATA_KEY_WIDGET_ID = "widgetId"
@@ -747,6 +754,8 @@ open class MainActivity : FlutterFragmentActivity() {
         const val EXTRA_KEY_EXPLORER_PATH = "explorerPath"
         const val EXTRA_KEY_FILTERS_ARRAY = "filters"
         const val EXTRA_KEY_FILTERS_STRING = "filtersString"
+        const val EXTRA_KEY_RANGE_SHORTCUT = "rangeShortcut"
+        const val EXTRA_KEY_RANGE_SHORTCUT_ID = "rangeShortcutId"
         const val EXTRA_KEY_WIDGET_ID = "widgetId"
         const val EXTRA_KEY_DEBUG = "debug"
 

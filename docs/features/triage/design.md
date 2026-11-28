@@ -85,9 +85,9 @@ the controls row. A drag that ends near a side snaps horizontally.
 Undo and keep sit on the hub's left and right and stay visible whether the fan is
 open or closed; undo carries the undoable count as a badge. Settings, history and
 exit sit in one row below the hub, starting under it and running toward the
-screen centre: settings nearest, then history, then exit. When auto-advance is
-off, Next joins that row nearest the hub. The row mirrors when the hub is on the
-left half.
+screen centre: settings nearest, then history, then exit. When at least one bound
+button stays on the entry, Next joins that row nearest the hub. The row mirrors
+when the hub is on the left half.
 
 The bottom-centre pill is gone: the two one-tap decisions moved to the hub, and
 Next is a row action. The history sheet is where undo goes further back.
@@ -159,27 +159,31 @@ removes it from the stack so older steps become reachable again.
 
 ## 6. Session controls
 
-- **Keep** counts the entry as reviewed. It advances only when auto-advance is
-  on; the button sits on the hub's right.
-- **Next** counts the entry as skipped and advances; it joins the row below the
-  hub only when auto-advance is off.
+- **Keep** counts the entry as reviewed and always advances; the button sits on
+  the hub's right.
+- **Next** joins the row below the hub when at least one bound button stays. It
+  advances without counting the current entry as skipped when the entry was
+  already decided, and counts it as skipped otherwise.
 - **Undo** beside the hub takes back the newest applied step.
 - **History** opens the journal: newest first, undo-to-here on the reachable
   rows, undo-all at the top, and a forget action on a stuck row.
 - **Settings** opens the pad page directly.
 - **Exit** asks for confirmation and closes the wheel; the journal stays.
-- **Auto-advance** is stored in `triage.autoAdvance`, default on. A move waits
-  250 ms for the viewer's own move notification before advancing, so the next
-  file is never skipped.
+- **Advance** is per button: `TriagePad.advance` is parallel to the slot list,
+  defaults to true, and is stored in the pad JSON. A pad saved before it takes
+  the old `triage.autoAdvance` value for every button; the old key is read-only
+  after that. A move waits 250 ms for the viewer's own move notification before
+  advancing, so the next file is never skipped. A stay button keeps the entry
+  only while the entry is still in the collection.
 
 ## 7. Pad page
 
 `TriagePadEditorPage` is both the wheel's settings button and the app-settings
 pad page (`0010`). Above the divider is the draft: name, ring count, one stepper
 per ring, arc span, button size and one row per slot with an inline preset
-dropdown ("new preset" included) and a shortcut to the batch preset editor.
-Below the divider are the session settings that rarely change, applied
-immediately: auto-advance and the undo limit. The divider is the contract: above
+dropdown ("new preset" included), an advance/stay toggle and a shortcut to the
+batch preset editor. Below the divider is the undo limit, persisted immediately
+and used from the next session. The divider is the contract: above
 needs Save, below is instant.
 
 The app settings list still creates, defaults and deletes pads; it opens the same
@@ -222,6 +226,8 @@ use them too.
   falls back to its automatic slot.
 - **I9** The journal survives the session and the app; an inverse is re-resolved
   when it runs, never trusted from the stored identity.
+- **I10** The advance flag belongs to the slot, not the preset: the same preset
+  can advance in one pad and stay in another.
 
 ## 10. Anti-patterns
 
@@ -241,3 +247,5 @@ use them too.
   another app would be moved to the wrong place.
 - Reaching past a non-undoable step instead of forgetting it: it would apply the
   inverse of an older action to a file a newer action already changed.
+- Storing the advance flag on the batch preset: the preset is shared by batch
+  runs and every pad, but the flow belongs to one button (`0013`).

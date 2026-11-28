@@ -30,15 +30,19 @@ class TriagePadService {
   /// Every pad, newest-last. A corrupt pool is reported once and replaced by the
   /// seed on the next [defaultPad] call rather than crashing the settings page.
   Future<List<TriagePad>> pads() async {
-    final raw = await (await _store()).readPadsJson();
+    final store = await _store();
+    final raw = await store.readPadsJson();
     if (raw == null || raw.trim().isEmpty) return const [];
+    // A pad saved before per-button advance takes the old global switch for
+    // every button, so upgrading does not change the flow.
+    final defaultAdvance = await store.readLegacyAutoAdvance() ?? true;
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return const [];
       final pads = <TriagePad>[];
       for (final value in decoded) {
         if (value is! Map) continue;
-        final pad = TriagePad.tryFromJson(value);
+        final pad = TriagePad.tryFromJson(value, defaultAdvance: defaultAdvance);
         if (pad != null) pads.add(pad);
       }
       return pads;
@@ -129,11 +133,5 @@ class TriagePadService {
 
   Future<void> setUndoLimit(int value) async {
     await (await _store()).writeUndoLimit(value.clamp(minUndoLimit, maxUndoLimit));
-  }
-
-  Future<bool> autoAdvance() async => await (await _store()).readAutoAdvance() ?? true;
-
-  Future<void> setAutoAdvance(bool value) async {
-    await (await _store()).writeAutoAdvance(value);
   }
 }

@@ -5,7 +5,7 @@ a floating wheel. The hub is draggable; tapping it fans out the preset buttons o
 an arc toward the screen centre. Every button runs a batch preset, so a move
 bucket, a tag, a processed export or a combined chain is configured once in Batch
 and reused here. Undo and keep sit on the hub's sides; settings, history and exit
-(plus Next when auto-advance is off) run in a row under it. A preset button can
+(plus Next when a button stays) run in a row under it. A preset button can
 be long-pressed and dragged to a manual position that never overlaps another
 button. Every applied step is journalled, so it can be taken back one step or
 several at a time, even after leaving the viewer or restarting the app.
@@ -25,10 +25,11 @@ In scope:
 - batch actions: move to album, copy to album, move to bin, add/remove tag,
   rating, favourite, plus the existing pixel tools;
 - undo and keep on the hub's sides, and a controls row under it: settings (the
-  pad page), history and exit, plus Next when auto-advance is off;
+  pad page), history and exit, plus Next when a button stays;
 - long-press dragging a preset button to a manual position, stored in the pad,
   never overlapping another button, with a reset on the pad page;
-- auto-advance on by default, with a setting to stay on the entry and use Next;
+- a per-button advance/stay setting, defaulting to advance, with Next when a
+  button stays and a stay marker on the wheel;
 - a persistent LIFO undo journal with a history sheet, undo-to-here, undo-all,
   non-undoable warnings, forgetting a stuck step, and per-preset counters;
 - pad management (create, edit, per-ring counts, bind, delete, choose the
@@ -49,12 +50,14 @@ Out of scope for this version:
 | Fact | Value |
 | --- | --- |
 | Entry point | Viewer menu, `EntryAction.sortMode` (label `Triage`) |
-| Wheel store | `appMeta`, keys `triage.pads.v1`, `triage.defaultPadId`, `triage.undoLimit`, `triage.autoAdvance` |
+| Wheel store | `appMeta`, keys `triage.pads.v1`, `triage.defaultPadId`, `triage.undoLimit` |
+| Per-button advance | `advance` list in the pad JSON; the old `triage.autoAdvance` key is read-only for migration |
 | Journal store | `appMeta`, key `triage.history.v1` |
 | Database schema | unchanged (23) |
 | Undo window | 20 / 50 / 100 / 200, default 100, persisted |
 | Wheel size | 1–3 rings, 1–6 buttons per ring, 60–90° arc |
 | Manual placement | optional `(angleDeg, radius)` per slot in the pad layout JSON; no schema change |
+| Advance flags | one boolean per slot in the pad JSON; default `true`; no schema change |
 | Default pad | 1 ring of 3 move presets: `sample move 1`, `sample move 2`, `sample move 3` |
 | Default buckets | `Pictures/aves_batch_results/sample move 1`, `.../sample move 2`, `.../sample move 3` |
 | Destructive action | Move to bin only, and only when the bin is enabled |

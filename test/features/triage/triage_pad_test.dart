@@ -14,6 +14,45 @@ void main() {
     expect(decoded, pad);
   });
 
+  test('a pad preserves per-button advance flags through its JSON', () {
+    const pad = TriagePad(
+      id: 'p',
+      layout: TriagePadLayout(ringSlots: [3]),
+      slots: ['a', 'b', 'c'],
+      advance: [true, false, true],
+    );
+    final decoded = TriagePad.tryFromJson(pad.toJson());
+    expect(decoded, pad);
+    expect(decoded!.advancesAt(1), isFalse);
+  });
+
+  test('a legacy pad takes the global auto-advance value for every button', () {
+    final legacy = {
+      'id': 'p',
+      'layout': {
+        'ringSlots': [3],
+      },
+      'slots': ['a', 'b', 'c'],
+    };
+    final pad = TriagePad.tryFromJson(legacy, defaultAdvance: false);
+    expect(pad, isNotNull);
+    expect(pad!.advanceFlags, [false, false, false]);
+  });
+
+  test('an explicit advance list wins over the legacy default', () {
+    final json = {
+      'id': 'p',
+      'layout': {
+        'ringSlots': [2],
+      },
+      'slots': ['a', 'b'],
+      'advance': [true, true],
+    };
+    final pad = TriagePad.tryFromJson(json, defaultAdvance: false);
+    expect(pad, isNotNull);
+    expect(pad!.advanceFlags, [true, true]);
+  });
+
   test('a pad from the first prototype starts from the three seeded buckets', () {
     final legacy = {'id': 'old', 'name': '', 'buttons': []};
     final pad = TriagePad.tryFromJson(legacy);
@@ -53,6 +92,38 @@ void main() {
     final narrower = wider.copyWith(layout: wider.layout.withRingSlots(0, 1));
     expect(narrower.slots, ['a', 'c', 'd', 'e', '', '']);
     expect(narrower.layout.ringSlots, [1, 5]);
+  });
+
+  test("resizing keeps each button's advance flag in its ring", () {
+    const pad = TriagePad(
+      id: 'p',
+      layout: TriagePadLayout(ringSlots: [2, 2]),
+      slots: ['a', 'b', 'c', 'd'],
+      advance: [true, false, false, true],
+    );
+    final wider = pad.copyWith(layout: pad.layout.withRingSlots(0, 3));
+    expect(wider.slots, ['a', 'b', '', 'c', 'd']);
+    expect(wider.advanceFlags, [true, false, true, false, true]);
+    final narrower = wider.copyWith(layout: wider.layout.withRingSlots(0, 1));
+    expect(narrower.slots, ['a', 'c', 'd']);
+    expect(narrower.advanceFlags, [true, false, true]);
+  });
+
+  test('only a bound stay button asks for Next', () {
+    const emptyStay = TriagePad(
+      id: 'p',
+      layout: TriagePadLayout(ringSlots: [3]),
+      slots: ['a', '', 'c'],
+      advance: [true, false, true],
+    );
+    expect(emptyStay.hasStayButton, isFalse);
+    const boundStay = TriagePad(
+      id: 'p',
+      layout: TriagePadLayout(ringSlots: [3]),
+      slots: ['a', 'b', 'c'],
+      advance: [true, false, true],
+    );
+    expect(boundStay.hasStayButton, isTrue);
   });
 
   test('the layout clamps values that would break the wheel', () {

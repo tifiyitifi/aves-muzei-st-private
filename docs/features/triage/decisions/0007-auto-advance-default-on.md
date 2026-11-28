@@ -2,6 +2,8 @@
 
 Status: accepted (2026-11-28)
 
+Superseded by [0013 — Auto-advance is a per-button setting](0013-per-button-advance.md) (2026-11-29).
+
 ## Context
 
 Sorting is a flow of decisions over many files. Requiring a second tap to reach

@@ -3890,8 +3890,6 @@
   "batchEditorRatingLabel": "Rating",
   "batchEditorFileStageHint": "Image actions run first; file and metadata actions run after the output is written.",
   "batchEditorActionUnconfigured": "Open this action and choose its target first.",
-  "triageAutoAdvance": "Advance automatically",
-  "triageAutoAdvanceDescription": "Show the next file after an action. When off, use Next.",
   "triageNext": "Next",
   "triageKept": "Kept",
   "triageSettingsPresetsSection": "Preset buttons",
@@ -3912,7 +3910,7 @@
     }
   },
   "triageSettingsSessionSection": "Session",
-  "triageSettingsSessionHint": "These settings apply immediately.",
+  "triageSettingsSessionHint": "The undo history limit applies from the next session.",
   "triageSettingsPadHint": "The pad and its buttons are saved with Save.",
   "triageSettingsDenseButtons": "This many buttons will be small on a phone. The wheel never overlaps them; consider fewer per ring.",
   "triageSettingsSlotsPerRing": "Buttons per ring",
@@ -3939,6 +3937,7 @@
   "triageWheelCollapse": "Hide presets",
   "triageWheelProcessing": "Processing…",
   "triageWheelMoveHint": "Long-press to move",
+  "triageWheelStaysOnEntry": "Stays on this file",
   "triageWheelTrashUnavailable": "Recycle bin is off",
   "triagePresetFailed": "Preset failed",
   "triageHistoryNonUndoable": "Cannot be undone",
@@ -3946,6 +3945,7 @@
   "triageActionNonUndoableWarning": "This step cannot be undone.",
   "triagePresetNoActions": "This preset has no enabled actions.",
   "triageSettingsPresetsHint": "Each wheel button runs a batch preset. Edit the preset to change what it does.",
+  "triageSettingsAdvanceHint": "Each button can advance to the next file or stay on the current one.",
   "triageSettingsPresetCount": "{count, plural, =1{1 preset} other{{count} presets}}",
   "@triageSettingsPresetCount": {
     "placeholders": {
@@ -3961,5 +3961,9 @@
         "type": "int"
       }
     }
-  }
+  },
+  "triageSlotAdvances": "Advances",
+  "triageSlotStays": "Stays",
+  "triageSlotAdvanceOn": "Advances to the next file",
+  "triageSlotAdvanceOff": "Stays on this file"
 }

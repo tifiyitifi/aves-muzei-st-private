@@ -846,7 +846,6 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
       _triageSession = TriageSession(
         pad: notification.pad,
         undoLimit: notification.undoLimit,
-        autoAdvance: notification.autoAdvance,
         journal: TriageHistoryService(),
         initialSteps: notification.steps,
       );

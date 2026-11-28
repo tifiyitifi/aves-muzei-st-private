@@ -9,11 +9,10 @@ import 'package:aves/widgets/viewer/controls/notifications.dart';
 class const TriageStartNotification({
   required final TriagePad pad,
   required final int undoLimit,
-  required final bool autoAdvance,
   required final List<TriageStep> steps,
 }) extends EquatableNotification {
   @override
-  List<Object?> get props => [pad, undoLimit, autoAdvance, steps];
+  List<Object?> get props => [pad, undoLimit, steps];
 }
 
 /// Asks the viewer to drop the triage wheel. The journal stays on disk.

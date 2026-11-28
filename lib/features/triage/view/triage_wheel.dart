@@ -30,8 +30,8 @@ import 'package:provider/provider.dart';
 ///
 /// A draggable hub sits where the thumb already is; tapping it fans the preset
 /// buttons out on a half arc toward the screen centre. Undo and keep sit on the
-/// hub's sides; settings, history and exit (plus Next when auto-advance is off)
-/// run in a row below it, away from the fan.
+/// hub's sides; settings, history and exit (plus Next when a button stays) run
+/// in a row below it, away from the fan.
 class TriageWheel extends StatefulWidget {
   final TriageSession session;
   final AvesEntry entry;
@@ -69,6 +69,7 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
   Map<String, BatchProfile> _presets = const {};
   Offset? _dragAnchor;
   _SlotDrag? _slotDrag;
+  String? _decidedEntryUri;
 
   TriageSession get session => widget.session;
 
@@ -76,6 +77,12 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
   void initState() {
     super.initState();
     unawaited(_loadPresets());
+  }
+
+  @override
+  void didUpdateWidget(covariant TriageWheel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.entry.uri != widget.entry.uri) _decidedEntryUri = null;
   }
 
   Future<void> _loadPresets() async {
@@ -164,6 +171,7 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
               binBlocked: binBlocked,
               diameter: diameter,
               slotIndex: slotIndex,
+              advanceAfter: session.pad.advancesAt(slotIndex),
               centre: resolvedCentre,
               dragging: dragging,
             ),
@@ -232,6 +240,7 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
     required bool binBlocked,
     required double diameter,
     required int slotIndex,
+    required bool advanceAfter,
     required Offset centre,
     required bool dragging,
   }) {
@@ -242,15 +251,20 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
     final presetCount = preset == null ? 0 : session.countForPreset(preset.id);
     final iconSize = math.min(22.0, diameter * .42);
     final fontSize = (diameter * .15).clamp(7.0, 10.0);
+    final stays = preset != null && !advanceAfter;
+    final description = preset == null ? null : triagePresetDescription(context, preset);
     final message = preset == null
         ? l10n.triageSettingsNoPreset
         : binBlocked
         ? l10n.triageWheelTrashUnavailable
         : unavailable
         ? l10n.batchEditorActionUnconfigured
-        : triagePresetDescription(context, preset);
+        : stays
+        ? '$description\n${l10n.triageWheelStaysOnEntry}'
+        : description;
     return Semantics(
       hint: l10n.triageWheelMoveHint,
+      value: stays ? l10n.triageWheelStaysOnEntry : null,
       child: Tooltip(
         message: message,
         // The wheel owns the long press: it moves the button. A tooltip that also
@@ -279,7 +293,7 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
                     ? null
                     : preset == null || unavailable
                     ? _openSettings
-                    : () => unawaited(_apply(preset)),
+                    : () => unawaited(_apply(preset, advanceAfter: advanceAfter)),
                 child: Stack(
                   children: [
                     Center(
@@ -319,6 +333,16 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
                           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                           decoration: BoxDecoration(color: theme.colorScheme.primary, borderRadius: BorderRadius.circular(8)),
                           child: Text('$presetCount', style: theme.textTheme.labelSmall?.copyWith(fontSize: 9, color: theme.colorScheme.onPrimary)),
+                        ),
+                      ),
+                    if (stays && !unavailable)
+                      Positioned(
+                        left: 2,
+                        bottom: 2,
+                        child: Container(
+                          padding: const EdgeInsets.all(1),
+                          decoration: BoxDecoration(color: theme.colorScheme.surface, shape: BoxShape.circle),
+                          child: Icon(AIcons.pause, size: 11, color: theme.colorScheme.primary),
                         ),
                       ),
                     if (unavailable) Center(child: Icon(Icons.block, size: 14, color: theme.colorScheme.error)),
@@ -372,15 +396,15 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
 
   /// Settings, history and exit, in a row under the hub and away from the fan.
   ///
-  /// Next joins the row only when auto-advance is off; it is the action used
-  /// between entries, so it sits nearest the hub.
+  /// Next joins the row when at least one bound button stays on the entry; it is
+  /// the action used between entries, so it sits nearest the hub.
   List<Widget> _buildSessionControls(BuildContext context, Offset hub, Size size) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final towardsCentre = hub.dx <= size.width / 2 ? 1.0 : -1.0;
     final top = hub.dy + _hubDiameter / 2 + 10;
     final controls = <(IconData, String, VoidCallback?, int)>[
-      if (!session.autoAdvance) (Icons.skip_next, l10n.triageNext, session.busy ? null : _next, 0),
+      if (session.pad.hasStayButton) (Icons.skip_next, l10n.triageNext, session.busy ? null : _next, 0),
       (AIcons.settings, l10n.triageWheelSettings, session.busy ? null : _openSettings, 0),
       (AIcons.history, l10n.triageHistoryTitle, session.busy ? null : () => unawaited(_openHistory()), session.undoPlan.length),
       (Icons.logout, l10n.triageExit, session.busy ? null : () => unawaited(_confirmExit()), 0),
@@ -580,7 +604,7 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
 
   static double _normalizeDegrees(double value) => (value + 180) % 360 - 180;
 
-  Future<void> _apply(BatchProfile? preset) async {
+  Future<void> _apply(BatchProfile? preset, {required bool advanceAfter}) async {
     if (preset == null) {
       _openSettings();
       return;
@@ -605,10 +629,13 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
       showFeedback(context, FeedbackType.warn, result.message == 'permission' ? context.l10n.triageActionFailed : context.l10n.triagePresetFailed);
       return;
     }
+    // The entry got a decision, so a later Next only continues; it must not
+    // count the entry as skipped.
+    _decidedEntryUri = beforeUri;
     if (result.noop) {
       session.recordNoop(preset.id);
       session.setBusy(false);
-      if (session.autoAdvance) _advance();
+      if (advanceAfter) _advance();
       return;
     }
     final step = result.step;
@@ -619,29 +646,31 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
       session.recordNoop(preset.id);
     }
     if (result.entryMayBeRemoved) {
-      await _advanceIfStill(beforeUri);
+      await _advanceIfStill(beforeUri, advanceAfter);
       if (mounted) session.setBusy(false);
     } else {
       session.setBusy(false);
-      if (session.autoAdvance) _advance();
+      if (advanceAfter) _advance();
     }
   }
 
-  Future<void> _advanceIfStill(String uri) async {
+  Future<void> _advanceIfStill(String uri, bool advanceAfter) async {
     await Future<void>.delayed(const Duration(milliseconds: 250));
     if (!mounted) return;
-    if (widget.entry.uri == uri && session.autoAdvance) _advance();
+    if (widget.entry.uri == uri && advanceAfter) _advance();
   }
 
   void _advance() => const ShowNextEntryNotification(animate: true).dispatch(context);
 
   void _keep() {
     session.markKept();
-    if (session.autoAdvance) _advance();
+    _advance();
   }
 
   void _next() {
-    session.markSkipped();
+    // A stay button already decided this entry; Next only continues. Without a
+    // decision, Next is a real skip and the exit summary should say so.
+    if (_decidedEntryUri != widget.entry.uri) session.markSkipped();
     _advance();
   }
 
@@ -710,11 +739,7 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
     await _loadPresets();
     try {
       final pad = await _pads.defaultPad();
-      final autoAdvance = await _pads.autoAdvance();
-      if (mounted) {
-        session.updatePad(pad);
-        session.setAutoAdvance(autoAdvance);
-      }
+      if (mounted) session.updatePad(pad);
     } catch (error, stack) {
       triageLog.w('failed to reload the triage pad', error, stack);
     }

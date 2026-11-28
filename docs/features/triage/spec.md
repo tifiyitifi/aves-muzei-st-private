@@ -18,7 +18,7 @@ Requirements as EARS sentences. One observable behaviour per sentence.
 - WHEN two preset buttons would be closer than one diameter plus one gap, THE SYSTEM SHALL increase the ring radius or shrink the whole fan instead of letting them overlap.
 - WHEN the fan does not fit the safe area, THE SYSTEM SHALL scale every radius and the button diameter together and SHALL keep every button on screen.
 - WHEN the hub is on the right half, THE SYSTEM SHALL put the settings, history and exit buttons in a row below it toward the centre, and SHALL mirror the row when the hub is on the left half.
-- WHEN auto-advance is off, THE SYSTEM SHALL add Next to that row nearest the hub.
+- WHEN at least one bound button stays on the entry, THE SYSTEM SHALL add Next to that row nearest the hub.
 - WHEN the user long-presses a preset button, THE SYSTEM SHALL start moving that button instead of opening settings.
 - WHEN the user drags a preset button, THE SYSTEM SHALL clamp it to the fan sector and to the safe radius.
 - WHEN the dragged button would overlap another button, THE SYSTEM SHALL push it clear or keep the last valid position.
@@ -36,13 +36,14 @@ Requirements as EARS sentences. One observable behaviour per sentence.
 - WHEN the user taps a preset button, THE SYSTEM SHALL apply that preset's enabled action chain to the entry currently shown.
 - WHEN the chain has no pixel action, THE SYSTEM SHALL apply the file and metadata actions directly to the source, without copying it into the results folder first.
 - WHEN the chain has pixel actions, THE SYSTEM SHALL run one native batch job and SHALL apply the file and metadata actions to the produced file.
-- WHEN the action succeeds and auto-advance is on, THE SYSTEM SHALL advance to the next entry.
-- WHEN auto-advance is off, THE SYSTEM SHALL stay on the entry and SHALL offer Next.
-- WHEN the action removes the entry from the current collection, THE SYSTEM SHALL let the viewer's move notification advance and SHALL NOT advance a second time.
+- WHEN a button whose advance is on succeeds, THE SYSTEM SHALL advance to the next entry.
+- WHEN a button whose advance is off succeeds and the entry stays in the collection, THE SYSTEM SHALL stay on the entry and SHALL offer Next.
+- WHEN the action removes the entry from the current collection, THE SYSTEM SHALL let the viewer's move notification advance and SHALL NOT advance a second time; a stay setting SHALL NOT keep an entry that is no longer in the collection.
 - WHEN the action fails, THE SYSTEM SHALL keep the current entry and SHALL report the failure.
-- WHEN the entry is already in the requested state, THE SYSTEM SHALL count the preset and advance without adding an undo step.
-- WHEN the user taps Next, THE SYSTEM SHALL advance and count the entry as skipped.
-- WHEN the user taps Keep, THE SYSTEM SHALL count the entry as reviewed and SHALL advance only when auto-advance is on.
+- WHEN the entry is already in the requested state, THE SYSTEM SHALL count the preset and SHALL advance only when that button's advance is on, without adding an undo step.
+- WHEN the user taps Next after a decision on the current entry, THE SYSTEM SHALL advance and SHALL NOT count the entry as skipped.
+- WHEN the user taps Next without a decision on the current entry, THE SYSTEM SHALL advance and count the entry as skipped.
+- WHEN the user taps Keep, THE SYSTEM SHALL count the entry as reviewed and SHALL advance.
 - WHEN an action needs storage permission, THE SYSTEM SHALL use the same permission and conflict handling as the normal viewer move.
 
 ## Presets and actions
@@ -73,6 +74,9 @@ Requirements as EARS sentences. One observable behaviour per sentence.
 - WHEN the first session starts without a pad, THE SYSTEM SHALL seed one ring of three move buckets (`sample move 1`, `sample move 2`, `sample move 3`) under the batch results folder.
 - WHEN the user saves a pad, THE SYSTEM SHALL make it available to the next session.
 - WHEN a session is running, THE SYSTEM SHALL keep the pad snapshot it started with.
+- WHEN the user changes a button's advance setting, THE SYSTEM SHALL save it with that pad slot, not with the batch preset.
+- WHEN the user saves a pad, THE SYSTEM SHALL keep each button's advance setting with its slot.
+- WHEN the user resizes the wheel, THE SYSTEM SHALL keep the advance setting of every surviving slot.
 - WHEN the user opens a slot's dropdown, THE SYSTEM SHALL let them bind another preset, start a new preset or open the bound preset's chain without leaving the page.
 - WHEN the user changes one ring's button count, THE SYSTEM SHALL keep the bindings of every other ring in place.
 - WHEN a pad has no preset, THE SYSTEM SHALL still show the wheel and a way to configure it.

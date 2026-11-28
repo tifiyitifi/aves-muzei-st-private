@@ -10,6 +10,9 @@
 - Apply one decision to a whole stack/burst instead of hiding Triage.
 - Live binding from the wheel: a non-drag gesture to bind a different preset
   without leaving the viewer (the long press is now the placement gesture).
+- Per-button busy feedback: show the running button's progress instead of only
+  the hub spinner.
+- A bulk advance/stay action on the pad page for many-button layouts.
 
 ## Later / separate decision
 

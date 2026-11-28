@@ -17,7 +17,6 @@ class TriageSession extends ChangeNotifier {
   /// The pad snapshot the session runs. Only [updatePad] replaces it.
   TriagePad pad;
   final int undoLimit;
-  bool autoAdvance;
   final TriageJournal? journal;
 
   final List<TriageStep> _history = [];
@@ -31,7 +30,6 @@ class TriageSession extends ChangeNotifier {
   new({
     required this.pad,
     this.undoLimit = 100,
-    this.autoAdvance = true,
     this.journal,
     List<TriageStep> initialSteps = const [],
   }) {
@@ -101,12 +99,6 @@ class TriageSession extends ChangeNotifier {
   void setBusy(bool value) {
     if (_busy == value) return;
     _busy = value;
-    notifyListeners();
-  }
-
-  void setAutoAdvance(bool value) {
-    if (autoAdvance == value) return;
-    autoAdvance = value;
     notifyListeners();
   }
 

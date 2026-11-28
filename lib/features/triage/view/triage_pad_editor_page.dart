@@ -47,12 +47,12 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
   late final TextEditingController _name;
   late TriagePadLayout _layout;
   late List<String> _slots;
+  late List<bool> _advance;
   String? _padId;
 
   List<BatchProfile> _profiles = const [];
   bool _loading = true;
   bool _saving = false;
-  bool _autoAdvance = true;
   int _undoLimit = TriagePadService.defaultUndoLimit;
 
   bool get _isNew => _padId == null;
@@ -63,6 +63,7 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
     _name = TextEditingController();
     _layout = const TriagePadLayout();
     _slots = List<String>.filled(_layout.slotCount, '');
+    _advance = List<bool>.filled(_layout.slotCount, true);
     final pad = widget.pad;
     if (pad != null) {
       _applyPad(pad);
@@ -73,7 +74,7 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
       unawaited(_loadDefaultPad());
     }
     unawaited(_loadPresets());
-    unawaited(_loadSessionSettings());
+    unawaited(_loadUndoLimit());
   }
 
   @override
@@ -87,6 +88,7 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
     _name.text = pad.name;
     _layout = pad.layout;
     _slots = List<String>.from(pad.slots);
+    _advance = List<bool>.from(pad.advanceFlags);
   }
 
   Future<void> _loadDefaultPad() async {
@@ -113,15 +115,11 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
     }
   }
 
-  Future<void> _loadSessionSettings() async {
+  Future<void> _loadUndoLimit() async {
     try {
-      final autoAdvance = await _service.autoAdvance();
       final undoLimit = await _service.undoLimit();
       if (!mounted) return;
-      setState(() {
-        _autoAdvance = autoAdvance;
-        _undoLimit = _normalizedUndoLimit(undoLimit);
-      });
+      setState(() => _undoLimit = _normalizedUndoLimit(undoLimit));
     } catch (error, stack) {
       triageLog.w('failed to load the triage session settings', error, stack);
     }
@@ -132,10 +130,11 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
   BatchProfile? _profileOf(String id) => _profiles.firstWhereOrNull((profile) => profile.id == id);
 
   void _resize(TriagePadLayout next) {
-    final draft = TriagePad(id: _padId ?? 'draft', layout: _layout, slots: _slots).copyWith(layout: next);
+    final draft = TriagePad(id: _padId ?? 'draft', layout: _layout, slots: _slots, advance: _advance).copyWith(layout: next);
     setState(() {
       _layout = draft.layout;
       _slots = List<String>.from(draft.slots);
+      _advance = List<bool>.from(draft.advanceFlags);
     });
   }
 
@@ -184,6 +183,7 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
       name: _name.text.trim(),
       layout: _layout,
       slots: List<String>.unmodifiable(_slots),
+      advance: List<bool>.unmodifiable(_advance),
     );
     try {
       await _service.savePad(pad);
@@ -195,11 +195,6 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
       setState(() => _saving = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.genericFailureFeedback)));
     }
-  }
-
-  Future<void> _setAutoAdvance(bool value) async {
-    setState(() => _autoAdvance = value);
-    await _service.setAutoAdvance(value);
   }
 
   Future<void> _setUndoLimit(int value) async {
@@ -302,6 +297,10 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(l10n.triageSettingsPresetsHint, style: theme.textTheme.bodySmall),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                  child: Text(l10n.triageSettingsAdvanceHint, style: theme.textTheme.bodySmall),
+                ),
                 for (var ring = 0; ring < _layout.rings; ring++) ...[
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 4),
@@ -311,19 +310,12 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
                 ],
                 const SizedBox(height: 24),
                 // The divider is the contract: above it the draft is saved with
-                // the Save button, below it every change applies immediately.
+                // the Save button, below it every change is persisted immediately.
                 const Divider(height: 1, thickness: 1),
                 _buildSectionHeader(context, l10n.triageSettingsSessionSection),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(l10n.triageSettingsSessionHint, style: theme.textTheme.bodySmall),
-                ),
-                SwitchListTile(
-                  secondary: const Icon(AIcons.sortOrder),
-                  title: Text(l10n.triageAutoAdvance),
-                  subtitle: Text(l10n.triageAutoAdvanceDescription),
-                  value: _autoAdvance,
-                  onChanged: (value) => unawaited(_setAutoAdvance(value)),
                 ),
                 ListTile(
                   leading: const Icon(AIcons.discard),
@@ -396,10 +388,12 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
 
   Widget _buildSlotTile(BuildContext context, int index) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
     final id = _slots[index];
     final profile = _profileOf(id);
     final missing = id.isNotEmpty && profile == null;
     final value = profile != null ? profile.id : (id.isEmpty ? '' : null);
+    final advances = index < _advance.length ? _advance[index] : true;
     return ListTile(
       contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 0, 8, 0),
       title: Text(l10n.triageSlotTitle(index + 1)),
@@ -408,7 +402,7 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
             ? l10n.triageSettingsPresetMissingDescription
             : profile == null
             ? l10n.triageSettingsEmptySlot
-            : triagePresetDescription(context, profile),
+            : '${advances ? l10n.triageSlotAdvances : l10n.triageSlotStays} · ${triagePresetDescription(context, profile)}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -416,7 +410,7 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            width: 132,
+            width: 120,
             child: DropdownButton<String>(
               value: value,
               isExpanded: true,
@@ -440,15 +434,24 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
               onChanged: (value) => unawaited(_onSlotChanged(index, value)),
             ),
           ),
-          if (profile != null)
+          if (profile != null) ...[
+            IconButton(
+              tooltip: advances ? l10n.triageSlotAdvanceOn : l10n.triageSlotAdvanceOff,
+              visualDensity: VisualDensity.compact,
+              color: advances ? null : theme.colorScheme.primary,
+              icon: Icon(advances ? AIcons.nextFrame : AIcons.pause),
+              onPressed: () => setState(() => _advance[index] = !advances),
+            ),
             IconButton(
               tooltip: l10n.settingsTriagePageTitle,
               visualDensity: VisualDensity.compact,
               icon: const Icon(AIcons.settings),
               onPressed: () => unawaited(_editPreset(profile)),
-            )
-          else
+            ),
+          ] else ...[
             const SizedBox(width: 40),
+            const SizedBox(width: 40),
+          ],
         ],
       ),
     );

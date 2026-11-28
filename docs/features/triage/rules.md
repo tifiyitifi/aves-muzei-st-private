@@ -26,6 +26,10 @@ Coverage tokens:
 | PAD-10 | Placement legacy | A pad saved before manual placements | WHEN a pad has no placements, THE SYSTEM SHALL use the automatic fan | old pads must still open with the same wheel | `F:triage_pad_test#a pad saved before manual placements reads them as automatic` |
 | PAD-11 | Placement clamp | A stored placement outside the supported angle or radius | WHEN a placement is read, THE SYSTEM SHALL clamp it to the supported range | a corrupt or legacy value must not break the fan | `F:triage_pad_test#a stored placement outside the fan is clamped` |
 | PAD-12 | Reset positions | A pad with manual placements | WHEN the user resets the positions, THE SYSTEM SHALL clear every placement and use the automatic fan | a manual layout needs a way back | `F:triage_pad_test#resetting the placements returns the wheel to the automatic fan` |
+| PAD-13 | Per-button advance | A pad with mixed advance flags | WHEN a pad is serialized and read back, THE SYSTEM SHALL preserve each button's advance flag | the flow belongs to the button, not one global switch | `F:triage_pad_test#a pad preserves per-button advance flags through its JSON` |
+| PAD-14 | Legacy advance | A pad saved before per-button advance | WHEN a legacy pad is read, THE SYSTEM SHALL take the old global auto-advance value for every button, and an explicit list SHALL win over that default | upgrading must not change the flow | `F:triage_pad_test#a legacy pad takes the global auto-advance value for every button`; `F:triage_pad_test#an explicit advance list wins over the legacy default` |
+| PAD-15 | Advance resize | A pad with mixed advance flags and a changed ring | WHEN the wheel shape changes, THE SYSTEM SHALL keep each surviving slot's advance flag | a resize must not reset a button's flow | `F:triage_pad_test#resizing keeps each button's advance flag in its ring` |
+| PAD-16 | Next need | A pad whose only stay flag is on an empty slot | WHEN the wheel decides whether to offer Next, THE SYSTEM SHALL only consider bound buttons | an empty slot is a place to bind, not an action | `F:triage_pad_test#only a bound stay button asks for Next` |
 
 ## Wheel geometry
 
@@ -86,14 +90,16 @@ Coverage tokens:
 | RUN-2 | Move stays put | A move into another folder while the lens is all photos | WHEN the entry remains in the lens, THE SYSTEM SHALL advance after the source refresh | otherwise the user would have to swipe after every move | `M` |
 | RUN-3 | Failure stays | A denied permission or a failed move | WHEN a preset fails, THE SYSTEM SHALL keep the current entry and report it | a failed move must not look sorted | `M` |
 | RUN-4 | Quiet path | A one-file move | WHEN the wheel moves a file, THE SYSTEM SHALL not show the blocking report or the per-file snackbar | a one-tap flow must stay one tap | `M` |
-| RUN-5 | Auto-advance off | The setting off | WHEN the user applies a preset with auto-advance off, THE SYSTEM SHALL stay on the entry and show Next | some users want to inspect the result | `M` |
+| RUN-5 | Stay button | A button with advance off | WHEN the user applies a preset from a button that stays and the entry remains, THE SYSTEM SHALL stay on the entry and show Next | some users want to inspect the result | `M` |
 | RUN-6 | Fan orientation | The hub dragged across the lower half | WHEN the hub moves, THE SYSTEM SHALL keep the fan oriented toward the screen centre, above the session controls and inside the safe area | the thumb arc must stay usable and never overlap the controls | `M` |
 | RUN-7 | Missing preset | A slot bound to a deleted preset | WHEN the preset is gone, THE SYSTEM SHALL show the slot as unavailable and not run it | a dangling id must not crash or apply a wrong chain | `M` |
-| RUN-8 | Controls row | The hub at either side | WHEN the hub is on the right half, THE SYSTEM SHALL put settings, history and exit in a row below it toward the centre, mirror the row on the left half, and add Next nearest the hub when auto-advance is off | the controls must be reachable by the same thumb as the presets | `M` |
+| RUN-8 | Controls row | The hub at either side | WHEN the hub is on the right half, THE SYSTEM SHALL put settings, history and exit in a row below it toward the centre, mirror the row on the left half, and add Next nearest the hub when at least one bound button stays | the controls must be reachable by the same thumb as the presets | `M` |
 | RUN-9 | Side actions | The wheel at rest | WHEN the wheel is shown, THE SYSTEM SHALL keep undo on the hub's left and keep on its right, open or closed, instead of a bottom pill | the two most frequent decisions should sit under the thumb | `M` |
 | RUN-10 | Fan clearance | The side actions | WHEN the fan is laid out, THE SYSTEM SHALL start it outside the hub's side actions | a preset button must never cover undo or keep | `M` |
 | RUN-11 | Long-press drag | A preset button | WHEN the user long-presses a preset button, THE SYSTEM SHALL move it with the finger and SHALL NOT open settings | the long press is the placement gesture; settings has its own button | `M` |
 | RUN-12 | Placement persistence | A moved button, then a restart | WHEN the user moves a button and restarts the app, THE SYSTEM SHALL keep its placement | the layout is configuration, not session state | `M` |
+| RUN-13 | Next after a decision | A stay button, then Next | WHEN the user presses Next after a decision on the current entry, THE SYSTEM SHALL advance and SHALL NOT count the entry as skipped | the entry was already sorted, so the summary must not call it skipped | `M` |
+| RUN-14 | Keep advances | The keep button | WHEN the user taps Keep, THE SYSTEM SHALL count the entry as reviewed and advance | keep is the reviewed-and-continue decision | `M` |
 
 ## Viewer and settings UI
 
@@ -109,6 +115,8 @@ Coverage tokens:
 | UI-8 | Edit pad first level | The wheel's settings button | WHEN the user taps settings, THE SYSTEM SHALL open the pad page directly, with the session settings below one divider | the pad was buried behind a settings list | `-:navigation, device` |
 | UI-9 | Drag on the wheel | A long-pressed preset button | WHEN the user drags and releases, THE SYSTEM SHALL save the placement and draw the button at its resolved position | the wheel is the placement surface | `M` |
 | UI-10 | Reset positions | The pad page | WHEN the user resets the positions, THE SYSTEM SHALL clear every placement | a manual layout needs a way back | `F:triage_pad_test#resetting the placements returns the wheel to the automatic fan`; `M` |
+| UI-11 | Button advance toggle | The pad page | WHEN the user toggles a slot's advance setting, THE SYSTEM SHALL save it with the pad and show the state on the row | the setting belongs to the button and must be visible before a session | `M` |
+| UI-12 | Stay marker | The wheel | WHEN a bound button stays, THE SYSTEM SHALL mark it and explain the stay in its tooltip | the user must see which buttons stop the flow | `M` |
 
 ## Safety
 

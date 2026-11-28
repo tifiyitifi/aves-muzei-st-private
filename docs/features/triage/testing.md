@@ -35,12 +35,16 @@ real paths or titles in notes.
    the pad page warns when they would be small.
 5. Bind a preset to a slot from its inline dropdown, tap it: the file moves to
    its bucket, the next photo appears, and the count badge increments.
-6. Turn auto-advance off. Apply a preset: the wheel stays on the entry, Next
-   appears nearest the hub in the row below it; tap Next to advance.
+6. On the pad page, turn one button's advance off (the icon on its slot row)
+   and leave another on. Save. The wheel marks the stay button and shows Next
+   nearest the hub. Apply the stay preset: the wheel stays on the entry; tap
+   Next to advance, and the exit summary must not count that entry as skipped.
+   Apply the advance preset: the wheel moves on by itself.
 7. Move the last file of a stored album. The viewer must advance once, not skip
    the next file.
 8. Sort a file in the **All photos** lens. The file stays in the lens; the wheel
-   must advance by itself when auto-advance is on.
+   must advance by itself when the button's advance is on, and stay when it is
+   off.
 9. Long-press a preset button and drag it toward the screen centre. It follows
    the finger, refuses to drop on another button, and stays where released.
    Reopen Triage and restart the app: the position is kept.
@@ -68,6 +72,11 @@ real paths or titles in notes.
 18. Open a read-only or locked-range photo. Triage is not in the menu.
 19. Exit a session with decisions. The confirmation appears; after Exit the wheel
     is gone, the applied moves remain and the journal is kept.
+20. Tap Keep with a stay button on the pad: the entry is counted as kept and the
+    viewer advances.
+21. Open a pad saved before per-button advance. The old global auto-advance value
+    is applied to every button: off means every button stays, on means every
+    button advances.
 
 ## Regressions to watch
 
@@ -83,6 +92,10 @@ real paths or titles in notes.
 - A pad saved before per-ring counts still opens with the same number of buttons
   on every ring.
 - A pad saved before manual placements still opens with the automatic fan.
+- A pad saved before per-button advance still takes the old global switch for
+  every button.
+- The wheel's Next control appears only when a bound button stays; an empty slot
+  with advance off does not add it.
 - A hub drag still snaps and saves; the side actions and the row follow it.
 - The fan never draws under undo/keep, even with the hub at the far left, right
   or bottom of its range.

@@ -12,11 +12,20 @@ Requirements as EARS sentences. One observable behaviour per sentence.
 ## The wheel
 
 - WHEN the session starts, THE SYSTEM SHALL show a draggable hub at the pad's saved position, inside the lower half of the screen.
-- WHEN the user taps the hub, THE SYSTEM SHALL expand or collapse the preset buttons along an arc toward the screen centre, above the session controls.
+- WHEN the wheel is shown, THE SYSTEM SHALL put undo on the hub's left and keep on its right, and SHALL keep both visible whether the fan is open or closed.
+- WHEN the user taps the hub, THE SYSTEM SHALL expand or collapse the preset buttons along an arc toward the screen centre, above the session controls and outside the hub's side actions.
 - WHEN the pad has several rings, THE SYSTEM SHALL use each ring's own button count and place each ring at a larger radius.
 - WHEN two preset buttons would be closer than one diameter plus one gap, THE SYSTEM SHALL increase the ring radius or shrink the whole fan instead of letting them overlap.
 - WHEN the fan does not fit the safe area, THE SYSTEM SHALL scale every radius and the button diameter together and SHALL keep every button on screen.
 - WHEN the hub is on the right half, THE SYSTEM SHALL put the settings, history and exit buttons in a row below it toward the centre, and SHALL mirror the row when the hub is on the left half.
+- WHEN auto-advance is off, THE SYSTEM SHALL add Next to that row nearest the hub.
+- WHEN the user long-presses a preset button, THE SYSTEM SHALL start moving that button instead of opening settings.
+- WHEN the user drags a preset button, THE SYSTEM SHALL clamp it to the fan sector and to the safe radius.
+- WHEN the dragged button would overlap another button, THE SYSTEM SHALL push it clear or keep the last valid position.
+- WHEN the user releases a moved button, THE SYSTEM SHALL save its placement to the pad.
+- WHEN a slot has no saved placement, THE SYSTEM SHALL use the automatic fan position for that slot.
+- WHEN a saved placement no longer fits after a layout or screen change, THE SYSTEM SHALL fall back to the automatic slot.
+- WHEN the user resets the positions, THE SYSTEM SHALL clear every saved placement.
 - WHEN the user taps settings, THE SYSTEM SHALL open the pad page directly.
 - WHEN the user taps history, THE SYSTEM SHALL open the undo journal.
 - WHEN a slot has no preset, THE SYSTEM SHALL show an empty slot instead of a button; an empty slot can be tapped to open the pad page.

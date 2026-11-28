@@ -43,7 +43,11 @@ void main() {
   });
 
   test("changing one ring does not move another ring's presets", () {
-    const pad = TriagePad(id: 'p', layout: TriagePadLayout(ringSlots: [2, 3]), slots: ['a', 'b', 'c', 'd', 'e']);
+    const pad = TriagePad(
+      id: 'p',
+      layout: TriagePadLayout(ringSlots: [2, 3]),
+      slots: ['a', 'b', 'c', 'd', 'e'],
+    );
     final wider = pad.copyWith(layout: pad.layout.withRingSlots(1, 5));
     expect(wider.slots, ['a', 'b', 'c', 'd', 'e', '', '']);
     final narrower = wider.copyWith(layout: wider.layout.withRingSlots(0, 1));
@@ -63,5 +67,99 @@ void main() {
   test('an empty slot is not counted as a button', () {
     const pad = TriagePad(id: 'p', layout: TriagePadLayout(), slots: ['a', '', 'c']);
     expect(pad.buttonCount, 2);
+  });
+
+  test('a pad preserves manual slot placements through its JSON', () {
+    const pad = TriagePad(
+      id: 'p',
+      layout: TriagePadLayout(
+        ringSlots: [3, 2],
+        placements: [
+          TriageSlotPlacement(angleDeg: -20, radius: 2.5),
+          null,
+          TriageSlotPlacement(angleDeg: 30, radius: 3.75),
+          null,
+          null,
+        ],
+      ),
+      slots: ['a', 'b', 'c', 'd', 'e'],
+    );
+    final decoded = TriagePad.tryFromJson(pad.toJson());
+    expect(decoded, pad);
+    expect(decoded!.layout.placementAt(0)!.angleDeg, -20);
+    expect(decoded.layout.placementAt(2)!.radius, 3.75);
+  });
+
+  test('a pad saved before manual placements reads them as automatic', () {
+    final legacy = {
+      'id': 'p',
+      'layout': {
+        'ringSlots': [3],
+        'arcSpanDeg': 90,
+      },
+      'slots': ['a', 'b', 'c'],
+    };
+    final pad = TriagePad.tryFromJson(legacy);
+    expect(pad, isNotNull);
+    expect(pad!.layout.placementAt(0), isNull);
+    expect(pad.layout.placements.every((placement) => placement == null), isTrue);
+  });
+
+  test('resizing a layout keeps the manual placements of the surviving slots', () {
+    const pad = TriagePad(
+      id: 'p',
+      layout: TriagePadLayout(
+        ringSlots: [2, 3],
+        placements: [
+          TriageSlotPlacement(angleDeg: -10, radius: 2),
+          null,
+          null,
+          TriageSlotPlacement(angleDeg: 25, radius: 3),
+          null,
+        ],
+      ),
+      slots: ['a', 'b', 'c', 'd', 'e'],
+    );
+    final wider = pad.copyWith(layout: pad.layout.withRingSlots(1, 5));
+    expect(wider.layout.placements.length, 7);
+    expect(wider.layout.placementAt(0)!.angleDeg, -10);
+    expect(wider.layout.placementAt(3)!.angleDeg, 25);
+    final narrower = wider.copyWith(layout: wider.layout.withRingSlots(0, 1));
+    expect(narrower.layout.placementAt(0)!.angleDeg, -10);
+    expect(narrower.layout.placementAt(1), isNull);
+    expect(narrower.layout.placementAt(2)!.angleDeg, 25);
+    final single = narrower.copyWith(layout: narrower.layout.withRings(1));
+    expect(single.layout.rings, 1);
+    expect(single.layout.placementAt(0), const TriageSlotPlacement(angleDeg: -10, radius: 2));
+    expect(single.layout.placementAt(1), isNull);
+  });
+
+  test('a stored placement outside the fan is clamped', () {
+    final layout = TriagePadLayout.tryFromJson({
+      'ringSlots': [3],
+      'placements': [
+        {'angleDeg': 80, 'radius': -2},
+        {'radius': 3},
+        {'angleDeg': double.infinity, 'radius': 2},
+      ],
+    });
+    expect(layout.placementAt(0)!.angleDeg, TriageSlotPlacement.maxAngleDeg);
+    expect(layout.placementAt(0)!.radius, 0);
+    expect(layout.placementAt(1), isNull);
+    expect(layout.placementAt(2), isNull);
+  });
+
+  test('resetting the placements returns the wheel to the automatic fan', () {
+    const layout = TriagePadLayout(ringSlots: [3], placements: [TriageSlotPlacement(angleDeg: 10, radius: 2)]);
+    final reset = layout.resetPlacements();
+    expect(reset.placementAt(0), isNull);
+    expect(reset.toJson().containsKey('placements'), isFalse);
+  });
+
+  test('a layout that never had a manual placement equals a normalized empty one', () {
+    const plain = TriagePadLayout(ringSlots: [3]);
+    final normalized = plain.copyWith(placements: List<TriageSlotPlacement?>.filled(3, null));
+    expect(normalized, plain);
+    expect(normalized.toJson().containsKey('placements'), isFalse);
   });
 }

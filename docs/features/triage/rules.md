@@ -21,6 +21,11 @@ Coverage tokens:
 | PAD-5 | Empty slot | A slot with no preset | WHEN a slot is empty, THE SYSTEM SHALL not count it as a button | an empty slot is a place to bind, not an action | `F:triage_pad_test#an empty slot is not counted as a button` |
 | PAD-6 | Ring independence | A pad with two rings and a different count on one of them | WHEN a ring's count changes, THE SYSTEM SHALL keep the bindings of every other ring in place | a resize must not shuffle a ring the user did not touch | `F:triage_pad_test#changing one ring does not move another ring's presets` |
 | PAD-7 | Legacy ring counts | A pad saved with one count for every ring | WHEN a legacy pad is read, THE SYSTEM SHALL spread that count over each of its rings | a pad from before per-ring counts must keep its buttons | `F:triage_pad_test#a pad saved with one count per ring spreads it over every ring` |
+| PAD-8 | Placement round trip | A pad with manual placements | WHEN a pad is serialized and read back, THE SYSTEM SHALL preserve each manual placement | placements are the user's layout, not session state | `F:triage_pad_test#a pad preserves manual slot placements through its JSON` |
+| PAD-9 | Placement resize | A pad with manual placements and a changed ring count | WHEN the wheel shape changes, THE SYSTEM SHALL keep the manual placements of the surviving slots | a resize must not throw away the user's layout | `F:triage_pad_test#resizing a layout keeps the manual placements of the surviving slots` |
+| PAD-10 | Placement legacy | A pad saved before manual placements | WHEN a pad has no placements, THE SYSTEM SHALL use the automatic fan | old pads must still open with the same wheel | `F:triage_pad_test#a pad saved before manual placements reads them as automatic` |
+| PAD-11 | Placement clamp | A stored placement outside the supported angle or radius | WHEN a placement is read, THE SYSTEM SHALL clamp it to the supported range | a corrupt or legacy value must not break the fan | `F:triage_pad_test#a stored placement outside the fan is clamped` |
+| PAD-12 | Reset positions | A pad with manual placements | WHEN the user resets the positions, THE SYSTEM SHALL clear every placement and use the automatic fan | a manual layout needs a way back | `F:triage_pad_test#resetting the placements returns the wheel to the automatic fan` |
 
 ## Wheel geometry
 
@@ -30,6 +35,16 @@ Coverage tokens:
 | FAN-2 | Ring separation | A wheel with three rings | WHEN the rings are stacked, THE SYSTEM SHALL keep them at least one diameter plus one gap apart | an outer ring must never sit on the inner one | `F:triage_fan_test#rings are spaced so they cannot overlap` |
 | FAN-3 | Uniform fit | A layout wider than the screen can offer | WHEN the fan does not fit, THE SYSTEM SHALL scale every radius and the button diameter together instead of clamping one button inward | a per-button clamp is exactly what makes buttons collide | `F:triage_fan_test#a fan fitted to a small screen shrinks the buttons instead of overlapping them` |
 | FAN-4 | Quarter turn | The arc span setting | WHEN the span is set, THE SYSTEM SHALL keep it between 60 and 90 degrees | the fan must stay clear of the controls below the hub | `F:triage_pad_test#the layout clamps values that would break the wheel` |
+| FAN-5 | Automatic default | A slot with no manual placement | WHEN a slot has no manual placement, THE SYSTEM SHALL use the automatic fan position | the initial wheel is still the automatic fan | `F:triage_fan_test#a slot without a manual placement keeps its automatic position` |
+| FAN-6 | Manual position | A slot with a valid manual placement | WHEN a placement is valid, THE SYSTEM SHALL draw the button at its stored angle and radius | the user's placement is the layout | `F:triage_fan_test#a manual placement is applied at its angle and radius` |
+| FAN-7 | Placement fallback | A stored placement on top of another button | WHEN a stored placement would overlap, THE SYSTEM SHALL keep the automatic slot instead | an old placement must not make the wheel overlap | `F:triage_fan_test#a stored placement that would overlap falls back to the automatic slot` |
+| FAN-8 | Manual no overlap | A wheel mixing manual and automatic slots | WHEN every slot is resolved, THE SYSTEM SHALL keep every pair at least one diameter plus one gap apart | the manual layer must preserve the automatic guarantee | `F:triage_fan_test#manual placements and the automatic slots never overlap` |
+| FAN-9 | Placement sector | A placement outside the current fan angle | WHEN a placement is resolved, THE SYSTEM SHALL clamp it inside the arc | a stored angle may outlive a smaller span | `F:triage_fan_test#a manual placement outside the fan is clamped to the sector` |
+| FAN-10 | Placement radius | A placement beyond the safe radius | WHEN a placement is resolved, THE SYSTEM SHALL clamp it to the safe radius | a stored radius may outlive a smaller screen | `F:triage_fan_test#a manual placement beyond the safe radius is clamped` |
+| FAN-11 | Drag sector | A drag outside the fan | WHEN the user drags outside the sector, THE SYSTEM SHALL clamp the button to the arc and radius bounds | the finger may leave the fan | `F:triage_slot_drag_test#a drag candidate is clamped to the fan sector` |
+| FAN-12 | Drag hub clearance | A drag onto the hub | WHEN the drag target is inside the hub clearance, THE SYSTEM SHALL push it to the inner radius | the button must stay outside the hub and its side actions | `F:triage_slot_drag_test#a drag candidate inside the hub is pushed to the inner radius` |
+| FAN-13 | Drag push | A drag onto a neighbour | WHEN the drag target would overlap, THE SYSTEM SHALL push it clear | the user can slide around a neighbour | `F:triage_slot_drag_test#a drag candidate that would overlap is pushed out` |
+| FAN-14 | Drag reject | A drag with no clear position | WHEN the pushed target still overlaps, THE SYSTEM SHALL reject it and keep the last valid position | a drag must never create an overlap | `F:triage_slot_drag_test#a drag candidate that still overlaps after pushing is rejected` |
 
 ## Session and undo
 
@@ -74,7 +89,11 @@ Coverage tokens:
 | RUN-5 | Auto-advance off | The setting off | WHEN the user applies a preset with auto-advance off, THE SYSTEM SHALL stay on the entry and show Next | some users want to inspect the result | `M` |
 | RUN-6 | Fan orientation | The hub dragged across the lower half | WHEN the hub moves, THE SYSTEM SHALL keep the fan oriented toward the screen centre, above the session controls and inside the safe area | the thumb arc must stay usable and never overlap the controls | `M` |
 | RUN-7 | Missing preset | A slot bound to a deleted preset | WHEN the preset is gone, THE SYSTEM SHALL show the slot as unavailable and not run it | a dangling id must not crash or apply a wrong chain | `M` |
-| RUN-8 | Controls row | The hub at either side | WHEN the hub is on the right half, THE SYSTEM SHALL put settings, history and exit in a row below it toward the centre, and mirror the row on the left half | the controls must be reachable by the same thumb as the presets | `M` |
+| RUN-8 | Controls row | The hub at either side | WHEN the hub is on the right half, THE SYSTEM SHALL put settings, history and exit in a row below it toward the centre, mirror the row on the left half, and add Next nearest the hub when auto-advance is off | the controls must be reachable by the same thumb as the presets | `M` |
+| RUN-9 | Side actions | The wheel at rest | WHEN the wheel is shown, THE SYSTEM SHALL keep undo on the hub's left and keep on its right, open or closed, instead of a bottom pill | the two most frequent decisions should sit under the thumb | `M` |
+| RUN-10 | Fan clearance | The side actions | WHEN the fan is laid out, THE SYSTEM SHALL start it outside the hub's side actions | a preset button must never cover undo or keep | `M` |
+| RUN-11 | Long-press drag | A preset button | WHEN the user long-presses a preset button, THE SYSTEM SHALL move it with the finger and SHALL NOT open settings | the long press is the placement gesture; settings has its own button | `M` |
+| RUN-12 | Placement persistence | A moved button, then a restart | WHEN the user moves a button and restarts the app, THE SYSTEM SHALL keep its placement | the layout is configuration, not session state | `M` |
 
 ## Viewer and settings UI
 
@@ -88,6 +107,8 @@ Coverage tokens:
 | UI-6 | Preset binding | The pad page | WHEN the user opens a slot's dropdown, THE SYSTEM SHALL let them bind another preset, open the preset editor or start a new preset without leaving the page | the chain editor is owned by Batch; binding stays one level deep | `-:widget interaction, no host fixture` |
 | UI-7 | Hub drag | A drag that ends near a side | WHEN the hub is released near a side, THE SYSTEM SHALL snap horizontally and save the position, and SHALL keep it in the lower half | the wheel must stay reachable for the thumb | `M` |
 | UI-8 | Edit pad first level | The wheel's settings button | WHEN the user taps settings, THE SYSTEM SHALL open the pad page directly, with the session settings below one divider | the pad was buried behind a settings list | `-:navigation, device` |
+| UI-9 | Drag on the wheel | A long-pressed preset button | WHEN the user drags and releases, THE SYSTEM SHALL save the placement and draw the button at its resolved position | the wheel is the placement surface | `M` |
+| UI-10 | Reset positions | The pad page | WHEN the user resets the positions, THE SYSTEM SHALL clear every placement | a manual layout needs a way back | `F:triage_pad_test#resetting the placements returns the wheel to the automatic fan`; `M` |
 
 ## Safety
 

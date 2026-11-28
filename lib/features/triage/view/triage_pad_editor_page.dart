@@ -32,9 +32,7 @@ class TriagePadEditorPage extends StatefulWidget {
 
   const new({super.key, this.pad}) : createNew = false;
 
-  const new create({super.key})
-    : pad = null,
-      createNew = true;
+  const new create({super.key}) : pad = null, createNew = true;
 
   @override
   State<TriagePadEditorPage> createState() => _TriagePadEditorPageState();
@@ -141,6 +139,10 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
     });
   }
 
+  void _resetPlacements() {
+    setState(() => _layout = _layout.resetPlacements());
+  }
+
   Future<void> _onSlotChanged(int index, String? value) async {
     if (value == null) return;
     if (value == _createSentinel) {
@@ -161,10 +163,7 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
     if (created != true || !mounted) return;
     await _loadPresets();
     if (!mounted) return;
-    final newest = _profiles
-        .where((profile) => !before.contains(profile.id))
-        .sortedBy((profile) => profile.createdAt)
-        .lastOrNull;
+    final newest = _profiles.where((profile) => !before.contains(profile.id)).sortedBy((profile) => profile.createdAt).lastOrNull;
     if (newest != null) setState(() => _slots[index] = newest.id);
   }
 
@@ -214,7 +213,13 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
     final theme = Theme.of(context);
     return AvesScaffold(
       appBar: AppBar(
-        title: Text(_loading ? l10n.settingsTriagePageTitle : _isNew ? l10n.triageSettingsNewPad : l10n.triageSettingsEditPad),
+        title: Text(
+          _loading
+              ? l10n.settingsTriagePageTitle
+              : _isNew
+              ? l10n.triageSettingsNewPad
+              : l10n.triageSettingsEditPad,
+        ),
         actions: [
           TextButton(
             onPressed: _saving || _loading ? null : () => unawaited(_save()),
@@ -240,6 +245,16 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
                   child: Text(l10n.triageSettingsPadHint, style: theme.textTheme.bodySmall),
                 ),
                 _TriagePadPreview(layout: _layout, slots: _slots, profiles: _profiles),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: Text(l10n.triageSettingsDragHint, style: theme.textTheme.bodySmall)),
+                      if (_layout.placements.any((placement) => placement != null)) TextButton(onPressed: _resetPlacements, child: Text(l10n.triageSettingsResetPositions)),
+                    ],
+                  ),
+                ),
                 _buildStepper(
                   title: l10n.triageSettingsRings,
                   value: _layout.rings,
@@ -292,8 +307,7 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
                     padding: const EdgeInsetsDirectional.fromSTEB(16, 12, 16, 4),
                     child: Text(l10n.triageSettingsRing(ring + 1), style: theme.textTheme.labelLarge),
                   ),
-                  for (var index = 0; index < _layout.ringSlots[ring]; index++)
-                    _buildSlotTile(context, _layout.ringOffsets[ring] + index),
+                  for (var index = 0; index < _layout.ringSlots[ring]; index++) _buildSlotTile(context, _layout.ringOffsets[ring] + index),
                 ],
                 const SizedBox(height: 24),
                 // The divider is the contract: above it the draft is saved with
@@ -409,13 +423,19 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
               underline: const SizedBox.shrink(),
               hint: Text(missing ? l10n.triageSettingsPresetMissing : l10n.triageSettingsNoPreset, overflow: TextOverflow.ellipsis),
               items: [
-                DropdownMenuItem(value: '', child: Text(l10n.triageSettingsEmptySlot, overflow: TextOverflow.ellipsis)),
+                DropdownMenuItem(
+                  value: '',
+                  child: Text(l10n.triageSettingsEmptySlot, overflow: TextOverflow.ellipsis),
+                ),
                 for (final candidate in _profiles)
                   DropdownMenuItem(
                     value: candidate.id,
                     child: Text(batchPresetDisplayName(context, candidate), overflow: TextOverflow.ellipsis),
                   ),
-                DropdownMenuItem(value: _createSentinel, child: Text(l10n.triageSettingsNewPreset, overflow: TextOverflow.ellipsis)),
+                DropdownMenuItem(
+                  value: _createSentinel,
+                  child: Text(l10n.triageSettingsNewPreset, overflow: TextOverflow.ellipsis),
+                ),
               ],
               onChanged: (value) => unawaited(_onSlotChanged(index, value)),
             ),
@@ -516,38 +536,45 @@ class _WheelPreviewPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final hub = Offset(size.width - 22, size.height - 18);
+    final hub = Offset(size.width - 34, size.height - 22);
     final base = math.atan2(size.height / 2 - hub.dy, size.width / 2 - hub.dx);
+    const previewHubRadius = 30.0;
+    final available = math.min(hub.dx, hub.dy);
     final plan = TriageFanPlan.fit(
       ringSlots: layout.ringSlots,
       buttonDiameter: layout.size.diameter * .55,
       arcSpanDeg: layout.arcSpanDeg,
-      hubRadius: 10,
-      availableRadius: math.min(hub.dx, hub.dy),
+      hubRadius: previewHubRadius,
+      availableRadius: available,
+    );
+    final centres = TriageFanGeometry.resolve(
+      plan: plan,
+      layout: layout,
+      hub: hub,
+      baseAngleRad: base,
+      hubRadius: previewHubRadius,
+      availableRadius: available,
     );
     canvas.drawCircle(hub, 10, Paint()..color = hubColor);
     final radius = plan.diameter / 2;
-    for (var ring = 0; ring < layout.rings; ring++) {
-      final count = layout.ringSlots[ring];
-      for (var index = 0; index < count; index++) {
-        final slotIndex = layout.ringOffsets[ring] + index;
-        if (slotIndex >= slots.length) continue;
-        final centre = plan.centreAt(hub: hub, baseAngleRad: base, ring: ring, index: index, count: count);
-        canvas.drawCircle(centre, radius, Paint()..color = dotColor);
-        final profile = profiles.firstWhereOrNull((profile) => profile.id == slots[slotIndex]);
-        if (profile != null) {
-          final label = profile.name.isEmpty ? '•' : (profile.name.length > 2 ? profile.name.substring(0, 2) : profile.name);
-          final painter = TextPainter(
-            text: TextSpan(text: label, style: textStyle.copyWith(color: hubColor)),
-            textDirection: TextDirection.ltr,
-          )..layout();
-          painter.paint(canvas, centre - Offset(painter.width / 2, painter.height / 2));
-        }
+    for (var slot = 0; slot < centres.length && slot < slots.length; slot++) {
+      final centre = centres[slot];
+      canvas.drawCircle(centre, radius, Paint()..color = dotColor);
+      final profile = profiles.firstWhereOrNull((profile) => profile.id == slots[slot]);
+      if (profile != null) {
+        final label = profile.name.isEmpty ? '•' : (profile.name.length > 2 ? profile.name.substring(0, 2) : profile.name);
+        final painter = TextPainter(
+          text: TextSpan(
+            text: label,
+            style: textStyle.copyWith(color: hubColor),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout();
+        painter.paint(canvas, centre - Offset(painter.width / 2, painter.height / 2));
       }
     }
   }
 
   @override
-  bool shouldRepaint(covariant _WheelPreviewPainter oldDelegate) =>
-      oldDelegate.layout != layout || oldDelegate.slots != slots || oldDelegate.profiles != profiles;
+  bool shouldRepaint(covariant _WheelPreviewPainter oldDelegate) => oldDelegate.layout != layout || oldDelegate.slots != slots || oldDelegate.profiles != profiles;
 }

@@ -22,10 +22,12 @@ real paths or titles in notes.
 
 1. Open a photo in a gallery collection, open the viewer menu, choose **Triage**.
    The floating hub appears in the lower right, the normal bottom action row is
-   gone, and settings/history/exit sit in a row under the hub.
+   gone, undo and keep sit on the hub's sides, and settings/history/exit in a row
+   under it.
 2. Tap the hub: the three preset buttons fan out toward the upper-left, inside
-   the screen. Drag the hub to each side; the fan follows, the controls mirror,
-   and the hub stays in the lower half.
+   the screen and outside undo/keep. Drag the hub to each side; the fan follows,
+   the controls mirror, the side actions follow, and the hub stays in the lower
+   half.
 3. Open Settings → Triage → Edit pad (or the wheel's gear). Add a second ring of
    five buttons. Every button stays separate; no two overlap at any count from 1
    to 6.
@@ -33,29 +35,38 @@ real paths or titles in notes.
    the pad page warns when they would be small.
 5. Bind a preset to a slot from its inline dropdown, tap it: the file moves to
    its bucket, the next photo appears, and the count badge increments.
-6. Turn auto-advance off. Apply a preset: the wheel stays on the entry and shows
-   Next; tap Next to advance.
+6. Turn auto-advance off. Apply a preset: the wheel stays on the entry, Next
+   appears nearest the hub in the row below it; tap Next to advance.
 7. Move the last file of a stored album. The viewer must advance once, not skip
    the next file.
 8. Sort a file in the **All photos** lens. The file stays in the lens; the wheel
    must advance by itself when auto-advance is on.
-9. Tap Undo in the pill. The file returns to its source folder. Tap Undo again;
-   the next newest step is taken back, in order.
-10. Open the history: the newest row is on top, an older row offers undo-to-here,
+9. Long-press a preset button and drag it toward the screen centre. It follows
+   the finger, refuses to drop on another button, and stays where released.
+   Reopen Triage and restart the app: the position is kept.
+10. Drag a button onto another; the wheel keeps the last valid position instead
+    of overlapping. Drag a button back to its automatic spot; the placement is
+    cleared.
+11. Open the pad page: the preview shows the moved buttons. Change the arc span
+    and ring count; the surviving placements stay and a conflicting one falls
+    back. Tap Reset positions: the automatic fan returns.
+12. Tap Undo beside the hub. The file returns to its source folder. Tap Undo
+    again; the next newest step is taken back, in order.
+13. Open the history: the newest row is on top, an older row offers undo-to-here,
     and Undo all takes back several steps. A step that could not build an inverse
     shows a warning and a forget action; forgetting it unblocks the older rows.
-11. Exit the wheel, reopen Triage from the menu: the history is still there and
-    the last step can still be undone. Restart the app and check again.
-12. Build a preset with a resize/convert action plus a move, bind it, and apply
+14. Exit the wheel, reopen Triage from the menu: the history and the placements
+    are still there. Restart the app and check again.
+15. Build a preset with a resize/convert action plus a move, bind it, and apply
     it. The result is produced and moved; undo removes the output, not the
     source.
-13. Add a copy action. Apply it; the original remains and the copy is in the
+16. Add a copy action. Apply it; the original remains and the copy is in the
     target album. Undo removes the copy.
-14. Enable the bin, add a trash action, apply it. The viewer removes the file;
+17. Enable the bin, add a trash action, apply it. The viewer removes the file;
     Undo restores it. Disable the bin; the trash row and a preset containing it
     are greyed.
-15. Open a read-only or locked-range photo. Triage is not in the menu.
-16. Exit a session with decisions. The confirmation appears; after Exit the wheel
+18. Open a read-only or locked-range photo. Triage is not in the menu.
+19. Exit a session with decisions. The confirmation appears; after Exit the wheel
     is gone, the applied moves remain and the journal is kept.
 
 ## Regressions to watch
@@ -71,3 +82,7 @@ real paths or titles in notes.
   triage session is active.
 - A pad saved before per-ring counts still opens with the same number of buttons
   on every ring.
+- A pad saved before manual placements still opens with the automatic fan.
+- A hub drag still snaps and saves; the side actions and the row follow it.
+- The fan never draws under undo/keep, even with the hub at the far left, right
+  or bottom of its range.

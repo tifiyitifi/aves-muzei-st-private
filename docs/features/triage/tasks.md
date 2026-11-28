@@ -8,8 +8,8 @@
 - A summary sheet with per-preset counts and a review of skipped entries.
 - A collection-level entry point ("Triage this album") and a selection start.
 - Apply one decision to a whole stack/burst instead of hiding Triage.
-- Live editing from the wheel: long-press a slot to bind a different preset
-  without leaving the viewer.
+- Live binding from the wheel: a non-drag gesture to bind a different preset
+  without leaving the viewer (the long press is now the placement gesture).
 
 ## Later / separate decision
 

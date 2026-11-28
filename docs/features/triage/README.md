@@ -4,9 +4,11 @@ Applies a batch preset to the current viewer collection one file at a time, from
 a floating wheel. The hub is draggable; tapping it fans out the preset buttons on
 an arc toward the screen centre. Every button runs a batch preset, so a move
 bucket, a tag, a processed export or a combined chain is configured once in Batch
-and reused here. Settings, history and exit sit in a row under the hub. Every
-applied step is journalled, so it can be taken back one step or several at a
-time, even after leaving the viewer or restarting the app.
+and reused here. Undo and keep sit on the hub's sides; settings, history and exit
+(plus Next when auto-advance is off) run in a row under it. A preset button can
+be long-pressed and dragged to a manual position that never overlaps another
+button. Every applied step is journalled, so it can be taken back one step or
+several at a time, even after leaving the viewer or restarting the app.
 
 Status: **in progress**. The manual wheel is implemented on `avest-dev`. The AI
 suggestion layer is deliberately not part of it yet.
@@ -22,7 +24,10 @@ In scope:
   is composed;
 - batch actions: move to album, copy to album, move to bin, add/remove tag,
   rating, favourite, plus the existing pixel tools;
-- a controls row under the hub: settings (the pad page), history and exit;
+- undo and keep on the hub's sides, and a controls row under it: settings (the
+  pad page), history and exit, plus Next when auto-advance is off;
+- long-press dragging a preset button to a manual position, stored in the pad,
+  never overlapping another button, with a reset on the pad page;
 - auto-advance on by default, with a setting to stay on the entry and use Next;
 - a persistent LIFO undo journal with a history sheet, undo-to-here, undo-all,
   non-undoable warnings, forgetting a stuck step, and per-preset counters;
@@ -49,6 +54,7 @@ Out of scope for this version:
 | Database schema | unchanged (22) |
 | Undo window | 20 / 50 / 100 / 200, default 100, persisted |
 | Wheel size | 1–3 rings, 1–6 buttons per ring, 60–90° arc |
+| Manual placement | optional `(angleDeg, radius)` per slot in the pad layout JSON; no schema change |
 | Default pad | 1 ring of 3 move presets: `1`, `2`, `3` |
 | Default buckets | `Pictures/aves_batch_results/1`, `/2`, `/3` |
 | Destructive action | Move to bin only, and only when the bin is enabled |
@@ -62,7 +68,7 @@ Out of scope for this version:
 3. `design.md` — the split between the wheel, presets, the batch runner and the
    journal.
 4. `decisions/` — why the manual-first, preset-bound, LIFO, persistent-journal,
-   no-overlap and first-level pad choices were made.
+   no-overlap, manual-placement and hub-side control choices were made.
 5. `testing.md` — the gates a change has to pass.
 6. `tasks.md` — what is still open.
 

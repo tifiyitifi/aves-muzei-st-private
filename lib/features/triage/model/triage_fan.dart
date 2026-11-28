@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:aves/features/triage/model/triage_layout.dart';
+
 /// Non-overlapping geometry of one expanded wheel.
 ///
 /// Two guarantees, in this order:
@@ -112,5 +114,155 @@ class TriageFanPlan {
   }) {
     final angle = angleAt(baseAngleRad: baseAngleRad, index: index, count: count);
     return hub + Offset(math.cos(angle), math.sin(angle)) * ringRadii[ring];
+  }
+}
+
+/// Final centres of a wheel's slots: the automatic fan with manual overrides.
+///
+/// The automatic plan is still fitted as a whole (`0009`); a manual placement is
+/// an overlay that is only accepted when it stays inside the fan and clear of
+/// every other button. A stale or colliding placement falls back to its
+/// automatic slot instead of being clamped into a neighbour.
+class TriageFanGeometry {
+  const new _();
+
+  static List<Offset> autoCentres({
+    required TriageFanPlan plan,
+    required TriagePadLayout layout,
+    required Offset hub,
+    required double baseAngleRad,
+  }) {
+    final centres = <Offset>[];
+    for (var ring = 0; ring < layout.rings; ring++) {
+      final count = layout.ringSlots[ring];
+      for (var index = 0; index < count; index++) {
+        centres.add(plan.centreAt(hub: hub, baseAngleRad: baseAngleRad, ring: ring, index: index, count: count));
+      }
+    }
+    return centres;
+  }
+
+  static List<Offset> resolve({
+    required TriageFanPlan plan,
+    required TriagePadLayout layout,
+    required Offset hub,
+    required double baseAngleRad,
+    required double hubRadius,
+    required double availableRadius,
+  }) {
+    final centres = autoCentres(plan: plan, layout: layout, hub: hub, baseAngleRad: baseAngleRad);
+    final minRadius = hubRadius + plan.diameter / 2 + TriageFanPlan.hubClearance;
+    final maxRadius = math.max(minRadius, availableRadius - plan.diameter / 2);
+    final clearance = plan.diameter + TriageFanPlan.gap * plan.scale;
+    for (var slot = 0; slot < centres.length; slot++) {
+      final placement = layout.placementAt(slot);
+      if (placement == null) continue;
+      final candidate = _fromPlacement(
+        placement,
+        hub: hub,
+        baseAngleRad: baseAngleRad,
+        plan: plan,
+        minRadius: minRadius,
+        maxRadius: maxRadius,
+      );
+      if (_overlaps(candidate, centres, slot, clearance)) continue;
+      centres[slot] = candidate;
+    }
+    return centres;
+  }
+
+  /// The point a drag may move a button to, or `null` when it cannot fit.
+  ///
+  /// The point is clamped to the fan sector first, then pushed out of every
+  /// button it would overlap. Pushing is repeated a few times because clearing
+  /// one neighbour can bring it against another; if it still collides, the drag
+  /// is refused and the view keeps the last valid position.
+  static Offset? resolveCandidate({
+    required Offset candidate,
+    required Offset hub,
+    required double baseAngleRad,
+    required double arcSpanRad,
+    required double minRadius,
+    required double maxRadius,
+    required Iterable<Offset> others,
+    required double clearance,
+  }) {
+    final obstacles = others.toList(growable: false);
+    var point = _clampToSector(
+      candidate,
+      hub: hub,
+      baseAngleRad: baseAngleRad,
+      arcSpanRad: arcSpanRad,
+      minRadius: minRadius,
+      maxRadius: maxRadius,
+    );
+    for (var pass = 0; pass < 4; pass++) {
+      var moved = false;
+      for (final other in obstacles) {
+        final delta = point - other;
+        final distance = delta.distance;
+        if (distance >= clearance) continue;
+        final angle = distance < 1e-6 ? math.atan2(point.dy - hub.dy, point.dx - hub.dx) : null;
+        final direction = angle == null ? delta / distance : Offset(math.cos(angle), math.sin(angle));
+        point = _clampToSector(
+          point + direction * (clearance - distance + .5),
+          hub: hub,
+          baseAngleRad: baseAngleRad,
+          arcSpanRad: arcSpanRad,
+          minRadius: minRadius,
+          maxRadius: maxRadius,
+        );
+        moved = true;
+      }
+      if (!moved) return point;
+    }
+    for (final other in obstacles) {
+      if ((point - other).distance < clearance - 1e-6) return null;
+    }
+    return point;
+  }
+
+  static bool _overlaps(Offset point, List<Offset> centres, int slot, double clearance) {
+    for (var index = 0; index < centres.length; index++) {
+      if (index == slot) continue;
+      if ((point - centres[index]).distance < clearance - 1e-6) return true;
+    }
+    return false;
+  }
+
+  static Offset _fromPlacement(
+    TriageSlotPlacement placement, {
+    required Offset hub,
+    required double baseAngleRad,
+    required TriageFanPlan plan,
+    required double minRadius,
+    required double maxRadius,
+  }) {
+    final spanRad = plan.arcSpanRad;
+    final angle = baseAngleRad + (placement.angleDeg * math.pi / 180).clamp(-spanRad / 2, spanRad / 2);
+    final radius = (placement.radius * plan.diameter).clamp(minRadius, maxRadius);
+    return hub + Offset(math.cos(angle), math.sin(angle)) * radius;
+  }
+
+  static Offset _clampToSector(
+    Offset point, {
+    required Offset hub,
+    required double baseAngleRad,
+    required double arcSpanRad,
+    required double minRadius,
+    required double maxRadius,
+  }) {
+    final delta = point - hub;
+    final distance = delta.distance;
+    var relative = distance < 1e-6 ? 0.0 : math.atan2(delta.dy, delta.dx) - baseAngleRad;
+    relative = _normalizeAngle(relative).clamp(-arcSpanRad / 2, arcSpanRad / 2);
+    final radius = distance.clamp(minRadius, maxRadius);
+    final angle = baseAngleRad + relative;
+    return hub + Offset(math.cos(angle), math.sin(angle)) * radius;
+  }
+
+  static double _normalizeAngle(double value) {
+    const twoPi = 2 * math.pi;
+    return ((value + math.pi) % twoPi) - math.pi;
   }
 }

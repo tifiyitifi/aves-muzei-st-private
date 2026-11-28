@@ -6,6 +6,7 @@ import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/triage/log.dart';
 import 'package:aves/features/triage/model/triage_fan.dart';
+import 'package:aves/features/triage/model/triage_layout.dart';
 import 'package:aves/features/triage/model/triage_session.dart';
 import 'package:aves/features/triage/model/triage_step.dart';
 import 'package:aves/features/triage/services/triage_pad_service.dart';
@@ -21,14 +22,16 @@ import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/action_mixins/feedback.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/viewer/controls/notifications.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 /// The floating triage wheel.
 ///
 /// A draggable hub sits where the thumb already is; tapping it fans the preset
-/// buttons out on a half arc toward the screen centre. The session controls sit
-/// below the hub, on the other side of the fan: settings, history and exit.
+/// buttons out on a half arc toward the screen centre. Undo and keep sit on the
+/// hub's sides; settings, history and exit (plus Next when auto-advance is off)
+/// run in a row below it, away from the fan.
 class TriageWheel extends StatefulWidget {
   final TriageSession session;
   final AvesEntry entry;
@@ -54,15 +57,18 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
   static const double _hubDiameter = 60;
   static const double _controlSize = 44;
   static const double _controlGap = 8;
+  static const double _sideGap = 8;
 
-  /// Height the session controls need under (or over) the hub.
+  /// Distance from the hub centre past the two side actions; the fan starts
+  /// outside this so undo/keep never sit under a preset button.
+  static const double _fanHubRadius = _hubDiameter / 2 + _sideGap + _controlSize;
+
+  /// Height the session controls need under the hub.
   static const double _controlExtent = 10 + _controlSize + 8;
-
-  /// Height of the bottom pill, reserved so the hub never drags into it.
-  static const double _pillExtent = 40 + 12;
 
   Map<String, BatchProfile> _presets = const {};
   Offset? _dragAnchor;
+  _SlotDrag? _slotDrag;
 
   TriageSession get session => widget.session;
 
@@ -97,8 +103,8 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
           builder: (context, child) {
             final children = <Widget>[
               ..._buildFan(context, hub, size, padding, binEnabled),
-              ..._buildPill(context, padding),
               ..._buildSessionControls(context, hub, size),
+              ..._buildHubActions(context, hub),
               _buildHub(context, hub, size, padding),
             ];
             return Stack(children: children);
@@ -110,12 +116,14 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
 
   Offset _clampHub(Offset anchor, Size size, EdgeInsets padding) {
     // The hub lives in the lower half: the fan has to point up, away from the
-    // controls and the bottom pill, or a fan aimed at the screen centre would
-    // sweep into them from the upper half.
-    final minX = padding.left + _hubDiameter / 2 + 24;
-    final maxX = size.width - padding.right - _hubDiameter / 2 - 24;
+    // controls, or a fan aimed at the screen centre would sweep into them from
+    // the upper half. The horizontal extent also reserves the side actions so
+    // neither can leave the safe area.
+    const sideExtent = _hubDiameter / 2 + _sideGap + _controlSize + 12;
+    final minX = padding.left + sideExtent;
+    final maxX = size.width - padding.right - sideExtent;
     final minY = math.max(padding.top + _hubDiameter / 2 + _controlExtent, size.height * .52);
-    final maxY = size.height - padding.bottom - _hubDiameter / 2 - _controlExtent - _pillExtent;
+    final maxY = size.height - padding.bottom - _hubDiameter / 2 - _controlExtent;
     return Offset(
       (anchor.dx * size.width).clamp(minX, math.max(minX, maxX)),
       (anchor.dy * size.height).clamp(minY, math.max(minY, maxY)),
@@ -125,16 +133,10 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
   List<Widget> _buildFan(BuildContext context, Offset hub, Size size, EdgeInsets padding, bool binEnabled) {
     if (!session.expanded) return const [];
     final layout = session.pad.layout;
-    final centre = Offset(size.width / 2, size.height / 2);
-    final base = math.atan2(centre.dy - hub.dy, centre.dx - hub.dx);
-    final plan = TriageFanPlan.fit(
-      ringSlots: layout.ringSlots,
-      buttonDiameter: layout.size.diameter,
-      arcSpanDeg: layout.arcSpanDeg,
-      hubRadius: _hubDiameter / 2,
-      availableRadius: _availableRadius(hub, base, layout.arcSpanRad, size, padding),
-    );
+    final geometry = _geometryFor(hub, size, padding);
+    final plan = geometry.plan;
     final diameter = plan.diameter;
+    final drag = _slotDrag;
     final widgets = <Widget>[];
     for (var ring = 0; ring < layout.rings; ring++) {
       final count = layout.ringSlots[ring];
@@ -143,7 +145,9 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
         if (slotIndex >= session.pad.slots.length) continue;
         final presetId = session.pad.slots[slotIndex];
         final preset = presetId.isEmpty ? null : _presets[presetId];
-        final buttonCentre = plan.centreAt(hub: hub, baseAngleRad: base, ring: ring, index: index, count: count);
+        final resolvedCentre = geometry.centres[slotIndex];
+        final dragging = drag?.slot == slotIndex;
+        final buttonCentre = dragging ? drag!.centre : resolvedCentre;
         final binBlocked = preset != null && !binEnabled && preset.actions.any((action) => action.enabled && action.kind == BatchToolKind.fileTrash);
         final unconfigured = preset != null && preset.actions.any((action) => action.enabled && !action.isConfigured);
         final unavailable = binBlocked || unconfigured;
@@ -153,12 +157,44 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
             top: buttonCentre.dy - diameter / 2,
             width: diameter,
             height: diameter,
-            child: _buildPresetButton(context, preset, unavailable, binBlocked: binBlocked, diameter: diameter),
+            child: _buildPresetButton(
+              context,
+              preset,
+              unavailable,
+              binBlocked: binBlocked,
+              diameter: diameter,
+              slotIndex: slotIndex,
+              centre: resolvedCentre,
+              dragging: dragging,
+            ),
           ),
         );
       }
     }
     return widgets;
+  }
+
+  _FanGeometry _geometryFor(Offset hub, Size size, EdgeInsets padding) {
+    final layout = session.pad.layout;
+    final screenCentre = Offset(size.width / 2, size.height / 2);
+    final base = math.atan2(screenCentre.dy - hub.dy, screenCentre.dx - hub.dx);
+    final available = _availableRadius(hub, base, layout.arcSpanRad, size, padding);
+    final plan = TriageFanPlan.fit(
+      ringSlots: layout.ringSlots,
+      buttonDiameter: layout.size.diameter,
+      arcSpanDeg: layout.arcSpanDeg,
+      hubRadius: _fanHubRadius,
+      availableRadius: available,
+    );
+    final centres = TriageFanGeometry.resolve(
+      plan: plan,
+      layout: layout,
+      hub: hub,
+      baseAngleRad: base,
+      hubRadius: _fanHubRadius,
+      availableRadius: available,
+    );
+    return _FanGeometry(plan: plan, baseAngleRad: base, availableRadius: available, centres: centres);
   }
 
   /// The smallest safe radius along the fan's sweep.
@@ -189,80 +225,107 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
     return math.max(0.0, radius);
   }
 
-  Widget _buildPresetButton(BuildContext context, BatchProfile? preset, bool unavailable, {required bool binBlocked, required double diameter}) {
+  Widget _buildPresetButton(
+    BuildContext context,
+    BatchProfile? preset,
+    bool unavailable, {
+    required bool binBlocked,
+    required double diameter,
+    required int slotIndex,
+    required Offset centre,
+    required bool dragging,
+  }) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final enabled = !session.busy && preset != null && !unavailable;
     final label = preset == null ? l10n.triageSettingsEmptySlot : triagePresetLabel(context, preset);
-    final count = preset == null ? 0 : session.countForPreset(preset.id);
+    final presetCount = preset == null ? 0 : session.countForPreset(preset.id);
     final iconSize = math.min(22.0, diameter * .42);
     final fontSize = (diameter * .15).clamp(7.0, 10.0);
-    return Tooltip(
-      message: preset == null
-          ? l10n.triageSettingsNoPreset
-          : binBlocked
-          ? l10n.triageWheelTrashUnavailable
-          : unavailable
-          ? l10n.batchEditorActionUnconfigured
-          : triagePresetDescription(context, preset),
-      child: Material(
-        color: enabled ? theme.colorScheme.secondaryContainer : theme.colorScheme.surfaceContainerHighest.withValues(alpha: .7),
-        shape: const CircleBorder(),
-        elevation: enabled ? 3 : 0,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          // An empty or unavailable slot is a configuration shortcut, not a
-          // dead button: tapping it opens the page where it can be fixed.
-          onTap: session.busy
-              ? null
-              : preset == null || unavailable
-              ? _openSettings
-              : () => unawaited(_apply(preset)),
-          onLongPress: _openSettings,
-          child: Stack(
-            children: [
-              Center(
-                child: Padding(
-                  padding: EdgeInsets.all(diameter * .1),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        preset == null ? AIcons.add : triagePresetIcon(preset),
-                        size: iconSize,
-                        color: enabled ? theme.colorScheme.onSecondaryContainer : theme.disabledColor,
-                      ),
-                      const SizedBox(height: 2),
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.labelSmall?.copyWith(
-                            fontSize: fontSize,
-                            height: 1.05,
-                            color: enabled ? theme.colorScheme.onSecondaryContainer : theme.disabledColor,
-                          ),
+    final message = preset == null
+        ? l10n.triageSettingsNoPreset
+        : binBlocked
+        ? l10n.triageWheelTrashUnavailable
+        : unavailable
+        ? l10n.batchEditorActionUnconfigured
+        : triagePresetDescription(context, preset);
+    return Semantics(
+      hint: l10n.triageWheelMoveHint,
+      child: Tooltip(
+        message: message,
+        // The wheel owns the long press: it moves the button. A tooltip that also
+        // claimed it would race the drag gesture.
+        triggerMode: TooltipTriggerMode.manual,
+        child: GestureDetector(
+          onLongPressStart: session.busy ? null : (_) => _startSlotDrag(slotIndex, centre),
+          onLongPressMoveUpdate: session.busy ? null : _updateSlotDrag,
+          onLongPressEnd: session.busy ? null : (_) => unawaited(_endSlotDrag()),
+          onLongPressCancel: _cancelSlotDrag,
+          child: Transform.scale(
+            scale: dragging ? 1.08 : 1,
+            child: Material(
+              color: enabled ? theme.colorScheme.secondaryContainer : theme.colorScheme.surfaceContainerHighest.withValues(alpha: .7),
+              shape: const CircleBorder(),
+              elevation: dragging
+                  ? 12
+                  : enabled
+                  ? 3
+                  : 0,
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                // An empty or unavailable slot is a configuration shortcut, not a
+                // dead button: tapping it opens the page where it can be fixed.
+                onTap: session.busy
+                    ? null
+                    : preset == null || unavailable
+                    ? _openSettings
+                    : () => unawaited(_apply(preset)),
+                child: Stack(
+                  children: [
+                    Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(diameter * .1),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              preset == null ? AIcons.add : triagePresetIcon(preset),
+                              size: iconSize,
+                              color: enabled ? theme.colorScheme.onSecondaryContainer : theme.disabledColor,
+                            ),
+                            const SizedBox(height: 2),
+                            Flexible(
+                              child: Text(
+                                label,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontSize: fontSize,
+                                  height: 1.05,
+                                  color: enabled ? theme.colorScheme.onSecondaryContainer : theme.disabledColor,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    if (presetCount > 0)
+                      Positioned(
+                        top: 2,
+                        right: 2,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                          decoration: BoxDecoration(color: theme.colorScheme.primary, borderRadius: BorderRadius.circular(8)),
+                          child: Text('$presetCount', style: theme.textTheme.labelSmall?.copyWith(fontSize: 9, color: theme.colorScheme.onPrimary)),
+                        ),
+                      ),
+                    if (unavailable) Center(child: Icon(Icons.block, size: 14, color: theme.colorScheme.error)),
+                  ],
                 ),
               ),
-              if (count > 0)
-                Positioned(
-                  top: 2,
-                  right: 2,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                    decoration: BoxDecoration(color: theme.colorScheme.primary, borderRadius: BorderRadius.circular(8)),
-                    child: Text('$count', style: theme.textTheme.labelSmall?.copyWith(fontSize: 9, color: theme.colorScheme.onPrimary)),
-                  ),
-                ),
-              if (unavailable)
-                Center(child: Icon(Icons.block, size: 14, color: theme.colorScheme.error)),
-            ],
+            ),
           ),
         ),
       ),
@@ -308,12 +371,16 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
   }
 
   /// Settings, history and exit, in a row under the hub and away from the fan.
+  ///
+  /// Next joins the row only when auto-advance is off; it is the action used
+  /// between entries, so it sits nearest the hub.
   List<Widget> _buildSessionControls(BuildContext context, Offset hub, Size size) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
     final towardsCentre = hub.dx <= size.width / 2 ? 1.0 : -1.0;
     final top = hub.dy + _hubDiameter / 2 + 10;
     final controls = <(IconData, String, VoidCallback?, int)>[
+      if (!session.autoAdvance) (Icons.skip_next, l10n.triageNext, session.busy ? null : _next, 0),
       (AIcons.settings, l10n.triageWheelSettings, session.busy ? null : _openSettings, 0),
       (AIcons.history, l10n.triageHistoryTitle, session.busy ? null : () => unawaited(_openHistory()), session.undoPlan.length),
       (Icons.logout, l10n.triageExit, session.busy ? null : () => unawaited(_confirmExit()), 0),
@@ -368,44 +435,42 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
     );
   }
 
-  List<Widget> _buildPill(BuildContext context, EdgeInsets padding) {
+  /// Undo and keep, on either side of the hub.
+  ///
+  /// They stay visible whether the fan is open or closed, so a quick undo or a
+  /// keep never needs the fan; the fan starts outside them (`_fanHubRadius`).
+  List<Widget> _buildHubActions(BuildContext context, Offset hub) {
     final theme = Theme.of(context);
     final l10n = context.l10n;
-    final controls = <(IconData, String, bool, VoidCallback?)>[
-      (triageUndoIcon(session.undoableCount), l10n.triageUndo, session.lastApplied?.isUndoable == true && !session.busy, () => unawaited(_undoLast())),
-      (AIcons.checked, l10n.triageKept, !session.busy, _keep),
-      if (!session.autoAdvance) (Icons.skip_next, l10n.triageNext, !session.busy, _next),
-    ];
-    // The pill is the one-tap path through the queue: keep, skip and the quick
-    // undo. The history sheet takes the same undo further back, several steps at
-    // a time.
+    final undoable = session.undoPlan.length;
+    final undoEnabled = !session.busy && session.lastApplied?.isUndoable == true;
     return [
       Positioned(
-        left: 0,
-        right: 0,
-        bottom: padding.bottom + 12,
-        child: Center(
-          child: Material(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(26),
-            elevation: 4,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  for (final (icon, label, enabled, onPressed) in controls)
-                    IconButton(
-                      tooltip: label,
-                      iconSize: 20,
-                      visualDensity: VisualDensity.compact,
-                      icon: Icon(icon, color: enabled ? theme.colorScheme.onSurface : theme.disabledColor),
-                      onPressed: enabled ? onPressed : null,
-                    ),
-                ],
-              ),
-            ),
-          ),
+        left: hub.dx - _hubDiameter / 2 - _sideGap - _controlSize,
+        top: hub.dy - _controlSize / 2,
+        width: _controlSize,
+        height: _controlSize,
+        child: _buildControlButton(
+          context,
+          theme: theme,
+          icon: triageUndoIcon(undoable),
+          tooltip: l10n.triageUndo,
+          onTap: undoEnabled ? () => unawaited(_undoLast()) : null,
+          count: undoable,
+        ),
+      ),
+      Positioned(
+        left: hub.dx + _hubDiameter / 2 + _sideGap,
+        top: hub.dy - _controlSize / 2,
+        width: _controlSize,
+        height: _controlSize,
+        child: _buildControlButton(
+          context,
+          theme: theme,
+          icon: AIcons.checked,
+          tooltip: l10n.triageKept,
+          onTap: session.busy ? null : _keep,
+          count: 0,
         ),
       ),
     ];
@@ -425,7 +490,9 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
       x = .94;
     }
     final y = hub.dy / size.height;
-    final next = session.pad.copyWith(layout: session.pad.layout.copyWith(anchorX: x, anchorY: y));
+    final next = session.pad.copyWith(
+      layout: session.pad.layout.copyWith(anchorX: x, anchorY: y),
+    );
     setState(() => _dragAnchor = null);
     session.updatePad(next);
     try {
@@ -434,6 +501,84 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
       triageLog.w('failed to save the wheel position', error, stack);
     }
   }
+
+  void _startSlotDrag(int slot, Offset centre) {
+    if (session.busy) return;
+    unawaited(HapticFeedback.selectionClick());
+    setState(() => _slotDrag = _SlotDrag(slot: slot, startCentre: centre, centre: centre));
+  }
+
+  void _updateSlotDrag(LongPressMoveUpdateDetails details) {
+    final drag = _slotDrag;
+    if (drag == null || !mounted) return;
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    final layout = session.pad.layout;
+    final anchor = _dragAnchor ?? Offset(layout.anchorX, layout.anchorY);
+    final hub = _clampHub(anchor, size, padding);
+    final geometry = _geometryFor(hub, size, padding);
+    final plan = geometry.plan;
+    final minRadius = _fanHubRadius + plan.diameter / 2 + TriageFanPlan.hubClearance;
+    final accepted = TriageFanGeometry.resolveCandidate(
+      candidate: drag.startCentre + details.offsetFromOrigin,
+      hub: hub,
+      baseAngleRad: geometry.baseAngleRad,
+      arcSpanRad: plan.arcSpanRad,
+      minRadius: minRadius,
+      maxRadius: math.max(minRadius, geometry.availableRadius - plan.diameter / 2),
+      others: [
+        for (var index = 0; index < geometry.centres.length; index++)
+          if (index != drag.slot) geometry.centres[index],
+      ],
+      clearance: plan.diameter + TriageFanPlan.gap * plan.scale,
+    );
+    if (accepted != null) setState(() => _slotDrag = drag.copyWith(centre: accepted));
+  }
+
+  Future<void> _endSlotDrag() async {
+    final drag = _slotDrag;
+    if (drag == null) return;
+    setState(() => _slotDrag = null);
+    if ((drag.centre - drag.startCentre).distance < 2) return;
+    final size = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    final layout = session.pad.layout;
+    final anchor = _dragAnchor ?? Offset(layout.anchorX, layout.anchorY);
+    final hub = _clampHub(anchor, size, padding);
+    final geometry = _geometryFor(hub, size, padding);
+    final plan = geometry.plan;
+    final delta = drag.centre - hub;
+    final spanDeg = plan.arcSpanRad * 180 / math.pi;
+    final relativeDeg = _normalizeDegrees((math.atan2(delta.dy, delta.dx) - geometry.baseAngleRad) * 180 / math.pi);
+    final placement = TriageSlotPlacement(
+      angleDeg: relativeDeg.clamp(-spanDeg / 2, spanDeg / 2),
+      radius: delta.distance / plan.diameter,
+    ).clamped();
+    final ring = layout.ringOfSlot(drag.slot);
+    final auto = plan.centreAt(
+      hub: hub,
+      baseAngleRad: geometry.baseAngleRad,
+      ring: ring,
+      index: layout.indexInRing(drag.slot),
+      count: layout.ringSlots[ring],
+    );
+    final placements = [for (var index = 0; index < layout.slotCount; index++) layout.placementAt(index)];
+    placements[drag.slot] = (drag.centre - auto).distance <= 1 ? null : placement;
+    final next = session.pad.copyWith(layout: layout.copyWith(placements: placements));
+    session.updatePad(next);
+    try {
+      await _pads.savePad(next);
+    } catch (error, stack) {
+      triageLog.w('failed to save the wheel button position', error, stack);
+    }
+  }
+
+  void _cancelSlotDrag() {
+    if (_slotDrag == null) return;
+    setState(() => _slotDrag = null);
+  }
+
+  static double _normalizeDegrees(double value) => (value + 180) % 360 - 180;
 
   Future<void> _apply(BatchProfile? preset) async {
     if (preset == null) {
@@ -594,6 +739,25 @@ class _TriageWheelState extends State<TriageWheel> with FeedbackMixin {
     );
     if (confirmed == true && mounted) widget.onExit();
   }
+}
+
+class _FanGeometry {
+  final TriageFanPlan plan;
+  final double baseAngleRad;
+  final double availableRadius;
+  final List<Offset> centres;
+
+  const new({required this.plan, required this.baseAngleRad, required this.availableRadius, required this.centres});
+}
+
+class _SlotDrag {
+  final int slot;
+  final Offset startCentre;
+  final Offset centre;
+
+  const new({required this.slot, required this.startCentre, required this.centre});
+
+  _SlotDrag copyWith({Offset? centre}) => _SlotDrag(slot: slot, startCentre: startCentre, centre: centre ?? this.centre);
 }
 
 IconData triageUndoIcon(int count) => AIcons.discard;

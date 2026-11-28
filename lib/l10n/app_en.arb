@@ -3518,7 +3518,7 @@
   "batchSettingsProfilesSection": "Profiles",
   "batchSettingsProfileActive": "Used by default",
   "batchSettingsProfileInactive": "Tap to use by default",
-  "batchSettingsProfilesHint": "The run sheet can start from any profile and save the current actions as a new one.",
+  "batchSettingsProfilesHint": "Tap a profile to make it the default for Batch process; use the pencil to edit its name, description and actions.",
   "entryActionBatchShare": "Copy & share",
   "batchShareRunSheetTitle": "Copy & share",
   "batchShareRunSheetExplanation": "Enable the actions to run, in order, on a copy of every selected photo. The copies are kept in a separate folder for sharing.",
@@ -3571,7 +3571,7 @@
     }
   },
   "batchShareSettingsProfilesSection": "Share profiles",
-  "batchShareSettingsProfilesHint": "The share sheet can start from any share profile and save the current actions as a new one.",
+  "batchShareSettingsProfilesHint": "Tap a profile to make it the default for Share copy; use the pencil to edit its name, description and actions.",
   "batchShareSettingsIntro": "What this folder is",
   "batchTargetBatchResults": "Batch results",
   "batchTargetShareCopy": "Share copy",
@@ -3591,8 +3591,9 @@
   "batchShareConfirmNoActions": "Copy with a fresh date",
   "batchShareConfirmTarget": "Target folder",
   "batchShareConfirmRetention": "Cleanup",
-  "batchShareConfirmEdit": "Edit",
+  "batchShareConfirmEdit": "Edit preset",
   "batchShareConfirmRun": "Run",
+  "batchShareConfirmRemember": "Don't show this again",
   "batchSettingsShareCopySection": "Share copy",
   "batchSettingsShowShareCopyButton": "Show the Share copy button",
   "batchSettingsShowShareCopyButtonDescription": "Adds a separate Share copy action to the collection and viewer. Batch process stays available and can also target the share folder.",
@@ -3603,15 +3604,40 @@
   "batchPresetNewTitle": "New preset",
   "batchPresetEditTitle": "Edit preset",
   "batchPresetNameRequired": "Enter a preset name.",
-  "batchPresetDefaultName": "Preset {number} · {dateTime}",
+  "batchPresetDefaultName": "Preset {number}",
   "@batchPresetDefaultName": {
     "description": "Suggested name for a new batch preset; the user may accept it or type another.",
     "placeholders": {
       "number": {
         "type": "int"
-      },
-      "dateTime": {
+      }
+    }
+  },
+  "batchProfileDescriptionLabel": "Description",
+  "batchPresetUpdateNamed": "Update {name}",
+  "@batchPresetUpdateNamed": {
+    "placeholders": {
+      "name": {
         "type": "String"
+      }
+    }
+  },
+  "batchPresetUpdated": "Updated preset {name}",
+  "@batchPresetUpdated": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "batchSettingsPresetSerialReuse": "Reuse deleted preset numbers",
+  "batchSettingsPresetSerialReuseDescription": "Off keeps new preset numbers increasing for this install. On fills the lowest free number.",
+  "batchTriageSeedName": "sample move {number}",
+  "@batchTriageSeedName": {
+    "description": "Name of a seeded sorting bucket. The folder keeps the same sample move number.",
+    "placeholders": {
+      "number": {
+        "type": "int"
       }
     }
   },

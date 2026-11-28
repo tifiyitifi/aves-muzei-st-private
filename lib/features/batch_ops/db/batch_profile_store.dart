@@ -1,6 +1,8 @@
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/drift_db/app_database.dart';
+import 'package:aves/features/drift_db/app_meta/app_meta_store.dart';
+import 'package:collection/collection.dart';
 import 'package:drift/drift.dart';
 
 /// Owns the `batch_profiles` table.
@@ -22,12 +24,19 @@ class BatchProfileStore {
   /// The action chain a fresh kind starts from.
   static String defaultActionsJsonFor(BatchProfileKind kind) => switch (kind) {
     BatchProfileKind.batch => '[]',
-    BatchProfileKind.triage => encodeBatchActions([BatchActions.moveTo('Pictures/aves_batch_results/1')]),
+    BatchProfileKind.triage => encodeBatchActions([BatchActions.moveTo(triageSeedRelativePath(1))]),
     BatchProfileKind.share || BatchProfileKind.groupedWallpaper => encodeBatchActions([BatchActions.refreshTime()]),
   };
 
   /// The three move buckets a fresh sorting pad binds.
   static const List<String> triageSeedIds = ['triage-1', 'triage-2', 'triage-3'];
+
+  /// High-water mark of the preset serials, kept in `appMeta` so a deleted
+  /// preset does not let the next one reuse its number in monotonic mode.
+  static const String presetSerialNextKey = 'batch.presetSerialNext';
+
+  /// The move target of one triage seed, relative to the primary storage root.
+  static String triageSeedRelativePath(int bucket) => 'Pictures/aves_batch_results/sample move $bucket';
 
   final AppDatabase db;
 
@@ -101,15 +110,20 @@ class BatchProfileStore {
   /// the user's choice and is not resurrected on the next settings read.
   Future<void> _ensureTriageSeeded() async {
     final existing = await (db.select(db.batchProfileRows)..where((t) => t.kind.equals(BatchProfileKind.triage.name))).get();
-    if (existing.isNotEmpty) return;
+    if (existing.isNotEmpty) {
+      await _upgradeTriageSeeds(existing);
+      return;
+    }
     final now = DateTime.now().millisecondsSinceEpoch;
     for (var index = 0; index < triageSeedIds.length; index++) {
       final bucket = index + 1;
       await db.into(db.batchProfileRows).insert(
         BatchProfileRowsCompanion.insert(
           id: triageSeedIds[index],
-          name: '$bucket',
-          actionsJson: Value(encodeBatchActions([BatchActions.moveTo('Pictures/aves_batch_results/$bucket')])),
+          // Empty means "the localized sample-move label"; the id tells the
+          // three buckets apart in the view.
+          name: '',
+          actionsJson: Value(encodeBatchActions([BatchActions.moveTo(triageSeedRelativePath(bucket))])),
           kind: Value(BatchProfileKind.triage.name),
           sortOrder: Value(index),
           isActive: const Value(false),
@@ -117,6 +131,27 @@ class BatchProfileStore {
           updatedAt: now,
         ),
         mode: InsertMode.insertOrReplace,
+      );
+    }
+  }
+
+  /// Renames an untouched old triage seed (`1/2/3` moving into `.../1`) to the
+  /// explicit `sample move` label and folder. A row the user renamed or retargeted
+  /// is left alone, and the old folders on disk are never moved.
+  Future<void> _upgradeTriageSeeds(List<BatchProfileRow> rows) async {
+    for (var index = 0; index < triageSeedIds.length; index++) {
+      final bucket = index + 1;
+      final row = rows.firstWhereOrNull((candidate) => candidate.id == triageSeedIds[index]);
+      if (row == null) continue;
+      final oldActions = encodeBatchActions([BatchActions.moveTo('Pictures/aves_batch_results/$bucket')]);
+      if (row.actionsJson != oldActions) continue;
+      if (row.name.isNotEmpty && row.name != '$bucket') continue;
+      await (db.update(db.batchProfileRows)..where((t) => t.id.equals(row.id))).write(
+        BatchProfileRowsCompanion(
+          name: const Value(''),
+          actionsJson: Value(encodeBatchActions([BatchActions.moveTo(triageSeedRelativePath(bucket))])),
+          updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
+        ),
       );
     }
   }
@@ -135,11 +170,53 @@ class BatchProfileStore {
     );
   }
 
+  /// The serial the next user-created preset would take, without consuming it.
+  Future<int> peekNextSerial({required bool reuseGaps}) => _nextSerial(reuseGaps: reuseGaps, consume: false);
+
+  /// Claims the next serial, advancing the monotonic high-water when needed.
+  ///
+  /// Gap-filling returns the lowest free number but still keeps the high-water
+  /// at least `max + 1`, so switching back to monotonic never reuses a number.
+  Future<int> claimNextSerial({required bool reuseGaps}) => _nextSerial(reuseGaps: reuseGaps, consume: true);
+
+  Future<int> _nextSerial({required bool reuseGaps, required bool consume}) async {
+    final rows = await db.select(db.batchProfileRows).get();
+    final serials = <int>{
+      for (final row in rows)
+        if (row.serial > 0) row.serial,
+    };
+    var maxExisting = 0;
+    for (final serial in serials) {
+      if (serial > maxExisting) maxExisting = serial;
+    }
+    final meta = AppMetaStore(db);
+    final raw = (await meta.read({presetSerialNextKey}))[presetSerialNextKey];
+    final stored = int.tryParse(raw ?? '');
+    var highWater = stored == null || stored <= maxExisting ? maxExisting + 1 : stored;
+
+    if (reuseGaps) {
+      var candidate = 1;
+      while (serials.contains(candidate)) {
+        candidate++;
+      }
+      if (consume) {
+        if (highWater < candidate + 1) highWater = candidate + 1;
+        await meta.write({presetSerialNextKey: '$highWater'});
+      }
+      return candidate;
+    }
+
+    if (consume) await meta.write({presetSerialNextKey: '${highWater + 1}'});
+    return highWater;
+  }
+
   Future<void> saveProfile(BatchProfile profile) async {
     await db.into(db.batchProfileRows).insert(
       BatchProfileRowsCompanion.insert(
         id: profile.id,
         name: profile.name,
+        description: Value(profile.description),
+        serial: Value(profile.serial),
         actionsJson: Value(profile.actionsJson),
         kind: Value(profile.kind.name),
         sortOrder: Value(profile.sortOrder),

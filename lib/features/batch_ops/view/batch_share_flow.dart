@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_run_sheet.dart';
 import 'package:aves/features/batch_ops/view/batch_share_confirm_sheet.dart';
 import 'package:aves/features/batch_ops/view/batch_share_runner.dart';
+import 'package:aves/features/batch_ops/view/batch_share_settings_page.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/props.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
@@ -28,8 +30,8 @@ Future<void> startBatchShare(BuildContext context, Set<AvesEntry> entries) async
   await batchSettings.ensureLoaded();
   if (!await ensureBatchShareIntro(context) || !context.mounted) return;
 
-  final actions = await batchPresetService.boundActions(BatchProfileKind.share);
-  final profile = await batchPresetService.boundProfile(BatchProfileKind.share);
+  var actions = await batchPresetService.boundActions(BatchProfileKind.share);
+  var profile = await batchPresetService.boundProfile(BatchProfileKind.share);
   if (!context.mounted) return;
 
   if (batchSettings.shareCopySilent) {
@@ -37,20 +39,45 @@ Future<void> startBatchShare(BuildContext context, Set<AvesEntry> entries) async
     return;
   }
 
-  final choice = await showBatchShareConfirmSheet(
-    context,
-    title: l10n.batchShareSettingsTitle,
-    presetName: batchPresetDisplayName(context, profile),
-    actions: actions,
-    groupedWallpaper: false,
-  );
-  if (!context.mounted) return;
-  switch (choice) {
-    case BatchShareConfirmAction.run:
-      await runBatchSelection(context, entries, target: BatchRunTarget.shareCopy, actions: actions);
-    case BatchShareConfirmAction.edit:
-      await startBatch(context, entries, initialTarget: BatchRunTarget.shareCopy, initialPresetId: profile?.id, presetActions: actions);
-    case null:
-      break;
+  while (context.mounted) {
+    final result = await showBatchShareConfirmSheet(
+      context,
+      title: l10n.batchShareSettingsTitle,
+      presetName: batchPresetDisplayName(context, profile),
+      presetDescription: batchPresetDisplayDescription(context, profile),
+      actions: actions,
+      groupedWallpaper: false,
+    );
+    if (result == null || !context.mounted) return;
+    switch (result.action) {
+      case BatchShareConfirmAction.run:
+        if (result.remember) await batchSettings.setShareCopySilent(true);
+        if (!context.mounted) return;
+        await runBatchSelection(context, entries, target: BatchRunTarget.shareCopy, actions: actions);
+        return;
+      case BatchShareConfirmAction.editPreset:
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
+            builder: (_) => BatchPresetEditorPage(kind: profile?.kind ?? BatchProfileKind.share, profile: profile),
+          ),
+        );
+      case BatchShareConfirmAction.editActions:
+        await startBatch(context, entries, initialTarget: BatchRunTarget.shareCopy, initialPresetId: profile?.id, presetActions: actions);
+        return;
+      case BatchShareConfirmAction.openTarget:
+      case BatchShareConfirmAction.openCleanup:
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            settings: const RouteSettings(name: BatchShareSettingsPage.routeName),
+            builder: (_) => const BatchShareSettingsPage(),
+          ),
+        );
+    }
+    if (!context.mounted) return;
+    // The editor or the settings page can change the binding, the chain or the
+    // retention; re-read before showing the panel again.
+    actions = await batchPresetService.boundActions(BatchProfileKind.share);
+    profile = await batchPresetService.boundProfile(BatchProfileKind.share);
   }
 }

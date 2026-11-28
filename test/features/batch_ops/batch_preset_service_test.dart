@@ -116,4 +116,30 @@ void main() {
     expect(bound?.id, BatchProfileStore.defaultIdFor(BatchProfileKind.share));
     expect(settings.boundPresetId(BatchProfileKind.share), bound!.id);
   });
+
+  test('the serial mode setting drives the next suggested number', () async {
+    await service.profiles();
+    for (final serial in [1, 3]) {
+      final now = DateTime(2026);
+      await BatchProfileStore(db).saveProfile(
+        BatchProfile(
+          id: 'p$serial',
+          name: 'P$serial',
+          serial: serial,
+          actionsJson: '[]',
+          kind: BatchProfileKind.batch,
+          sortOrder: serial,
+          isActive: false,
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+    }
+
+    await settings.setPresetSerialReuseGaps(true);
+    expect(await service.peekNextSerial(), 2);
+
+    await settings.setPresetSerialReuseGaps(false);
+    expect(await service.peekNextSerial(), 4);
+  });
 }

@@ -69,7 +69,7 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
     await Navigator.of(context).push(
       MaterialPageRoute(
         settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
-        builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.share, profile: profile),
+        builder: (_) => BatchPresetEditorPage(kind: profile?.kind ?? BatchProfileKind.share, profile: profile),
       ),
     );
     if (mounted) await _load();
@@ -176,7 +176,7 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
                     return ListTile(
                       leading: Icon(active ? Icons.radio_button_checked : Icons.radio_button_unchecked),
                       title: Text(_nameOf(profile)),
-                      subtitle: Text(active ? l10n.batchSettingsProfileActive : l10n.batchSettingsProfileInactive),
+                      subtitle: Text(batchPresetDisplayDescription(context, profile), maxLines: 2, overflow: TextOverflow.ellipsis),
                       onTap: () => unawaited(_activate(profile)),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,

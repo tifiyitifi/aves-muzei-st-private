@@ -74,6 +74,20 @@ class BatchPresetService {
     await _settings.setBoundPresetId(role, id);
   }
 
+  /// The next preset serial for the default name, without consuming it.
+  Future<int> peekNextSerial() async {
+    await _settings.ensureLoaded();
+    final store = BatchProfileStore(await _provider.open());
+    return store.peekNextSerial(reuseGaps: _settings.presetSerialReuseGaps);
+  }
+
+  /// Claims the serial a saved preset stores.
+  Future<int> claimNextSerial() async {
+    await _settings.ensureLoaded();
+    final store = BatchProfileStore(await _provider.open());
+    return store.claimNextSerial(reuseGaps: _settings.presetSerialReuseGaps);
+  }
+
   /// Deletes a preset and clears any shortcut still pointing at it.
   Future<void> deleteProfile(String id) async {
     await _settings.ensureLoaded();

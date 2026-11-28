@@ -19,6 +19,7 @@ import 'package:aves/features/batch_ops/view/batch_progress_dialog.dart';
 import 'package:aves/features/batch_ops/view/batch_share_confirm_sheet.dart';
 import 'package:aves/features/batch_ops/view/batch_share_done_snack_bar.dart';
 import 'package:aves/features/batch_ops/view/batch_share_intro_dialog.dart';
+import 'package:aves/features/batch_ops/view/batch_share_settings_page.dart';
 import 'package:aves/features/batch_ops/view/batch_results_page.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/model/entry/entry.dart';
@@ -202,8 +203,8 @@ Future<void> runGroupedWallpaperShare(BuildContext context, AvesEntry entry) asy
   await batchSettings.ensureLoaded();
   if (!await ensureBatchShareIntro(context) || !context.mounted) return;
 
-  final actions = await batchPresetService.boundActions(BatchProfileKind.groupedWallpaper);
-  final profile = await batchPresetService.boundProfile(BatchProfileKind.groupedWallpaper);
+  var actions = await batchPresetService.boundActions(BatchProfileKind.groupedWallpaper);
+  var profile = await batchPresetService.boundProfile(BatchProfileKind.groupedWallpaper);
   if (!context.mounted) return;
 
   if (batchSettings.groupedShareCopySilent) {
@@ -211,25 +212,41 @@ Future<void> runGroupedWallpaperShare(BuildContext context, AvesEntry entry) asy
     return;
   }
 
-  final choice = await showBatchShareConfirmSheet(
-    context,
-    title: context.l10n.groupedWallpaperShareTitle,
-    presetName: batchPresetDisplayName(context, profile),
-    actions: actions,
-    groupedWallpaper: true,
-  );
-  if (!context.mounted) return;
-  switch (choice) {
-    case BatchShareConfirmAction.run:
-      await runBatchSelection(context, {entry}, target: BatchRunTarget.shareCopy, actions: actions);
-    case BatchShareConfirmAction.edit:
-      await Navigator.of(context).push(
-        MaterialPageRoute(
-          settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
-          builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.groupedWallpaper, profile: profile),
-        ),
-      );
-    case null:
-      break;
+  while (context.mounted) {
+    final result = await showBatchShareConfirmSheet(
+      context,
+      title: context.l10n.groupedWallpaperShareTitle,
+      presetName: batchPresetDisplayName(context, profile),
+      presetDescription: batchPresetDisplayDescription(context, profile),
+      actions: actions,
+      groupedWallpaper: true,
+    );
+    if (result == null || !context.mounted) return;
+    switch (result.action) {
+      case BatchShareConfirmAction.run:
+        if (result.remember) await batchSettings.setGroupedShareCopySilent(true);
+        if (!context.mounted) return;
+        await runBatchSelection(context, {entry}, target: BatchRunTarget.shareCopy, actions: actions);
+        return;
+      case BatchShareConfirmAction.editPreset:
+      case BatchShareConfirmAction.editActions:
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
+            builder: (_) => BatchPresetEditorPage(kind: profile?.kind ?? BatchProfileKind.groupedWallpaper, profile: profile),
+          ),
+        );
+      case BatchShareConfirmAction.openTarget:
+      case BatchShareConfirmAction.openCleanup:
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            settings: const RouteSettings(name: BatchShareSettingsPage.routeName),
+            builder: (_) => const BatchShareSettingsPage(),
+          ),
+        );
+    }
+    if (!context.mounted) return;
+    actions = await batchPresetService.boundActions(BatchProfileKind.groupedWallpaper);
+    profile = await batchPresetService.boundProfile(BatchProfileKind.groupedWallpaper);
   }
 }

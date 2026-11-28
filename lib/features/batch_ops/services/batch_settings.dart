@@ -26,6 +26,7 @@ class BatchSettings extends ChangeNotifier {
   static const String presetBindingsMigratedKey = 'batch.presetBindingsMigrated';
   static const String doneAutoCloseKey = 'batch.doneAutoClose';
   static const String runHistoryLimitKey = 'batch.runHistoryLimit';
+  static const String presetSerialReuseGapsKey = 'batch.presetSerialReuseGaps';
 
   /// The preset id bound to one shortcut.
   ///
@@ -52,6 +53,7 @@ class BatchSettings extends ChangeNotifier {
   bool _groupedShareCopySilent = true;
   bool _doneAutoClose = false;
   int _runHistoryLimit = BatchRunHistoryLimit.defaultLimit;
+  bool _presetSerialReuseGaps = false;
   final Map<BatchProfileKind, String?> _boundPresetIds = {};
   List<BatchToolKind> _actionOrder = const [];
   bool _presetBindingsMigrated = false;
@@ -95,6 +97,11 @@ class BatchSettings extends ChangeNotifier {
   /// How many ad-hoc normal batch runs the history keeps; `0` turns it off.
   int get runHistoryLimit => _runHistoryLimit;
 
+  /// Whether a new preset fills the lowest free serial instead of taking the
+  /// next monotonic one. Off by default: a deleted number is not reused, so two
+  /// different presets never share a name in the list or in a history row.
+  bool get presetSerialReuseGaps => _presetSerialReuseGaps;
+
   /// Reads a stored retention choice, falling back to the default.
   ///
   /// Only an offered value is honoured: a hand-edited or older row must not
@@ -137,6 +144,7 @@ class BatchSettings extends ChangeNotifier {
         presetBindingsMigratedKey,
         doneAutoCloseKey,
         runHistoryLimitKey,
+        presetSerialReuseGapsKey,
         ...bindingKeys,
       });
       _resultMode = BatchResultMode.parse(values[resultModeKey]);
@@ -146,6 +154,7 @@ class BatchSettings extends ChangeNotifier {
       _groupedShareCopySilent = _parseBool(values[groupedShareCopySilentKey], defaultValue: true);
       _doneAutoClose = _parseBool(values[doneAutoCloseKey], defaultValue: false);
       _runHistoryLimit = parseRunHistoryLimit(values[runHistoryLimitKey]);
+      _presetSerialReuseGaps = _parseBool(values[presetSerialReuseGapsKey], defaultValue: false);
       for (final kind in BatchProfileKind.values) {
         final id = values[boundPresetKey(kind)];
         _boundPresetIds[kind] = id == null || id.isEmpty ? null : id;
@@ -210,6 +219,13 @@ class BatchSettings extends ChangeNotifier {
     _runHistoryLimit = value;
     notifyListeners();
     await _write({runHistoryLimitKey: '$value'});
+  }
+
+  Future<void> setPresetSerialReuseGaps(bool value) async {
+    if (_presetSerialReuseGaps == value) return;
+    _presetSerialReuseGaps = value;
+    notifyListeners();
+    await _write({presetSerialReuseGapsKey: '$value'});
   }
 
   Future<void> setBoundPresetId(BatchProfileKind kind, String? id) async {

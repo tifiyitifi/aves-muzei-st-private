@@ -11,8 +11,9 @@ register in `rules.md` maps every requirement to the test that holds it.
 | **Result** | A file the run produced, always below the results folder. |
 | **Run** | One job: an ordered tool chain over a selection. |
 | **Result record** | The database row that says which source a result came from. |
-| **Profile** | A saved, named action chain. |
-| **Preset** | A built-in action chain offered by the run sheet; it becomes a profile only when saved. |
+| **Profile** | A saved, named action chain with a description and a user-preset serial. |
+| **Preset** | A built-in action chain offered by the run sheet; it becomes a profile only when saved. The UI calls both presets. |
+| **Preset serial** | The incrementing number of a user-created profile; seeded rows keep no serial. |
 | **Results folder** | `Pictures/aves_batch_results`, an app-owned album. |
 | **Share copy** | A file a copy & share run produced, always below the share folder. |
 | **Share folder** | `Pictures/aves_copied_to_share`, an app-owned temporary folder. |
@@ -305,10 +306,12 @@ Rules: `PRF-11`, `PRF-12`, `PRF-15`.
 
 WHEN the normal Share copy action runs, THE SYSTEM SHALL show its preset, target
 and cleanup before the run, and SHALL skip that panel only when the silent switch
-is on. THE SYSTEM SHALL hide the independent Share copy action when its visibility
-switch is off.
+is on. Each row of the panel SHALL open the surface that owns it. The panel SHALL
+offer a "don't show this again" checkbox; WHEN it is checked and Run is tapped,
+THE SYSTEM SHALL turn the silent switch on. THE SYSTEM SHALL hide the independent
+Share copy action when its visibility switch is off.
 
-Rules: `SHR-21`, `UI-8`.
+Rules: `SHR-21`, `SHR-25`, `SHR-26`, `UI-8`.
 
 ### FR-36 — The grouped wallpaper pad uses its bound silent preset
 
@@ -363,15 +366,16 @@ same switch so the choice can be reversed.
 
 Rules: `UI-10`.
 
-### FR-42 — A new or edited preset has a usable name
+### FR-42 — A new or edited preset has a usable name and description
 
-WHEN the user opens a new preset, THE SYSTEM SHALL suggest a name made of its
-serial and the current time, and THE SYSTEM SHALL accept the empty field by
-falling back to that suggestion. WHEN the user edits an existing preset, THE
-SYSTEM SHALL prefill its name; a seeded row's localized label SHALL NOT be
-persisted as a new name unless the user changes it.
+WHEN the user opens a new preset, THE SYSTEM SHALL suggest the name `Preset
+{serial}` and prefill the description with the creation time, and THE SYSTEM SHALL
+accept the empty name field by falling back to that suggestion. WHEN the user
+edits an existing preset, THE SYSTEM SHALL prefill its name and description; a
+seeded row's localized label SHALL NOT be persisted as a new name unless the user
+changes it, and an unchanged default description SHALL NOT be stored.
 
-Rules: `PRF-20`.
+Rules: `PRF-20`, `PRF-22`.
 
 ### FR-43 — An ad-hoc normal batch run is remembered
 
@@ -426,12 +430,14 @@ a chain action.
 
 Rules: `ACT-5`.
 
-### FR-49 �� The sorting seeds are normal presets
+### FR-49 — The sorting seeds are normal presets
 
 WHEN a fresh install opens the sorting wheel, THE SYSTEM SHALL seed three
-`triage` presets `1`, `2` and `3` that move to three buckets under the results
-folder. They SHALL be normal rows in the global preset pool and SHALL be editable
-from Batch settings.
+`triage` presets labelled `sample move 1`, `sample move 2` and `sample move 3`
+that move to `Pictures/aves_batch_results/sample move 1`, `.../sample move 2` and
+`.../sample move 3`. They SHALL be normal rows in the global preset pool and SHALL
+be editable from Batch settings. An untouched old `1/2/3` seed SHALL be upgraded;
+a seed the user renamed or retargeted SHALL NOT be rewritten.
 
 Rules: `ACT-6`.
 
@@ -442,6 +448,31 @@ SHALL name it `Pictures/aves_copied_to_share`. An older `Pictures/aves_share`
 directory SHALL be left untouched and SHALL NOT be treated as the share tree.
 
 Rules: `SHR-24`.
+
+### FR-51 — A saved preset is updated in place
+
+WHEN the user updates a saved preset from the editor, the batch sheet or the share
+confirmation panel, THE SYSTEM SHALL overwrite its action chain and SHALL keep its
+id, name, description, serial, kind and creation time.
+
+Rules: `PRF-21`.
+
+### FR-52 — A preset shows its name and description
+
+WHEN a saved preset is listed or chosen, THE SYSTEM SHALL show its name and its
+description; WHEN the stored description is empty, THE SYSTEM SHALL show the
+creation time instead.
+
+Rules: `PRF-22`.
+
+### FR-53 — The serial mode is a Batch setting
+
+WHEN gap filling is off, THE SYSTEM SHALL assign a new preset a serial greater
+than every serial this install has used. WHEN gap filling is on, THE SYSTEM SHALL
+assign the lowest free serial. The choice SHALL persist, and a new preset SHALL
+never renumber an existing row.
+
+Rules: `PRF-23`.
 
 ## Non-goals
 

@@ -93,6 +93,10 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
   List<BatchProfile>? _profiles;
   List<BatchRunHistoryEntry>? _history;
   String? _selectedProfileId;
+
+  /// The saved preset the sheet started from. It survives edits so "Update
+  /// preset" still knows which row to overwrite after the chain diverges.
+  String? _baseProfileId;
   BatchPreset? _selectedPreset;
 
   List<BatchAction> get _enabledActions => _actions
@@ -158,7 +162,10 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
       if (preset != null) {
         setState(() {
           _applyActions(preset);
-          if (widget.initialPresetId != null) _selectedProfileId = widget.initialPresetId;
+          if (widget.initialPresetId != null) {
+            _selectedProfileId = widget.initialPresetId;
+            _baseProfileId = widget.initialPresetId;
+          }
         });
         _ensureShareBaseline();
         return;
@@ -232,6 +239,7 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     setState(() {
       _selectedPreset = preset;
       _selectedProfileId = null;
+      _baseProfileId = null;
       for (var index = 0; index < _actions.length; index++) {
         final kind = _actions[index].kind;
         final presetAction = saved[kind];
@@ -244,11 +252,13 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     _actions..clear()..addAll(_orderedFromChain(actions));
     _selectedPreset = null;
     _selectedProfileId = null;
+    _baseProfileId = null;
   }
 
   void _applyProfile(BatchProfile profile) {
     setState(() {
       _selectedProfileId = profile.id;
+      _baseProfileId = profile.id;
       _selectedPreset = null;
       _actions..clear()..addAll(_orderedFromChain(profile.actions));
     });
@@ -261,22 +271,50 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     setState(() {
       _target = entry.target;
       _selectedProfileId = null;
+      _baseProfileId = null;
       _selectedPreset = null;
       _actions..clear()..addAll(_orderedFromChain(entry.actions));
     });
   }
 
-  Future<void> _saveProfile() async {
+  BatchProfile? get _baseProfile {
+    final id = _baseProfileId;
+    if (id == null) return null;
+    return _profiles?.firstWhereOrNull((profile) => profile.id == id);
+  }
+
+  Future<void> _updateProfile() async {
+    final base = _baseProfile;
+    if (base == null) return;
     final l10n = context.l10n;
-    final defaultName = batchPresetDefaultName(context, (_profiles?.length ?? 0) + 1, DateTime.now());
+    final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
+    final updated = base.copyWith(actionsJson: encodeBatchActions(_actions), updatedAt: DateTime.now());
+    await store.saveProfile(updated);
+    if (!mounted) return;
+    setState(() {
+      _selectedProfileId = updated.id;
+      _baseProfileId = updated.id;
+    });
+    await _refreshProfiles();
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.batchPresetUpdated(_profileName(updated)))));
+  }
+
+  Future<void> _saveNewProfile() async {
+    final l10n = context.l10n;
+    final suggestedSerial = await batchPresetService.peekNextSerial();
+    if (!mounted) return;
+    final defaultName = batchPresetDefaultName(context, suggestedSerial);
     final entered = await showDialog<String>(
       context: context,
       // Always a new profile: re-using the current name would silently create a
-      // duplicate, and editing an existing profile is a separate action.
+      // duplicate, and updating a saved profile is a separate menu action.
       builder: (context) => _ProfileNameDialog(initialName: defaultName),
     );
     if (entered == null || !mounted) return;
-    final name = entered.isEmpty ? defaultName : entered.trim();
+    final serial = await batchPresetService.claimNextSerial();
+    if (!mounted) return;
+    final name = entered.isEmpty || entered == defaultName ? batchPresetDefaultName(context, serial) : entered.trim();
     if (name.isEmpty) return;
 
     final role = _target.profileKind;
@@ -285,6 +323,9 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     final profile = BatchProfile(
       id: 'preset-${now.microsecondsSinceEpoch}',
       name: name,
+      // Empty means "show the creation time", so the default follows the locale.
+      description: '',
+      serial: serial,
       actionsJson: encodeBatchActions(_actions),
       kind: role,
       sortOrder: (_profiles?.length ?? 0) + 1,
@@ -295,7 +336,10 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     await store.saveProfile(profile);
     await batchPresetService.bind(role, profile.id);
     if (!mounted) return;
-    setState(() => _selectedProfileId = profile.id);
+    setState(() {
+      _selectedProfileId = profile.id;
+      _baseProfileId = profile.id;
+    });
     await _refreshProfiles();
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.batchProfileSaved(name))));
@@ -389,11 +433,30 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
                 Expanded(
                   child: DropdownButton<String>(
                     isExpanded: true,
+                    itemHeight: 64,
                     value: profiles.any((profile) => profile.id == _selectedProfileId) ? _selectedProfileId : null,
                     hint: Text(l10n.batchProfilePickerHint),
+                    selectedItemBuilder: (context) => [
+                      for (final profile in profiles) Text(_profileName(profile), maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ],
                     items: [
                       for (final profile in profiles)
-                        DropdownMenuItem(value: profile.id, child: Text(_profileName(profile), overflow: TextOverflow.ellipsis)),
+                        DropdownMenuItem(
+                          value: profile.id,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(_profileName(profile), maxLines: 1, overflow: TextOverflow.ellipsis),
+                              Text(
+                                batchPresetDisplayDescription(context, profile),
+                                style: Theme.of(context).textTheme.bodySmall,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ),
+                        ),
                     ],
                     onChanged: (id) {
                       final profile = profiles.firstWhereOrNull((profile) => profile.id == id);
@@ -401,11 +464,42 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
                     },
                   ),
                 ),
-                TextButton.icon(
-                  onPressed: _saveProfile,
-                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                  label: Text(l10n.batchProfileSave),
-                ),
+                if (_baseProfile == null)
+                  TextButton.icon(
+                    onPressed: () => unawaited(_saveNewProfile()),
+                    icon: const Icon(Icons.bookmark_add_outlined, size: 18),
+                    label: Text(l10n.batchProfileSave),
+                  )
+                else
+                  PopupMenuButton<_SaveAction>(
+                    tooltip: l10n.batchProfileSave,
+                    onSelected: (action) {
+                      switch (action) {
+                        case _SaveAction.update:
+                          unawaited(_updateProfile());
+                        case _SaveAction.saveAsNew:
+                          unawaited(_saveNewProfile());
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: _SaveAction.update,
+                        child: Text(l10n.batchPresetUpdateNamed(_profileName(_baseProfile))),
+                      ),
+                      PopupMenuItem(value: _SaveAction.saveAsNew, child: Text(l10n.batchProfileSave)),
+                    ],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.bookmark_add_outlined, size: 18),
+                          const SizedBox(width: 4),
+                          Text(l10n.batchProfileSave),
+                        ],
+                      ),
+                    ),
+                  ),
                 IconButton(
                   tooltip: l10n.batchRunHistoryOpen,
                   icon: const Icon(AIcons.history),
@@ -471,6 +565,8 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     );
   }
 }
+
+enum _SaveAction { update, saveAsNew }
 
 class _ProfileNameDialog extends StatefulWidget {
   final String initialName;

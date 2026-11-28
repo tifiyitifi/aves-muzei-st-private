@@ -51,12 +51,12 @@ Out of scope for this version:
 | Entry point | Viewer menu, `EntryAction.sortMode` (label `Triage`) |
 | Wheel store | `appMeta`, keys `triage.pads.v1`, `triage.defaultPadId`, `triage.undoLimit`, `triage.autoAdvance` |
 | Journal store | `appMeta`, key `triage.history.v1` |
-| Database schema | unchanged (22) |
+| Database schema | unchanged (23) |
 | Undo window | 20 / 50 / 100 / 200, default 100, persisted |
 | Wheel size | 1–3 rings, 1–6 buttons per ring, 60–90° arc |
 | Manual placement | optional `(angleDeg, radius)` per slot in the pad layout JSON; no schema change |
-| Default pad | 1 ring of 3 move presets: `1`, `2`, `3` |
-| Default buckets | `Pictures/aves_batch_results/1`, `/2`, `/3` |
+| Default pad | 1 ring of 3 move presets: `sample move 1`, `sample move 2`, `sample move 3` |
+| Default buckets | `Pictures/aves_batch_results/sample move 1`, `.../sample move 2`, `.../sample move 3` |
 | Destructive action | Move to bin only, and only when the bin is enabled |
 | Settings page | `/settings/triage` (pad page); app settings lists the pads |
 | Log channel | `log.triage` |

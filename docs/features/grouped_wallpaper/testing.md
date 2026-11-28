@@ -143,8 +143,10 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
   to `Pictures/aves_copied_to_share` silently. The picker lists the global pool and marks
   **Wallpaper copy**; edit that row from **Grouped wallpaper settings** and
   confirm the normal Share copy shortcut still runs **Share copy**. Turn the
-  grouped silence switch off and confirm the panel appears before the run. A
-  customized pad must keep its own layout and offer Share copy in the editor.
+  grouped silence switch off and confirm the panel appears before the run. Tap
+  Preset and edit the bound row: the change is visible on the next run. Tick
+  "Don't show this again" and Run: later copies are silent again. A customized
+  pad must keep its own layout and offer Share copy in the editor.
 
 ## 6. Gates before a commit
 
@@ -174,7 +176,8 @@ native renderer or a rule marked `M`.
   grouped share preset runs, and closing the result returns to the app rather
   than a blank page (`SHARE-1`, `SHARE-2`).
 - Copy while the confirmation switch is on: the grouped confirmation panel
-  appears instead of a silent run.
+  appears instead of a silent run. Its Preset row opens the bound grouped preset
+  in the editor; its checkbox turns the grouped silence switch back on after Run.
 - Export the wallpaper groups, delete one group, then import: the deleted group
   returns as a copy, the current wallpaper does not move, and the portable
   switches come back.

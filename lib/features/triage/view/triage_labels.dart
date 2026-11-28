@@ -21,6 +21,8 @@ String triagePresetLabel(BuildContext context, BatchProfile? preset) {
 
 /// One line naming what the preset does, used under the label.
 String triagePresetDescription(BuildContext context, BatchProfile? preset) {
+  final stored = preset?.description.trim() ?? '';
+  if (stored.isNotEmpty) return stored;
   final actions = preset?.actions.where((action) => action.enabled).toList(growable: false) ?? const <BatchAction>[];
   if (actions.isEmpty) return context.l10n.triagePresetNoActions;
   return actions.map((action) {

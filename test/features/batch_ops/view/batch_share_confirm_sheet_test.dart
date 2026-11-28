@@ -1,0 +1,126 @@
+import 'package:aves/features/batch_ops/model/batch_action.dart';
+import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/view/batch_share_confirm_sheet.dart';
+import 'package:aves/l10n/l10n.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../common.dart';
+
+/// The confirmation panel is a menu of the run's four facts: each row opens the
+/// surface that owns it, and the checkbox remembers a silent run.
+void main() {
+  setUpAll(setUpAllServices);
+
+  tearDownAll(tearDownAllServices);
+
+  setUp(() async {
+    await batchSettings.setShareRetentionDays(7);
+  });
+
+  Future<void> open(WidgetTester tester, void Function(BatchShareConfirmResult?) onResult) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () async => onResult(
+                await showBatchShareConfirmSheet(
+                  context,
+                  title: 'Copy & share',
+                  presetName: 'Share copy',
+                  presetDescription: '2026-01-02',
+                  actions: [BatchActions.refreshTime()],
+                  groupedWallpaper: false,
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('shows the preset, its description, the chain, the folder and the cleanup', (tester) async {
+    await open(tester, (_) {});
+
+    expect(find.text('Copy & share'), findsOneWidget);
+    expect(find.text('Share copy'), findsOneWidget);
+    expect(find.text('2026-01-02'), findsOneWidget);
+    expect(find.text('Refresh time'), findsOneWidget);
+    expect(find.text('Target folder'), findsOneWidget);
+    expect(find.textContaining('Pictures/aves_copied_to_share'), findsOneWidget);
+    expect(find.text('Cleanup'), findsOneWidget);
+    expect(find.text('After 7 days'), findsOneWidget);
+    expect(find.text("Don't show this again"), findsOneWidget);
+  });
+
+  testWidgets('the preset row edits the saved preset in place', (tester) async {
+    BatchShareConfirmResult? result;
+    await open(tester, (value) => result = value);
+
+    await tester.tap(find.text('Preset'));
+    await tester.pumpAndSettle();
+
+    expect(result?.action, BatchShareConfirmAction.editPreset);
+  });
+
+  testWidgets('the actions row opens the action editor', (tester) async {
+    BatchShareConfirmResult? result;
+    await open(tester, (value) => result = value);
+
+    await tester.tap(find.text('Actions'));
+    await tester.pumpAndSettle();
+
+    expect(result?.action, BatchShareConfirmAction.editActions);
+  });
+
+  testWidgets('the target row opens the share settings page', (tester) async {
+    BatchShareConfirmResult? result;
+    await open(tester, (value) => result = value);
+
+    await tester.tap(find.text('Target folder'));
+    await tester.pumpAndSettle();
+
+    expect(result?.action, BatchShareConfirmAction.openTarget);
+  });
+
+  testWidgets('the cleanup row opens the share settings page', (tester) async {
+    BatchShareConfirmResult? result;
+    await open(tester, (value) => result = value);
+
+    await tester.tap(find.text('Cleanup'));
+    await tester.pumpAndSettle();
+
+    expect(result?.action, BatchShareConfirmAction.openCleanup);
+  });
+
+  testWidgets('the edit button edits the preset', (tester) async {
+    BatchShareConfirmResult? result;
+    await open(tester, (value) => result = value);
+
+    await tester.tap(find.text('Edit preset'));
+    await tester.pumpAndSettle();
+
+    expect(result?.action, BatchShareConfirmAction.editPreset);
+  });
+
+  testWidgets('running with the checkbox on remembers a silent run', (tester) async {
+    BatchShareConfirmResult? result;
+    await open(tester, (value) => result = value);
+
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Run'));
+    await tester.pumpAndSettle();
+
+    expect(result?.action, BatchShareConfirmAction.run);
+    expect(result?.remember, isTrue);
+  });
+}

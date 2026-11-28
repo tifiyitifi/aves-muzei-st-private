@@ -40,7 +40,7 @@ Out of scope:
 | State root | `filesDir/grouped_wallpaper` |
 | Dart state file | `state.json` (schema `currentVersion = 7`; the random seed/cursor were added without a version bump) |
 | Renderer runtime file | `runtime.json` |
-| Database schema | 22 (`wallpaper_groups`, `grouped_wallpaper_history`; grouped migrations v12–v14) |
+| Database schema | 23 (`wallpaper_groups`, `grouped_wallpaper_history`; grouped migrations v12–v14) |
 | Entry point | collection action, wallpaper group page, notification |
 | View route | `/grouped_wallpaper/view` |
 | Share route | `/grouped_wallpaper/share` |

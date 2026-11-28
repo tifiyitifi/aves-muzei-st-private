@@ -34,6 +34,7 @@ The batch feature and its schema migration:
 ./flutterw test test/features/batch_ops
 ./flutterw test test/features/drift_db/migration_v17_test.dart
 ./flutterw test test/features/drift_db/migration_v22_test.dart
+./flutterw test test/features/drift_db/migration_v23_test.dart
 ```
 
 Which file holds which rule family:
@@ -45,20 +46,22 @@ Which file holds which rule family:
 | `test/features/batch_ops/batch_paths_test.dart` | `CLS-1` … `CLS-4`, `SHR-1` … `SHR-5` |
 | `test/features/batch_ops/batch_view_scope_test.dart` | `CLS-5` |
 | `test/features/batch_ops/batch_run_controller_test.dart` | `RUN-2`, `RUN-17`, `RUN-20`, `REC-1`, `REC-2`, `REC-6` |
-| `test/features/batch_ops/batch_result_store_test.dart` | `REC-7` … `REC-9`, `REP-4`, `PRF-1` … `PRF-4`, `SHR-17` |
+| `test/features/batch_ops/batch_result_store_test.dart` | `REC-7` … `REC-9`, `REP-4`, `PRF-1` … `PRF-4`, `PRF-21` … `PRF-23`, `ACT-6`, `SHR-17` |
 | `test/features/batch_ops/batch_results_service_test.dart` | `REC-3` … `REC-5`, `REP-1`, `REP-2`, `REP-3`, `APP-1`, `APP-2`, `APP-4`, `APP-5`, `HOU-1` … `HOU-3`, `SHR-6` |
-| `test/features/batch_ops/batch_settings_test.dart` | `SHR-15`, `SHR-16`, `SHR-18`, `UI-10`, `HIS-2` |
+| `test/features/batch_ops/batch_settings_test.dart` | `SHR-15`, `SHR-16`, `SHR-18`, `UI-10`, `HIS-2`, `PRF-23` |
 | `test/features/batch_ops/batch_run_history_store_test.dart` | `HIS-1`, `HIS-2`, `HIS-5` |
-| `test/features/batch_ops/view/batch_preset_editor_test.dart` | `PRF-20` |
+| `test/features/batch_ops/view/batch_preset_editor_test.dart` | `PRF-20` … `PRF-22` |
 | `test/features/batch_ops/batch_share_service_test.dart` | `SHR-9` … `SHR-14` |
 | `test/features/batch_ops/view/batch_results_view_test.dart` | `UI-1`, `UI-2`, `UI-5`, `UI-7` |
-| `test/features/batch_ops/view/batch_run_sheet_test.dart` | `PRF-5`, `PRF-8`, `HIS-3`, `HIS-4` |
+| `test/features/batch_ops/view/batch_run_sheet_test.dart` | `PRF-5`, `PRF-8`, `PRF-21`, `HIS-3`, `HIS-4` |
 | `test/features/batch_ops/view/batch_progress_dialog_test.dart` | `RUN-18`, `UI-10` |
 | `test/features/batch_ops/view/batch_share_intro_dialog_test.dart` | `SHR-20` |
 | `test/features/batch_ops/view/batch_share_done_snack_bar_test.dart` | `SHR-19` |
-| `test/features/batch_ops/view/batch_share_settings_page_test.dart` | `SHR-15`, `SHR-16`, `SHR-17` |
+| `test/features/batch_ops/view/batch_share_settings_page_test.dart` | `SHR-15`, `SHR-16`, `SHR-17`, `PRF-22` |
+| `test/features/batch_ops/view/batch_share_confirm_sheet_test.dart` | `SHR-25`, `SHR-26` |
 | `test/features/drift_db/migration_v17_test.dart` | `SCH-1`, `SCH-2` |
 | `test/features/drift_db/migration_v22_test.dart` | `SCH-3` |
+| `test/features/drift_db/migration_v23_test.dart` | `SCH-4` |
 | `test/utils/android_file_utils_test.dart` | `SHR-7` |
 | `android/app/src/test/kotlin/.../features/batch/FooterBandDetectorTest.kt` | `RUN-14`, `RUN-15` |
 | `android/app/src/test/kotlin/.../features/batch/BatchNamesTest.kt` | `RUN-20` |
@@ -166,13 +169,17 @@ file name.
 23. Open the run sheet: the target selector shows Batch results and Share copy
     with their folders; the share target shows the retention, the results target
     does not. (`TGT-1`, `TGT-2`)
-24. Normal Share copy: the confirmation panel shows the bound share preset,
-    folder and cleanup; turn the silent switch on and the same action runs at
-    once. (`SHR-21`, `UI-8`)
+24. Normal Share copy: the confirmation panel shows the bound share preset
+    (name and description), the chain, folder and cleanup. Tap each row: Preset
+    opens the preset editor, Actions opens the run sheet, Target/Cleanup open the
+    share settings page. Tick "Don't show this again" and Run: the next action
+    runs silently; turn the Batch settings switch off and the panel returns.
+    (`SHR-21`, `SHR-25`, `SHR-26`, `UI-8`)
 25. Open the run sheet's preset list: it shows the whole pool, with the seeded
-    rows named Default, Share copy and Wallpaper copy. Save a new preset from the
-    share settings page, then reopen the run sheet and the grouped settings: the
-    new preset is offered in both. (`PRF-13`, `PRF-15`, `PRF-16`)
+    rows named Default, Share copy, Wallpaper copy and `sample move 1..3`, each
+    with its description. Save a new preset from the share settings page, then
+    reopen the run sheet and the grouped settings: the new preset is offered in
+    both. (`PRF-13`, `PRF-15`, `PRF-16`, `PRF-22`)
 26. Bind the share shortcut to one preset and the grouped pad to another; edit
     one and confirm the other still runs its own chain. Bind the same row to
     both and edit it: both follow. (`PRF-14`, `PRF-17`)
@@ -199,10 +206,27 @@ file name.
     Set it to 0: new runs are no longer recorded, and the existing rows stay.
     Clear the list from the settings page: it is empty. (`HIS-2`, `HIS-5`,
     `UI-11`)
-34. Open New preset: the name field already holds a serial and the current time.
-    Save without editing it. Edit a seeded default preset and save without
-    touching the name: the list still shows Default, not a frozen translated
-    label. (`PRF-20`)
+34. Open New preset: the name field already holds `Preset {serial}` and the
+    description holds the creation time. Save without editing them: the row keeps
+    a short name and shows the creation time as its subtitle. Edit a seeded
+    default preset and save without touching the name: the list still shows
+    Default, not a frozen translated label. (`PRF-20`, `PRF-22`)
+35. Bind a share preset, open Share copy's confirmation panel and choose Actions:
+    enable a tool, then use Update preset. Reopen the panel: the new chain is
+    there, while the name, description, serial and kind are unchanged. (`PRF-21`)
+36. Open the share settings page and tap the pencil of the bound share preset:
+    change its chain and save. The share panel now shows the changed chain; no
+    duplicate row appears. (`PRF-21`)
+37. In Batch settings, turn "Reuse deleted preset numbers" off, create presets
+    until one is numbered N, delete it, and create another: the new preset gets
+    N+1. Turn the switch on, delete a middle preset and create another: the new
+    preset fills the lowest free number. (`PRF-23`)
+38. Open the sorting wheel: the three seed buttons read `sample move 1/2/3`, and
+    moving a photo puts it under `Pictures/aves_batch_results/sample move N`.
+    Old `.../1` folders are untouched. (`ACT-6`)
+39. Upgrade from an older build: existing user presets get a description (their
+    creation time) and a serial in creation order; seeded rows stay unnumbered.
+    (`SCH-4`)
 
 ## 6. Privacy gate
 

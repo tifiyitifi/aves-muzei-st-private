@@ -165,4 +165,51 @@ void main() {
     expect(switchFor('Filename footer').value, isTrue);
     expect(switchFor('Refresh time').value, isFalse, reason: 'the footer preset does not change dates');
   });
+
+  testWidgets('updating a preset overwrites its chain and keeps its identity', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final now = DateTime(2026);
+    final store = BatchProfileStore(db);
+    await store.saveProfile(
+      BatchProfile(
+        id: 'share-1',
+        name: 'Share chain',
+        description: 'Keep me',
+        serial: 7,
+        actionsJson: encodeBatchActions([BatchActions.refreshTime()]),
+        kind: BatchProfileKind.share,
+        sortOrder: 1,
+        isActive: false,
+        createdAt: now,
+        updatedAt: now,
+      ),
+    );
+    await batchSettings.setBoundPresetId(BatchProfileKind.share, 'share-1');
+
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+
+    // The sheet starts from the bound preset; enable a tool so the chain differs.
+    await tester.tap(find.descendant(of: find.widgetWithText(ListTile, 'Resize'), matching: find.byType(Switch)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Save as profile').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Update Share chain'));
+    await tester.pumpAndSettle();
+    // Let the update snackbar time out; a pending timer outlives the test body.
+    await tester.pump(const Duration(seconds: 5));
+
+    final updated = (await store.getProfiles()).firstWhere((profile) => profile.id == 'share-1');
+    expect(updated.name, 'Share chain');
+    expect(updated.description, 'Keep me');
+    expect(updated.serial, 7);
+    expect(updated.kind, BatchProfileKind.share);
+    expect(updated.actions.any((action) => action.kind == BatchToolKind.resize && action.enabled), isTrue);
+
+    await batchSettings.setBoundPresetId(BatchProfileKind.share, null);
+  });
 }

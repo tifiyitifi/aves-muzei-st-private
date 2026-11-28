@@ -178,6 +178,16 @@ class BatchResult extends Equatable {
 class BatchProfile extends Equatable {
   final String id;
   final String name;
+
+  /// A user-written note. An empty value means "show the creation time", which
+  /// the view formats from [createdAt] so the default follows the locale instead
+  /// of freezing one translation into the row.
+  final String description;
+
+  /// The incrementing number of a user-created preset. Seeded rows keep `0`, so
+  /// the first user preset is `1` regardless of how many seeds exist.
+  final int serial;
+
   final String actionsJson;
   final BatchProfileKind kind;
   final int sortOrder;
@@ -194,11 +204,15 @@ class BatchProfile extends Equatable {
     required this.isActive,
     required this.createdAt,
     required this.updatedAt,
+    this.description = '',
+    this.serial = 0,
   });
 
   factory fromRow(BatchProfileRow row) => BatchProfile(
     id: row.id,
     name: row.name,
+    description: row.description,
+    serial: row.serial,
     actionsJson: row.actionsJson,
     kind: BatchProfileKind.parse(row.kind),
     sortOrder: row.sortOrder,
@@ -212,6 +226,7 @@ class BatchProfile extends Equatable {
 
   BatchProfile copyWith({
     String? name,
+    String? description,
     String? actionsJson,
     int? sortOrder,
     bool? isActive,
@@ -219,6 +234,8 @@ class BatchProfile extends Equatable {
   }) => BatchProfile(
     id: id,
     name: name ?? this.name,
+    description: description ?? this.description,
+    serial: serial,
     actionsJson: actionsJson ?? this.actionsJson,
     kind: kind,
     sortOrder: sortOrder ?? this.sortOrder,
@@ -228,7 +245,7 @@ class BatchProfile extends Equatable {
   );
 
   @override
-  List<Object?> get props => [id, name, actionsJson, kind, sortOrder, isActive, createdAt, updatedAt];
+  List<Object?> get props => [id, name, description, serial, actionsJson, kind, sortOrder, isActive, createdAt, updatedAt];
 }
 
 /// Encodes a profile's action chain.

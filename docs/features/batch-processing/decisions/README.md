@@ -30,5 +30,8 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0023](0023-the-first-done-dialog-stays.md) | The first completed run keeps its completion page |
 | [0024](0024-one-clipboard-write-per-run.md) | One clipboard write per run, made of source names |
 | [0025](0025-ad-hoc-runs-get-a-history.md) | Ad-hoc normal runs get a history; saved presets and share runs do not |
-| [0026](0026-editing-a-preset-keeps-its-name.md) | Editing a preset keeps its label; a new preset gets a serial + time suggestion |
+| [0026](0026-editing-a-preset-keeps-its-name.md) | Editing a preset keeps its label; a new one gets a suggestion (superseded by 0028) |
 | [0027](0027-the-share-folder-names-its-copies.md) | The share folder names its copies |
+| [0028](0028-a-preset-has-a-serial-and-a-description.md) | A preset has a serial and a description |
+| [0029](0029-the-share-panel-is-a-menu.md) | The share panel is a menu, not a static summary |
+| [0030](0030-the-triage-seeds-are-named-sample-move.md) | The triage seeds are named sample move |

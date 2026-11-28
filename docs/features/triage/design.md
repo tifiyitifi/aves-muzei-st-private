@@ -191,9 +191,13 @@ page.
 
 | Id | Name | Chain |
 | --- | --- | --- |
-| `triage-1` | `1` | `file.move` → `Pictures/aves_batch_results/1` |
-| `triage-2` | `2` | `file.move` → `Pictures/aves_batch_results/2` |
-| `triage-3` | `3` | `file.move` → `Pictures/aves_batch_results/3` |
+| `triage-1` | `sample move 1` (stored empty, localized) | `file.move` → `Pictures/aves_batch_results/sample move 1` |
+| `triage-2` | `sample move 2` (stored empty, localized) | `file.move` → `Pictures/aves_batch_results/sample move 2` |
+| `triage-3` | `sample move 3` (stored empty, localized) | `file.move` → `Pictures/aves_batch_results/sample move 3` |
+
+An untouched old seed (`1/2/3`, moving into `.../1..3`) is upgraded on the next
+read; a seed the user renamed or retargeted is left alone, and the old folders
+are never renamed or moved.
 
 The first pad binds exactly those three in one ring. They are normal rows in the
 global preset pool, so Batch settings can rename or edit them and a batch run can

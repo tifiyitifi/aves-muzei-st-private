@@ -37,10 +37,15 @@ class BatchPresetEditorPage extends StatefulWidget {
 
 class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
   late final TextEditingController _name = TextEditingController(text: widget.profile?.name ?? '');
+  late final TextEditingController _description = TextEditingController();
   late final List<BatchAction> _actions = _initialActions();
+  late final DateTime _createdAt = widget.profile?.createdAt ?? DateTime.now();
+  String _defaultDescriptionText = '';
+  int? _suggestedSerial;
   bool _saving = false;
   bool _nameInitialized = false;
-  bool _defaultNameRequested = false;
+  bool _descriptionInitialized = false;
+  bool _defaultsRequested = false;
 
   bool get _isNew => widget.profile == null;
 
@@ -54,19 +59,27 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
       // that label instead of an empty field when the user edits it.
       if (profile != null && _name.text.isEmpty) _name.text = batchPresetDisplayName(context, profile);
     }
-    if (_isNew && !_defaultNameRequested) {
-      _defaultNameRequested = true;
-      unawaited(_loadDefaultName());
+    if (!_descriptionInitialized) {
+      _descriptionInitialized = true;
+      _defaultDescriptionText = batchPresetDefaultDescription(context, _createdAt);
+      _description.text = profile != null && profile.description.isNotEmpty ? profile.description : _defaultDescriptionText;
+    }
+    if (_isNew && !_defaultsRequested) {
+      _defaultsRequested = true;
+      unawaited(_loadDefaults());
     }
   }
 
-  /// Fills a new preset's field with a serial and the current time, while
-  /// leaving anything the user has already typed alone.
-  Future<void> _loadDefaultName() async {
+  /// Fills a new preset's name with the next serial, while leaving anything the
+  /// user has already typed alone.
+  Future<void> _loadDefaults() async {
     try {
-      final profiles = await batchPresetService.profiles();
-      if (!mounted || _name.text.isNotEmpty) return;
-      _name.text = batchPresetDefaultName(context, profiles.length + 1, DateTime.now());
+      final serial = await batchPresetService.peekNextSerial();
+      if (!mounted) return;
+      _suggestedSerial = serial;
+      if (_name.text.isEmpty) {
+        _name.text = batchPresetDefaultName(context, serial);
+      }
     } catch (error) {
       batchLog.w('failed to suggest a batch preset name', error);
     }
@@ -112,6 +125,7 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
   @override
   void dispose() {
     _name.dispose();
+    _description.dispose();
     super.dispose();
   }
 
@@ -135,19 +149,40 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
       final now = DateTime.now();
       final existing = widget.profile;
       var name = _name.text.trim();
+      final enteredDescription = _description.text.trim();
+      // The default is derived from the creation time, so storing the unchanged
+      // text would freeze one locale into the row. Keep it empty instead.
+      final description = enteredDescription == _defaultDescriptionText ? '' : enteredDescription;
+
+      final int serial;
+      if (existing != null) {
+        serial = existing.serial;
+      } else {
+        final suggested = _suggestedSerial;
+        serial = await batchPresetService.claimNextSerial();
+        if (!mounted) return;
+        if (name.isEmpty || (suggested != null && name == batchPresetDefaultName(context, suggested))) {
+          name = batchPresetDefaultName(context, serial);
+        }
+      }
+
       final keepsSeedName = existing != null && existing.name.isEmpty && name == batchPresetDisplayName(context, existing);
       if (keepsSeedName) {
         // The displayed text is the localized seed label, not a new name: keep
         // the row nameless so the label keeps following the locale.
         name = '';
       } else if (name.isEmpty) {
-        name = existing != null && existing.name.isNotEmpty ? existing.name : batchPresetDefaultName(context, profiles.length + 1, now);
+        name = existing != null && existing.name.isNotEmpty ? existing.name : batchPresetDefaultName(context, serial);
       }
       final profile = BatchProfile(
         id: existing?.id ?? 'preset-${now.microsecondsSinceEpoch}',
         name: name,
+        description: description,
+        serial: serial,
         actionsJson: encodeBatchActions(_actions),
-        kind: widget.kind,
+        // Preserve a row's seed origin even when it is edited from a page for a
+        // different entry point; the pool is global, the origin is not.
+        kind: existing?.kind ?? widget.kind,
         sortOrder: existing?.sortOrder ?? profiles.length + 1,
         isActive: false,
         createdAt: existing?.createdAt ?? now,
@@ -213,10 +248,21 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
           children: [
             Padding(
               padding: const EdgeInsets.all(16),
-              child: TextField(
-                controller: _name,
-                autofocus: _isNew,
-                decoration: InputDecoration(labelText: l10n.batchProfileNameLabel, border: const OutlineInputBorder()),
+              child: Column(
+                children: [
+                  TextField(
+                    controller: _name,
+                    autofocus: _isNew,
+                    decoration: InputDecoration(labelText: l10n.batchProfileNameLabel, border: const OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _description,
+                    minLines: 1,
+                    maxLines: 3,
+                    decoration: InputDecoration(labelText: l10n.batchProfileDescriptionLabel, border: const OutlineInputBorder()),
+                  ),
+                ],
               ),
             ),
             const Divider(height: 1),

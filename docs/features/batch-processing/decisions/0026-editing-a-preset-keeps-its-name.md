@@ -1,5 +1,9 @@
 # 0026 — Editing a preset keeps its name; a new one gets a suggestion
 
+> Superseded by [0028](0028-a-preset-has-a-serial-and-a-description.md): the
+> suggestion is now `Preset {serial}`, with the creation time moved into a
+> separate description.
+
 Date: 2026-11-27
 
 ## Context

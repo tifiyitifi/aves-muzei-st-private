@@ -1,13 +1,14 @@
-# Batch results schema (v22)
+# Batch results schema (v23)
 
 Schema version 17 added the result and profile tables; version 22 adds the run
-history. The migrations create tables and indexes and rewrite no existing row. A
-v16 database still upgrades through v17, and a v21 database gains only the
-history table (`SCH-1` … `SCH-3`).
+history; version 23 adds the preset description and serial. The migrations create
+tables, indexes and additive columns and rewrite no existing content. A v16
+database still upgrades through v17, a v21 database gains only the history table
+(`SCH-1` … `SCH-3`), and a v22 database gains the two profile columns (`SCH-4`).
 
 Owner: `lib/features/batch_ops/db/batch_result_tables.dart`,
 `batch_run_history_table.dart`
-Migration: `migration_v17.dart`, `migration_v22.dart`
+Migration: `migration_v17.dart`, `migration_v22.dart`, `migration_v23.dart`
 
 ## `batch_results`
 
@@ -45,8 +46,10 @@ One global pool of saved action chains. Every picker lists the whole table; a sh
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | no | — | primary key |
 | `name` | TEXT | no | — | user name; empty means the localized default |
+| `description` | TEXT | no | `''` | free note; empty means "show the creation time" |
+| `serial` | INTEGER | no | `0` | user-preset number; seeded rows keep `0` |
 | `actionsJson` | TEXT | no | `'[]'` | the chain, including disabled rows |
-| `kind` | TEXT | no | `'batch'` | origin: `batch`, `share`, or `groupedWallpaper` |
+| `kind` | TEXT | no | `'batch'` | origin: `batch`, `share`, `groupedWallpaper` or `triage` |
 | `sortOrder` | INTEGER | no | `0` | display order |
 | `isActive` | BOOLEAN | no | `0` | legacy: read once to seed a binding |
 | `createdAt` | INTEGER | no | — | epoch milliseconds |
@@ -77,11 +80,13 @@ Index:
 
 `MigrationV17.run` calls `createTable` for the result and profile tables, then
 `createNewIndexes`. `MigrationV22.run` adds `batch_run_history` and its index.
-The same `createNewIndexes` methods run on a fresh database, so an upgrade and a
-fresh install cannot drift.
+`MigrationV23.run` adds `description` and `serial`, then gives every non-seeded
+profile a serial in `createdAt, id` order; seeded ids keep `0`. The same
+`createNewIndexes` methods run on a fresh database, so an upgrade and a fresh
+install cannot drift.
 
-Both migrations are forward-only and have no data step: there is no older batch
-row to convert.
+All migrations are forward-only. V23 has a data step only for the new `serial`
+column; it rewrites no name, chain or result.
 
 ## Semantics
 
@@ -107,3 +112,9 @@ row to convert.
 - A run-history row is written when an ad-hoc normal batch starts; a saved preset
   and a share run are skipped (`HIS-1`). `fileCount` is the selected count, not
   the finished count. The store prunes beyond the configured limit (`HIS-2`).
+- `serial` is the user-preset sequence, not a row id. Seeded rows keep `0`; a
+  later user preset takes the next monotonic number or the lowest gap, according
+  to `batch.presetSerialReuseGaps` (`PRF-23`). Renaming a preset does not change
+  its serial.
+- `description` is a free note. Empty means the view formats `createdAt`; the
+  default is never stored, so it follows the locale (`PRF-22`).

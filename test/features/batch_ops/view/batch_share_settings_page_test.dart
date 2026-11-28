@@ -77,14 +77,15 @@ void main() {
     final store = BatchProfileStore(db);
     await store.ensureAllSeeded();
     final now = DateTime.now();
-    for (final (id, name, kind) in [
-      ('batch-1', 'Batch chain', BatchProfileKind.batch),
-      ('share-1', 'Share chain', BatchProfileKind.share),
+    for (final (id, name, kind, description) in [
+      ('batch-1', 'Batch chain', BatchProfileKind.batch, ''),
+      ('share-1', 'Share chain', BatchProfileKind.share, 'A note that does not fit in the name'),
     ]) {
       await store.saveProfile(
         BatchProfile(
           id: id,
           name: name,
+          description: description,
           actionsJson: '[]',
           kind: kind,
           sortOrder: 1,
@@ -102,6 +103,8 @@ void main() {
     expect(find.text('Batch chain'), findsOneWidget);
     expect(find.text('Share copy'), findsOneWidget);
     expect(find.text('Wallpaper copy'), findsOneWidget);
+    expect(find.text('sample move 1'), findsOneWidget);
+    expect(find.text('A note that does not fit in the name'), findsOneWidget);
   });
 
   testWidgets('shows the temporary folder the explainer describes', (tester) async {

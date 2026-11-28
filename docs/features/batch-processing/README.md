@@ -28,8 +28,10 @@ In scope:
   auto-closing it, with the same switch on the settings page for reversing it;
 - an ad-hoc normal-run history, labelled by time and file count, kept to a
   configurable limit (default 100); saved presets and share runs stay out of it;
-- suggested preset names (`serial + time`) for new rows, while editing a seed
-  keeps its localized label;
+- suggested preset names (`serial`) and a separate description (default: the
+  creation time), while editing a seed keeps its localized label;
+- saved presets are edited in place: the editor, the batch sheet and the share
+  panel overwrite the same row instead of forcing a copy;
 - a results folder that behaves like an app album, reachable from the results
   page and the settings page, with a "show in album" action in the viewer;
 - copy & share: the same chain into a temporary share folder, with retention;
@@ -48,7 +50,7 @@ Out of scope for v1:
 
 | Fact | Value |
 | --- | --- |
-| Database schema | 22 (`batch_results`, `batch_profiles`, `batch_run_history`) |
+| Database schema | 23 (`batch_results`, `batch_profiles`, `batch_run_history`) |
 | Stream channel | `deckers.thibault/aves/batch_stream` |
 | Method channel | `deckers.thibault/aves/batch` |
 | Results folder | `Pictures/aves_batch_results` |
@@ -61,7 +63,8 @@ Out of scope for v1:
 | Clipboard tool | `file.copyName`, one main-thread write per run, source names only |
 | Completion page | kept after a successful run; `batch.doneAutoClose` default off |
 | Run history | ad-hoc normal batch only; default 100, `batch.runHistoryLimit` 0–1000 |
-| Preset name suggestion | serial + localized time; seeded rows keep an empty name |
+| Preset name suggestion | `Preset {serial}`; the description defaults to the creation time |
+| Preset serials | monotonic by default; `batch.presetSerialReuseGaps` can fill deleted numbers |
 | Name-copying presets | fresh dates + file names; filename footer + file names |
 | Entry points | collection multi-select action, viewer action, Settings › Batch, grouped wallpaper view pad |
 | Settings page | `/settings/batch` |
@@ -69,9 +72,9 @@ Out of scope for v1:
 | Share settings page | `/settings/batch/share` |
 | Run targets | `batchResults`, `shareCopy` |
 | Presets | one global pool; per-entry bindings (`batch`, `share`, `groupedWallpaper`) |
-| Seeded presets | `default` (Default), `default-share` (Share copy), `default-groupedWallpaper` (Wallpaper copy), `triage-1..3` (sorting buckets) |
+| Seeded presets | `default` (Default), `default-share` (Share copy), `default-groupedWallpaper` (Wallpaper copy), `triage-1..3` (`sample move 1..3`) |
 | Action order | global default in `batch.actionOrder`; a preset keeps its own order |
-| Normal share default | confirm panel, silent switch off |
+| Normal share default | confirm panel with tappable rows; the panel's checkbox silences later runs |
 | Grouped wallpaper default | silent, its bound preset |
 
 ## Reading order

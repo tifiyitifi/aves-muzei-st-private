@@ -45,6 +45,9 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
 - [x] Run history: ad-hoc normal-run recording (`HIS-1`), limit and prune
       (`HIS-2`), derived label and restore (`HIS-3`, `HIS-4`), clear (`HIS-5`),
       schema v22 (`SCH-3`) and the suggested preset name (`PRF-20`).
+- [x] Preset identity: schema v23 description/serial (`SCH-4`), in-place update
+      (`PRF-21`, `PRF-22`), serial mode (`PRF-23`), share panel rows and remember
+      (`SHR-25`, `SHR-26`) and the `sample move` triage seeds (`ACT-6`).
 
 ## Accepted gaps
 

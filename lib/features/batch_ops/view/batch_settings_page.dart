@@ -7,6 +7,7 @@ import 'package:aves/features/batch_ops/model/batch_run_history.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_results_navigation.dart';
 import 'package:aves/features/batch_ops/view/batch_run_history_limit_dialog.dart';
@@ -73,6 +74,21 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
   Future<void> _activate(BatchProfile profile) async {
     await batchPresetService.bind(BatchProfileKind.batch, profile.id);
     await _load();
+  }
+
+  Future<void> _openPreset([BatchProfile? profile]) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
+        builder: (_) => BatchPresetEditorPage(kind: profile?.kind ?? BatchProfileKind.batch, profile: profile),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
+  Future<void> _setPresetSerialReuseGaps(bool value) async {
+    await batchSettings.setPresetSerialReuseGaps(value);
+    if (mounted) setState(() {});
   }
 
   Future<void> _setShareCopyButtonVisible(bool value) async {
@@ -259,12 +275,22 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
                     return ListTile(
                       leading: Icon(active ? Icons.radio_button_checked : Icons.radio_button_unchecked),
                       title: Text(_nameOf(profile)),
-                      subtitle: Text(active ? l10n.batchSettingsProfileActive : l10n.batchSettingsProfileInactive),
+                      subtitle: Text(batchPresetDisplayDescription(context, profile), maxLines: 2, overflow: TextOverflow.ellipsis),
                       onTap: () => unawaited(_activate(profile)),
-                      trailing: IconButton(
-                        icon: const Icon(Icons.delete_outline),
-                        tooltip: l10n.deleteButtonLabel,
-                        onPressed: () => unawaited(_delete(profile)),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.edit_outlined),
+                            tooltip: l10n.batchPresetEdit,
+                            onPressed: () => unawaited(_openPreset(profile)),
+                          ),
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline),
+                            tooltip: l10n.deleteButtonLabel,
+                            onPressed: () => unawaited(_delete(profile)),
+                          ),
+                        ],
                       ),
                     );
                   },
@@ -272,6 +298,24 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(l10n.batchSettingsProfilesHint, style: theme.textTheme.bodySmall),
+            ),
+            SwitchListTile(
+              secondary: const Icon(Icons.format_list_numbered),
+              title: Text(l10n.batchSettingsPresetSerialReuse),
+              subtitle: Text(l10n.batchSettingsPresetSerialReuseDescription),
+              value: batchSettings.presetSerialReuseGaps,
+              onChanged: (value) => unawaited(_setPresetSerialReuseGaps(value)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => unawaited(_openPreset()),
+                  icon: const Icon(Icons.add),
+                  label: Text(l10n.batchPresetAdd),
+                ),
+              ),
             ),
             const ThinDivider(),
             ExpansionTile(

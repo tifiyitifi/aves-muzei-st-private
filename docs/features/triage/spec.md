@@ -70,7 +70,7 @@ Requirements as EARS sentences. One observable behaviour per sentence.
 
 ## Pads
 
-- WHEN the first session starts without a pad, THE SYSTEM SHALL seed one ring of three move buckets (`1`, `2`, `3`) under the batch results folder.
+- WHEN the first session starts without a pad, THE SYSTEM SHALL seed one ring of three move buckets (`sample move 1`, `sample move 2`, `sample move 3`) under the batch results folder.
 - WHEN the user saves a pad, THE SYSTEM SHALL make it available to the next session.
 - WHEN a session is running, THE SYSTEM SHALL keep the pad snapshot it started with.
 - WHEN the user opens a slot's dropdown, THE SYSTEM SHALL let them bind another preset, start a new preset or open the bound preset's chain without leaving the page.

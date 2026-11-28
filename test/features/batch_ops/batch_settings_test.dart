@@ -127,4 +127,15 @@ void main() {
     await reloaded.ensureLoaded();
     expect(reloaded.doneAutoClose, isTrue);
   });
+
+  test('keeps preset serials monotonic unless gap filling is chosen', () async {
+    expect(settings.presetSerialReuseGaps, isFalse);
+
+    await settings.setPresetSerialReuseGaps(true);
+
+    expect(settings.presetSerialReuseGaps, isTrue);
+    final reloaded = BatchSettings(provider: provider);
+    await reloaded.ensureLoaded();
+    expect(reloaded.presetSerialReuseGaps, isTrue);
+  });
 }

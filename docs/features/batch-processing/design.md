@@ -88,13 +88,14 @@ produces one, and the clipboard is attached to that run rather than replacing it
 
 ## 3. Data model
 
-Three tables, schema 22 (see `contracts/batch-results-schema.md`):
+Three tables, schema 23 (see `contracts/batch-results-schema.md`):
 
 - `batch_results` — one row per result file, keyed by `${jobId}-${index}`, from
   either feature-owned output root. `isShareCopyResult` is derived from the path.
 - `batch_profiles` — one global preset pool, keyed by id. The `kind` column only
   records which entry point seeded the row; the shortcut bindings live in
-  `BatchSettings` (`batch.boundPreset.<role>`), not in the table.
+  `BatchSettings` (`batch.boundPreset.<role>`), not in the table. `serial` is the
+  user-preset number (`0` for seeds) and `description` is a free note.
 - `batch_run_history` — one ad-hoc normal-run configuration, keyed by a
   microsecond id. It stores the chain, target and selected count; the label is
   derived, never stored.
@@ -126,6 +127,15 @@ copy action confirms its bound preset unless the silent switch is on; the groupe
 pad runs its bound preset silently by default. Both write to the same share
 folder and use the same global retention.
 
+A saved row is edited in place. The preset editor, the batch sheet's `Update
+preset` action and the share panel's `Edit preset` all write the same id and keep
+the row's name, description, serial, kind and creation time; only the chain and
+`updatedAt` change in the sheet path. The editor may also change the name and
+description, but it preserves the row's `kind` even when opened from a page for a
+different entry point. The run sheet tracks the starting preset in
+`_baseProfileId` separately from `_selectedProfileId`, so editing a row does not
+forget which preset `Update` should overwrite.
+
 The one-time migration reads the legacy per-kind `isActive` row into each role's
 binding and writes `batch.presetBindingsMigrated`. A null binding after that is
 deliberate (the user deleted it), so it is never re-migrated.
@@ -140,8 +150,9 @@ footer tools.
 A normal batch started from a temporary chain records one row before the job
 starts; an untouched saved preset and every share target are skipped. The run
 sheet clears `_selectedProfileId` whenever an action is edited, toggled or
-reordered, so the same chain becomes ad-hoc again. Recording at start, not at
-completion, keeps a cancelled run recoverable.
+reordered, so the same chain becomes ad-hoc again; `_baseProfileId` stays so the
+user can still update the saved row. Recording at start, not at completion, keeps
+a cancelled run recoverable.
 
 `BatchRunHistoryStore` writes and prunes in one operation. The limit is
 `batch.runHistoryLimit` (default 100, `0` off); lowering it prunes immediately
@@ -203,13 +214,41 @@ Copy & share always uses `{name}_{date}` and writes below
 the dated name is what keeps two runs on the same source apart. The two roots
 are siblings, and neither predicate matches the other's folder.
 
-### Preset names
+### Preset names, descriptions and serials
 
 A seeded profile stores an empty name; `batchPresetDisplayName` resolves it from
-the stable id, so the label follows the locale. The editor prefills that resolved
-label and writes the empty name back when it is unchanged. A new profile is
-suggested as `serial + localized time`; an empty field falls back to the same
-suggestion instead of blocking the save.
+the stable id, so the label follows the locale. The triage seeds resolve to
+`sample move 1..3`; the other seeds resolve to Default, Share copy and Wallpaper
+copy. The editor prefills that resolved label and writes the empty name back when
+it is unchanged.
+
+A new user preset is suggested as `Preset {serial}`. The editor previews the next
+number with `peekNextSerial`; the save claims it with `claimNextSerial`, so
+cancelling the editor does not burn a number. If the user keeps the suggested
+name but the claimed number differs, the save regenerates the name with the
+claimed serial.
+
+`serial` is stored per user-created row; seeded rows keep `0`, so the first user
+preset is `Preset 1` no matter how many seeds exist. The mode lives in
+`BatchSettings.presetSerialReuseGaps`:
+
+- off (default): the high-water mark is `batch.presetSerialNext` in `appMeta`; a
+  new preset takes it and advances it. Deleting a preset never reuses its number.
+- on: the store returns the lowest free positive number. The high-water still
+  rises to at least `max + 1`, so switching back to monotonic never goes
+  backwards.
+
+`description` is a free note. An empty value means "show the creation time":
+`batchPresetDisplayDescription` formats `createdAt` at display time, so the
+default follows the locale instead of freezing one translation. The editor
+prefills the default and stores an empty value when the text is unchanged; a
+custom note is stored verbatim.
+
+Lists show the name as the title and the description as the subtitle (two lines
+with ellipsis). The run sheet's dropdown uses a two-line menu item for each
+profile and a one-line selected value; the share panel's Preset row shows both.
+The triage slot subtitle prefers the stored description and falls back to the
+action summary.
 
 ### Footers and their removal
 
@@ -295,8 +334,9 @@ reuses it instead of inventing a second prompt policy.
 | Progress dialog | controller counts and state | cancel |
 | Results album banner | pending rows | replace / move back |
 | Results page | all rows, app entries for thumbnails | replace / move back, selection |
-| Settings › Batch | settings, profiles, pending count | result mode, active profile, delete profile |
-| Settings › Copy & share | retention, share profiles, share folder | retention, active share profile, delete share profile |
+| Settings › Batch | settings, profiles, pending count | result mode, active profile, add/edit/delete profile, preset serial mode |
+| Settings › Copy & share | retention, share profiles, share folder | retention, active share profile, add/edit/delete share profile |
+| Share confirmation panel | bound preset, chain, folder, retention | edit preset, edit actions, open target/cleanup, run, remember silence |
 | Share album | app entries in the share folder | ordinary multi-select share/delete |
 | Share explainer | retention, folder path | shows once; links to share settings |
 
@@ -393,7 +433,22 @@ drive them against an in-memory database instead of the app's singletons.
 ## 12. Copy & share
 
 `startBatchShare` shows the one-time explainer, reads the preset bound to
-`share`, and delegates to `startBatch`. The run differs only in:
+`share`, and shows the confirmation panel unless `batch.shareCopySilent` is on.
+The panel is a menu of the run's four facts:
+
+- Preset and the bottom Edit button open the preset editor, where Save overwrites
+  the bound row;
+- Actions opens the batch run sheet for the share target (the grouped flow opens
+  the preset editor instead);
+- Target folder and Cleanup open the share settings page, which owns the folder,
+  the album and the retention;
+- the "don't show this again" checkbox is returned with the result, and tapping
+  Run then turns `batch.shareCopySilent` on. The Batch settings switch turns it
+  back off.
+
+After the editor or the settings page returns, the flow re-reads the bound
+profile, its actions and the retention before showing the panel again. The run
+itself differs only in:
 
 - output: `Pictures/aves_copied_to_share`, named `{name}_{date}`;
 - recording: both roots record; a share row keeps its dated name and skips the
@@ -406,7 +461,9 @@ drive them against an in-memory database instead of the app's singletons.
 Presets live in the global pool; the share shortcut only owns a binding
 (`batch.boundPreset.share`), seeded to `default-share` ("Share copy"). The
 explainer marker (`batch.shareIntroSeen`) lives in `appMeta` and is written after
-the dialog, so resetting preferences does not bring it back.
+the dialog, so resetting preferences does not bring it back. The grouped flow
+uses the same panel and writes `batch.groupedShareCopySilent` when its checkbox
+is used.
 
 Retention is the only destructive operation here. It reads the share folder's
 direct children from the app's entry table, keeps a file exactly at the cutoff,

@@ -62,6 +62,12 @@ class BatchProfileRows extends Table {
 
   TextColumn get name => text()();
 
+  /// A user-written note; empty means the view shows [createdAt].
+  TextColumn get description => text().withDefault(const Constant(''))();
+
+  /// Incrementing number of a user-created preset; seeded rows keep `0`.
+  IntColumn get serial => integer().withDefault(const Constant(0))();
+
   TextColumn get actionsJson => text().named('actionsJson').withDefault(const Constant('[]'))();
 
   /// `batch` or `share`.

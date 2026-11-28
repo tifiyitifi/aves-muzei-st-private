@@ -10612,6 +10612,28 @@ class $BatchProfileRowsTable extends BatchProfileRows
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _serialMeta = const VerificationMeta('serial');
+  @override
+  late final GeneratedColumn<int> serial = GeneratedColumn<int>(
+    'serial',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
   static const VerificationMeta _actionsJsonMeta = const VerificationMeta(
     'actionsJson',
   );
@@ -10687,6 +10709,8 @@ class $BatchProfileRowsTable extends BatchProfileRows
   List<GeneratedColumn> get $columns => [
     id,
     name,
+    description,
+    serial,
     actionsJson,
     kind,
     sortOrder,
@@ -10718,6 +10742,21 @@ class $BatchProfileRowsTable extends BatchProfileRows
       );
     } else if (isInserting) {
       context.missing(_nameMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('serial')) {
+      context.handle(
+        _serialMeta,
+        serial.isAcceptableOrUnknown(data['serial']!, _serialMeta),
+      );
     }
     if (data.containsKey('actionsJson')) {
       context.handle(
@@ -10779,6 +10818,14 @@ class $BatchProfileRowsTable extends BatchProfileRows
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      )!,
+      serial: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}serial'],
+      )!,
       actionsJson: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}actionsJson'],
@@ -10815,6 +10862,12 @@ class $BatchProfileRowsTable extends BatchProfileRows
 class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
   final String id;
   final String name;
+
+  /// A user-written note; empty means the view shows [createdAt].
+  final String description;
+
+  /// Incrementing number of a user-created preset; seeded rows keep `0`.
+  final int serial;
   final String actionsJson;
 
   /// `batch` or `share`.
@@ -10826,6 +10879,8 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
   const BatchProfileRow({
     required this.id,
     required this.name,
+    required this.description,
+    required this.serial,
     required this.actionsJson,
     required this.kind,
     required this.sortOrder,
@@ -10838,6 +10893,8 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
     map['name'] = Variable<String>(name);
+    map['description'] = Variable<String>(description);
+    map['serial'] = Variable<int>(serial);
     map['actionsJson'] = Variable<String>(actionsJson);
     map['kind'] = Variable<String>(kind);
     map['sortOrder'] = Variable<int>(sortOrder);
@@ -10851,6 +10908,8 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
     return BatchProfileRowsCompanion(
       id: Value(id),
       name: Value(name),
+      description: Value(description),
+      serial: Value(serial),
       actionsJson: Value(actionsJson),
       kind: Value(kind),
       sortOrder: Value(sortOrder),
@@ -10868,6 +10927,8 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
     return BatchProfileRow(
       id: serializer.fromJson<String>(json['id']),
       name: serializer.fromJson<String>(json['name']),
+      description: serializer.fromJson<String>(json['description']),
+      serial: serializer.fromJson<int>(json['serial']),
       actionsJson: serializer.fromJson<String>(json['actionsJson']),
       kind: serializer.fromJson<String>(json['kind']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
@@ -10882,6 +10943,8 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
       'name': serializer.toJson<String>(name),
+      'description': serializer.toJson<String>(description),
+      'serial': serializer.toJson<int>(serial),
       'actionsJson': serializer.toJson<String>(actionsJson),
       'kind': serializer.toJson<String>(kind),
       'sortOrder': serializer.toJson<int>(sortOrder),
@@ -10894,6 +10957,8 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
   BatchProfileRow copyWith({
     String? id,
     String? name,
+    String? description,
+    int? serial,
     String? actionsJson,
     String? kind,
     int? sortOrder,
@@ -10903,6 +10968,8 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
   }) => BatchProfileRow(
     id: id ?? this.id,
     name: name ?? this.name,
+    description: description ?? this.description,
+    serial: serial ?? this.serial,
     actionsJson: actionsJson ?? this.actionsJson,
     kind: kind ?? this.kind,
     sortOrder: sortOrder ?? this.sortOrder,
@@ -10914,6 +10981,10 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
     return BatchProfileRow(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
+      serial: data.serial.present ? data.serial.value : this.serial,
       actionsJson: data.actionsJson.present
           ? data.actionsJson.value
           : this.actionsJson,
@@ -10930,6 +11001,8 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
     return (StringBuffer('BatchProfileRow(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('description: $description, ')
+          ..write('serial: $serial, ')
           ..write('actionsJson: $actionsJson, ')
           ..write('kind: $kind, ')
           ..write('sortOrder: $sortOrder, ')
@@ -10944,6 +11017,8 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
   int get hashCode => Object.hash(
     id,
     name,
+    description,
+    serial,
     actionsJson,
     kind,
     sortOrder,
@@ -10957,6 +11032,8 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
       (other is BatchProfileRow &&
           other.id == this.id &&
           other.name == this.name &&
+          other.description == this.description &&
+          other.serial == this.serial &&
           other.actionsJson == this.actionsJson &&
           other.kind == this.kind &&
           other.sortOrder == this.sortOrder &&
@@ -10968,6 +11045,8 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
 class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
   final Value<String> id;
   final Value<String> name;
+  final Value<String> description;
+  final Value<int> serial;
   final Value<String> actionsJson;
   final Value<String> kind;
   final Value<int> sortOrder;
@@ -10978,6 +11057,8 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
   const BatchProfileRowsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
+    this.description = const Value.absent(),
+    this.serial = const Value.absent(),
     this.actionsJson = const Value.absent(),
     this.kind = const Value.absent(),
     this.sortOrder = const Value.absent(),
@@ -10989,6 +11070,8 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
   BatchProfileRowsCompanion.insert({
     required String id,
     required String name,
+    this.description = const Value.absent(),
+    this.serial = const Value.absent(),
     this.actionsJson = const Value.absent(),
     this.kind = const Value.absent(),
     this.sortOrder = const Value.absent(),
@@ -11003,6 +11086,8 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
   static Insertable<BatchProfileRow> custom({
     Expression<String>? id,
     Expression<String>? name,
+    Expression<String>? description,
+    Expression<int>? serial,
     Expression<String>? actionsJson,
     Expression<String>? kind,
     Expression<int>? sortOrder,
@@ -11014,6 +11099,8 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
+      if (description != null) 'description': description,
+      if (serial != null) 'serial': serial,
       if (actionsJson != null) 'actionsJson': actionsJson,
       if (kind != null) 'kind': kind,
       if (sortOrder != null) 'sortOrder': sortOrder,
@@ -11027,6 +11114,8 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
   BatchProfileRowsCompanion copyWith({
     Value<String>? id,
     Value<String>? name,
+    Value<String>? description,
+    Value<int>? serial,
     Value<String>? actionsJson,
     Value<String>? kind,
     Value<int>? sortOrder,
@@ -11038,6 +11127,8 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
     return BatchProfileRowsCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
+      description: description ?? this.description,
+      serial: serial ?? this.serial,
       actionsJson: actionsJson ?? this.actionsJson,
       kind: kind ?? this.kind,
       sortOrder: sortOrder ?? this.sortOrder,
@@ -11056,6 +11147,12 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
+    }
+    if (serial.present) {
+      map['serial'] = Variable<int>(serial.value);
     }
     if (actionsJson.present) {
       map['actionsJson'] = Variable<String>(actionsJson.value);
@@ -11086,6 +11183,8 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
     return (StringBuffer('BatchProfileRowsCompanion(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('description: $description, ')
+          ..write('serial: $serial, ')
           ..write('actionsJson: $actionsJson, ')
           ..write('kind: $kind, ')
           ..write('sortOrder: $sortOrder, ')
@@ -17167,6 +17266,8 @@ typedef $$BatchProfileRowsTableCreateCompanionBuilder =
     BatchProfileRowsCompanion Function({
       required String id,
       required String name,
+      Value<String> description,
+      Value<int> serial,
       Value<String> actionsJson,
       Value<String> kind,
       Value<int> sortOrder,
@@ -17179,6 +17280,8 @@ typedef $$BatchProfileRowsTableUpdateCompanionBuilder =
     BatchProfileRowsCompanion Function({
       Value<String> id,
       Value<String> name,
+      Value<String> description,
+      Value<int> serial,
       Value<String> actionsJson,
       Value<String> kind,
       Value<int> sortOrder,
@@ -17204,6 +17307,16 @@ class $$BatchProfileRowsTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get serial => $composableBuilder(
+    column: $table.serial,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -17257,6 +17370,16 @@ class $$BatchProfileRowsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get serial => $composableBuilder(
+    column: $table.serial,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get actionsJson => $composableBuilder(
     column: $table.actionsJson,
     builder: (column) => ColumnOrderings(column),
@@ -17302,6 +17425,14 @@ class $$BatchProfileRowsTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get serial =>
+      $composableBuilder(column: $table.serial, builder: (column) => column);
 
   GeneratedColumn<String> get actionsJson => $composableBuilder(
     column: $table.actionsJson,
@@ -17363,6 +17494,8 @@ class $$BatchProfileRowsTableTableManager
               ({
                 Value<String> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
+                Value<String> description = const Value.absent(),
+                Value<int> serial = const Value.absent(),
                 Value<String> actionsJson = const Value.absent(),
                 Value<String> kind = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
@@ -17373,6 +17506,8 @@ class $$BatchProfileRowsTableTableManager
               }) => BatchProfileRowsCompanion(
                 id: id,
                 name: name,
+                description: description,
+                serial: serial,
                 actionsJson: actionsJson,
                 kind: kind,
                 sortOrder: sortOrder,
@@ -17385,6 +17520,8 @@ class $$BatchProfileRowsTableTableManager
               ({
                 required String id,
                 required String name,
+                Value<String> description = const Value.absent(),
+                Value<int> serial = const Value.absent(),
                 Value<String> actionsJson = const Value.absent(),
                 Value<String> kind = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
@@ -17395,6 +17532,8 @@ class $$BatchProfileRowsTableTableManager
               }) => BatchProfileRowsCompanion.insert(
                 id: id,
                 name: name,
+                description: description,
+                serial: serial,
                 actionsJson: actionsJson,
                 kind: kind,
                 sortOrder: sortOrder,

@@ -1,0 +1,148 @@
+# Automatic group switch — specification
+
+What the feature must do. Mechanism lives in the slice README and in
+`docs/features/grouped_wallpaper/`; `rules.md` maps every requirement to the test
+that holds it.
+
+## Glossary
+
+| Term | Meaning |
+| --- | --- |
+| **Rule** | A target group plus the conditions that must all hold. |
+| **Condition** | One test: network, time of day, weekday or date window. A disabled condition is parked and does not have to hold. |
+| **Edge** | The transition from "this rule did not match" to "this rule matches". A switch happens once per edge. |
+| **Master switch** | The feature's own on/off, independent of the per-rule switch and of saving. |
+| **PIN generation** | A counter bumped whenever a wallpaper PIN changes; an override proved with an older generation is stale. |
+
+## Requirements
+
+### FR-1 — A rule is an AND of its conditions
+
+WHEN a rule is evaluated, THE SYSTEM SHALL match it only when at least one
+condition is enabled and every enabled condition holds at that instant.
+
+A rule with no enabled condition SHALL never match. A parked condition SHALL keep
+its stored values and SHALL NOT have to hold.
+
+Rules: `COND-1`, `COND-2`, `COND-3`.
+
+### FR-2 — The network condition names a transport and optionally networks
+
+WHEN a network condition asks for mobile data, THE SYSTEM SHALL match only the
+mobile transport. WHEN it asks for Wi-Fi without names, THE SYSTEM SHALL match
+any Wi-Fi; with names, THE SYSTEM SHALL match only when the current Wi-Fi name is
+readable and equals one of them.
+
+An unreadable or hidden name SHALL NOT match. THE SYSTEM SHALL NOT infer that two
+different names are the same network.
+
+Rules: `NET-1`, `NET-2`, `NET-3`.
+
+### FR-3 — Time, weekday and date conditions are local-clock windows
+
+WHEN a time-of-day window is evaluated, THE SYSTEM SHALL include its start and
+exclude its end, and SHALL support a window crossing midnight. WHEN an empty
+window is stored, THE SYSTEM SHALL match nothing.
+
+WHEN a weekday set is evaluated, THE SYSTEM SHALL use the local weekday, 1 =
+Monday .. 7 = Sunday. WHEN a date window is evaluated, THE SYSTEM SHALL include
+both endpoint days.
+
+Rules: `TIME-1`, `TIME-2`, `TIME-3`, `DAY-1`, `DATE-1`, `DATE-2`.
+
+### FR-4 — The first matching rule wins
+
+WHEN several enabled rules match, THE SYSTEM SHALL apply the first one in the
+user's list order. A disabled rule SHALL never win.
+
+Rules: `ORD-1`, `ORD-2`.
+
+### FR-5 — A rule switches once per edge
+
+WHEN a rule starts matching and was not the last consumed edge, THE SYSTEM SHALL
+switch the wallpaper to its target group and record the edge. WHEN it keeps
+matching, THE SYSTEM SHALL NOT switch again, even if the user picked another
+group by hand.
+
+WHEN no rule matches, THE SYSTEM SHALL leave the current group alone and clear the
+recorded edge, so the same rule switches again the next time it starts matching.
+WHEN an explicit action asks for it (the master switch turned on, a rule saved or
+enabled, 「Apply now」), THE SYSTEM SHALL evaluate past the consumed edge.
+
+Rules: `EDGE-1`, `EDGE-2`, `EDGE-3`, `EDGE-4`, `EDGE-5`.
+
+### FR-6 — Saving and activating are separate
+
+WHEN a rule is saved, THE SYSTEM SHALL keep its own enabled flag as chosen and
+SHALL NOT change another rule's flag. A saved but disabled rule SHALL do nothing.
+WHEN an enabled rule that matches is saved, THE SYSTEM SHALL apply it at once.
+
+Rules: `SAVE-1`, `SAVE-2`.
+
+### FR-7 — The group lock is respected or deliberately overridden
+
+WHEN the group lock protects another group and the rule respects the lock, THE
+SYSTEM SHALL NOT switch and SHALL NOT consume the edge, so lifting the lock lets
+the same edge try again.
+
+WHEN the rule ignores the lock, THE SYSTEM SHALL require the PIN once when that
+policy is chosen and SHALL store only the PIN generation. WHEN the PIN changes,
+THE SYSTEM SHALL treat the override as stale and SHALL NOT switch. WHEN an
+override switches, THE SYSTEM SHALL move the lock to the group now showing.
+
+Rules: `LOCK-1`, `LOCK-2`, `LOCK-3`, `LOCK-4`, `LOCK-5`.
+
+### FR-8 — A missing target does not break the list
+
+WHEN a rule's target group is missing or disabled, THE SYSTEM SHALL refuse that
+rule and SHALL keep it stored, so the user can re-point it.
+
+Rules: `TARGET-1`, `TARGET-2`.
+
+### FR-9 — The background wake-up is best effort
+
+WHEN any enabled rule depends on the clock, THE SYSTEM SHALL schedule a wake-up at
+the next boundary the match can change (window start/end, local midnight, date
+edge). WHEN no rule depends on the network, THE SYSTEM SHALL NOT arm a
+connectivity reaction. WHEN the wallpaper becomes visible and a boundary is
+overdue, THE SYSTEM SHALL evaluate then.
+
+THE SYSTEM SHALL guarantee the group at the first moment the wallpaper can be
+seen, not at the exact boundary instant.
+
+Rules: `SCHED-1`, `SCHED-2`, `SCHED-3`, `SCHED-4`.
+
+### FR-10 — One writer at a time
+
+WHEN the app is alive, THE SYSTEM SHALL make it the writer of a triggered switch,
+so the page and the engine see the change immediately. WHEN no app listens, THE
+SYSTEM SHALL let the headless worker evaluate. A headless evaluation SHALL use the
+same decision code and the same stored edge as the app.
+
+Rules: `RUN-1`, `RUN-2`.
+
+### FR-11 — The rules survive a restart and a corrupt value
+
+WHEN the stored rules cannot be decoded, THE SYSTEM SHALL read them as no rules
+and SHALL NOT switch from a partial list. WHEN the app or the service restarts,
+THE SYSTEM SHALL keep the rules, the master switch and the consumed edge.
+
+Rules: `STO-1`, `STO-2`, `STO-3`.
+
+### FR-12 — Wi-Fi names need a permission the user grants
+
+WHEN the user adds a Wi-Fi name, THE SYSTEM SHALL offer the currently connected
+name and SHALL request the nearby-Wi-Fi permission on Android 13+ or fine
+location on older releases. WHEN the permission is missing, THE SYSTEM SHALL
+still save the rule and SHALL mark it as unable to judge that condition.
+
+Rules: `PERM-1`, `PERM-2`.
+
+### FR-13 — The rules are reachable from the wallpaper surfaces
+
+WHEN the user opens Settings → Wallpaper, THE SYSTEM SHALL offer 「Automatic group
+switching」. THE SYSTEM SHALL also offer it from the grouped wallpaper settings
+page, and from the wallpaper group page's menu, where a group SHALL offer
+「Auto-switch to this group…」 that opens the rule editor pre-targeted at it.
+
+Rules: `ENTRY-1`.

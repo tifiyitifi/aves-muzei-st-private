@@ -7,6 +7,7 @@ import 'package:aves/features/known_issues/view/known_issues_page.dart';
 import 'package:aves/features/meta_settings/model/page_keys.dart';
 import 'package:aves/features/refra_edit/view/refra_edit_settings_page.dart';
 import 'package:aves/features/triage/view/triage_settings_page.dart';
+import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_auto_switch_page.dart';
 import 'package:aves/widgets/settings/navigation/bottom_nav_actions_editor_page.dart';
 import 'package:aves/widgets/settings/navigation/confirmation_dialog_page.dart';
 import 'package:aves/widgets/settings/navigation/drawer_editor_page.dart';
@@ -45,6 +46,7 @@ final Map<String, WidgetBuilder> metaPageRegistry = {
   MetaPageKeys.wallpaperHistory: (context) => const GroupedWallpaperHistoryPage(),
   MetaPageKeys.wallpaperGestures: (context) => const GroupedWallpaperGesturesPage(),
   MetaPageKeys.wallpaperViewPad: (context) => const GroupedWallpaperPadEditorPage(),
+  MetaPageKeys.wallpaperAutoSwitch: (context) => const WallpaperAutoSwitchPage(),
   MetaPageKeys.refraEdit: (context) => const RefraEditSettingsPage(),
   MetaPageKeys.batch: (context) => const BatchSettingsPage(),
   MetaPageKeys.batchShare: (context) => const BatchShareSettingsPage(),

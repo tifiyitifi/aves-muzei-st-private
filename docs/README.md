@@ -74,6 +74,7 @@ invocation shape: `check-batch-rules.ps1`, `check-grouped-wallpaper-rules.ps1`,
 `check-album-contents-rules.ps1`, `check-refra-edit-rules.ps1`,
 `check-meta-settings-rules.ps1`, `check-visible-range-rules.ps1`,
 `check-collection-paging-rules.ps1`, `check-wallpaper-rules.ps1`,
+`check-wallpaper-auto-switch-rules.ps1`,
 `check-drift-db-rules.ps1`, `check-browse-only-rules.ps1`,
 `check-search-filters-rules.ps1`, `check-session-restore-rules.ps1`,
 `check-selection-xor-rules.ps1`, `check-stacking-rules.ps1`,
@@ -130,6 +131,7 @@ that owns its behaviour, so the gap stays visible instead of being omitted.
 | `stacking` | in progress | [`stacking/`](features/stacking/README.md) |
 | `triage` | in progress | [`triage/`](features/triage/README.md) |
 | `wallpaper_auto_advance` | in progress | [`wallpaper/`](features/wallpaper/README.md) |
+| `wallpaper_auto_switch` | in progress | [`wallpaper_auto_switch/`](features/wallpaper_auto_switch/README.md) |
 | `wallpaper_lock` | in progress | [`wallpaper/`](features/wallpaper/README.md) |
 
 Every slice under `lib/features/` now has a documented register; a slice without a

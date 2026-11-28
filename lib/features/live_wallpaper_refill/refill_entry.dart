@@ -5,6 +5,7 @@ import 'package:aves/features/grouped_wallpaper/log.dart';
 import 'package:aves/features/live_wallpaper_refill/log.dart';
 import 'package:aves/features/logging/log.dart';
 import 'package:aves/features/muzei_wallpaper/entry/background_refill.dart';
+import 'package:aves/features/wallpaper_auto_switch/log.dart';
 import 'package:aves/features/wallpaper_lock/services/wallpaper_lock_service.dart';
 import 'package:aves/model/device.dart';
 import 'package:aves/model/settings/settings.dart';
@@ -91,7 +92,7 @@ const AvesMethodChannel _channel = AvesMethodChannel(liveWallpaperRefillChannelN
 Future<void> liveWallpaperRefillMain() async {
   // This isolate has its own `Log` state: without this, every feature channel
   // is closed here and a failed background refill leaves no trace at all.
-  Log.init(debugChannels: [...groupedWallpaperDebugLogKeys, ...liveWallpaperRefillDebugLogKeys]);
+  Log.init(debugChannels: [...groupedWallpaperDebugLogKeys, ...liveWallpaperRefillDebugLogKeys, ...wallpaperAutoSwitchDebugLogKeys]);
   WidgetsFlutterBinding.ensureInitialized();
   liveWallpaperRefillLog.i('refill.entry start');
 

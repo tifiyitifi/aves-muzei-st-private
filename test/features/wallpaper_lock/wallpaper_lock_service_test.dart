@@ -97,6 +97,16 @@ void main() {
     expect(security.values[WallpaperLockStore.pinKeyOf(WallpaperLockKind.groupSwitch)], '2222');
   });
 
+  test('changing a PIN starts a new generation that revokes overrides', () async {
+    expect(await service.pinGeneration(), 0);
+
+    expect(await service.changePin(WallpaperLockKind.groupSwitch, currentPin: WallpaperLockService.defaultPin, nextPin: '2468'), isTrue);
+    expect(await service.pinGeneration(), 1);
+
+    expect(await service.changePin(WallpaperLockKind.groupSwitch, currentPin: '2468', nextPin: '1357'), isTrue);
+    expect(await service.pinGeneration(), 2);
+  });
+
   test('unlocking the group uses the group PIN only', () async {
     await service.changePin(WallpaperLockKind.visibleRange, currentPin: WallpaperLockService.defaultPin, nextPin: '1111');
     await service.lockGroup('wallpaper.group.dcim');

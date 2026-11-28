@@ -108,6 +108,9 @@ evidence.
 - WHEN a wrong PIN is entered, THE SYSTEM SHALL keep the lock.
 - WHEN a PIN is stored, THE SYSTEM SHALL keep it 4 digits and store each kind
   under its own key.
+- WHEN a PIN changes, THE SYSTEM SHALL start a new PIN generation, so an
+  automatic switch authorized to ignore the group lock with the previous PIN
+  lapses.
 - WHEN the service restarts, THE SYSTEM SHALL keep the group lock.
 
 ## Background refill

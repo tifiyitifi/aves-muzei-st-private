@@ -837,14 +837,18 @@ class WallpaperGroupController extends ChangeNotifier {
   }
 
   /// Makes [id] the current group, or group 0 when null.
-  Future<void> selectCurrent(String? id) async {
+  ///
+  /// [markDirty] is false for a switch the user did not make (an automatic
+  /// trigger): with a draft open the list and the page follow the new group, but
+  /// the page must not claim the user has unsaved range edits.
+  Future<void> selectCurrent(String? id, {bool markDirty = true}) async {
     _requireInitialized();
     if (id != null && !_groups.any((group) => group.id == id && group.enabled)) return;
     final next = normalizeWallpaperGroups([
       for (final group in _groups) group.copyWith(current: id != null && group.id == id),
     ]);
     if (listEquals(next, _groups)) return;
-    await _writeGroups(next);
+    await _writeGroups(next, markDirty: markDirty);
   }
 
   /// The group's condition pool, or a fresh empty one when it has none.
@@ -999,11 +1003,11 @@ class WallpaperGroupController extends ChangeNotifier {
   }
 
   /// Updates the group list in memory (draft) or in the database.
-  Future<void> _writeGroups(List<WallpaperGroup> groups) async {
+  Future<void> _writeGroups(List<WallpaperGroup> groups, {bool markDirty = true}) async {
     final next = normalizeWallpaperGroups(groups);
     if (_draftActive) {
       _groups = next;
-      _dirty = true;
+      if (markDirty) _dirty = true;
       notifyListeners();
       return;
     }

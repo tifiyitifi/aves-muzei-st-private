@@ -1,0 +1,120 @@
+import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_condition.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+WallpaperSwitchMoment _moment({
+  required DateTime now,
+  WallpaperNetworkTransport transport = WallpaperNetworkTransport.none,
+  String? ssid,
+  bool readable = false,
+}) => WallpaperSwitchMoment(now: now, transport: transport, wifiSsid: ssid, wifiNameReadable: readable);
+
+void main() {
+  group('network condition', () {
+    test('any Wi-Fi matches the Wi-Fi transport without a readable name', () {
+      final condition = WallpaperSwitchCondition.network(id: 'c', transport: WallpaperNetworkTransport.wifi);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28), transport: WallpaperNetworkTransport.wifi)), isTrue);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28), transport: WallpaperNetworkTransport.mobile)), isFalse);
+    });
+
+    test('a named network only matches the same readable name', () {
+      final condition = WallpaperSwitchCondition.network(id: 'c', transport: WallpaperNetworkTransport.wifi, ssids: ['home']);
+      final now = DateTime(2026, 11, 28);
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi, ssid: 'home', readable: true)), isTrue);
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi, ssid: 'office', readable: true)), isFalse);
+      // An unknown name is not a match: the rule must not fire on a guess.
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi, readable: false)), isFalse);
+    });
+
+    test('mobile data matches only the mobile transport', () {
+      final condition = WallpaperSwitchCondition.network(id: 'c', transport: WallpaperNetworkTransport.mobile);
+      final now = DateTime(2026, 11, 28);
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.mobile)), isTrue);
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi)), isFalse);
+      expect(condition.matches(_moment(now: now)), isFalse);
+    });
+
+    test('a condition with no transport never matches', () {
+      const condition = WallpaperSwitchCondition(id: 'c', kind: WallpaperSwitchConditionKind.network);
+      expect(condition.networkTransport, isNull);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28), transport: WallpaperNetworkTransport.wifi)), isFalse);
+    });
+  });
+
+  group('time of day condition', () {
+    WallpaperSwitchCondition window(int start, int end) => WallpaperSwitchCondition.timeOfDay(id: 'c', startMinute: start, endMinute: end);
+
+    test('includes the start and excludes the end', () {
+      final condition = window(8 * 60, 10 * 60);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28, 7, 59))), isFalse);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28, 8, 0))), isTrue);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28, 9, 59))), isTrue);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28, 10, 0))), isFalse);
+    });
+
+    test('a range crossing midnight matches on both sides', () {
+      final condition = window(22 * 60, 6 * 60);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28, 23, 0))), isTrue);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28, 2, 0))), isTrue);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28, 12, 0))), isFalse);
+    });
+
+    test('an empty window matches nothing', () {
+      expect(window(600, 600).matches(_moment(now: DateTime(2026, 11, 28, 10, 0))), isFalse);
+    });
+
+    test('a malformed window matches nothing', () {
+      const condition = WallpaperSwitchCondition(id: 'c', kind: WallpaperSwitchConditionKind.timeOfDay);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28, 10, 0))), isFalse);
+    });
+  });
+
+  group('weekday condition', () {
+    test('workdays match Monday to Friday', () {
+      final condition = WallpaperSwitchCondition.weekday(id: 'c', days: workdayNumbers);
+      // 2026-11-28 is a Saturday.
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28))), isFalse);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 27))), isTrue);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 30))), isTrue);
+    });
+
+    test('the weekend preset matches Saturday and Sunday', () {
+      final condition = WallpaperSwitchCondition.weekday(id: 'c', days: weekendNumbers);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28))), isTrue);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 29))), isTrue);
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 27))), isFalse);
+    });
+
+    test('an empty day set matches nothing', () {
+      final condition = WallpaperSwitchCondition.weekday(id: 'c', days: const {});
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28))), isFalse);
+    });
+  });
+
+  group('date range condition', () {
+    test('both endpoints are included', () {
+      final condition = WallpaperSwitchCondition.dateRange(id: 'c', from: DateTime(2026, 12, 24), to: DateTime(2026, 12, 26));
+      expect(condition.matches(_moment(now: DateTime(2026, 12, 23, 23, 59))), isFalse);
+      expect(condition.matches(_moment(now: DateTime(2026, 12, 24, 0, 0))), isTrue);
+      expect(condition.matches(_moment(now: DateTime(2026, 12, 26, 23, 59))), isTrue);
+      expect(condition.matches(_moment(now: DateTime(2026, 12, 27))), isFalse);
+    });
+
+    test('a reversed range never matches', () {
+      final condition = WallpaperSwitchCondition.dateRange(id: 'c', from: DateTime(2026, 12, 26), to: DateTime(2026, 12, 24));
+      expect(condition.matches(_moment(now: DateTime(2026, 12, 25))), isFalse);
+    });
+
+    test('an unparseable date never matches', () {
+      const condition = WallpaperSwitchCondition(id: 'c', kind: WallpaperSwitchConditionKind.dateRange);
+      expect(condition.matches(_moment(now: DateTime(2026, 12, 25))), isFalse);
+    });
+  });
+
+  test('date parsing rejects rolled-over dates', () {
+    expect(parseSwitchDate('2026-02-31'), isNull);
+    expect(parseSwitchDate('2026-13-01'), isNull);
+    expect(parseSwitchDate('2026-2-1'), isNull);
+    expect(parseSwitchDate('2026-02-28'), DateTime(2026, 2, 28));
+    expect(formatSwitchDate(DateTime(2026, 2, 3)), '2026-02-03');
+  });
+}

@@ -58,11 +58,14 @@ void main() {
     expect(find.text('Grouped wallpaper settings'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Tap photo title'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Auto-advance'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Automatic group switching'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Effects'), findsOneWidget);
     expect(find.widgetWithText(SwitchListTile, 'Show notification'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Gestures'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Wallpaper view buttons'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Grouped wallpaper batch preset'), findsOneWidget);
+    // The page grew past one viewport: the share switches are below the fold.
+    await tester.scrollUntilVisible(find.text('Run share copy silently'), 200);
     expect(find.widgetWithText(SwitchListTile, 'Run share copy silently'), findsOneWidget);
   });
 

@@ -18,6 +18,7 @@ import 'package:aves/features/session_restore/session_restore_store.dart';
 import 'package:aves/features/visible_range/services/visible_range_controller.dart';
 import 'package:aves/features/visible_range/view/visible_range_destination.dart';
 import 'package:aves/features/visible_range/view/visible_range_page.dart';
+import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';
 import 'package:aves/features/wallpaper_lock/services/wallpaper_lock_service.dart';
 import 'package:aves/geo/uri.dart';
 import 'package:aves/l10n/l10n.dart';
@@ -421,6 +422,10 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
         // when the user re-applies through the picker, so the notice is re-asked
         // on every return instead of trusting the startup answer.
         unawaited(groupedWallpaperRestoreNotice.refresh());
+        // A trigger window may have opened (or a network changed) while the app
+        // was away, and the background schedule is best effort: returning to the
+        // foreground is the moment the rules get a fresh look.
+        unawaited(wallpaperAutoSwitchService.start());
       default:
         break;
     }

@@ -41,6 +41,8 @@ const Map<String, List<String>> metaPageSearchKeys = {
   MetaPageKeys.wallpaperHistory: <String>[],
   MetaPageKeys.wallpaperGestures: <String>[],
   MetaPageKeys.wallpaperViewPad: <String>[],
+  // The automatic switch owns its rules in AppMeta, not in v1 settings.
+  MetaPageKeys.wallpaperAutoSwitch: <String>[],
   // The fork's edit page owns its state in the Drift session tables, not in v1 settings.
   MetaPageKeys.refraEdit: <String>[],
   // The batch page owns its state in the batch engine, not in v1 settings.

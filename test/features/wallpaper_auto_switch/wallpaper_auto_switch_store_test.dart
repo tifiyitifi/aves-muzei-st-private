@@ -1,0 +1,76 @@
+import 'package:aves/features/drift_db/app_database.dart';
+import 'package:aves/features/drift_db/app_meta/app_meta_store.dart';
+import 'package:aves/features/wallpaper_auto_switch/db/wallpaper_auto_switch_store.dart';
+import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_condition.dart';
+import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_rule.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/sqlite3_loader.dart';
+
+void main() {
+  setUpAll(ensureSqlite3Loaded);
+
+  late AppDatabase db;
+  late WallpaperAutoSwitchStore store;
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    await db.customSelect('SELECT 1').get();
+    store = WallpaperAutoSwitchStore(db);
+  });
+
+  tearDown(() => db.close());
+
+  WallpaperSwitchRule rule(String id, {int position = 0, bool enabled = true}) => WallpaperSwitchRule(
+    id: id,
+    targetGroupId: 'group-a',
+    name: id,
+    enabled: enabled,
+    position: position,
+    conditions: [
+      WallpaperSwitchCondition.weekday(id: '$id.c', days: workdayNumbers),
+      WallpaperSwitchCondition.network(id: '$id.n', transport: WallpaperNetworkTransport.wifi, ssids: ['home']),
+    ],
+  );
+
+  test('rules round-trip with their conditions in list order', () async {
+    await store.saveRules([rule('a', position: 0), rule('b', position: 1, enabled: false)]);
+    final loaded = await store.load();
+    expect(loaded.rules.map((rule) => rule.id), ['a', 'b']);
+    expect(loaded.rules[1].enabled, isFalse);
+    expect(loaded.rules[0].conditions[0].weekdays, workdayNumbers);
+    expect(loaded.rules[0].conditions[1].networkSsids, ['home']);
+  });
+
+  test('encoding normalizes positions to the list order', () async {
+    final encoded = WallpaperAutoSwitchStore.encodeRules([rule('a', position: 9), rule('b', position: 2)]);
+    final decoded = WallpaperAutoSwitchStore.decodeRules(encoded);
+    expect(decoded.map((rule) => rule.position), [0, 1]);
+  });
+
+  test('the master switch and the edge state persist', () async {
+    await store.saveMaster(enabled: true);
+    await store.saveState(const WallpaperAutoSwitchState(lastMatchedRuleId: 'a', lastAppliedRuleId: 'a', lastAppliedAt: 100));
+    final loaded = await store.load();
+    expect(loaded.masterEnabled, isTrue);
+    expect(loaded.state.lastMatchedRuleId, 'a');
+    expect(loaded.state.lastAppliedAt, 100);
+  });
+
+  test('a corrupt rule list reads as no rules instead of throwing', () async {
+    await AppMetaStore(db).write({WallpaperAutoSwitchStore.keyRules: '{not json'});
+    expect(await store.load(), isA<WallpaperAutoSwitchSettings>().having((value) => value.rules, 'rules', isEmpty));
+  });
+
+  test('duplicate ids are dropped', () async {
+    final encoded = WallpaperAutoSwitchStore.encodeRules([rule('a'), rule('a', position: 1)]);
+    expect(WallpaperAutoSwitchStore.decodeRules(encoded).length, 1);
+  });
+
+  test('an empty or missing value reads as no rules', () async {
+    expect(WallpaperAutoSwitchStore.decodeRules(null), isEmpty);
+    expect(WallpaperAutoSwitchStore.decodeRules(''), isEmpty);
+    expect(WallpaperAutoSwitchStore.decodeRules('[]'), isEmpty);
+  });
+}

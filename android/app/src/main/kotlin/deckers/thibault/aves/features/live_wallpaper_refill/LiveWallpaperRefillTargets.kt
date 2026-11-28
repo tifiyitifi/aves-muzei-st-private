@@ -57,6 +57,15 @@ object LiveWallpaperRefillTargets {
         advanceLock: Boolean = false,
         command: String? = null,
     ): ListenableWorker.Result {
+        // The automatic switch changes the saved group, so the app owns it while
+        // one is listening: a second isolate writing the database would leave the
+        // page describing the previous group. The scheduled run stays armed; this
+        // one is simply served by the app instead.
+        if (command == LiveWallpaperRefillScheduler.TRIGGER_COMMAND && target == LiveWallpaperTarget.GROUPED && GroupedWallpaperAppBridge.requestCommand(command)) {
+            Log.d(TAG, "switch.route target=${target.id}: the app is listening")
+            return ListenableWorker.Result.success()
+        }
+
         // A command must run even when the page is mounted: the page does not
         // own group switching or freezing, and a tap is already being served by
         // the mounted engine over the channel.
@@ -109,6 +118,12 @@ object LiveWallpaperRefillTargets {
                 )
             }
             onRefilled(context, target, advance)
+            // A headless trigger run only stored the next boundary (arming from
+            // inside the run would replace the run itself), so the successor is
+            // appended here, after the Dart evaluation is done.
+            if (command == LiveWallpaperRefillScheduler.TRIGGER_COMMAND && target == LiveWallpaperTarget.GROUPED) {
+                LiveWallpaperRefillScheduler.armStoredAutoSwitch(context, target)
+            }
             ListenableWorker.Result.success()
         } catch (e: CancellationException) {
             // WorkManager cancelled the run: propagate instead of reporting a

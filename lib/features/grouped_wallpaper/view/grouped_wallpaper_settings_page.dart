@@ -17,6 +17,8 @@ import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_effects_p
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_gestures_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_pad_editor_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_transfer_actions.dart';
+import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';
+import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_auto_switch_page.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
@@ -46,6 +48,12 @@ class GroupedWallpaperSettingsPage extends StatefulWidget {
 
 class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsPage> {
   WallpaperGroupController get _controller => widget.controller ?? wallpaperGroupController;
+
+  /// One merged listenable for the page's own controller and the switch service.
+  ///
+  /// Created once: rebuilding a merged listenable would resubscribe every page
+  /// build.
+  late final Listenable _listenable = Listenable.merge([_controller, wallpaperAutoSwitchService]);
 
   WallpaperGroupStore? _store;
   GroupedWallpaperArtworkOpenTarget? _artworkOpenTarget;
@@ -97,6 +105,11 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
       }
     } catch (error, stack) {
       groupedWallpaperLog.e('failed to load the viewed wallpaper group', error, stack);
+    }
+    try {
+      await wallpaperAutoSwitchService.init();
+    } catch (error, stack) {
+      groupedWallpaperLog.e('failed to load the automatic switch rules', error, stack);
     }
 
     if (!mounted) return;
@@ -221,6 +234,16 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
     if (mounted) setState(() {});
   }
 
+  Future<void> _openAutoSwitch() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: WallpaperAutoSwitchPage.routeName),
+        builder: (_) => const WallpaperAutoSwitchPage(),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   Future<void> _openEffects() async {
     final group = _group;
     if (group == null) return;
@@ -268,7 +291,7 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
     return AvesScaffold(
       appBar: AppBar(title: Text(l10n.groupedWallpaperSettingsTitle)),
       body: ListenableBuilder(
-        listenable: _controller,
+        listenable: _listenable,
         builder: (context, _) {
           final group = _group;
           return ListView(
@@ -288,6 +311,13 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
                 trailing: const Icon(AIcons.next),
                 enabled: group != null,
                 onTap: group == null ? null : () => unawaited(_openAutoAdvance()),
+              ),
+              ListTile(
+                leading: const Icon(Icons.swap_horiz),
+                title: Text(l10n.settingsWallpaperAutoSwitch),
+                subtitle: Text(l10n.wallpaperAutoSwitchRuleCount(wallpaperAutoSwitchService.rules.length)),
+                trailing: const Icon(AIcons.next),
+                onTap: () => unawaited(_openAutoSwitch()),
               ),
               ListTile(
                 leading: const Icon(AIcons.palette),

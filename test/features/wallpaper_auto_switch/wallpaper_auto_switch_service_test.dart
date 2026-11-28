@@ -1,0 +1,264 @@
+import 'dart:async';
+
+import 'package:aves/features/drift_db/app_database.dart';
+import 'package:aves/features/wallpaper_auto_switch/db/wallpaper_auto_switch_store.dart';
+import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_condition.dart';
+import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_decision.dart';
+import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_rule.dart';
+import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';
+import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_switch_network.dart';
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../helpers/sqlite3_loader.dart';
+
+class _FakeNetwork implements WallpaperNetworkReader {
+  WallpaperNetworkSnapshot snapshot;
+  final _controller = StreamController<void>.broadcast();
+
+  new(this.snapshot);
+
+  @override
+  Future<WallpaperNetworkSnapshot> read() async => snapshot;
+
+  @override
+  Stream<void> get changes => _controller.stream;
+
+  Future<void> dispose() => _controller.close();
+}
+
+void main() {
+  setUpAll(ensureSqlite3Loaded);
+
+  late AppDatabase db;
+  late WallpaperAutoSwitchStore store;
+  late _FakeNetwork network;
+  late DateTime now;
+  late List<String> applied;
+  late List<({int? nextAtMillis, bool watchNetwork, bool arm})> schedules;
+  late bool locked;
+  late String? lockedGroup;
+  late List<WallpaperSwitchGroupFact> groups;
+
+  WallpaperSwitchRule rule({
+    String id = 'r1',
+    String target = 'group-a',
+    bool enabled = true,
+    WallpaperSwitchLockPolicy lockPolicy = WallpaperSwitchLockPolicy.respect,
+    int authorized = 0,
+  }) => WallpaperSwitchRule(
+    id: id,
+    targetGroupId: target,
+    enabled: enabled,
+    lockPolicy: lockPolicy,
+    lockAuthorizedGeneration: authorized,
+    conditions: [WallpaperSwitchCondition.weekday(id: '$id.c', days: workdayNumbers)],
+  );
+
+  Future<WallpaperAutoSwitchService> buildService({List<WallpaperSwitchRule> rules = const [], bool master = true}) async {
+    await store.saveMaster(enabled: master);
+    await store.saveRules(rules);
+    return WallpaperAutoSwitchService(
+      injectedDatabase: db,
+      network: network,
+      apply: (groupId) async {
+        applied.add(groupId);
+        groups = [
+          for (final group in groups) WallpaperSwitchGroupFact(id: group.id, enabled: group.enabled, current: group.id == groupId),
+        ];
+        return true;
+      },
+      schedule: ({nextAtMillis, required watchNetwork, arm = true}) async => schedules.add((nextAtMillis: nextAtMillis, watchNetwork: watchNetwork, arm: arm)),
+      loadGroups: () async => groups,
+      pinGeneration: () async => 0,
+      groupSwitchLocked: () => locked,
+      lockedGroupId: () => lockedGroup,
+      wallpaperDisabled: () => false,
+      pageDraftDirty: () => false,
+      now: () => now,
+    );
+  }
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    await db.customSelect('SELECT 1').get();
+    store = WallpaperAutoSwitchStore(db);
+    network = _FakeNetwork(const WallpaperNetworkSnapshot(transport: WallpaperNetworkTransport.wifi));
+    // 2026-11-27 is a Friday, so the weekday rule holds.
+    now = DateTime(2026, 11, 27, 9);
+    applied = [];
+    schedules = [];
+    locked = false;
+    lockedGroup = null;
+    groups = const [
+      WallpaperSwitchGroupFact(id: 'group-a', enabled: true, current: false),
+      WallpaperSwitchGroupFact(id: 'group-b', enabled: true, current: false),
+    ];
+  });
+
+  tearDown(() async {
+    await network.dispose();
+    await db.close();
+  });
+
+  test('a matching rule is applied once and remembered', () async {
+    final service = await buildService(rules: [rule()]);
+    final decision = await service.evaluate();
+    expect(decision.applies, isTrue);
+    expect(applied, ['group-a']);
+    expect((await store.load()).state.lastMatchedRuleId, 'r1');
+    expect((await store.load()).state.lastAppliedRuleId, 'r1');
+  });
+
+  test('a still-matching rule is not applied twice', () async {
+    final service = await buildService(rules: [rule()]);
+    await service.evaluate();
+    final second = await service.evaluate();
+    expect(second.skip, WallpaperSwitchSkip.edgeConsumed);
+    expect(applied, ['group-a']);
+  });
+
+  test('leaving the match clears the edge so re-entering switches again', () async {
+    final service = await buildService(rules: [rule()]);
+    await service.evaluate();
+    now = DateTime(2026, 11, 28, 9); // Saturday
+    final outside = await service.evaluate();
+    expect(outside.skip, WallpaperSwitchSkip.noMatch);
+    expect((await store.load()).state.lastMatchedRuleId, isNull);
+    // The user picked another group while no rule matched.
+    groups = const [
+      WallpaperSwitchGroupFact(id: 'group-a', enabled: true, current: false),
+      WallpaperSwitchGroupFact(id: 'group-b', enabled: true, current: true),
+    ];
+    now = DateTime(2026, 11, 30, 9); // Monday
+    await service.evaluate();
+    expect(applied, ['group-a', 'group-a']);
+  });
+
+  test('a rule that respects the lock is blocked and can retry after unlocking', () async {
+    locked = true;
+    lockedGroup = 'group-b';
+    final service = await buildService(rules: [rule()]);
+    final blocked = await service.evaluate();
+    expect(blocked.skip, WallpaperSwitchSkip.groupLocked);
+    expect(applied, isEmpty);
+    expect((await store.load()).state.lastMatchedRuleId, isNull);
+    locked = false;
+    final retried = await service.evaluate();
+    expect(retried.applies, isTrue);
+    expect(applied, ['group-a']);
+  });
+
+  test('a disabled rule is stored but never applied', () async {
+    final service = await buildService(rules: [rule(enabled: false)]);
+    final decision = await service.evaluate();
+    expect(decision.skip, WallpaperSwitchSkip.noMatch);
+    expect(applied, isEmpty);
+  });
+
+  test('the master switch off stops every evaluation', () async {
+    final service = await buildService(rules: [rule()], master: false);
+    expect((await service.evaluate()).skip, WallpaperSwitchSkip.masterOff);
+    expect(applied, isEmpty);
+  });
+
+  test('saving an enabled rule applies it at once', () async {
+    final service = await buildService();
+    await service.saveRule(rule());
+    expect(applied, ['group-a']);
+  });
+
+  test('saving a disabled rule keeps the wallpaper alone', () async {
+    final service = await buildService();
+    await service.saveRule(rule(enabled: false));
+    expect(applied, isEmpty);
+    expect((await store.load()).rules.single.enabled, isFalse);
+  });
+
+  test('the next clock boundary is pushed to the native scheduler', () async {
+    final service = await buildService(
+      rules: [
+        WallpaperSwitchRule(
+          id: 'r1',
+          targetGroupId: 'group-a',
+          enabled: true,
+          conditions: [
+            WallpaperSwitchCondition.timeOfDay(id: 'c', startMinute: 8 * 60, endMinute: 10 * 60),
+          ],
+        ),
+      ],
+    );
+    await service.evaluate();
+    expect(schedules, isNotEmpty);
+    expect(schedules.last.nextAtMillis, DateTime(2026, 11, 27, 10).millisecondsSinceEpoch);
+    expect(schedules.last.watchNetwork, isFalse);
+  });
+
+  test('a network rule asks the native side to watch the network', () async {
+    final service = await buildService(
+      rules: [
+        WallpaperSwitchRule(
+          id: 'r1',
+          targetGroupId: 'group-a',
+          enabled: true,
+          conditions: [WallpaperSwitchCondition.network(id: 'c', transport: WallpaperNetworkTransport.wifi)],
+        ),
+      ],
+    );
+    await service.evaluate();
+    expect(schedules.last.watchNetwork, isTrue);
+    expect(schedules.last.nextAtMillis, isNull);
+  });
+
+  test('a headless evaluation stores the boundary without arming it', () async {
+    final service = await buildService(
+      rules: [
+        WallpaperSwitchRule(
+          id: 'r1',
+          targetGroupId: 'group-a',
+          enabled: true,
+          conditions: [WallpaperSwitchCondition.timeOfDay(id: 'c', startMinute: 8 * 60, endMinute: 10 * 60)],
+        ),
+      ],
+    );
+    service.headlessSchedules = true;
+    await service.evaluate();
+    // Replacing the unique work from inside the run would cancel the run itself;
+    // the worker arms the stored value once the evaluation returns.
+    expect(schedules.last.arm, isFalse);
+  });
+
+  test('a rule whose target is disabled is blocked without consuming the edge', () async {
+    groups = const [
+      WallpaperSwitchGroupFact(id: 'group-a', enabled: false, current: false),
+      WallpaperSwitchGroupFact(id: 'group-b', enabled: true, current: false),
+    ];
+    final service = await buildService(rules: [rule()]);
+    final decision = await service.evaluate();
+    expect(decision.skip, WallpaperSwitchSkip.targetDisabled);
+    expect((await store.load()).state.lastMatchedRuleId, isNull);
+  });
+
+  test('an unsaved draft postpones the switch', () async {
+    await store.saveMaster(enabled: true);
+    await store.saveRules([rule()]);
+    final service = WallpaperAutoSwitchService(
+      injectedDatabase: db,
+      network: network,
+      apply: (groupId) async {
+        applied.add(groupId);
+        return true;
+      },
+      schedule: ({nextAtMillis, required watchNetwork, arm = true}) async {},
+      loadGroups: () async => groups,
+      pinGeneration: () async => 0,
+      groupSwitchLocked: () => false,
+      lockedGroupId: () => null,
+      wallpaperDisabled: () => false,
+      pageDraftDirty: () => true,
+      now: () => now,
+    );
+    expect((await service.evaluate()).skip, WallpaperSwitchSkip.pageDraft);
+    expect(applied, isEmpty);
+  });
+}

@@ -38,6 +38,18 @@
 
     <!-- to access media with original metadata with scoped storage (API >=29) -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!--
+    to read the connected Wi-Fi network's name for the automatic group switch.
+    Android 13 gained the near-by Wi-Fi permission, which is enough and does not
+    require location services; older releases only expose the name to an app
+    holding fine location. The app never asks for or stores a location.
+    -->
+    <uses-permission
+        android:name="android.permission.NEARBY_WIFI_DEVICES"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission
+        android:name="android.permission.ACCESS_FINE_LOCATION"
+        android:maxSdkVersion="32" />
     <!-- to provide a foreground service type, as required from Android 14 (API 34) -->
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"

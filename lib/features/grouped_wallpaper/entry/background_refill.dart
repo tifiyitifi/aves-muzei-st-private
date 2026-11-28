@@ -1,6 +1,7 @@
 import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_engine.dart';
 import 'package:aves/features/grouped_wallpaper/log.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_command.dart';
+import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';
 
 /// One headless run of the grouped wallpaper.
 ///
@@ -13,6 +14,10 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_command.
 /// advance flag the run only keeps the saved group's frame ready.
 Future<void> groupedWallpaperRefill({required bool advance, bool advanceLock = false, String? command}) async {
   final engine = groupedWallpaperEngine;
+  // This entrypoint only runs in the worker's isolate: a rule evaluation here
+  // must leave the unique work alone and let the worker arm the next boundary
+  // after the run, instead of cancelling itself mid-run.
+  wallpaperAutoSwitchService.headlessSchedules = true;
   try {
     await engine.attach();
     final parsed = GroupedWallpaperCommand.tryParse(command);

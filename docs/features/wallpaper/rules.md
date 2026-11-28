@@ -136,6 +136,7 @@ Native Kotlin tests have no host resolution and are recorded as
 | LCK-4 | Unlocking | WHEN the user unlocks, THE SYSTEM SHALL require the PIN and keep the lock on a wrong one | the PIN is the only gate | `F:wallpaper_lock_service_test#unlocking needs the PIN and keeps the lock when it is wrong` |
 | LCK-5 | Changing PIN | WHEN the PIN changes, THE SYSTEM SHALL require the current one and keep four digits | a wrong current PIN must not reset it | `F:wallpaper_lock_service_test#changing the PIN needs the current one`; `F:wallpaper_lock_service_test#the PIN must keep four digits` |
 | LCK-6 | Persistence | WHEN the service restarts, THE SYSTEM SHALL keep the lock and store each PIN under its own key | the lock outlives the page and the app | `F:wallpaper_lock_service_test#the lock survives a new service over the same store`; `F:wallpaper_lock_service_test#each PIN is stored under its own key`; `F:wallpaper_lock_service_test#unlocking the group uses the group PIN only` |
+| LCK-7 | PIN generation | WHEN a PIN changes, THE SYSTEM SHALL start a new generation so standing automatic-switch overrides lapse | a rule must never keep an override proved with a PIN the user replaced | `F:wallpaper_lock_service_test#changing a PIN starts a new generation that revokes overrides` |
 
 ## Background refill
 

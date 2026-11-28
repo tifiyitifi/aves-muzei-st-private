@@ -571,6 +571,15 @@ final List<SettingDef> _wallpaperDefs = [
     routeName: MetaPageKeys.wallpaperGestures,
     sortOrder: 60,
   ),
+  SettingDef(
+    key: MetaPageKeys.wallpaperAutoSwitch,
+    category: SettingsCategory.wallpaper,
+    widgetKind: SettingWidgetKind.subPage,
+    title: (context) => context.l10n.settingsWallpaperAutoSwitch,
+    subtitle: (context) => context.l10n.settingsWallpaperAutoSwitchSubtitle,
+    routeName: MetaPageKeys.wallpaperAutoSwitch,
+    sortOrder: 65,
+  ),
   // The Muzei confirmations and the prefetch depth belong to the wallpaper too:
   // they were parked under "Advanced" before this category existed.
   SettingDef(

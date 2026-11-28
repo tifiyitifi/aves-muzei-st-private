@@ -29,6 +29,7 @@ import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
 import 'package:aves/features/grouped_wallpaper/services/grouped_wallpaper_empty_notice.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_engine_link.dart';
 import 'package:aves/features/muzei_wallpaper/model/wallpaper_framing.dart';
+import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';
 import 'package:aves/features/wallpaper_lock/services/wallpaper_lock_service.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:collection/collection.dart';
@@ -606,6 +607,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
         await switchGroup(-1);
       case GroupedWallpaperCommand.lockGroup:
         await _lockGroupFromBar();
+      case GroupedWallpaperCommand.applyAutoSwitch:
+        await wallpaperAutoSwitchService.evaluate();
     }
   }
 

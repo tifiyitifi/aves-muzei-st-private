@@ -51,11 +51,30 @@ object LiveWallpaperRefillScheduler {
     private const val PREF_SEEN_HOME_PREFIX = "auto_seen_home_"
     private const val PREF_SEEN_LOCK_PREFIX = "auto_seen_lock_"
 
+    /**
+     * The command the automatic-switch worker sends to the Dart entrypoint.
+     *
+     * It is not a notification action: the bar never posts it. The name matches
+     * `GroupedWallpaperCommand.applyAutoSwitch` on the Dart side.
+     */
+    const val TRIGGER_COMMAND = "applyAutoSwitch"
+
+    private const val PREF_AUTO_SWITCH_AT_PREFIX = "auto_switch_at_"
+    private const val PREF_AUTO_SWITCH_NETWORK_PREFIX = "auto_switch_network_"
+
     private fun tapWorkName(target: LiveWallpaperTarget) = "live_wallpaper_${target.id}_tap_refill"
 
     private fun autoWorkName(target: LiveWallpaperTarget) = "live_wallpaper_${target.id}_auto_advance"
 
     private fun commandWorkName(target: LiveWallpaperTarget) = "live_wallpaper_${target.id}_command"
+
+    private fun autoSwitchWorkName(target: LiveWallpaperTarget) = "live_wallpaper_${target.id}_auto_switch"
+
+    private fun autoSwitchNowWorkName(target: LiveWallpaperTarget) = "live_wallpaper_${target.id}_auto_switch_now"
+
+    private fun autoSwitchAtKey(target: LiveWallpaperTarget) = "$PREF_AUTO_SWITCH_AT_PREFIX${target.id}"
+
+    private fun autoSwitchNetworkKey(target: LiveWallpaperTarget) = "$PREF_AUTO_SWITCH_NETWORK_PREFIX${target.id}"
 
     private fun intervalKey(target: LiveWallpaperTarget) = "$PREF_AUTO_INTERVAL_PREFIX${target.id}"
 
@@ -258,4 +277,113 @@ object LiveWallpaperRefillScheduler {
             context.getSharedPreferences(SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
                 .getInt(intervalKey(target), 0),
         )
+
+    /**
+     * Schedules the next automatic group switch.
+     *
+     * Dart owns the rules and computes the instant; this only carries it to the
+     * worker. `null` cancels the pending run, which is what an install with no
+     * clock-driven rule ends up asking for.
+     *
+     * The value is stored in preferences as well as in WorkManager because the
+     * wallpaper service checks it directly when the screen comes back: a dozing
+     * device may run the work late, and the group should be right the moment the
+     * user looks. [watchNetwork] tells the service whether a connectivity change
+     * is worth the same evaluation.
+     */
+    fun scheduleAutoSwitch(context: Context, target: LiveWallpaperTarget, atMillis: Long?, watchNetwork: Boolean, arm: Boolean = true) {
+        val prefs = context.getSharedPreferences(SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
+        prefs.edit()
+            .putBoolean(autoSwitchNetworkKey(target), watchNetwork)
+            .apply()
+        if (atMillis == null) {
+            prefs.edit().remove(autoSwitchAtKey(target)).apply()
+        } else {
+            prefs.edit().putLong(autoSwitchAtKey(target), atMillis).apply()
+        }
+        // A headless evaluation is the running work itself: it only records the
+        // value, and the worker arms it once the run returns.
+        if (!arm) {
+            Log.d(TAG, "switch.schedule target=${target.id} stored only at=$atMillis")
+            return
+        }
+        val manager = WorkManager.getInstance(context)
+        if (atMillis == null) {
+            manager.cancelUniqueWork(autoSwitchWorkName(target))
+            Log.d(TAG, "switch.schedule target=${target.id} off")
+            return
+        }
+        val delay = (atMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+        val request = OneTimeWorkRequestBuilder<LiveWallpaperRefillWorker>()
+            .setInputData(
+                workDataOf(
+                    LiveWallpaperRefillWorker.KEY_TARGET to target.id,
+                    LiveWallpaperRefillWorker.KEY_ADVANCE to false,
+                    LiveWallpaperRefillWorker.KEY_COMMAND to TRIGGER_COMMAND,
+                ),
+            )
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .build()
+        manager.enqueueUniqueWork(autoSwitchWorkName(target), ExistingWorkPolicy.REPLACE, request)
+        Log.d(TAG, "switch.schedule target=${target.id} in=${delay}ms watchNetwork=$watchNetwork")
+    }
+
+    /**
+     * Arms the boundary the last headless run recorded.
+     *
+     * Called by the worker after a trigger run: `REPLACE` here would cancel the
+     * work that is finishing, so the successor is appended to the same chain.
+     * Only one successor is appended per run.
+     */
+    fun armStoredAutoSwitch(context: Context, target: LiveWallpaperTarget) {
+        val atMillis = autoSwitchAt(context, target)
+        val manager = WorkManager.getInstance(context)
+        if (atMillis <= 0L) {
+            manager.cancelUniqueWork(autoSwitchWorkName(target))
+            Log.d(TAG, "switch.arm target=${target.id} off")
+            return
+        }
+        val delay = (atMillis - System.currentTimeMillis()).coerceAtLeast(0L)
+        val request = OneTimeWorkRequestBuilder<LiveWallpaperRefillWorker>()
+            .setInputData(
+                workDataOf(
+                    LiveWallpaperRefillWorker.KEY_TARGET to target.id,
+                    LiveWallpaperRefillWorker.KEY_ADVANCE to false,
+                    LiveWallpaperRefillWorker.KEY_COMMAND to TRIGGER_COMMAND,
+                ),
+            )
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
+            .build()
+        manager.enqueueUniqueWork(autoSwitchWorkName(target), ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        Log.d(TAG, "switch.arm target=${target.id} in=${delay}ms")
+    }
+
+    /** The instant the next automatic switch is due, or 0 when none is armed. */
+    fun autoSwitchAt(context: Context, target: LiveWallpaperTarget): Long =
+        context.getSharedPreferences(SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
+            .getLong(autoSwitchAtKey(target), 0L)
+
+    /** Whether a connectivity change can change a rule's outcome. */
+    fun autoSwitchWatchesNetwork(context: Context, target: LiveWallpaperTarget): Boolean =
+        context.getSharedPreferences(SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
+            .getBoolean(autoSwitchNetworkKey(target), false)
+
+    /** Queues one automatic-switch evaluation outside the clock schedule. */
+    fun enqueueAutoSwitch(context: Context, target: LiveWallpaperTarget) {
+        val request = OneTimeWorkRequestBuilder<LiveWallpaperRefillWorker>()
+            .setInputData(
+                workDataOf(
+                    LiveWallpaperRefillWorker.KEY_TARGET to target.id,
+                    LiveWallpaperRefillWorker.KEY_ADVANCE to false,
+                    LiveWallpaperRefillWorker.KEY_COMMAND to TRIGGER_COMMAND,
+                ),
+            )
+            .build()
+        // `KEEP` because several signals (a network change, an unlock, a time
+        // change) often arrive together; one pending run is enough. The name is
+        // separate from the clock schedule so this run cannot cancel the boundary
+        // that is still armed.
+        WorkManager.getInstance(context).enqueueUniqueWork(autoSwitchNowWorkName(target), ExistingWorkPolicy.KEEP, request)
+        Log.d(TAG, "switch.enqueue target=${target.id}")
+    }
 }

@@ -92,19 +92,34 @@ class WallpaperLockService extends ChangeNotifier {
   }
 
   /// Replaces the PIN of [kind], after proving the current one.
+  ///
+  /// A successful change starts a new PIN generation, which withdraws the
+  /// automatic-switch rules authorized to ignore the group lock: the PIN they
+  /// proved is no longer the PIN that protects the group.
   Future<bool> changePin(WallpaperLockKind kind, {required String currentPin, required String nextPin}) async {
+    await init();
     if (nextPin.length != 4 || !await verify(kind, currentPin)) {
       wallpaperLockLog.w('pin change refused kind=$kind reason=${nextPin.length != 4 ? 'invalid-length' : 'wrong-current'}');
       return false;
     }
     try {
       await _security.writeValue<String>(WallpaperLockStore.pinKeyOf(kind), nextPin);
+      await _store?.bumpPinGeneration();
       wallpaperLockLog.i('pin changed kind=$kind');
       return true;
     } catch (error, stack) {
       wallpaperLockLog.w('failed to write the pin of $kind', error, stack);
       return false;
     }
+  }
+
+  /// The generation the PINs belong to.
+  ///
+  /// Read by the automatic-switch rules: an override authorized against an older
+  /// generation is stale and must ask for the PIN again.
+  Future<int> pinGeneration() async {
+    await init();
+    return await _store?.readPinGeneration() ?? 0;
   }
 
   /// Locks the group switching, recording the group on screen.

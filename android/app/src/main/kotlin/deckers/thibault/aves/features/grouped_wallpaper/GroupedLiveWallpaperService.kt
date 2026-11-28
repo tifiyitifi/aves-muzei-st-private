@@ -23,6 +23,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -33,6 +34,7 @@ import android.view.GestureDetector
 import android.view.MotionEvent
 import android.view.SurfaceHolder
 import androidx.core.app.ServiceCompat
+import androidx.core.content.ContextCompat
 import deckers.thibault.aves.features.live_wallpaper_refill.GroupedAutoAdvancePolicy
 import deckers.thibault.aves.features.live_wallpaper_refill.LiveWallpaperRefillEngine
 import deckers.thibault.aves.features.live_wallpaper_refill.LiveWallpaperRefillScheduler
@@ -267,6 +269,7 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         destroying = true
         isRunning = false
         instance = null
+        unregisterAutoSwitchSignals()
         // The measured surface dies with the service; a bake without one falls
         // back to the display size instead of a size from another orientation.
         recordSurface(0, 0)
@@ -312,6 +315,17 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
      */
     private var postedKey: String? = null
     private var postedAsForeground = false
+
+    /**
+     * The connectivity and clock listeners that re-evaluate the switch rules.
+     *
+     * They live with the real surface, not the app: the wallpaper service is the
+     * one component that is alive whenever the wallpaper can be seen, so a change
+     * that happened while the app was closed still gets applied before the next
+     * look.
+     */
+    private var autoSwitchNetworkCallback: ConnectivityManager.NetworkCallback? = null
+    private var autoSwitchClockReceiver: BroadcastReceiver? = null
 
     /**
      * Re-reads `state.json` and refreshes the notification.
@@ -429,12 +443,16 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         // refill engine should too: a cold start on every tap is most of the
         // delay the user sees when the app is not open.
         LiveWallpaperRefillEngine.holdWarm(true)
-        if (realEngines == 1) updateNotification()
+        if (realEngines == 1) {
+            updateNotification()
+            registerAutoSwitchSignals()
+        }
     }
 
     private fun onRealEngineDestroyed() {
         realEngines = (realEngines - 1).coerceAtLeast(0)
         if (realEngines != 0) return
+        unregisterAutoSwitchSignals()
         // The last real surface is gone, so nothing can be seen any more: leaving
         // this true would let a scheduled advance bake for a wallpaper the user
         // no longer has.
@@ -444,6 +462,99 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         // normal notification so it does not vanish with the foreground state.
         demoteFromForeground()
         updateNotification()
+    }
+
+    /**
+     * Watches the two signals a rule can wait for without the app running.
+     *
+     * A connectivity change is only watched when an enabled rule actually names a
+     * network, which the app writes with the schedule. The clock signals cover a
+     * window that opened while the device was asleep, and a time/day change that
+     * moves every window at once.
+     */
+    private fun registerAutoSwitchSignals() {
+        if (autoSwitchNetworkCallback != null) return
+        try {
+            val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            if (manager != null) {
+                val callback = object : ConnectivityManager.NetworkCallback() {
+                    override fun onAvailable(network: android.net.Network) = requestAutoSwitchEvaluation("network")
+                    override fun onLost(network: android.net.Network) = requestAutoSwitchEvaluation("network")
+                }
+                manager.registerDefaultNetworkCallback(callback)
+                autoSwitchNetworkCallback = callback
+                Log.d(TAG, "switch.signals network=on")
+            }
+        } catch (t: Throwable) {
+            // A missing permission or a ROM that refuses the callback only costs
+            // the immediate reaction; the worker still runs at the boundary.
+            Log.w(TAG, "failed to watch the network for automatic switches", t)
+        }
+        try {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context?, intent: Intent?) = requestAutoSwitchEvaluation("clock")
+            }
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+                addAction(Intent.ACTION_DATE_CHANGED)
+            }
+            ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            autoSwitchClockReceiver = receiver
+            Log.d(TAG, "switch.signals clock=on")
+        } catch (t: Throwable) {
+            Log.w(TAG, "failed to watch the clock for automatic switches", t)
+        }
+    }
+
+    private fun unregisterAutoSwitchSignals() {
+        autoSwitchNetworkCallback?.let { callback ->
+            try {
+                (getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.unregisterNetworkCallback(callback)
+            } catch (t: Throwable) {
+                Log.d(TAG, "the network callback was already unregistered", t)
+            }
+        }
+        autoSwitchNetworkCallback = null
+        autoSwitchClockReceiver?.let { receiver ->
+            try {
+                unregisterReceiver(receiver)
+            } catch (t: Throwable) {
+                Log.d(TAG, "the clock receiver was already unregistered", t)
+            }
+        }
+        autoSwitchClockReceiver = null
+    }
+
+    /**
+     * Asks for one rule evaluation from the service side.
+     *
+     * The app is asked first, because it owns the group list the page displays; a
+     * background worker only runs when no app is listening. A network signal is
+     * ignored when no rule depends on the network, which is what keeps a phone
+     * joining a Wi-Fi from waking the app for nothing.
+     */
+    private fun requestAutoSwitchEvaluation(reason: String) {
+        if (reason == "network" && !LiveWallpaperRefillScheduler.autoSwitchWatchesNetwork(this, LiveWallpaperTarget.GROUPED)) return
+        if (GroupedWallpaperAppBridge.requestCommand(LiveWallpaperRefillScheduler.TRIGGER_COMMAND)) {
+            Log.d(TAG, "switch.evaluate reason=$reason served=app")
+            return
+        }
+        LiveWallpaperRefillScheduler.enqueueAutoSwitch(this, LiveWallpaperTarget.GROUPED)
+        Log.d(TAG, "switch.evaluate reason=$reason served=worker")
+    }
+
+    /**
+     * Applies a boundary the device slept through.
+     *
+     * Called when the wallpaper becomes visible: the preview must not change
+     * under a glance, but a window that opened while the screen was off is
+     * already overdue, and the first look should show its group.
+     */
+    private fun runDueAutoSwitch() {
+        val due = LiveWallpaperRefillScheduler.autoSwitchAt(this, LiveWallpaperTarget.GROUPED)
+        if (due <= 0L || due > System.currentTimeMillis()) return
+        requestAutoSwitchEvaluation("due")
     }
 
     private fun onFrameLoaded(displayed: Int) {
@@ -580,7 +691,13 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
             // The first frame already draws the baked state. Nothing is applied
             // on top of it here: a boundary is a moment in time, and catching it
             // up on show would draw one photo and immediately replace it.
-            if (!isPreview) recordSeen(home = !lockScreenVisible, lock = lockScreenVisible)
+            if (!isPreview) {
+                recordSeen(home = !lockScreenVisible, lock = lockScreenVisible)
+                // A window that opened while the device slept is overdue: this is
+                // the moment the user can see it, so the group is checked before
+                // the glance ends instead of after the next wake-up.
+                runDueAutoSwitch()
+            }
         }
 
         /**

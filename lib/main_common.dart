@@ -20,6 +20,8 @@ import 'package:aves/features/session_restore/log.dart';
 import 'package:aves/features/triage/log.dart';
 import 'package:aves/features/visible_range/services/visible_range_controller.dart';
 import 'package:aves/features/wallpaper_auto_advance/log.dart';
+import 'package:aves/features/wallpaper_auto_switch/log.dart';
+import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';
 import 'package:aves/features/wallpaper_lock/log.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/aves_app.dart';
@@ -42,6 +44,7 @@ void mainCommon(AppFlavor flavor, {Map<String, Object?>? debugIntentData}) {
       ...visibleRangeDebugLogKeys,
       ...groupedWallpaperDebugLogKeys,
       ...wallpaperAutoAdvanceDebugLogKeys,
+      ...wallpaperAutoSwitchDebugLogKeys,
       ...liveWallpaperRefillDebugLogKeys,
       ...wallpaperLockDebugLogKeys,
       ...refraEditDebugLogKeys,
@@ -92,4 +95,9 @@ void mainCommon(AppFlavor flavor, {Map<String, Object?>? debugIntentData}) {
   // runs without the `isActive` guard because the picker may not have committed
   // the switch yet.
   unawaited(groupedWallpaperEngine.attach());
+  // The rules are global and must act without the wallpaper page ever being
+  // opened: loading them here also re-arms the next clock boundary on every
+  // start, because the native schedule is best effort and this corrects it. It
+  // waits for the first frame so the group defaults can resolve their storage.
+  WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(wallpaperAutoSwitchService.start()));
 }

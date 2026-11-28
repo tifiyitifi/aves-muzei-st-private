@@ -2763,6 +2763,149 @@
   "wallpaperGroupOpen": "Open wallpaper groups",
   "wallpaperGroupClose": "Close wallpaper groups",
 
+  "wallpaperAutoSwitchTitle": "Automatic group switching",
+  "wallpaperAutoSwitchDescription": "Switches the wallpaper group when every condition of a rule holds. The first enabled rule in the list wins, and a rule that stops matching and matches again switches again.",
+  "wallpaperAutoSwitchMaster": "Enable automatic switching",
+  "wallpaperAutoSwitchMasterHint": "Rules are kept but do nothing while this is off.",
+  "wallpaperAutoSwitchRulesSection": "Rules",
+  "wallpaperAutoSwitchAddRule": "Add a rule",
+  "wallpaperAutoSwitchEmpty": "No rules yet. Add one to switch the group by network, time, weekday or date.",
+  "wallpaperAutoSwitchRuleCount": "{count, plural, =0{No rules} =1{1 rule} other{{count} rules}}",
+  "@wallpaperAutoSwitchRuleCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wallpaperAutoSwitchSummary": "{conditions} → {group}",
+  "@wallpaperAutoSwitchSummary": {
+    "placeholders": {
+      "conditions": {
+        "type": "String"
+      },
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "wallpaperAutoSwitchNoConditions": "No condition",
+  "wallpaperAutoSwitchTargetMissing": "Target group no longer exists",
+  "wallpaperAutoSwitchTargetDisabled": "Target group is disabled",
+  "wallpaperAutoSwitchBlockedLock": "Blocked by the group lock",
+  "wallpaperAutoSwitchBlockedAuthorization": "The group PIN changed; prove it again",
+  "wallpaperAutoSwitchBlockedDraft": "Waiting for the wallpaper page's unsaved changes",
+  "wallpaperAutoSwitchMatchedNow": "Matches now",
+  "wallpaperAutoSwitchLastApplied": "Last applied {time}",
+  "@wallpaperAutoSwitchLastApplied": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "wallpaperAutoSwitchNextBoundary": "Next check {time}",
+  "@wallpaperAutoSwitchNextBoundary": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "wallpaperAutoSwitchNoBoundary": "Only network changes can trigger a switch",
+  "wallpaperAutoSwitchWifiUnreadable": "The app cannot read the current Wi-Fi name, so rules that name a network cannot match.",
+  "wallpaperAutoSwitchWallpaperOff": "The grouped wallpaper is turned off; rules are evaluated but no frame is baked.",
+  "wallpaperAutoSwitchApplyNow": "Apply now",
+  "wallpaperAutoSwitchApplied": "Switched to {group}",
+  "@wallpaperAutoSwitchApplied": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
+  "wallpaperAutoSwitchNothingApplied": "No rule can switch the group right now",
+  "wallpaperAutoSwitchEditorNew": "New rule",
+  "wallpaperAutoSwitchEditorEdit": "Edit rule",
+  "wallpaperAutoSwitchNameLabel": "Rule name",
+  "wallpaperAutoSwitchNameHint": "Uses the target group's name when empty",
+  "wallpaperAutoSwitchTargetLabel": "Target group",
+  "wallpaperAutoSwitchTargetPick": "Choose the group to switch to",
+  "wallpaperAutoSwitchConditionsSection": "Conditions",
+  "wallpaperAutoSwitchConditionsHint": "Every enabled condition must hold at the same time.",
+  "wallpaperAutoSwitchConditionAdd": "Add a condition",
+  "wallpaperAutoSwitchConditionPick": "Choose a condition",
+  "wallpaperAutoSwitchConditionSeparator": " + ",
+  "wallpaperAutoSwitchNameSeparator": " · ",
+  "wallpaperAutoSwitchConditionNetwork": "Network",
+  "wallpaperAutoSwitchConditionNetworkWifi": "Wi-Fi",
+  "wallpaperAutoSwitchConditionNetworkMobile": "Mobile data",
+  "wallpaperAutoSwitchConditionAnyWifi": "Any Wi-Fi",
+  "wallpaperAutoSwitchConditionSsids": "Wi-Fi names",
+  "wallpaperAutoSwitchConditionSsidAdd": "Add a name",
+  "wallpaperAutoSwitchConditionSsidCurrent": "Use current Wi-Fi",
+  "wallpaperAutoSwitchConditionSsidUnavailable": "Cannot read the current Wi-Fi name",
+  "wallpaperAutoSwitchConditionSsidEmpty": "No name yet: this matches any Wi-Fi.",
+  "wallpaperAutoSwitchConditionWifiPermission": "Reading the Wi-Fi name needs the nearby Wi-Fi permission on Android 13 and newer, or location on Android 12 and older.",
+  "wallpaperAutoSwitchConditionWifiPermissionGrant": "Grant permission",
+  "wallpaperAutoSwitchConditionTime": "Time of day",
+  "wallpaperAutoSwitchConditionTimeStart": "From",
+  "wallpaperAutoSwitchConditionTimeEnd": "To",
+  "wallpaperAutoSwitchConditionTimeHint": "The end is exclusive. A range that crosses midnight, such as 22:00 to 06:00, is supported.",
+  "wallpaperAutoSwitchConditionWeekday": "Weekday",
+  "wallpaperAutoSwitchWorkdays": "Workdays",
+  "wallpaperAutoSwitchWeekend": "Weekends",
+  "wallpaperAutoSwitchConditionDate": "Date range",
+  "wallpaperAutoSwitchConditionDateFrom": "From",
+  "wallpaperAutoSwitchConditionDateTo": "To",
+  "wallpaperAutoSwitchConditionDateHint": "Both days are included.",
+  "wallpaperAutoSwitchConditionIncomplete": "This condition is incomplete and never matches.",
+  "wallpaperAutoSwitchConditionTimeRange": "{start} – {end}",
+  "@wallpaperAutoSwitchConditionTimeRange": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "wallpaperAutoSwitchConditionDateRange": "{from} – {to}",
+  "@wallpaperAutoSwitchConditionDateRange": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "to": {
+        "type": "String"
+      }
+    }
+  },
+  "wallpaperAutoSwitchLockSection": "Group lock",
+  "wallpaperAutoSwitchLockRespect": "Respect the lock",
+  "wallpaperAutoSwitchLockRespectHint": "A switch the lock would refuse does not happen.",
+  "wallpaperAutoSwitchLockIgnore": "Ignore the lock",
+  "wallpaperAutoSwitchLockIgnoreHint": "Needs the group PIN once. Changing the PIN withdraws the authorization.",
+  "wallpaperAutoSwitchLockAuthorized": "Authorized",
+  "wallpaperAutoSwitchLockStale": "Authorization expired",
+  "wallpaperAutoSwitchRuleEnabled": "Rule enabled",
+  "wallpaperAutoSwitchRuleEnabledHint": "A saved but disabled rule is kept and does nothing.",
+  "wallpaperAutoSwitchNeedTarget": "Choose a target group.",
+  "wallpaperAutoSwitchNeedCondition": "Add at least one enabled condition.",
+  "wallpaperAutoSwitchDeleteTitle": "Delete rule?",
+  "wallpaperAutoSwitchDeleteBody": "\"{name}\" will be removed. The wallpaper group itself is not deleted.",
+  "@wallpaperAutoSwitchDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsWallpaperAutoSwitch": "Automatic group switching",
+  "settingsWallpaperAutoSwitchSubtitle": "Switch groups by network, time, weekday or date.",
+  "wallpaperAutoSwitchFromGroup": "Auto-switch to this group…",
+
   "searchAssistSectionTitle": "Assist",
   "searchAssistPath": "Path",
   "searchAssistOther": "More filters",

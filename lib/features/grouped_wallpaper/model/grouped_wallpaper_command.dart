@@ -19,7 +19,14 @@ enum GroupedWallpaperCommand {
   previousGroup,
 
   /// Locks the group on screen, as the notification's lock button asks.
-  lockGroup;
+  lockGroup,
+
+  /// Re-evaluates the automatic switch rules.
+  ///
+  /// Sent by the native scheduler at a rule's clock boundary, and by the
+  /// wallpaper service when the network changes while no app is listening. It is
+  /// not a notification action: the bar never offers it.
+  applyAutoSwitch;
 
   static GroupedWallpaperCommand? tryParse(Object? value) {
     if (value is! String) return null;

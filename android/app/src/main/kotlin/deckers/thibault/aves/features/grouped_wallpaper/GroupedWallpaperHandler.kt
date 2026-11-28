@@ -80,6 +80,7 @@ class GroupedWallpaperHandler(
             "setRequestHandler" -> safe(call, result, ::setRequestHandler)
             "scheduleAutoAdvance" -> safe(call, result, ::scheduleAutoAdvance)
             "restartAutoAdvance" -> safe(call, result, ::restartAutoAdvance)
+            "scheduleAutoSwitch" -> safe(call, result, ::scheduleAutoSwitch)
             "refreshNotification" -> safe(call, result, ::refreshNotification)
             "cancelNotification" -> safe(call, result, ::cancelNotification)
             else -> result.notImplemented()
@@ -455,6 +456,20 @@ class GroupedWallpaperHandler(
     private fun restartAutoAdvance(call: MethodCall, result: MethodChannel.Result) {
         val seconds = call.argument<Int>("seconds") ?: 0
         LiveWallpaperRefillScheduler.restartAutoAdvance(context, LiveWallpaperTarget.GROUPED, seconds)
+        result.success(null)
+    }
+
+    /**
+     * Carries the next automatic group switch to the shared worker.
+     *
+     * Dart computed the instant from the rules; this side only stores and
+     * schedules it. A null instant cancels the pending run.
+     */
+    private fun scheduleAutoSwitch(call: MethodCall, result: MethodChannel.Result) {
+        val nextAt = call.argument<Number>("nextAt")?.toLong()
+        val watchNetwork = call.argument<Boolean>("watchNetwork") == true
+        val arm = call.argument<Boolean>("arm") != false
+        LiveWallpaperRefillScheduler.scheduleAutoSwitch(context, LiveWallpaperTarget.GROUPED, nextAt, watchNetwork, arm)
         result.success(null)
     }
 

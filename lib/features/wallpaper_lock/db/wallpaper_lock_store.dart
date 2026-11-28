@@ -37,6 +37,14 @@ class WallpaperLockStore {
   static const keyGroupSwitchLocked = 'wallpaper.lock.groupSwitch.locked';
   static const keyGroupSwitchGroupId = 'wallpaper.lock.groupSwitch.groupId';
 
+  /// Counter bumped whenever a PIN changes.
+  ///
+  /// An automatic switch rule may be authorized to ignore the group lock. It
+  /// stores this generation instead of the PIN: changing the PIN bumps the
+  /// counter, which withdraws every standing authorization without ever writing
+  /// a secret into the database.
+  static const keyPinGeneration = 'wallpaper.lock.pinGeneration';
+
   /// Encrypted-preferences keys of the PINs.
   ///
   /// They must never be exported with settings: a backup would carry the lock's
@@ -69,4 +77,17 @@ class WallpaperLockStore {
         keyGroupSwitchLocked: locked ? 'true' : 'false',
         keyGroupSwitchGroupId: locked && groupId != null && groupId.isNotEmpty ? groupId : '',
       });
+
+  /// The generation the current PINs belong to; 0 when none has changed yet.
+  Future<int> readPinGeneration() async {
+    final values = await AppMetaStore(db).read({keyPinGeneration});
+    return int.tryParse(values[keyPinGeneration] ?? '') ?? 0;
+  }
+
+  /// Starts a new PIN generation, which revokes every standing authorization.
+  Future<int> bumpPinGeneration() async {
+    final next = await readPinGeneration() + 1;
+    await AppMetaStore(db).write({keyPinGeneration: '$next'});
+    return next;
+  }
 }

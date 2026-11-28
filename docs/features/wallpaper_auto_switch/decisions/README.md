@@ -1,0 +1,13 @@
+# Decision records
+
+Append-only. A decision keeps its text when it is reversed; it gains a
+`Superseded by` line and the new record explains why.
+
+| Record | Decision |
+| --- | --- |
+| [0001](0001-a-wifi-network-is-identified-by-its-name-only.md) | A Wi-Fi network is identified by its SSID name only; a rename is a new network |
+| [0002](0002-a-rule-switches-on-the-edge.md) | A rule switches on the "not matching → matching" edge, not on every evaluation |
+| [0003](0003-no-match-leaves-the-current-group.md) | No matching rule leaves the current group alone; there is no fallback group |
+| [0004](0004-the-clock-boundary-is-best-effort.md) | The clock boundary is best effort; visibility, resume and network changes are the guarantee |
+| [0005](0005-an-override-stores-a-pin-generation.md) | An override stores a PIN generation, never the PIN, and moves the lock with the switch |
+| [0006](0006-rules-live-in-appmeta.md) | Rules live in AppMeta JSON, not in a new table |

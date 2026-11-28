@@ -48,6 +48,9 @@ import 'package:aves/features/visible_range/view/visible_range_labels.dart';
 import 'package:aves/features/visible_range/view/visible_range_section_key.dart';
 import 'package:aves/features/visible_range/view/widgets/visible_range_rule_actions.dart';
 import 'package:aves/features/visible_range/view/widgets/visible_range_tile.dart';
+import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';
+import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_auto_switch_page.dart';
+import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_switch_rule_editor_page.dart';
 import 'package:aves/features/wallpaper_lock/services/wallpaper_lock_service.dart';
 import 'package:aves/features/wallpaper_lock/view/wallpaper_lock_prompt.dart';
 import 'package:aves/model/filters/filters.dart';
@@ -138,6 +141,8 @@ enum _PageAction {
   viewCurrent,
   effects,
   autoAdvance,
+  autoSwitch,
+  autoSwitchForGroup,
   gestures,
   history,
   duplicateGroup,
@@ -269,6 +274,7 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     groupedWallpaperEmptyNotice.addListener(_onEmptyNotice);
     unawaited(_initController());
     unawaited(_refreshEngine());
+    unawaited(wallpaperAutoSwitchService.init());
   }
 
   /// Loads the groups, then picks the group the page should show.
@@ -1692,6 +1698,18 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
         enabled: group != null,
         subtitle: group == null ? null : groupedWallpaperAutoAdvanceSummary(context, group),
       ),
+      _menuItem(
+        _PageAction.autoSwitch,
+        Icons.swap_horiz,
+        l10n.settingsWallpaperAutoSwitch,
+        subtitle: l10n.wallpaperAutoSwitchRuleCount(wallpaperAutoSwitchService.rules.length),
+      ),
+      if (group != null)
+        _menuItem(
+          _PageAction.autoSwitchForGroup,
+          Icons.playlist_add,
+          l10n.wallpaperAutoSwitchFromGroup,
+        ),
       _menuItem(_PageAction.gestures, AIcons.gestures, l10n.wallpaperGroupGestures),
       _menuItem(_PageAction.history, AIcons.history, l10n.wallpaperGroupHistoryTitle),
       if (group != null) ...[
@@ -1823,6 +1841,10 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
         if (group != null) await _openEffects(group);
       case _PageAction.autoAdvance:
         if (group != null) await _openAutoAdvance(group);
+      case _PageAction.autoSwitch:
+        await _openAutoSwitch();
+      case _PageAction.autoSwitchForGroup:
+        if (group != null) await _openAutoSwitch(ruleTarget: group);
       case _PageAction.gestures:
         await _openGestures();
       case _PageAction.history:
@@ -2088,12 +2110,28 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     await _refreshEngine();
   }
 
+  /// Opens the automatic switch rules, optionally pre-targeted at [ruleTarget].
+  ///
+  /// The reader of the wallpaper page is the person who wants 「this group in the
+  /// morning」, so the group's own action creates a rule that is already pointing
+  /// there instead of sending the user back to pick it again.
+  Future<void> _openAutoSwitch({WallpaperGroup? ruleTarget}) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: ruleTarget == null ? const RouteSettings(name: WallpaperAutoSwitchPage.routeName) : const RouteSettings(name: WallpaperSwitchRuleEditorPage.routeName),
+        builder: (_) => ruleTarget == null
+            ? const WallpaperAutoSwitchPage()
+            : WallpaperSwitchRuleEditorPage(presetTargetGroupId: ruleTarget.id),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   /// Opens the photos the wallpaper has shown, newest first.
   ///
   /// It opens scoped to the group being viewed: the history belongs to a group,
   /// and reading another group's photos is what the lock is there to prevent.
-  Future<void> _openHistory() async {
-    await Navigator.of(context).push(
+  Future<void> _openHistory() async {    await Navigator.of(context).push(
       MaterialPageRoute(
         settings: const RouteSettings(name: GroupedWallpaperHistoryPage.routeName),
         builder: (_) => GroupedWallpaperHistoryPage(groupId: _controller.selectedGroupId),

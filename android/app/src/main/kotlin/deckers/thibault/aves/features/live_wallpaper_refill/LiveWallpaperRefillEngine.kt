@@ -31,6 +31,7 @@ import deckers.thibault.aves.channel.streams.darttoplatform.ImageByteStreamHandl
 import deckers.thibault.aves.channel.streams.darttoplatform.MediaStoreStreamHandler
 import deckers.thibault.aves.features.grouped_wallpaper.GroupedWallpaperHandler
 import deckers.thibault.aves.features.muzei_wallpaper.LiveWallpaperHandler
+import deckers.thibault.aves.features.wallpaper_auto_switch.WallpaperAutoSwitchHandler
 import deckers.thibault.aves.utils.FlutterUtils
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -184,6 +185,9 @@ object LiveWallpaperRefillEngine {
         // reports the state change so the running renderer reloads.
         MethodChannel(messenger, LiveWallpaperHandler.CHANNEL).setMethodCallHandler(LiveWallpaperHandler(context))
         MethodChannel(messenger, GroupedWallpaperHandler.CHANNEL).setMethodCallHandler(GroupedWallpaperHandler(context, servesSyncRequests = false))
+        // The automatic switch evaluates in this isolate too; without the
+        // identity call a hidden-network rule would only fire while the app runs.
+        MethodChannel(messenger, WallpaperAutoSwitchHandler.CHANNEL).setMethodCallHandler(WallpaperAutoSwitchHandler(context))
 
         MethodChannel(messenger, LiveWallpaperRefillScheduler.CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {

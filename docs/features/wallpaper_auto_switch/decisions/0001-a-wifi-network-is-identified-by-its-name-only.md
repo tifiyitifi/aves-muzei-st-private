@@ -2,6 +2,8 @@
 
 Date: 2026-11-28
 
+Superseded by: [0008](0008-a-hidden-network-is-matched-by-a-device-local-identity.md) for the hidden-network case; a readable network is still matched by its name.
+
 ## Context
 
 The user asked whether a renamed Wi-Fi can be recognised as the same network.

@@ -50,6 +50,12 @@
     <uses-permission
         android:name="android.permission.ACCESS_FINE_LOCATION"
         android:maxSdkVersion="32" />
+    <!--
+    to identify the connected Wi-Fi network's saved configuration for the
+    automatic group switch: the transport and the active network come from
+    `ConnectivityManager`, the same source `connectivity_plus` reads
+    -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- to provide a foreground service type, as required from Android 14 (API 34) -->
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC"
@@ -93,8 +99,6 @@
     `android.permission.FOREGROUND_SERVICE`,
     `android.permission.RECEIVE_BOOT_COMPLETED`,
     `android.permission.WAKE_LOCK` by `androidx.work:work-runtime-ktx`, to analyze media in a service
-
-    `android.permission.ACCESS_NETWORK_STATE` by `dev.fluttercommunity.plus.connectivity`, TODO TLAD still needed?
 
     `android.permission.USE_BIOMETRIC` by `io.flutter.plugins.localauth`, to unlock vaults (API >=28)
     -->

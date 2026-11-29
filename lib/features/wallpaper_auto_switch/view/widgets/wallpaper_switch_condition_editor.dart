@@ -53,6 +53,32 @@ Future<WallpaperSwitchCondition?> showWallpaperSwitchConditionEditor(
   );
 }
 
+/// Asks for the label of a network whose name the platform hides.
+///
+/// Two hidden networks would otherwise produce identical chips, so the label is
+/// what lets the user tell their rules apart.
+Future<String?> showWallpaperNetworkLabelDialog(BuildContext context, {required String initial}) {
+  final l10n = context.l10n;
+  var label = initial;
+  return showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(l10n.wallpaperAutoSwitchConditionIdentityTitle),
+      content: TextFormField(
+        initialValue: initial,
+        autofocus: true,
+        decoration: InputDecoration(labelText: l10n.wallpaperAutoSwitchConditionIdentityLabel),
+        onChanged: (value) => label = value,
+        onFieldSubmitted: (value) => Navigator.of(context).pop(value),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
+        TextButton(onPressed: () => Navigator.of(context).pop(label), child: Text(MaterialLocalizations.of(context).okButtonLabel)),
+      ],
+    ),
+  );
+}
+
 IconData wallpaperSwitchConditionIcon(WallpaperSwitchConditionKind kind) => switch (kind) {
   WallpaperSwitchConditionKind.network => Icons.wifi,
   WallpaperSwitchConditionKind.timeOfDay => Icons.schedule,
@@ -90,6 +116,7 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
   WallpaperWifiAccessState? _wifiAccessState;
   WallpaperWifiReadFailure? _wifiFailure;
   String? _currentSsid;
+  String? _currentFingerprint;
 
   WallpaperWifiAccessGateway get _wifiAccess => widget.wifiAccess ?? wallpaperWifiAccess;
 
@@ -145,7 +172,15 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
     if (name.isEmpty) return;
     final ssids = [..._draft.networkSsids];
     if (!ssids.contains(name)) ssids.add(name);
-    _set(WallpaperSwitchCondition.network(id: _draft.id, transport: _draft.networkTransport ?? WallpaperNetworkTransport.wifi, ssids: ssids, enabled: _draft.enabled));
+    _set(
+      WallpaperSwitchCondition.network(
+        id: _draft.id,
+        transport: _draft.networkTransport ?? WallpaperNetworkTransport.wifi,
+        ssids: ssids,
+        identities: _draft.networkIdentities,
+        enabled: _draft.enabled,
+      ),
+    );
     _ssidController.clear();
   }
 
@@ -154,7 +189,49 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
       for (final ssid in _draft.networkSsids)
         if (ssid != name) ssid,
     ];
-    _set(WallpaperSwitchCondition.network(id: _draft.id, transport: _draft.networkTransport ?? WallpaperNetworkTransport.wifi, ssids: ssids, enabled: _draft.enabled));
+    _set(
+      WallpaperSwitchCondition.network(
+        id: _draft.id,
+        transport: _draft.networkTransport ?? WallpaperNetworkTransport.wifi,
+        ssids: ssids,
+        identities: _draft.networkIdentities,
+        enabled: _draft.enabled,
+      ),
+    );
+  }
+
+  /// Adds or relabels the saved network whose name the platform hides.
+  void _addIdentity(String fingerprint, String label) {
+    final identities = [
+      for (final identity in _draft.networkIdentities)
+        if (identity.fingerprint != fingerprint) identity,
+      WallpaperNetworkIdentity(fingerprint: fingerprint, label: label.trim()),
+    ];
+    _set(
+      WallpaperSwitchCondition.network(
+        id: _draft.id,
+        transport: _draft.networkTransport ?? WallpaperNetworkTransport.wifi,
+        ssids: _draft.networkSsids,
+        identities: identities,
+        enabled: _draft.enabled,
+      ),
+    );
+  }
+
+  void _removeIdentity(String fingerprint) {
+    final identities = [
+      for (final identity in _draft.networkIdentities)
+        if (identity.fingerprint != fingerprint) identity,
+    ];
+    _set(
+      WallpaperSwitchCondition.network(
+        id: _draft.id,
+        transport: _draft.networkTransport ?? WallpaperNetworkTransport.wifi,
+        ssids: _draft.networkSsids,
+        identities: identities,
+        enabled: _draft.enabled,
+      ),
+    );
   }
 
   /// Re-reads the permission, the network and the name without changing the draft.
@@ -171,6 +248,7 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
       setState(() {
         _wifiAccessState = access;
         _currentSsid = failure == null ? name : null;
+        _currentFingerprint = onWifi ? snapshot.wifiFingerprint : null;
         _wifiFailure = failure;
       });
     } catch (_) {
@@ -234,19 +312,33 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
       final snapshot = await _network.read();
       final onWifi = snapshot.transport == WallpaperNetworkTransport.wifi;
       final name = onWifi ? snapshot.ssid : null;
+      final fingerprint = onWifi ? snapshot.wifiFingerprint : null;
       final failure = classifyWallpaperWifiReadFailure(onWifi: onWifi, state: access, name: name);
       if (!mounted) return;
       setState(() {
         _wifiAccessState = access;
         _currentSsid = failure == null ? name : null;
+        _currentFingerprint = fingerprint;
         _wifiFailure = failure;
       });
-      if (failure == null && name != null) _addSsid(name);
+      if (failure == null && name != null) {
+        _addSsid(name);
+      } else if (failure == WallpaperWifiReadFailure.hidden && fingerprint != null) {
+        await _captureHiddenNetwork(fingerprint);
+      }
     } catch (_) {
       if (mounted) setState(() => _wifiFailure = WallpaperWifiReadFailure.hidden);
     } finally {
       if (mounted) setState(() => _readingWifi = false);
     }
+  }
+
+  /// Adds the connected hidden network, asking for the label its name cannot give.
+  Future<void> _captureHiddenNetwork(String fingerprint) async {
+    if (!mounted) return;
+    final label = await showWallpaperNetworkLabelDialog(context, initial: context.l10n.wallpaperAutoSwitchConditionIdentityFallback);
+    if (!mounted || label == null) return;
+    _addIdentity(fingerprint, label);
   }
 
   /// The status row's action: ask, or open the settings when asking is pointless.
@@ -384,7 +476,20 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
     if (!state.canReadName) {
       return _statusRow(context, icon: Icons.location_off, text: l10n.wallpaperAutoSwitchConditionWifiLocationOff);
     }
-    return _statusRow(context, icon: Icons.visibility_off, text: l10n.wallpaperAutoSwitchConditionSsidHidden);
+    final fingerprint = _currentFingerprint;
+    if (fingerprint == null) {
+      return _statusRow(context, icon: Icons.visibility_off, text: l10n.wallpaperAutoSwitchConditionIdentityUnavailable);
+    }
+    if (_draft.networkIdentities.any((identity) => identity.fingerprint == fingerprint)) {
+      return _statusRow(context, icon: Icons.check_circle_outline, text: l10n.wallpaperAutoSwitchConditionIdentityAdded);
+    }
+    return _statusRow(
+      context,
+      icon: Icons.visibility_off,
+      text: l10n.wallpaperAutoSwitchConditionSsidHidden,
+      action: l10n.wallpaperAutoSwitchConditionIdentityUse,
+      onAction: () => unawaited(_captureHiddenNetwork(fingerprint)),
+    );
   }
 
   Widget _statusRow(BuildContext context, {required IconData icon, required String text, String? action, VoidCallback? onAction}) {
@@ -408,12 +513,21 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
       case WallpaperSwitchConditionKind.network:
         final transport = _draft.networkTransport ?? WallpaperNetworkTransport.wifi;
         final ssids = _draft.networkSsids;
+        final identities = _draft.networkIdentities;
         return [
           RadioGroup<WallpaperNetworkTransport>(
             groupValue: transport,
             onChanged: (value) {
               if (value == null) return;
-              _set(WallpaperSwitchCondition.network(id: _draft.id, transport: value, ssids: ssids, enabled: _draft.enabled));
+              _set(
+                WallpaperSwitchCondition.network(
+                  id: _draft.id,
+                  transport: value,
+                  ssids: ssids,
+                  identities: identities,
+                  enabled: _draft.enabled,
+                ),
+              );
               if (value == WallpaperNetworkTransport.wifi) unawaited(_refreshWifi());
             },
             child: Column(
@@ -432,7 +546,7 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
           if (transport == WallpaperNetworkTransport.wifi) ...[
             const Divider(),
             Text(l10n.wallpaperAutoSwitchConditionSsids, style: Theme.of(context).textTheme.titleSmall),
-            if (ssids.isEmpty)
+            if (ssids.isEmpty && identities.isEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(l10n.wallpaperAutoSwitchConditionSsidEmpty, style: Theme.of(context).textTheme.bodySmall),
@@ -448,6 +562,12 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
                       InputChip(
                         label: Text(ssid),
                         onDeleted: () => _removeSsid(ssid),
+                      ),
+                    for (final identity in identities)
+                      InputChip(
+                        avatar: const Icon(Icons.wifi_lock, size: 18),
+                        label: Text(identity.label.isEmpty ? l10n.wallpaperAutoSwitchConditionIdentityFallback : identity.label),
+                        onDeleted: () => _removeIdentity(identity.fingerprint),
                       ),
                   ],
                 ),

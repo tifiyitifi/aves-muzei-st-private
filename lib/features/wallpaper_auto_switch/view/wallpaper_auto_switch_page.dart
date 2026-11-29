@@ -115,11 +115,23 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> with 
   }
 
   /// Whether a rule that names a Wi-Fi cannot be judged right now.
+  ///
+  /// A condition that stores the connected network's identity is judgeable even
+  /// though the name is hidden, so it must not raise the banner.
   bool get _wifiUnreadable {
     final moment = _service.preview?.moment;
     if (moment == null || !moment.isWifi || moment.wifiNameReadable) return false;
+    final fingerprint = moment.wifiFingerprint;
     return _service.rules.any(
-      (rule) => rule.enabled && rule.conditions.any((condition) => condition.enabled && condition.kind == WallpaperSwitchConditionKind.network && condition.networkSsids.isNotEmpty),
+      (rule) =>
+          rule.enabled &&
+          rule.conditions.any(
+            (condition) =>
+                condition.enabled &&
+                condition.kind == WallpaperSwitchConditionKind.network &&
+                condition.networkSsids.isNotEmpty &&
+                (fingerprint == null || !condition.networkIdentities.any((identity) => identity.fingerprint == fingerprint)),
+          ),
     );
   }
 

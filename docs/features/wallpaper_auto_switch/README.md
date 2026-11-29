@@ -13,7 +13,8 @@ In scope:
 - an ordered list of rules, each one a target group plus an AND of conditions;
 - the master switch and the per-rule enable switch, which are independent of
   saving a rule;
-- a network condition by transport and, for Wi-Fi, by one or more SSID names;
+- a network condition by transport and, for Wi-Fi, by one or more SSID names, or
+  by the device-local identity of a saved network whose name the platform hides;
 - time-of-day windows that may cross midnight, weekday sets with workday/weekend
   presets, and inclusive date windows;
 - an edge trigger: a rule switches when it starts matching, never on every
@@ -36,11 +37,11 @@ Out of scope:
 | --- | --- |
 | Storage | AppMeta: `wallpaper.autoSwitch.rules`, `.master`, `.state` (no schema change) |
 | PIN generation | AppMeta `wallpaper.lock.pinGeneration`, bumped by `WallpaperLockService.changePin` |
-| Native channel | `deckers.thibault/aves/grouped_wallpaper`, method `scheduleAutoSwitch` |
+| Native channel | `deckers.thibault/aves/grouped_wallpaper`, method `scheduleAutoSwitch`; `deckers.thibault/aves/wallpaper_auto_switch`, method `wifiIdentity` |
 | Worker command | `applyAutoSwitch` (`GroupedWallpaperCommand.applyAutoSwitch`) |
 | WorkManager names | `live_wallpaper_grouped_auto_switch`, `live_wallpaper_grouped_auto_switch_now` |
 | Page route | `/wallpaper_auto_switch`; rule editor `/wallpaper_auto_switch/rule` |
-| Permissions | `NEARBY_WIFI_DEVICES` (API 33+, never for location), `ACCESS_FINE_LOCATION` (max API 32) |
+| Permissions | `NEARBY_WIFI_DEVICES` (API 33+, never for location), `ACCESS_FINE_LOCATION` (max API 32), `ACCESS_NETWORK_STATE` (read the active transport, no prompt) |
 
 ## Reading order
 
@@ -62,6 +63,7 @@ Out of scope:
 | Service, network reader, Wi-Fi access, applier, platform call | `lib/features/wallpaper_auto_switch/services/` |
 | Pages and widgets | `lib/features/wallpaper_auto_switch/view/` |
 | Native schedule and signals | `LiveWallpaperRefillScheduler.kt`, `LiveWallpaperRefillTargets.kt`, `GroupedLiveWallpaperService.kt`, `GroupedWallpaperHandler.kt` |
+| Native Wi-Fi identity | `features/wallpaper_auto_switch/WallpaperAutoSwitchHandler.kt` |
 | Tests | `test/features/wallpaper_auto_switch/` |
 
 ## Privacy note

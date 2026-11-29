@@ -43,6 +43,24 @@ void main() {
     expect(loaded.rules[0].conditions[1].networkSsids, ['home']);
   });
 
+  test('identities round-trip with their labels', () async {
+    final withIdentity = WallpaperSwitchRule(
+      id: 'c',
+      targetGroupId: 'group-a',
+      enabled: true,
+      conditions: [
+        WallpaperSwitchCondition.network(
+          id: 'c.n',
+          transport: WallpaperNetworkTransport.wifi,
+          identities: const [WallpaperNetworkIdentity(fingerprint: 'fp-office', label: 'Office')],
+        ),
+      ],
+    );
+    await store.saveRules([withIdentity]);
+    final loaded = await store.load();
+    expect(loaded.rules.single.conditions.single.networkIdentities, const [WallpaperNetworkIdentity(fingerprint: 'fp-office', label: 'Office')]);
+  });
+
   test('encoding normalizes positions to the list order', () async {
     final encoded = WallpaperAutoSwitchStore.encodeRules([rule('a', position: 9), rule('b', position: 2)]);
     final decoded = WallpaperAutoSwitchStore.decodeRules(encoded);

@@ -10,6 +10,7 @@ that holds it.
 | --- | --- |
 | **Rule** | A target group plus the conditions that must all hold. |
 | **Condition** | One test: network, time of day, weekday or date window. A disabled condition is parked and does not have to hold. |
+| **Identity** | An opaque, device-local fingerprint of a saved Wi-Fi configuration, used to match a network whose name the platform hides. |
 | **Edge** | The transition from "this rule did not match" to "this rule matches". A switch happens once per edge. |
 | **Master switch** | The feature's own on/off, independent of the per-rule switch and of saving. |
 | **PIN generation** | A counter bumped whenever a wallpaper PIN changes; an override proved with an older generation is stale. |
@@ -29,14 +30,17 @@ Rules: `COND-1`, `COND-2`, `COND-3`.
 ### FR-2 — The network condition names a transport and optionally networks
 
 WHEN a network condition asks for mobile data, THE SYSTEM SHALL match only the
-mobile transport. WHEN it asks for Wi-Fi without names, THE SYSTEM SHALL match
-any Wi-Fi; with names, THE SYSTEM SHALL match only when the current Wi-Fi name is
-readable and equals one of them.
+mobile transport. WHEN it asks for Wi-Fi with neither names nor identities, THE
+SYSTEM SHALL match any Wi-Fi. With names, THE SYSTEM SHALL match only when the
+current Wi-Fi name is readable and equals one of them. With identities, THE
+SYSTEM SHALL match when the connected saved network's identity is one of them,
+whether or not the name is readable.
 
-An unreadable or hidden name SHALL NOT match. THE SYSTEM SHALL NOT infer that two
-different names are the same network.
+An unreadable name without an identity SHALL NOT match. THE SYSTEM SHALL NOT
+infer that two different names are the same network. A condition that names a
+saved network SHALL NOT match another Wi-Fi just because its name is hidden.
 
-Rules: `NET-1`, `NET-2`, `NET-3`.
+Rules: `NET-1`, `NET-2`, `NET-3`, `NET-5`, `NET-8`.
 
 ### FR-3 — Time, weekday and date conditions are local-clock windows
 
@@ -155,3 +159,16 @@ page, and from the wallpaper group page's menu, where a group SHALL offer
 「Auto-switch to this group…」 that opens the rule editor pre-targeted at it.
 
 Rules: `ENTRY-1`.
+
+### FR-14 — A hidden network is matched by a device-local identity
+
+WHEN the user captures the connected hidden network, THE SYSTEM SHALL store an
+opaque identity derived from the saved configuration and a device-local salt,
+SHALL ask for a label because the name cannot be shown, and SHALL match that
+identity on later evaluations.
+
+WHEN the identity came from another device, THE SYSTEM SHALL never match it. WHEN
+the platform exposes no identity, THE SYSTEM SHALL not match the hidden network
+and SHALL say so instead of offering an action that cannot work.
+
+Rules: `NET-5`, `NET-6`, `NET-7`, `PERM-6`.

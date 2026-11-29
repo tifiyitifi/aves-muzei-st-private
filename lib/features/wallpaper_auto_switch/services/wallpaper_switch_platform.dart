@@ -9,6 +9,30 @@ import 'package:flutter/services.dart';
 /// interface (and every fake that implements it).
 const AvesMethodChannel _channel = AvesMethodChannel(GroupedWallpaperBridge.channelName);
 
+/// Channel to this feature's own platform seam.
+const String wallpaperAutoSwitchChannelName = 'deckers.thibault/aves/wallpaper_auto_switch';
+
+const AvesMethodChannel _identityChannel = AvesMethodChannel(wallpaperAutoSwitchChannelName);
+
+/// The device-local fingerprint of the connected saved network, or null.
+///
+/// Null means "unknown": no Wi-Fi, a missing permission, or a platform that does
+/// not expose the saved-configuration id. The matcher treats it as no identity,
+/// so a hidden-network rule fails closed instead of guessing.
+Future<String?> readWallpaperWifiFingerprint() async {
+  try {
+    final result = await _identityChannel.invokeMethod<Object?>('wifiIdentity');
+    if (result is! Map) return null;
+    final fingerprint = result['fingerprint'];
+    return fingerprint is String && fingerprint.isNotEmpty ? fingerprint : null;
+  } on MissingPluginException {
+    // Desktop hosts and tests have no identity channel: no identity, no guess.
+    return null;
+  } on PlatformException {
+    return null;
+  }
+}
+
 /// Schedules the next background evaluation with the native worker.
 ///
 /// [nextAtMillis] is a wall-clock instant; null means "no clock boundary".

@@ -6,7 +6,8 @@ WallpaperSwitchMoment _moment({
   WallpaperNetworkTransport transport = WallpaperNetworkTransport.none,
   String? ssid,
   bool readable = false,
-}) => WallpaperSwitchMoment(now: now, transport: transport, wifiSsid: ssid, wifiNameReadable: readable);
+  String? fingerprint,
+}) => WallpaperSwitchMoment(now: now, transport: transport, wifiSsid: ssid, wifiNameReadable: readable, wifiFingerprint: fingerprint);
 
 void main() {
   group('network condition', () {
@@ -23,6 +24,70 @@ void main() {
       expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi, ssid: 'office', readable: true)), isFalse);
       // An unknown name is not a match: the rule must not fire on a guess.
       expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi, readable: false)), isFalse);
+    });
+
+    test('a hidden network matches a stored identity', () {
+      final condition = WallpaperSwitchCondition.network(
+        id: 'c',
+        transport: WallpaperNetworkTransport.wifi,
+        identities: const [WallpaperNetworkIdentity(fingerprint: 'fp-office', label: 'Office')],
+      );
+      final now = DateTime(2026, 11, 28);
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi, fingerprint: 'fp-office')), isTrue);
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi, fingerprint: 'fp-home')), isFalse);
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi)), isFalse);
+    });
+
+    test('a hidden network without a stored identity never matches', () {
+      final condition = WallpaperSwitchCondition.network(id: 'c', transport: WallpaperNetworkTransport.wifi, ssids: ['home']);
+      final now = DateTime(2026, 11, 28);
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi, fingerprint: 'fp-office')), isFalse);
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi)), isFalse);
+    });
+
+    test('an identity keeps matching after the network broadcasts its name', () {
+      final condition = WallpaperSwitchCondition.network(
+        id: 'c',
+        transport: WallpaperNetworkTransport.wifi,
+        identities: const [WallpaperNetworkIdentity(fingerprint: 'fp-office')],
+      );
+      expect(
+        condition.matches(_moment(now: DateTime(2026, 11, 28), transport: WallpaperNetworkTransport.wifi, ssid: 'office', readable: true, fingerprint: 'fp-office')),
+        isTrue,
+      );
+    });
+
+    test('an identity captured on another device never matches', () {
+      final condition = WallpaperSwitchCondition.network(
+        id: 'c',
+        transport: WallpaperNetworkTransport.wifi,
+        identities: const [WallpaperNetworkIdentity(fingerprint: 'fp-restored')],
+      );
+      expect(condition.matches(_moment(now: DateTime(2026, 11, 28), transport: WallpaperNetworkTransport.wifi, fingerprint: 'fp-office')), isFalse);
+    });
+
+    test('an identity-only condition does not match any other Wi-Fi', () {
+      final condition = WallpaperSwitchCondition.network(
+        id: 'c',
+        transport: WallpaperNetworkTransport.wifi,
+        identities: const [WallpaperNetworkIdentity(fingerprint: 'fp-office')],
+      );
+      final now = DateTime(2026, 11, 28);
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi, ssid: 'cafe', readable: true, fingerprint: 'fp-cafe')), isFalse);
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.wifi, ssid: 'cafe', readable: true)), isFalse);
+      expect(condition.matches(_moment(now: now, transport: WallpaperNetworkTransport.mobile, fingerprint: 'fp-office')), isFalse);
+    });
+
+    test('a stored identity round-trips with its label', () {
+      final condition = WallpaperSwitchCondition.network(
+        id: 'c',
+        transport: WallpaperNetworkTransport.wifi,
+        identities: const [WallpaperNetworkIdentity(fingerprint: 'fp-office', label: 'Office')],
+      );
+      final decoded = WallpaperSwitchCondition.tryFromJson(condition.toJson());
+      expect(decoded?.networkIdentities, const [WallpaperNetworkIdentity(fingerprint: 'fp-office', label: 'Office')]);
+      expect(WallpaperNetworkIdentity.tryFromJson({'fingerprint': 'fp', 'label': 3})?.label, '');
+      expect(WallpaperNetworkIdentity.tryFromJson({'fingerprint': '  '}), isNull);
     });
 
     test('mobile data matches only the mobile transport', () {

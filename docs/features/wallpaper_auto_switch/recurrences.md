@@ -12,6 +12,8 @@ The likely causes, in the order to check them:
    the PIN changed and the override is stale (`LOCK-4`). The list names both.
 3. The target group was disabled or deleted (`TARGET-1`/`TARGET-2`).
 4. The Wi-Fi name cannot be read, so a named condition never matches (`NET-3`).
+   A hidden network needs a captured identity (`NET-5`); without one, or after the
+   network was forgotten and re-added, the rule fails closed (`NET-6`/`NET-7`).
 5. The boundary passed while the device slept; it is applied on the next show
    (`SCHED-4`).
 
@@ -45,3 +47,14 @@ A switch writes the `current` flag and the edge. The wallpaper page's draft,
 read that flag. A change to how `current` is written must keep
 `selectCurrent(markDirty: false)` for trigger switches, or the page starts asking
 to save changes the user did not make.
+
+## C4 — The Wi-Fi identity
+
+`WallpaperAutoSwitchHandler.CHANNEL` (Kotlin) and
+`wallpaperAutoSwitchChannelName` (Dart) are the same string, and the handler is
+registered in both the app engine and `LiveWallpaperRefillEngine.registerChannels`;
+a missing registration makes hidden-network rules fire only while the app is open.
+The stored fingerprint is `SHA-256(ANDROID_ID + ":" + networkId)`: changing the
+shape, the salt or the id source silently invalidates every captured identity, and
+a rule keeps failing closed without an error. Bump a decision record with any such
+change, and add the device step from `testing.md` that re-captures a hidden network.

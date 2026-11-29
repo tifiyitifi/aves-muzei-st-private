@@ -14,8 +14,12 @@ String wallpaperSwitchConditionLabel(BuildContext context, WallpaperSwitchCondit
       if (transport == null) return l10n.wallpaperAutoSwitchConditionIncomplete;
       if (transport == WallpaperNetworkTransport.mobile) return l10n.wallpaperAutoSwitchConditionNetworkMobile;
       final ssids = condition.networkSsids;
-      if (ssids.isEmpty) return l10n.wallpaperAutoSwitchConditionAnyWifi;
-      return ssids.join(l10n.wallpaperAutoSwitchNameSeparator);
+      final identities = condition.networkIdentities;
+      if (ssids.isEmpty && identities.isEmpty) return l10n.wallpaperAutoSwitchConditionAnyWifi;
+      return [
+        ...ssids,
+        for (final identity in identities) identity.label.isEmpty ? l10n.wallpaperAutoSwitchConditionIdentityFallback : identity.label,
+      ].join(l10n.wallpaperAutoSwitchNameSeparator);
     case WallpaperSwitchConditionKind.timeOfDay:
       final start = condition.startMinute;
       final end = condition.endMinute;

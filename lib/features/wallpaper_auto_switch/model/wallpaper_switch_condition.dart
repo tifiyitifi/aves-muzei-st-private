@@ -50,17 +50,56 @@ class WallpaperSwitchMoment extends Equatable {
   final String? wifiSsid;
   final bool wifiNameReadable;
 
+  /// The device-local identity of the connected saved network, when the platform
+  /// exposes it.
+  ///
+  /// This is what lets a hidden network (no readable name) be matched at all. It
+  /// is a salted hash, so it only means something on the device that captured it.
+  final String? wifiFingerprint;
+
   const new({
     required this.now,
     required this.transport,
     this.wifiSsid,
     this.wifiNameReadable = false,
+    this.wifiFingerprint,
   });
 
   bool get isWifi => transport == WallpaperNetworkTransport.wifi;
 
   @override
-  List<Object?> get props => [now, transport, wifiSsid, wifiNameReadable];
+  List<Object?> get props => [now, transport, wifiSsid, wifiNameReadable, wifiFingerprint];
+}
+
+/// A saved Wi-Fi network the platform will not name, matched by its identity.
+///
+/// The fingerprint is opaque to the app; the label exists because the user
+/// cannot see the name, and two hidden networks would otherwise look identical
+/// in the rule.
+@immutable
+class WallpaperNetworkIdentity extends Equatable {
+  final String fingerprint;
+
+  /// User text; empty falls back to the localized 「Hidden Wi-Fi」.
+  final String label;
+
+  const new({required this.fingerprint, this.label = ''});
+
+  Map<String, Object?> toJson() => {'fingerprint': fingerprint, if (label.isNotEmpty) 'label': label};
+
+  static WallpaperNetworkIdentity? tryFromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final fingerprint = raw['fingerprint'];
+    if (fingerprint is! String || fingerprint.trim().isEmpty) return null;
+    final label = raw['label'];
+    return WallpaperNetworkIdentity(
+      fingerprint: fingerprint.trim(),
+      label: label is String ? label.trim() : '',
+    );
+  }
+
+  @override
+  List<Object?> get props => [fingerprint, label];
 }
 
 /// One condition inside a switch rule.
@@ -92,6 +131,7 @@ class WallpaperSwitchCondition extends Equatable {
     required String id,
     required WallpaperNetworkTransport transport,
     Iterable<String> ssids = const [],
+    Iterable<WallpaperNetworkIdentity> identities = const [],
     bool enabled = true,
   }) => WallpaperSwitchCondition(
     id: id,
@@ -100,6 +140,7 @@ class WallpaperSwitchCondition extends Equatable {
     settings: {
       'transport': transport.name,
       if (transport == WallpaperNetworkTransport.wifi) 'ssids': [for (final ssid in ssids) ssid.trim()].where((ssid) => ssid.isNotEmpty).toList(),
+      if (transport == WallpaperNetworkTransport.wifi && identities.isNotEmpty) 'identities': [for (final identity in identities) identity.toJson()],
     },
   );
 
@@ -159,6 +200,22 @@ class WallpaperSwitchCondition extends Equatable {
     ];
   }
 
+  /// The saved networks this condition accepts when the name is unreadable.
+  ///
+  /// Stored as opaque fingerprints, so a rule restored to another device simply
+  /// never matches instead of naming a stranger's network.
+  List<WallpaperNetworkIdentity> get networkIdentities {
+    if (kind != WallpaperSwitchConditionKind.network) return const [];
+    final raw = settings['identities'];
+    if (raw is! List) return const [];
+    final identities = <WallpaperNetworkIdentity>[];
+    for (final value in raw) {
+      final identity = WallpaperNetworkIdentity.tryFromJson(value);
+      if (identity != null) identities.add(identity);
+    }
+    return identities;
+  }
+
   int? get startMinute => kind == WallpaperSwitchConditionKind.timeOfDay && settings['start'] is num ? (settings['start']! as num).toInt() : null;
 
   int? get endMinute => kind == WallpaperSwitchConditionKind.timeOfDay && settings['end'] is num ? (settings['end']! as num).toInt() : null;
@@ -190,10 +247,16 @@ class WallpaperSwitchCondition extends Equatable {
         if (transport != moment.transport) return false;
         if (transport != WallpaperNetworkTransport.wifi) return true;
         final ssids = networkSsids;
-        if (ssids.isEmpty) return true;
-        if (!moment.wifiNameReadable) return false;
-        final ssid = moment.wifiSsid;
-        return ssid != null && ssids.contains(ssid);
+        final identities = networkIdentities;
+        // 「Any Wi-Fi」 is the absence of both: a condition that names a saved
+        // network must not match every network just because its name is hidden.
+        if (ssids.isEmpty && identities.isEmpty) return true;
+        if (moment.wifiNameReadable) {
+          final ssid = moment.wifiSsid;
+          if (ssid != null && ssids.contains(ssid)) return true;
+        }
+        final fingerprint = moment.wifiFingerprint;
+        return fingerprint != null && identities.any((identity) => identity.fingerprint == fingerprint);
       case WallpaperSwitchConditionKind.timeOfDay:
         final start = startMinute;
         final end = endMinute;

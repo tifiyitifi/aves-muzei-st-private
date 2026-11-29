@@ -27,25 +27,41 @@
    permission; turning them on and returning fills the name.
 4. **Hidden name (PERM-5).** With the permission granted, disconnect from Wi-Fi:
    the row says no Wi-Fi. Join a network that hides its SSID: the row says the name
-   is hidden. With location services off on Android 12- the row names location
+   is hidden, and either offers 「Use this network」 or says the identity is
+   unavailable. With location services off on Android 12- the row names location
    services instead. None of these is reported as a permission problem.
-5. **Unreadable name (PERM-2).** Save a rule that names a network while the name is
+5. **Hidden network capture (NET-5).** On the hidden network, press 「Use this
+   network」: a dialog asks for a label (prefilled 「Hidden Wi-Fi」). Saving adds a
+   chip with that label and the rule summary shows it. Two hidden networks captured
+   in turn get two distinct chips.
+6. **Hidden network switch (NET-5).** Close the app, leave the hidden network, then
+   join it again: the rule switches once, within the same delay as a named network,
+   and a second evaluation does not switch again. Capture and verify with the same
+   build type: the salt is scoped to the signing key.
+7. **Stale identity (NET-6).** Forget the hidden network and re-add it, then open
+   the rule: the old chip no longer matches, the row offers the capture action
+   again, and the rule does not fire until the new identity is added.
+8. **No identity (NET-7, PERM-6).** If the device exposes no identity for the
+   hidden network even with the permission granted, the row says the device does
+   not expose it and offers no dead button; the rule keeps failing closed.
+9. **Unreadable name (PERM-2).** Save a rule that names a network while the name is
    unreadable, and open the list: the banner explains it and offers the same
-   permission action; the rule does not switch while joined to that Wi-Fi.
-6. **Already current (EDGE-5).** Make the rule's target the current group and press
-   「Apply now」: the snackbar says the group is already showing, no frame is baked,
-   and the rule's last-applied time does not change.
-7. **Lock follow (LOCK-5).** Lock group A, make a rule targeting B with 「Ignore
-   the lock」 (prove the PIN), and let it fire. The wallpaper shows B, the bar's
-   group buttons stay greyed, and unlocking with the PIN clears the lock on B.
-8. **Overdue boundary (SCHED-4).** Arm a window that is already open, force-stop
-   the app, lock the phone, wait past the boundary, and unlock. The home screen
-   shows the group after the service's visibility check, without opening the app.
-9. **Background boundary.** With the app closed, a window that opens while the
-   phone is awake switches within a couple of minutes on a device without
-   aggressive battery saving. Treat a longer delay as expected (decision 0004),
-   not a failure.
-10. **One writer.** With the app open on the wallpaper page, change the network so
+   permission action; the rule does not switch while joined to that Wi-Fi. A rule
+   that stores the connected identity does not raise the banner.
+10. **Already current (EDGE-5).** Make the rule's target the current group and press
+    「Apply now」: the snackbar says the group is already showing, no frame is baked,
+    and the rule's last-applied time does not change.
+11. **Lock follow (LOCK-5).** Lock group A, make a rule targeting B with 「Ignore
+    the lock」 (prove the PIN), and let it fire. The wallpaper shows B, the bar's
+    group buttons stay greyed, and unlocking with the PIN clears the lock on B.
+12. **Overdue boundary (SCHED-4).** Arm a window that is already open, force-stop
+    the app, lock the phone, wait past the boundary, and unlock. The home screen
+    shows the group after the service's visibility check, without opening the app.
+13. **Background boundary.** With the app closed, a window that opens while the
+    phone is awake switches within a couple of minutes on a device without
+    aggressive battery saving. Treat a longer delay as expected (decision 0004),
+    not a failure.
+14. **One writer.** With the app open on the wallpaper page, change the network so
     a rule fires. The page's current-group mark moves without reopening it.
 
 ## Fixtures

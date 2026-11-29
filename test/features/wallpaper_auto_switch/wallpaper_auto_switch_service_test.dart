@@ -46,13 +46,14 @@ void main() {
     bool enabled = true,
     WallpaperSwitchLockPolicy lockPolicy = WallpaperSwitchLockPolicy.respect,
     int authorized = 0,
+    List<WallpaperSwitchCondition>? conditions,
   }) => WallpaperSwitchRule(
     id: id,
     targetGroupId: target,
     enabled: enabled,
     lockPolicy: lockPolicy,
     lockAuthorizedGeneration: authorized,
-    conditions: [WallpaperSwitchCondition.weekday(id: '$id.c', days: workdayNumbers)],
+    conditions: conditions ?? [WallpaperSwitchCondition.weekday(id: '$id.c', days: workdayNumbers)],
   );
 
   Future<WallpaperAutoSwitchService> buildService({List<WallpaperSwitchRule> rules = const [], bool master = true}) async {
@@ -108,6 +109,29 @@ void main() {
     expect(applied, ['group-a']);
     expect((await store.load()).state.lastMatchedRuleId, 'r1');
     expect((await store.load()).state.lastAppliedRuleId, 'r1');
+  });
+
+  test('a hidden network matched by identity switches once per edge', () async {
+    network.snapshot = const WallpaperNetworkSnapshot(transport: WallpaperNetworkTransport.wifi, wifiFingerprint: 'fp-office');
+    final service = await buildService(
+      rules: [
+        rule(
+          conditions: [
+            WallpaperSwitchCondition.network(
+              id: 'r1.n',
+              transport: WallpaperNetworkTransport.wifi,
+              identities: const [WallpaperNetworkIdentity(fingerprint: 'fp-office', label: 'Office')],
+            ),
+          ],
+        ),
+      ],
+    );
+    final first = await service.evaluate();
+    expect(first.applies, isTrue);
+    expect(applied, ['group-a']);
+    final second = await service.evaluate();
+    expect(second.skip, WallpaperSwitchSkip.edgeConsumed);
+    expect(applied, ['group-a']);
   });
 
   test('a still-matching rule is not applied twice', () async {

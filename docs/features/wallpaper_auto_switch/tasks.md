@@ -20,3 +20,7 @@ Open work, linked to requirements.
 - **Group 0 as a target** (FR-1). A rule can only target a real group; adding
   「no group」 would let a trigger turn the grouped wallpaper off, which needs its
   own confirmation flow.
+- **Identity on redacting devices** (FR-14 follow-up). If a device still returns no
+  `wifiIdentity` with the permission granted, the only remaining path is the
+  location permission on Android 13+, which is a privacy decision of its own.
+  Revisit with a decision record before widening the permission model.

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_condition.dart';
+import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_switch_platform.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 
@@ -14,11 +15,18 @@ class WallpaperNetworkSnapshot {
   /// Whether [ssid] is a real name rather than "not allowed" or "unknown".
   final bool ssidReadable;
 
-  const new({required this.transport, this.ssid, this.ssidReadable = false});
+  /// The device-local identity of the connected saved network, when exposed.
+  ///
+  /// Independent of [ssid]: a hidden network has no readable name but still has
+  /// a saved configuration, which is what the switch matches on.
+  final String? wifiFingerprint;
+
+  const new({required this.transport, this.ssid, this.ssidReadable = false, this.wifiFingerprint});
 
   static const unknown = WallpaperNetworkSnapshot(transport: WallpaperNetworkTransport.other);
 
-  WallpaperSwitchMoment toMoment(DateTime now) => WallpaperSwitchMoment(now: now, transport: transport, wifiSsid: ssid, wifiNameReadable: ssidReadable);
+  WallpaperSwitchMoment toMoment(DateTime now) =>
+      WallpaperSwitchMoment(now: now, transport: transport, wifiSsid: ssid, wifiNameReadable: ssidReadable, wifiFingerprint: wifiFingerprint);
 }
 
 /// Reads the active connection, and reports when it may have changed.
@@ -53,7 +61,10 @@ class PlatformWallpaperNetworkReader implements WallpaperNetworkReader {
       return WallpaperNetworkSnapshot(transport: transport);
     }
     final name = await readWifiName();
-    return WallpaperNetworkSnapshot(transport: transport, ssid: name, ssidReadable: name != null);
+    // Read independently of the name: the identity is what a hidden network can
+    // be matched on, and a readable name is not required for it to work.
+    final fingerprint = await readWallpaperWifiFingerprint();
+    return WallpaperNetworkSnapshot(transport: transport, ssid: name, ssidReadable: name != null, wifiFingerprint: fingerprint);
   }
 
   @override
@@ -96,4 +107,4 @@ class PlatformWallpaperNetworkReader implements WallpaperNetworkReader {
 
 /// Formats the moment for a log line.
 String describeSwitchMoment(WallpaperSwitchMoment moment) =>
-    '${moment.now.toIso8601String()} transport=${moment.transport.name} ssid=${moment.wifiNameReadable ? moment.wifiSsid : '<unreadable>'}';
+    '${moment.now.toIso8601String()} transport=${moment.transport.name} ssid=${moment.wifiNameReadable ? moment.wifiSsid : '<unreadable>'} identity=${moment.wifiFingerprint != null}';

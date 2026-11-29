@@ -66,6 +66,7 @@ import deckers.thibault.aves.features.grouped_wallpaper.GroupedWallpaperRestore
 import deckers.thibault.aves.features.live_wallpaper_refill.LiveWallpaperRefillHandler
 import deckers.thibault.aves.features.muzei_wallpaper.LiveWallpaperHandler
 import deckers.thibault.aves.features.muzei_wallpaper.WallpaperAppBridge
+import deckers.thibault.aves.features.wallpaper_auto_switch.WallpaperAutoSwitchHandler
 import deckers.thibault.aves.features.visible_range.RangeShortcutHandler
 import deckers.thibault.aves.model.FieldMap
 import deckers.thibault.aves.storage.apis.SafPermissions
@@ -205,6 +206,8 @@ open class MainActivity : FlutterFragmentActivity() {
         MethodChannel(messenger, GroupedWallpaperHandler.CHANNEL).setMethodCallHandler(GroupedWallpaperHandler(this))
         // - shared background refill: the callback handle both wallpapers' worker boots
         MethodChannel(messenger, LiveWallpaperRefillHandler.CHANNEL).setMethodCallHandler(LiveWallpaperRefillHandler(this))
+        // - automatic group switch: the connected Wi-Fi's identity
+        MethodChannel(messenger, WallpaperAutoSwitchHandler.CHANNEL).setMethodCallHandler(WallpaperAutoSwitchHandler(this))
         // - need Activity
         MethodChannel(messenger, AppProfileHandler.CHANNEL).setMethodCallHandler(AppProfileHandler(this))
         MethodChannel(messenger, WindowHandler.CHANNEL).setMethodCallHandler(ActivityWindowHandler(this))

@@ -806,12 +806,14 @@ class GroupedWallpaperRenderer(
         }
 
         val previousGeneration: Int
+        val previousState: GroupedWallpaperFileState?
         val next: GroupedWallpaperFileState
         var stale = false
         // Serialized with a promotion: the two threads must not swap the state
         // and the displayed slot under each other.
         synchronized(advanceLock) {
-            previousGeneration = state?.generation ?: Int.MIN_VALUE
+            previousState = state
+            previousGeneration = previousState?.generation ?: Int.MIN_VALUE
             // A reload can race a writer and read a file older than the state
             // already on screen; adopting it would make retention treat the
             // newer slots as garbage.
@@ -821,7 +823,7 @@ class GroupedWallpaperRenderer(
             } else {
                 // A newer state can still point at the slot a local promotion
                 // just left; keep what is on screen instead of rewinding to it.
-                next = keepDisplayedSlot(loaded.state, previousGeneration)
+                next = keepDisplayedSlot(loaded.state, previousState)
                 state = next
             }
         }
@@ -1020,20 +1022,28 @@ class GroupedWallpaperRenderer(
      * the displayed slot and shifting the queue forward avoids the visible
      * rewind, and the runtime is rewritten with the new generation so Dart adopts
      * the move instead of baking from the stale queue again.
+     *
+     * The decision is [GroupedDisplay.keepDisplayed]'s: the queued next has to be
+     * the photo on screen, in the same group. A slot id is only valid in its
+     * generation, so matching ids alone would keep another photo after a group
+     * change (see `recurrences.md` R1d).
      */
-    private fun keepDisplayedSlot(newState: GroupedWallpaperFileState, previousGeneration: Int): GroupedWallpaperFileState {
-        if (newState.generation <= previousGeneration) return newState
-        // A previous/next history step deliberately shows a photo that is older
-        // than the one on screen; its queue also starts with the old frame, so
-        // the promotion heuristic below would wrongly keep it.
-        if (newState.navigated) return newState
-        // A fallback is not a promotion: the slot on screen is a stand-in, and
-        // the new state's current is still the intended one.
-        if (fallback) return newState
+    private fun keepDisplayedSlot(newState: GroupedWallpaperFileState, previous: GroupedWallpaperFileState?): GroupedWallpaperFileState {
         val onScreen = displayed
-        if (onScreen < 0) return newState
-        // Only the queued next slot can be a promotion this reload missed.
-        if (newState.next != onScreen) return newState
+        val keep = GroupedDisplay.keepDisplayed(
+            newGeneration = newState.generation,
+            previousGeneration = previous?.generation ?: Int.MIN_VALUE,
+            navigated = newState.navigated,
+            fallback = fallback,
+            displayed = onScreen,
+            newNext = newState.next,
+            sameGroup = previous != null && newState.groupId == previous.groupId,
+            // Only the state's own current can be the frame on screen: anything
+            // else is a stand-in and must not be promoted to `current`.
+            drawnEntryId = previous?.takeIf { it.current == onScreen }?.currentSlot?.entryId ?: -1,
+            nextEntryId = newState.slot(newState.next)?.entryId ?: -1,
+        )
+        if (!keep) return newState
         GroupedWallpaperStateFile.writeRuntime(context, newState.generation, onScreen, -1, refillRequested = true)
         Log.d(TAG, "reload kept displayed=$onScreen over current=${newState.current}")
         return newState.copy(current = onScreen, previous = newState.current, next = -1)

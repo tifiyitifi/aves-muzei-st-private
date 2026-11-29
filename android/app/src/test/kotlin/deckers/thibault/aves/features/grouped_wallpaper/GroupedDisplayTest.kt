@@ -169,4 +169,70 @@ class GroupedDisplayTest {
         assertTrue(GroupedDisplay.isStaleEpoch(loaded = 1, current = 2))
         assertFalse(GroupedDisplay.isStaleEpoch(loaded = 2, current = 2))
     }
+
+    private fun keep(
+        newGeneration: Int = 12,
+        previousGeneration: Int = 11,
+        navigated: Boolean = false,
+        fallback: Boolean = false,
+        displayed: Int = 1,
+        newNext: Int = 1,
+        sameGroup: Boolean = true,
+        drawnEntryId: Int = 7,
+        nextEntryId: Int = 7,
+    ) = GroupedDisplay.keepDisplayed(
+        newGeneration = newGeneration,
+        previousGeneration = previousGeneration,
+        navigated = navigated,
+        fallback = fallback,
+        displayed = displayed,
+        newNext = newNext,
+        sameGroup = sameGroup,
+        drawnEntryId = drawnEntryId,
+        nextEntryId = nextEntryId,
+    )
+
+    @Test
+    fun `a promotion the next state has not caught up with is kept`() {
+        assertTrue(keep())
+    }
+
+    @Test
+    fun `a recycled next id naming another photo is not kept`() {
+        // The app rebuilt the queue from scratch (a restarted walk): id 1 now
+        // names the queued photo, not the one the renderer still draws.
+        assertFalse(keep(drawnEntryId = 7, nextEntryId = 8))
+    }
+
+    @Test
+    fun `a colliding next id in another group is not kept`() {
+        // The same photo can belong to two groups, so the entry alone is not
+        // enough: a group change always draws the new group's current.
+        assertFalse(keep(sameGroup = false))
+    }
+
+    @Test
+    fun `a deliberate state is not kept over the frame on screen`() {
+        assertFalse(keep(navigated = true))
+    }
+
+    @Test
+    fun `a fallback is not kept over the frame on screen`() {
+        assertFalse(keep(fallback = true))
+    }
+
+    @Test
+    fun `an adopted generation is not kept over the frame on screen`() {
+        assertFalse(keep(newGeneration = 11, previousGeneration = 11))
+    }
+
+    @Test
+    fun `a drawn slot the state does not call current is not kept`() {
+        assertFalse(keep(drawnEntryId = -1))
+    }
+
+    @Test
+    fun `a state that does not queue the drawn frame is not kept`() {
+        assertFalse(keep(newNext = 2))
+    }
 }

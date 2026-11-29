@@ -723,6 +723,10 @@ screen, so the user can look back at them and step to the previous one.
   and forth through the records adds no row: browsing is not "using" a photo
   again, and rewriting `usedAt` would reorder the very walk it is based on. A
   layout re-bake, an off switch, a lock or a failure adds no row either.
+  A group switch records the photo its state draws, and the renderer draws that
+  state's `current`: a fresh queue recycles slot ids, so the reload never keeps
+  the old frame by id (`recurrences.md` R1d, `decisions/0018`), and a photo that
+  never reached the screen is never recorded.
 - **Per photo, per group**: the unique key is `(entryId, groupId)`, so showing the
   same photo again only moves its `usedAt` to the front, while the same photo in
   another group is a different wallpaper and keeps its own row. The row stores the
@@ -895,6 +899,14 @@ while the group switch is locked, when only one group is enabled, and while a
 step is in flight. A group change always bakes, so it is the one case that
 always shows 「Switching groups」 with the target's number and name.
 
+A group change writes a deliberate state, and so does a restarted walk: both
+rebuild the queue from slot `0`, so their ids collide with the frame on screen.
+The renderer therefore honors the new `current` instead of keeping a slot by id
+alone, and it only keeps one when the queued next is really the photo drawn, in
+the same group (`recurrences.md` R1d, `decisions/0018`). Without that, the
+wallpaper drew the new group's queued photo while the page named its first one,
+and the usage history ended up with both.
+
 The group page is a child of the view when a gesture or notification opened it:
 the view is the root route and pushes `/wallpaper_groups` (or the shared range
 shell) on 「Open wallpaper groups」. The page is a navigation destination of its
@@ -1013,7 +1025,10 @@ not just the id. A slot id is only valid inside the generation that produced it:
 a later bake recycles ids, so resolving one against a newer `state.json` names
 another photo. This is the "1→2 works, 3→4 does not, reopen is fine" drift
 (`recurrences.md` R1b, `decisions/0001`). The app builds the slot from the
-snapshot and never maps the id against a state from another generation.
+snapshot and never maps the id against a state from another generation. The same
+rule decides what a reload keeps: a frame is kept over a newer state only when
+the queued next is the photo on screen, in the same group (`R1d`,
+`decisions/0018`).
 
 A step reads the source its path produced: a promotion reads the renderer
 snapshot (it draws the promoted slot); a bake reads the baked current

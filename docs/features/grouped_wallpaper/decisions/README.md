@@ -22,3 +22,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0015](0015-a-backup-appends-and-omits-device-state.md) | A backup appends groups with fresh ids, omits device facts and never makes a group current |
 | [0016](0016-random-is-a-whole-group-cycle.md) | Random is a persisted whole-group cycle, not a 32-photo recent-window filter |
 | [0017](0017-the-group-tile-marks-the-current-group.md) | The group tile's lamp marks the current group; other enabled groups are paused while playing and stopped when off |
+| [0018](0018-a-kept-frame-is-not-a-slot-id.md) | A kept frame is the photo on screen in the same group, never a recycled slot id |

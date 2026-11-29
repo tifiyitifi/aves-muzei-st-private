@@ -451,7 +451,11 @@ void main() {
       await engine.prepare();
 
       expect(entrySource.markerSeeds, [50]);
-      expect((await store.readState())!.newestEntryId, before.newestEntryId);
+      final restarted = (await store.readState())!;
+      expect(restarted.newestEntryId, before.newestEntryId);
+      // A restart rebuilds the queue from scratch: its ids collide with the frame
+      // on screen, so it is a deliberate state, not a promotion (R1d).
+      expect(restarted.navigated, isTrue);
     });
 
     test('a marker that was never seeded is re-seeded before the next new photo', () async {
@@ -1689,6 +1693,9 @@ void main() {
 
     // The page can name the photo at once: it does not wait for the refill.
     expect(displayed.currentSlot?.entryId, first.nextSlot?.entryId);
+    // Drains the refill the promotion schedules: a bake still writing into the
+    // temp root makes the tearDown's directory delete flaky on a Windows host.
+    await engine.prepare();
   });
 
   test('a promotion the renderer refuses leaves the frame alone', () async {
@@ -1714,6 +1721,9 @@ void main() {
     final state = (await store.readState())!;
     expect(state.groupId, 'group.2');
     expect(state.status, GroupedWallpaperStatus.ready);
+    // The new group's queue is built from scratch, so its ids collide with the
+    // old frame's; the renderer must honor this state's current (R1d).
+    expect(state.navigated, isTrue);
     expect(planStore.switchDeltas, [1]);
   });
 

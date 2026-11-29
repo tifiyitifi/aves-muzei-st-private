@@ -134,11 +134,12 @@ data class GroupedWallpaperFileState(
      */
     val canPrevious: Boolean = false,
     /**
-     * The state was written by an explicit previous/next history step.
+     * The state deliberately names the frame to draw.
      *
      * The renderer normally keeps the slot on screen when a newer state still
-     * queues it after `current` (a promotion it made itself). A history step
-     * looks the same in the queue, so this flag tells it to honor `current`.
+     * queues it after `current` (a promotion it made itself). A history step, a
+     * group change and a restarted walk look the same in the queue, so this flag
+     * tells it to honor `current` instead of keeping the old frame.
      */
     val navigated: Boolean = false,
     /**

@@ -136,8 +136,9 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     await store.ensureLayout();
     // A crash or a kill leaves its staging file behind, and the frame cache only
     // deletes whole directories, so a kept key would keep the garbage forever.
-    // Best effort, with an age threshold: the background engine shares the root.
-    unawaited(store.sweepTemporaries());
+    // Best effort inside, with an age threshold; awaited so no stale walk can run
+    // beside the first bake or hold the root while the engine is torn down.
+    await store.sweepTemporaries();
     _store = store;
     // The bar can lock without the app running, so its request is persisted on
     // disk: adopting it here is what keeps a tap from being lost between the tap
@@ -1415,7 +1416,11 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
           bakedAt: now(),
         );
         final newPhoto = previous?.entryId != entry.id || !sameGroup;
-        return await _settle(store, plan, seeded, total: total, surface: surface, scrollEffect: scrollEffect, newPhoto: newPhoto, navigated: false);
+        // A restart is deliberate: the frame on screen belongs to a queue that no
+        // longer exists (another group, or a photo that left the range), so the
+        // renderer must honor this state's `current` instead of keeping an id that
+        // happens to collide with the fresh queue (recurrences R1d).
+        return await _settle(store, plan, seeded, total: total, surface: surface, scrollEffect: scrollEffect, newPhoto: newPhoto, navigated: true);
       } on GroupedWallpaperBakeException catch (error, stack) {
         groupedWallpaperLog.w('start bake failed entry=${entry.id} attempt=$attempt', error, stack);
         excluded.add(entry.id);

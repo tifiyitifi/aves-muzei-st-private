@@ -52,11 +52,19 @@ Two races follow from this:
   already holds `G+1`. Slot id `3` in `G` may be another photo in `G+1`.
 - **renderer ahead**: the renderer kept the slot on screen while the state was
   rewritten; a reload must not rewind to the new `current` unless the step was
-  deliberate (`navigated`).
+  deliberate (`navigated`). "Deliberate" covers a history step, a group change and
+  a restarted walk: each rebuilds the queue, so the new `next` can carry the id of
+  the frame on screen while naming another photo (`R1d`).
+
+A reload keeps the frame on screen only when the state's `next` is the photo
+already drawn, in the same group; the comparison is on the entry, not the slot
+id. A deliberate state is marked `navigated` so the renderer honors its `current`
+even when an id collides.
 
 `GroupedDisplay` is the pure decision for a reload: it separates the state's
 intent (`desired`) from what is really drawn (`displayed`), so a temporary
-fallback is reversible.
+fallback is reversible, and it owns both the keep predicate and the generation
+guard.
 
 ## The displayed frame is a renderer snapshot
 

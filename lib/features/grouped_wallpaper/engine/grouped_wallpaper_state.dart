@@ -560,12 +560,14 @@ class GroupedWallpaperState extends Equatable {
   /// Position of the current photo in [rewind]; `0` is the newest.
   final int rewindCursor;
 
-  /// Whether this state was written by an explicit history step.
+  /// Whether this state deliberately names the frame to draw.
   ///
   /// The native renderer keeps the slot on screen when a newer state still
   /// queues it after `current` (a promotion it made itself). A previous/next
-  /// bake looks the same in the queue, so [navigated] tells the renderer to
-  /// honor the new `current` instead of keeping the old frame.
+  /// bake, a group change and a restarted walk all look the same in the queue,
+  /// so [navigated] tells the renderer to honor the new `current` instead of
+  /// keeping the old frame — and never to match the queued next by its recycled
+  /// slot id.
   final bool navigated;
 
   /// Whether this state was parsed from a file written before the rewind stack.

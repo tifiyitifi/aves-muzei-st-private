@@ -84,6 +84,46 @@ object GroupedDisplay {
     }
 
     /**
+     * Whether a reload may keep the frame on screen over a newer state.
+     *
+     * The renderer can promote a slot before the app writes the state that
+     * catches up with it, so a newer state sometimes still queues the promoted
+     * photo as its `next` and the reload must not rewind to `current`.
+     *
+     * The match is on the photo, not the slot id. Ids are recycled from the
+     * smallest free one, and a group change or a restarted walk rebuilds the
+     * queue from scratch, so the new state's `next` can carry the id of the frame
+     * on screen while naming another photo. Keeping that id drew the new group's
+     * queued photo while `state.json` named its first one, and the engine
+     * recorded both as shown.
+     */
+    fun keepDisplayed(
+        newGeneration: Int,
+        previousGeneration: Int,
+        navigated: Boolean,
+        fallback: Boolean,
+        displayed: Int,
+        newNext: Int,
+        sameGroup: Boolean,
+        drawnEntryId: Int,
+        nextEntryId: Int,
+    ): Boolean {
+        if (newGeneration <= previousGeneration) return false
+        // A deliberate step (a history step, a group change, a restarted walk)
+        // names the frame to draw; keeping the old one would undo it.
+        if (navigated) return false
+        // A fallback is not a promotion: the slot on screen is a stand-in.
+        if (fallback) return false
+        if (displayed < 0) return false
+        // Only the queued next slot can be a promotion this reload missed.
+        if (newNext != displayed) return false
+        // ... and only when it is the photo on screen, in the group showing it: a
+        // recycled id alone proves nothing across a group change.
+        if (!sameGroup) return false
+        return drawnEntryId >= 0 && drawnEntryId == nextEntryId
+    }
+
+    /**
      * Whether a loaded state is older than the one already on screen.
      *
      * A reload can race a writer: the file it read may predate the state the

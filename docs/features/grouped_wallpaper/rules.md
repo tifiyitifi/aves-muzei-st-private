@@ -118,6 +118,12 @@ it `superseded by <ID>` and leave the coverage that used to hold it.
 | PAD-1 | Share copy action | The pad has a copy-for-sharing action | WHEN the pad's Share copy action runs, THE SYSTEM SHALL use the preset bound to `groupedWallpaper`, which defaults to its own seeded row ("Wallpaper copy") | the grouped wallpaper button owns its own binding | `F:grouped_wallpaper_pad_config_test#the historical staircase is kept, with share copy in the middle gap`; `F:batch_preset_service_test#each entry point keeps its own bound preset` |
 | PAD-2 | Legacy pad migration | An untouched default gains the new cell | WHEN a stored pad still matches the historical default, THE SYSTEM SHALL add Share copy at row 2, column 3 and keep its switches; a customized pad SHALL NOT be rewritten | existing installs should see the new action without losing their layout | `F:grouped_wallpaper_pad_config_test#an untouched legacy pad gains share copy at row 2, column 3` |
 
+## Group switcher
+
+| ID | Case | Evidence | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- | --- |
+| SWITCHUI-1 | A group card says what the wallpaper is doing | The lamp meant "enabled" on every enabled group, and the play icon meant "playing" on one | WHEN the wallpaper plays a group, THE SYSTEM SHALL mark that group with the lamp and every other enabled group with pause; WHEN it is off, THE SYSTEM SHALL mark the group that was current with pause and every other enabled group with stop; a disabled group SHALL be dimmed and carry no state mark; group 0 SHALL carry the stop mark while nothing plays | feature request, 2026-11-29: the loudest mark said "enabled", not "playing", so the page could not be read at a glance | `F:wallpaper_group_tile_test#the lamp marks the playing group`; `F:wallpaper_group_tile_test#an enabled group that is not playing shows pause`; `F:wallpaper_group_tile_test#a stopped group shows the stop mark`; `F:wallpaper_group_tile_test#a disabled group carries no state mark and is dimmed`; `F:wallpaper_group_tile_test#group 0 shows the stop mark while nothing plays` |
+
 ## Notification share and portability
 
 | ID | Case | Behaviour | Why | Coverage |

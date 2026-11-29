@@ -21,3 +21,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0014](0014-the-interval-waits-for-the-photo-to-be-seen.md) | A boundary moves only a surface whose photo has been seen; no catch-up on show |
 | [0015](0015-a-backup-appends-and-omits-device-state.md) | A backup appends groups with fresh ids, omits device facts and never makes a group current |
 | [0016](0016-random-is-a-whole-group-cycle.md) | Random is a persisted whole-group cycle, not a 32-photo recent-window filter |
+| [0017](0017-the-group-tile-marks-the-current-group.md) | The group tile's lamp marks the current group; other enabled groups are paused while playing and stopped when off |

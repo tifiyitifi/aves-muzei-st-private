@@ -66,6 +66,9 @@ group by hand.
 
 WHEN no rule matches, THE SYSTEM SHALL leave the current group alone and clear the
 recorded edge, so the same rule switches again the next time it starts matching.
+WHEN the matching rule's target group is already the current group, THE SYSTEM
+SHALL record the edge without baking a frame, and the page SHALL say the group is
+already showing instead of reporting a switch.
 WHEN an explicit action asks for it (the master switch turned on, a rule saved or
 enabled, 「Apply now」), THE SYSTEM SHALL evaluate past the consumed edge.
 
@@ -131,12 +134,18 @@ Rules: `STO-1`, `STO-2`, `STO-3`.
 
 ### FR-12 — Wi-Fi names need a permission the user grants
 
-WHEN the user adds a Wi-Fi name, THE SYSTEM SHALL offer the currently connected
-name and SHALL request the nearby-Wi-Fi permission on Android 13+ or fine
-location on older releases. WHEN the permission is missing, THE SYSTEM SHALL
-still save the rule and SHALL mark it as unable to judge that condition.
+WHEN the user opens a Wi-Fi condition, THE SYSTEM SHALL show whether the current
+Wi-Fi name can be read, which permission or location service stands in the way,
+and the one action that removes it. WHEN the permission is missing, THE SYSTEM
+SHALL request it; WHEN the platform will not show the dialog again, THE SYSTEM
+SHALL offer the app settings. WHEN the permission is granted, THE SYSTEM SHALL
+offer the connected name, and a read that still fails SHALL be explained as no
+Wi-Fi, hidden location services or a hidden name, not as one generic error.
 
-Rules: `PERM-1`, `PERM-2`.
+WHEN the permission is missing, THE SYSTEM SHALL still save the rule and SHALL
+mark it as unable to judge that condition.
+
+Rules: `PERM-1`, `PERM-2`, `PERM-3`, `PERM-4`, `PERM-5`.
 
 ### FR-13 — The rules are reachable from the wallpaper surfaces
 

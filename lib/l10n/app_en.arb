@@ -2241,6 +2241,7 @@
   "wallpaperGroupViewing": "Selected group",
   "wallpaperGroupPlaying": "Used by the wallpaper",
   "wallpaperGroupEnabled": "Enabled",
+  "wallpaperGroupPaused": "Enabled, not showing",
   "groupedWallpaperEffectsSync": "Copy to other groups",
   "groupedWallpaperEffectsSyncTitle": "Copy effects to",
   "groupedWallpaperEffectsSyncHint": "The same home and lock effects will be applied to the selected groups.",
@@ -2826,6 +2827,14 @@
       }
     }
   },
+  "wallpaperAutoSwitchAlreadyShowing": "Already showing {group}",
+  "@wallpaperAutoSwitchAlreadyShowing": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      }
+    }
+  },
   "wallpaperAutoSwitchNothingApplied": "No rule can switch the group right now",
   "wallpaperAutoSwitchEditorNew": "New rule",
   "wallpaperAutoSwitchEditorEdit": "Edit rule",
@@ -2850,6 +2859,22 @@
   "wallpaperAutoSwitchConditionSsidEmpty": "No name yet: this matches any Wi-Fi.",
   "wallpaperAutoSwitchConditionWifiPermission": "Reading the Wi-Fi name needs the nearby Wi-Fi permission on Android 13 and newer, or location on Android 12 and older.",
   "wallpaperAutoSwitchConditionWifiPermissionGrant": "Grant permission",
+  "wallpaperAutoSwitchConditionWifiPermissionGranted": "Permission granted.",
+  "wallpaperAutoSwitchConditionWifiPermissionNeeded": "Permission is needed to read the Wi-Fi name.",
+  "wallpaperAutoSwitchConditionWifiPermissionOff": "Permission is turned off for Aves.",
+  "wallpaperAutoSwitchConditionWifiOpenSettings": "Open app settings",
+  "wallpaperAutoSwitchConditionWifiChecking": "Checking the Wi-Fi name…",
+  "wallpaperAutoSwitchConditionWifiCurrent": "Current Wi-Fi: {name}",
+  "@wallpaperAutoSwitchConditionWifiCurrent": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wallpaperAutoSwitchConditionWifiNotConnected": "Not connected to Wi-Fi.",
+  "wallpaperAutoSwitchConditionWifiLocationOff": "Turn on location services: Android 12 and older hide Wi-Fi names without them.",
+  "wallpaperAutoSwitchConditionSsidHidden": "Connected, but the network hides its name.",
   "wallpaperAutoSwitchConditionTime": "Time of day",
   "wallpaperAutoSwitchConditionTimeStart": "From",
   "wallpaperAutoSwitchConditionTimeEnd": "To",

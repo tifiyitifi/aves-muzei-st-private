@@ -59,7 +59,7 @@ Out of scope:
 | --- | --- |
 | Models (rule, condition, decision, schedule) | `lib/features/wallpaper_auto_switch/model/` |
 | Store | `lib/features/wallpaper_auto_switch/db/wallpaper_auto_switch_store.dart` |
-| Service, network reader, applier, platform call | `lib/features/wallpaper_auto_switch/services/` |
+| Service, network reader, Wi-Fi access, applier, platform call | `lib/features/wallpaper_auto_switch/services/` |
 | Pages and widgets | `lib/features/wallpaper_auto_switch/view/` |
 | Native schedule and signals | `LiveWallpaperRefillScheduler.kt`, `LiveWallpaperRefillTargets.kt`, `GroupedLiveWallpaperService.kt`, `GroupedWallpaperHandler.kt` |
 | Tests | `test/features/wallpaper_auto_switch/` |

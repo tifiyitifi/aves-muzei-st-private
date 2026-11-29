@@ -7,6 +7,7 @@ import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_condi
 import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_decision.dart';
 import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_rule.dart';
 import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';
+import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_wifi_access.dart';
 import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_switch_labels.dart';
 import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_switch_rule_editor_page.dart';
 import 'package:aves/features/wallpaper_auto_switch/view/widgets/wallpaper_switch_condition_editor.dart';
@@ -34,16 +35,33 @@ class WallpaperAutoSwitchPage extends StatefulWidget {
   State<WallpaperAutoSwitchPage> createState() => _WallpaperAutoSwitchPageState();
 }
 
-class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> {
+class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> with WidgetsBindingObserver {
   WallpaperAutoSwitchService get _service => widget.service ?? wallpaperAutoSwitchService;
 
   List<WallpaperGroup> _groups = const [];
+  WallpaperWifiAccessState? _wifiAccess;
   bool _applying = false;
+  bool _fixingWifi = false;
+  bool _wifiPermanentlyDenied = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Returning from the permission dialog or the app settings page is the
+    // moment the banner can disappear; re-evaluating here saves a manual retry.
+    if (state == .resumed && _wifiUnreadable) unawaited(_load());
   }
 
   Future<void> _load() async {
@@ -53,8 +71,12 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> {
     } catch (_) {
       // The page still renders the stored rules; group names fall back below.
     }
+    final wifiAccess = await wallpaperWifiAccess.read();
     if (!mounted) return;
-    setState(() => _groups = wallpaperGroupController.groups);
+    setState(() {
+      _groups = wallpaperGroupController.groups;
+      _wifiAccess = _effectiveWifiAccess(wifiAccess);
+    });
     // A fresh evaluation is what fills the preview the hints are drawn from.
     unawaited(_service.evaluate());
   }
@@ -83,7 +105,12 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> {
     setState(() => _applying = false);
     final l10n = context.l10n;
     final rule = decision.rule;
-    final message = rule != null && decision.skip == null ? l10n.wallpaperAutoSwitchApplied(_groupName(rule.targetGroupId)) : l10n.wallpaperAutoSwitchNothingApplied;
+    final targetName = rule == null ? null : _groupName(rule.targetGroupId);
+    final message = rule == null || decision.skip != null
+        ? l10n.wallpaperAutoSwitchNothingApplied
+        : decision.alreadyCurrent
+        ? l10n.wallpaperAutoSwitchAlreadyShowing(targetName!)
+        : l10n.wallpaperAutoSwitchApplied(targetName!);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
@@ -96,9 +123,54 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> {
     );
   }
 
-  String? _ruleHint(WallpaperSwitchRule rule) {
+  /// Keeps a permanent denial visible after a status check.
+  ///
+  /// Android reports `denied` for both "never asked" and "permanently denied";
+  /// only a request says which one it was. Without this, the banner would turn
+  /// back into a "Grant permission" button that cannot show a dialog.
+  WallpaperWifiAccessState _effectiveWifiAccess(WallpaperWifiAccessState access) {
+    if (access.access == WallpaperWifiAccess.granted) {
+      _wifiPermanentlyDenied = false;
+      return access;
+    }
+    if (_wifiPermanentlyDenied) {
+      return WallpaperWifiAccessState(
+        access: WallpaperWifiAccess.permanentlyDenied,
+        needsLocation: access.needsLocation,
+        locationServicesEnabled: access.locationServicesEnabled,
+      );
+    }
+    return access;
+  }
+
+  /// Requests the Wi-Fi permission, or opens the app settings when the platform
+  /// will not show the dialog again.
+  Future<void> _fixWifiAccess() async {
+    if (_fixingWifi) return;
+    setState(() => _fixingWifi = true);
+    try {
+      final state = _wifiAccess;
+      if (state?.access == WallpaperWifiAccess.permanentlyDenied) {
+        await wallpaperWifiAccess.openSettings();
+        return;
+      }
+      final requested = await wallpaperWifiAccess.request();
+      if (requested.access == WallpaperWifiAccess.permanentlyDenied) {
+        _wifiPermanentlyDenied = true;
+        await wallpaperWifiAccess.openSettings();
+      }
+      if (mounted) await _load();
+    } finally {
+      if (mounted) setState(() => _fixingWifi = false);
+    }
+  }
+
+  String? _ruleHint(WallpaperSwitchRule rule, String targetName) {
     final l10n = context.l10n;
     final decision = _service.preview?.decision;
+    if (decision != null && decision.rule?.id == rule.id && decision.alreadyCurrent) {
+      return l10n.wallpaperAutoSwitchAlreadyShowing(targetName);
+    }
     if (decision != null && decision.rule?.id == rule.id && decision.skip != null) {
       return switch (decision.skip!) {
         WallpaperSwitchSkip.targetMissing => l10n.wallpaperAutoSwitchTargetMissing,
@@ -147,6 +219,15 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> {
             final rules = _service.rules;
             final boundary = _service.nextBoundary;
             final preview = _service.preview;
+            final wifiAccess = _wifiAccess;
+            final wifiAction = wifiAccess?.access == WallpaperWifiAccess.permanentlyDenied
+                ? l10n.wallpaperAutoSwitchConditionWifiOpenSettings
+                : wifiAccess?.access == WallpaperWifiAccess.granted
+                ? null
+                : l10n.wallpaperAutoSwitchConditionWifiPermissionGrant;
+            final wifiText = wifiAccess != null && wifiAccess.access == WallpaperWifiAccess.granted && !wifiAccess.canReadName
+                ? l10n.wallpaperAutoSwitchConditionWifiLocationOff
+                : l10n.wallpaperAutoSwitchWifiUnreadable;
             return ListView(
               padding: const EdgeInsets.only(bottom: 24),
               children: [
@@ -157,7 +238,12 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> {
                 if (preview != null && preview.wallpaperDisabled)
                   _Banner(icon: Icons.wallpaper, text: l10n.wallpaperAutoSwitchWallpaperOff)
                 else if (_wifiUnreadable)
-                  _Banner(icon: Icons.wifi_off, text: l10n.wallpaperAutoSwitchWifiUnreadable),
+                  _Banner(
+                    icon: Icons.wifi_off,
+                    text: wifiText,
+                    action: wifiAction,
+                    onAction: wifiAction == null ? null : () => unawaited(_fixWifiAccess()),
+                  ),
                 SwitchListTile(
                   secondary: const Icon(AIcons.autoAdvance),
                   title: Text(l10n.wallpaperAutoSwitchMaster),
@@ -199,7 +285,7 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> {
                       final rule = rules[index];
                       final target = _groupOf(rule.targetGroupId);
                       final targetName = target == null ? l10n.wallpaperAutoSwitchTargetMissing : wallpaperGroupName(context, target);
-                      final hint = _ruleHint(rule);
+                      final hint = _ruleHint(rule, targetName);
                       final summary = wallpaperSwitchRuleSummary(context, rule, targetName);
                       final lastAppliedAt = _service.state.lastAppliedAt;
                       final lastApplied = _service.state.lastAppliedRuleId == rule.id && lastAppliedAt != null;
@@ -248,7 +334,11 @@ class _Banner extends StatelessWidget {
   final IconData icon;
   final String text;
 
-  const new({required this.icon, required this.text});
+  /// The one action that can remove the cause, when there is one.
+  final String? action;
+  final VoidCallback? onAction;
+
+  const new({required this.icon, required this.text, this.action, this.onAction});
 
   @override
   Widget build(BuildContext context) {
@@ -260,6 +350,7 @@ class _Banner extends StatelessWidget {
           Icon(icon, size: 18, color: theme.colorScheme.error),
           const SizedBox(width: 8),
           Expanded(child: Text(text, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error))),
+          if (action != null && onAction != null) TextButton(onPressed: onAction, child: Text(action!)),
         ],
       ),
     );

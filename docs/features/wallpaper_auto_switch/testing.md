@@ -11,27 +11,42 @@
 - `pwsh -NoProfile -File scripts/check-wallpaper-auto-switch-rules.ps1` after
   editing `rules.md`.
 
-## Device checks (`M` rows)
+## Device checks
 
-1. **Current Wi-Fi name (PERM-1).** Open a rule, add a network condition, tap
-   「Use current Wi-Fi」. Android 13+ asks for nearby Wi-Fi devices; Android 12 and
-   older ask for location and need location services on. The connected name
-   appears as a chip, once, without quotes.
-2. **Unreadable name (PERM-2).** Deny the permission (or hide the SSID), save a
-   rule that names a network, and open the list: the banner says the name cannot
-   be read, and the rule does not switch while joined to that Wi-Fi.
-3. **Lock follow (LOCK-5).** Lock group A, make a rule targeting B with 「Ignore
+1. **Current Wi-Fi name (PERM-1).** Open a rule, add a network condition. The row
+   shows whether the name can be read and offers 「Grant permission」. Grant it:
+   Android 13+ asks for nearby Wi-Fi devices; Android 12 and older ask for location
+   and need location services on. The connected name appears without quotes, and
+   「Use current Wi-Fi」 adds it as a chip.
+2. **Permanent denial (PERM-3).** Deny the request twice (or choose 「Don't ask
+   again」). The action becomes 「Open app settings」, the settings page opens on
+   this app, and granting there and returning fills the name without reopening the
+   dialog.
+3. **Location services (PERM-4).** On Android 12 or older, grant location and turn
+   location services off: the row says to turn them on instead of blaming the
+   permission; turning them on and returning fills the name.
+4. **Hidden name (PERM-5).** With the permission granted, disconnect from Wi-Fi:
+   the row says no Wi-Fi. Join a network that hides its SSID: the row says the name
+   is hidden. With location services off on Android 12- the row names location
+   services instead. None of these is reported as a permission problem.
+5. **Unreadable name (PERM-2).** Save a rule that names a network while the name is
+   unreadable, and open the list: the banner explains it and offers the same
+   permission action; the rule does not switch while joined to that Wi-Fi.
+6. **Already current (EDGE-5).** Make the rule's target the current group and press
+   「Apply now」: the snackbar says the group is already showing, no frame is baked,
+   and the rule's last-applied time does not change.
+7. **Lock follow (LOCK-5).** Lock group A, make a rule targeting B with 「Ignore
    the lock」 (prove the PIN), and let it fire. The wallpaper shows B, the bar's
    group buttons stay greyed, and unlocking with the PIN clears the lock on B.
-4. **Overdue boundary (SCHED-4).** Arm a window that is already open, force-stop
+8. **Overdue boundary (SCHED-4).** Arm a window that is already open, force-stop
    the app, lock the phone, wait past the boundary, and unlock. The home screen
    shows the group after the service's visibility check, without opening the app.
-5. **Background boundary.** With the app closed, a window that opens while the
+9. **Background boundary.** With the app closed, a window that opens while the
    phone is awake switches within a couple of minutes on a device without
    aggressive battery saving. Treat a longer delay as expected (decision 0004),
    not a failure.
-6. **One writer.** With the app open on the wallpaper page, change the network so
-   a rule fires. The page's current-group mark moves without reopening it.
+10. **One writer.** With the app open on the wallpaper page, change the network so
+    a rule fires. The page's current-group mark moves without reopening it.
 
 ## Fixtures
 

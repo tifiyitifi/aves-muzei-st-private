@@ -11,3 +11,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0004](0004-the-clock-boundary-is-best-effort.md) | The clock boundary is best effort; visibility, resume and network changes are the guarantee |
 | [0005](0005-an-override-stores-a-pin-generation.md) | An override stores a PIN generation, never the PIN, and moves the lock with the switch |
 | [0006](0006-rules-live-in-appmeta.md) | Rules live in AppMeta JSON, not in a new table |
+| [0007](0007-a-denied-wifi-permission-is-repaired-in-place.md) | A denied Wi-Fi permission is repaired in the condition editor, with the app settings as the permanent-denial path |

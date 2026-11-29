@@ -28,6 +28,13 @@ class WallpaperGroupFilter extends CollectionFilter {
   /// Whether the grouped wallpaper is on screen and follows this group.
   final bool playing;
 
+  /// Whether the group is enabled but not the one showing.
+  ///
+  /// Covers both sides of a switch: while the wallpaper plays, every other
+  /// enabled group is paused; while it is off, the group that was current is
+  /// paused and the rest are stopped.
+  final bool paused;
+
   /// Whether this is group 0 while the grouped wallpaper is not playing.
   ///
   /// The stopped indicator lives on group 0 so the page always says "nothing is
@@ -54,6 +61,7 @@ class WallpaperGroupFilter extends CollectionFilter {
     this.description = '',
     this.enabled = true,
     this.playing = false,
+    this.paused = false,
     this.stopped = false,
     this.selected = false,
     this.count,
@@ -82,7 +90,7 @@ class WallpaperGroupFilter extends CollectionFilter {
   String get category => type;
 
   @override
-  String get key => '$type-${groupId ?? 'none'}-$selected-$playing-$stopped-$enabled';
+  String get key => '$type-${groupId ?? 'none'}-$selected-$playing-$paused-$stopped-$enabled';
 
   @override
   Map<String, Object?> toJsonMap() => {
@@ -93,5 +101,5 @@ class WallpaperGroupFilter extends CollectionFilter {
       };
 
   @override
-  List<Object?> get props => [groupId, number, name, description, enabled, playing, stopped, selected, count, range, reversed];
+  List<Object?> get props => [groupId, number, name, description, enabled, playing, paused, stopped, selected, count, range, reversed];
 }

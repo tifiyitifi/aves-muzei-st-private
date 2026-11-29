@@ -2,12 +2,11 @@ import 'dart:async';
 
 import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_condition.dart';
 import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_switch_network.dart';
+import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_wifi_access.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/format.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 /// A fresh condition of [kind] with sensible defaults.
 WallpaperSwitchCondition newWallpaperSwitchCondition(WallpaperSwitchConditionKind kind, {required String id, required DateTime now}) => switch (kind) {
@@ -42,10 +41,15 @@ Future<WallpaperSwitchConditionKind?> showWallpaperSwitchConditionKindPicker(Bui
 }
 
 /// Edits one condition; returns the updated value or null when cancelled.
-Future<WallpaperSwitchCondition?> showWallpaperSwitchConditionEditor(BuildContext context, WallpaperSwitchCondition condition) {
+Future<WallpaperSwitchCondition?> showWallpaperSwitchConditionEditor(
+  BuildContext context,
+  WallpaperSwitchCondition condition, {
+  WallpaperWifiAccessGateway? wifiAccess,
+  WallpaperNetworkReader? network,
+}) {
   return showDialog<WallpaperSwitchCondition>(
     context: context,
-    builder: (context) => _WallpaperSwitchConditionDialog(condition: condition),
+    builder: (context) => _WallpaperSwitchConditionDialog(condition: condition, wifiAccess: wifiAccess, network: network),
   );
 }
 
@@ -68,24 +72,52 @@ String wallpaperSwitchConditionKindLabel(BuildContext context, WallpaperSwitchCo
 
 class _WallpaperSwitchConditionDialog extends StatefulWidget {
   final WallpaperSwitchCondition condition;
+  final WallpaperWifiAccessGateway? wifiAccess;
+  final WallpaperNetworkReader? network;
 
-  const new({required this.condition});
+  const new({required this.condition, this.wifiAccess, this.network});
 
   @override
   State<_WallpaperSwitchConditionDialog> createState() => _WallpaperSwitchConditionDialogState();
 }
 
-class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditionDialog> {
+class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditionDialog> with WidgetsBindingObserver {
   late WallpaperSwitchCondition _condition = widget.condition;
   late final TextEditingController _ssidController = TextEditingController();
   bool _readingWifi = false;
-  String? _wifiMessage;
+  bool _checkingWifi = false;
+  bool _wifiPermanentlyDenied = false;
+  WallpaperWifiAccessState? _wifiAccessState;
+  WallpaperWifiReadFailure? _wifiFailure;
+  String? _currentSsid;
+
+  WallpaperWifiAccessGateway get _wifiAccess => widget.wifiAccess ?? wallpaperWifiAccess;
+
+  WallpaperNetworkReader get _network => widget.network ?? const PlatformWallpaperNetworkReader();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    if (_wantsWifi) unawaited(_refreshWifi());
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ssidController.dispose();
     super.dispose();
   }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // A permission dialog and the app settings page both send the app away:
+    // re-reading on return is what turns a granted permission into a name
+    // without making the user reopen the condition.
+    if (state == .resumed && _wantsWifi) unawaited(_refreshWifi());
+  }
+
+  bool get _wantsWifi => _condition.kind == WallpaperSwitchConditionKind.network && (_draft.networkTransport ?? WallpaperNetworkTransport.wifi) == WallpaperNetworkTransport.wifi;
 
   WallpaperSwitchCondition get _draft => _condition;
 
@@ -125,33 +157,115 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
     _set(WallpaperSwitchCondition.network(id: _draft.id, transport: _draft.networkTransport ?? WallpaperNetworkTransport.wifi, ssids: ssids, enabled: _draft.enabled));
   }
 
+  /// Re-reads the permission, the network and the name without changing the draft.
+  Future<void> _refreshWifi() async {
+    if (_checkingWifi) return;
+    _checkingWifi = true;
+    try {
+      final access = _effectiveWifiAccess(await _wifiAccess.read());
+      final snapshot = await _network.read();
+      final onWifi = snapshot.transport == WallpaperNetworkTransport.wifi;
+      final name = onWifi ? snapshot.ssid : null;
+      final failure = classifyWallpaperWifiReadFailure(onWifi: onWifi, state: access, name: name);
+      if (!mounted) return;
+      setState(() {
+        _wifiAccessState = access;
+        _currentSsid = failure == null ? name : null;
+        _wifiFailure = failure;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _wifiFailure = WallpaperWifiReadFailure.hidden);
+    } finally {
+      _checkingWifi = false;
+    }
+  }
+
+  /// Keeps a permanent denial visible after a status check.
+  ///
+  /// Android reports `denied` for both "never asked" and "permanently denied";
+  /// only a request says which one it was. Once a request proved the platform
+  /// will not ask again, a later status read must not turn the action back into
+  /// a button that cannot show a dialog.
+  WallpaperWifiAccessState _effectiveWifiAccess(WallpaperWifiAccessState access) {
+    if (access.access == WallpaperWifiAccess.granted) {
+      _wifiPermanentlyDenied = false;
+      return access;
+    }
+    if (_wifiPermanentlyDenied) {
+      return WallpaperWifiAccessState(
+        access: WallpaperWifiAccess.permanentlyDenied,
+        needsLocation: access.needsLocation,
+        locationServicesEnabled: access.locationServicesEnabled,
+      );
+    }
+    return access;
+  }
+
   /// Reads the connected network's name, asking for the permission it needs.
   ///
   /// Android 13+ uses the nearby-Wi-Fi permission and hides the name without it;
   /// older releases need fine location (and the system location switch). The
-  /// app only reads the name, never the phone's location.
+  /// app only reads the name, never the phone's location. A platform that will
+  /// not ask again is sent to the app settings, where the permission lives.
   Future<void> _useCurrentWifi() async {
+    if (_readingWifi) return;
     setState(() {
       _readingWifi = true;
-      _wifiMessage = null;
+      _wifiFailure = null;
     });
     try {
-      final android = await DeviceInfoPlugin().androidInfo;
-      final permission = android.version.sdkInt >= 33 ? Permission.nearbyWifiDevices : Permission.location;
-      final status = await permission.request();
-      if (!status.isGranted) {
-        if (mounted) setState(() => _wifiMessage = context.l10n.wallpaperAutoSwitchConditionSsidUnavailable);
-        return;
+      var access = await _wifiAccess.read();
+      if (access.access != WallpaperWifiAccess.granted) {
+        access = await _wifiAccess.request();
+        if (access.access == WallpaperWifiAccess.permanentlyDenied) {
+          // Android stops showing the dialog after a permanent denial; the app
+          // settings page is the only place left.
+          _wifiPermanentlyDenied = true;
+          await _wifiAccess.openSettings();
+          if (mounted) {
+            setState(() {
+              _wifiAccessState = access;
+              _wifiFailure = WallpaperWifiReadFailure.permission;
+            });
+          }
+          return;
+        }
       }
-      final name = await PlatformWallpaperNetworkReader.readWifiName();
+      final snapshot = await _network.read();
+      final onWifi = snapshot.transport == WallpaperNetworkTransport.wifi;
+      final name = onWifi ? snapshot.ssid : null;
+      final failure = classifyWallpaperWifiReadFailure(onWifi: onWifi, state: access, name: name);
       if (!mounted) return;
-      if (name == null) {
-        setState(() => _wifiMessage = context.l10n.wallpaperAutoSwitchConditionSsidUnavailable);
+      setState(() {
+        _wifiAccessState = access;
+        _currentSsid = failure == null ? name : null;
+        _wifiFailure = failure;
+      });
+      if (failure == null && name != null) _addSsid(name);
+    } catch (_) {
+      if (mounted) setState(() => _wifiFailure = WallpaperWifiReadFailure.hidden);
+    } finally {
+      if (mounted) setState(() => _readingWifi = false);
+    }
+  }
+
+  /// The status row's action: ask, or open the settings when asking is pointless.
+  Future<void> _fixWifiAccess() async {
+    if (_readingWifi) return;
+    setState(() => _readingWifi = true);
+    try {
+      final state = _wifiAccessState;
+      if (state?.access == WallpaperWifiAccess.permanentlyDenied) {
+        await _wifiAccess.openSettings();
         return;
       }
-      _addSsid(name);
-    } catch (_) {
-      if (mounted) setState(() => _wifiMessage = context.l10n.wallpaperAutoSwitchConditionSsidUnavailable);
+      final requested = await _wifiAccess.request();
+      if (requested.access == WallpaperWifiAccess.permanentlyDenied) {
+        _wifiPermanentlyDenied = true;
+        await _wifiAccess.openSettings();
+      }
+      if (mounted) setState(() => _wifiAccessState = requested);
+      await _refreshWifi();
     } finally {
       if (mounted) setState(() => _readingWifi = false);
     }
@@ -220,6 +334,74 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
     );
   }
 
+  /// Says what stands between the user and the connected name, and offers the
+  /// one action that can remove it.
+  Widget _buildWifiStatus(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final state = _wifiAccessState;
+    if (state == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(
+          children: [
+            const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+            const SizedBox(width: 8),
+            Expanded(child: Text(l10n.wallpaperAutoSwitchConditionWifiChecking, style: theme.textTheme.bodySmall)),
+          ],
+        ),
+      );
+    }
+    if (state.access == WallpaperWifiAccess.permanentlyDenied) {
+      return _statusRow(
+        context,
+        icon: Icons.lock_outline,
+        text: l10n.wallpaperAutoSwitchConditionWifiPermissionOff,
+        action: l10n.wallpaperAutoSwitchConditionWifiOpenSettings,
+        onAction: () => unawaited(_fixWifiAccess()),
+      );
+    }
+    if (state.access != WallpaperWifiAccess.granted) {
+      return _statusRow(
+        context,
+        icon: Icons.wifi_find,
+        text: l10n.wallpaperAutoSwitchConditionWifiPermissionNeeded,
+        action: l10n.wallpaperAutoSwitchConditionWifiPermissionGrant,
+        onAction: () => unawaited(_fixWifiAccess()),
+      );
+    }
+    final name = _currentSsid;
+    if (name != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(l10n.wallpaperAutoSwitchConditionWifiCurrent(name), style: theme.textTheme.bodySmall),
+      );
+    }
+    final failure = _wifiFailure;
+    if (failure == WallpaperWifiReadFailure.notOnWifi) {
+      return _statusRow(context, icon: Icons.wifi_off, text: l10n.wallpaperAutoSwitchConditionWifiNotConnected);
+    }
+    if (!state.canReadName) {
+      return _statusRow(context, icon: Icons.location_off, text: l10n.wallpaperAutoSwitchConditionWifiLocationOff);
+    }
+    return _statusRow(context, icon: Icons.visibility_off, text: l10n.wallpaperAutoSwitchConditionSsidHidden);
+  }
+
+  Widget _statusRow(BuildContext context, {required IconData icon, required String text, String? action, VoidCallback? onAction}) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Icon(icon, size: 18),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: theme.textTheme.bodySmall)),
+          if (action != null && onAction != null) TextButton(onPressed: onAction, child: Text(action)),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _buildBody(BuildContext context) {
     final l10n = context.l10n;
     switch (_draft.kind) {
@@ -232,6 +414,7 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
             onChanged: (value) {
               if (value == null) return;
               _set(WallpaperSwitchCondition.network(id: _draft.id, transport: value, ssids: ssids, enabled: _draft.enabled));
+              if (value == WallpaperNetworkTransport.wifi) unawaited(_refreshWifi());
             },
             child: Column(
               children: [
@@ -290,12 +473,7 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
               icon: const Icon(Icons.wifi_find),
               label: Text(l10n.wallpaperAutoSwitchConditionSsidCurrent),
             ),
-            Text(l10n.wallpaperAutoSwitchConditionWifiPermission, style: Theme.of(context).textTheme.bodySmall),
-            if (_wifiMessage != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(_wifiMessage!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ),
+            _buildWifiStatus(context),
           ],
         ];
       case WallpaperSwitchConditionKind.timeOfDay:

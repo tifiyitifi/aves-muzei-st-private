@@ -843,20 +843,25 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
                       padding: const EdgeInsetsDirectional.only(end: 8),
                       child: GestureDetector(
                         onLongPress: () => _onGroupCardLongPress(group.id),
-                        child: Tooltip(
-                          // The chips mode has no room for a subtitle, so the note
-                          // reads as a tooltip instead.
-                          message: group.description,
-                          child: ChoiceChip(
-                            avatar: selecting ? Icon(selectedIds.contains(group.id) ? AIcons.selected : AIcons.unselected, size: 18) : _groupStateIcon(context, group),
-                            label: Text('${group.number}  ${wallpaperGroupName(context, group)}'),
-                            selected: selecting ? selectedIds.contains(group.id) : browsing && viewedId == group.id,
-                            labelStyle: group.enabled && _groupSelectable(group.id) ? null : TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                            showCheckmark: false,
-                            // A locked group cannot be opened: the chip greys out
-                            // and the tap does nothing, while group 0 and the
-                            // locked group stay live.
-                            onSelected: !browsing || !_groupSelectable(group.id) ? null : (_) => _onGroupCardTap(group.id),
+                        child: Opacity(
+                          // A disabled group is dimmed like a switched-off
+                          // condition, not only through its label.
+                          opacity: group.enabled ? 1 : .55,
+                          child: Tooltip(
+                            // The chips mode has no room for a subtitle, so the note
+                            // reads as a tooltip instead.
+                            message: group.description,
+                            child: ChoiceChip(
+                              avatar: selecting ? Icon(selectedIds.contains(group.id) ? AIcons.selected : AIcons.unselected, size: 18) : _groupStateIcon(context, group),
+                              label: Text('${group.number}  ${wallpaperGroupName(context, group)}'),
+                              selected: selecting ? selectedIds.contains(group.id) : browsing && viewedId == group.id,
+                              labelStyle: group.enabled && _groupSelectable(group.id) ? null : TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                              showCheckmark: false,
+                              // A locked group cannot be opened: the chip greys out
+                              // and the tap does nothing, while group 0 and the
+                              // locked group stay live.
+                              onSelected: !browsing || !_groupSelectable(group.id) ? null : (_) => _onGroupCardTap(group.id),
+                            ),
                           ),
                         ),
                       ),
@@ -1009,31 +1014,49 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
 
   Widget? _groupStateIcon(BuildContext context, WallpaperGroup group) {
     final colors = Theme.of(context).colorScheme;
-    // The play icon wins: the chip must say what is playing before what is
-    // enabled, and both can be true.
-    if (wallpaperEngineLink.isPlaying && group.current) {
-      return Icon(AIcons.wallpaperPlaying, size: 18, color: colors.tertiary);
-    }
-    if (group.enabled) {
+    final isPlaying = wallpaperEngineLink.isPlaying;
+    // A disabled group is dimmed and carries no state: the mark says what the
+    // wallpaper does, not which groups are enabled.
+    if (!group.enabled) return null;
+    // The lamp is the only "playing" mark; the play icon it used to share the
+    // slot with made the enabled lamp louder than the real state.
+    if (group.current && isPlaying) {
       return Tooltip(
-        message: context.l10n.wallpaperGroupEnabled,
+        message: context.l10n.wallpaperGroupPlaying,
         child: Icon(AIcons.visibleRangeActive, size: 18, color: colors.primary),
       );
     }
-    return null;
+    if (group.current != isPlaying) {
+      return Tooltip(
+        message: context.l10n.wallpaperGroupPaused,
+        child: Icon(AIcons.pause, size: 18, color: colors.onSurfaceVariant),
+      );
+    }
+    return Tooltip(
+      message: context.l10n.wallpaperGroupStopped,
+      child: Icon(AIcons.wallpaperStopped, size: 18, color: colors.onSurfaceVariant),
+    );
   }
 
   WallpaperGroupFilter _buildGroupFilter(String groupId) {
     final group = groupId == wallpaperGroupNoneId ? null : _controller.groups.firstWhereOrNull((candidate) => candidate.id == groupId);
     final filters = _groupFilters[groupId];
+    final isPlaying = wallpaperEngineLink.isPlaying;
+    final current = group != null && group.current;
+    final enabled = group?.enabled ?? true;
     return WallpaperGroupFilter(
       groupId: group?.id,
       number: group?.number ?? 0,
       name: group?.name ?? '@wallpaperGroupNone',
       description: group?.description ?? '',
-      enabled: group?.enabled ?? true,
-      playing: group != null && group.current && wallpaperEngineLink.isPlaying,
-      stopped: group == null && !wallpaperEngineLink.isPlaying,
+      enabled: enabled,
+      // The lamp is the current group only; every other enabled group is
+      // paused while the wallpaper plays, and stopped while it is off. The
+      // group that was current stays paused when the wallpaper is turned off:
+      // it is the one that will resume.
+      playing: current && isPlaying,
+      paused: group != null && enabled && current != isPlaying,
+      stopped: group == null ? !isPlaying : enabled && !current && !isPlaying,
       selected: _controller.selectedGroupId == group?.id,
       count: filters == null ? null : _stats[filterFingerprint(filters)]?.count,
       range: _groupRanges[groupId],

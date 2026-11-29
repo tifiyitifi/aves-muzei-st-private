@@ -12,12 +12,13 @@ import 'package:provider/provider.dart';
 
 /// One wallpaper group on the page: a number, a name, its range and its state.
 ///
-/// The subtitle is two lines: the range summary with the available count, then
-/// the user's note when there is one. The lamp sits before the summary of an
-/// enabled group, like the check icon on a range tile sits before its count; the
-/// play icon marks the group the live wallpaper is actually playing, and the stop
-/// icon sits on group 0 while nothing is playing. Both can be on at once. A
-/// disabled group stays readable but dimmed and shows no lamp.
+/// The state marks say what the wallpaper is doing, not whether the group is
+/// enabled: the lamp marks the group on screen; pause marks an enabled group
+/// that is not showing (another group plays, or the wallpaper is off on the
+/// group that will resume); stop marks the other enabled groups while the
+/// wallpaper is off. A disabled group is dimmed and carries no state mark. The
+/// viewed group is a separate, neutral highlight: it is the range the page is
+/// editing, which can be another group than the one playing.
 class WallpaperGroupTile extends StatelessWidget {
   /// Below this width the card cannot hold a range line and a count.
   static const double _compactWidth = 120;
@@ -62,7 +63,9 @@ class WallpaperGroupTile extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        border: Border.all(color: colors.primary, width: 2),
+        // A disabled group keeps its "viewed" marker, but in a neutral colour:
+        // a primary border would read as an active group.
+        border: Border.all(color: filter.enabled ? colors.primary : colors.outline, width: 2),
         borderRadius: const BorderRadius.all(Radius.circular(12)),
       ),
       child: child,
@@ -142,17 +145,15 @@ class WallpaperGroupTile extends StatelessWidget {
 
   /// The number, on the same neutral placeholder the range tiles use for a
   /// candidate without a cover.
-  ///
-  /// Group 0 (the off switch) is the only group without a lamp, and the lamp
-  /// lives in the subtitle row so a short badge never overlaps the number.
   Widget _buildBadge(BuildContext context, double extent) {
     final brightness = Theme.of(context).brightness;
     final colors = Theme.of(context).colorScheme;
-    final color = Color.lerp(
-      colors.surfaceContainerHighest,
-      colors.primaryContainer,
-      (selecting ? selected : filter.selected) ? .7 : .25,
-    )!;
+    final selectedLook = (selecting ? selected : filter.selected) && filter.enabled;
+    // A disabled group has no primary tint at all: the dim would otherwise keep
+    // a coloured badge and still read as active.
+    final color = filter.enabled
+        ? Color.lerp(colors.surfaceContainerHighest, colors.primaryContainer, selectedLook ? .7 : .25)!
+        : colors.surfaceContainerHighest;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -168,7 +169,7 @@ class WallpaperGroupTile extends StatelessWidget {
           style: TextStyle(
             fontSize: min(extent * .36, 40),
             fontWeight: FontWeight.w600,
-            color: brightness == Brightness.light ? Colors.black54 : Colors.white70,
+            color: filter.enabled ? (brightness == Brightness.light ? Colors.black54 : Colors.white70) : colors.onSurfaceVariant.withValues(alpha: .7),
           ),
         ),
       ),
@@ -181,34 +182,18 @@ class WallpaperGroupTile extends StatelessWidget {
     final themeColors = theme.textTheme.bodySmall?.copyWith(color: color ?? colors.onSurfaceVariant);
     final rangeLine = _rangeLine(context, compact: compact);
     final note = filter.description;
-    final showLamp = filter.enabled && !filter.isNone;
     final showNoteLine = showNote && note.isNotEmpty;
-    if (rangeLine == null && !showLamp && !showNoteLine) return const SizedBox.shrink();
+    if (rangeLine == null && !showNoteLine) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (rangeLine != null || showLamp)
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (showLamp) ...[
-                Tooltip(
-                  message: context.l10n.wallpaperGroupEnabled,
-                  child: Icon(AIcons.visibleRangeActive, size: 14, color: colors.primary),
-                ),
-                const SizedBox(width: 4),
-              ],
-              if (rangeLine != null)
-                Flexible(
-                  child: Text(
-                    rangeLine,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: themeColors,
-                  ),
-                ),
-            ],
+        if (rangeLine != null)
+          Text(
+            rangeLine,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: themeColors,
           ),
         if (showNoteLine)
           Padding(
@@ -229,14 +214,18 @@ class WallpaperGroupTile extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (selecting)
-          Icon(selected ? AIcons.selected : AIcons.unselected, size: size, color: selected ? colors.primary : colors.onSurfaceVariant),
+        if (selecting) Icon(selected ? AIcons.selected : AIcons.unselected, size: size, color: selected ? colors.primary : colors.onSurfaceVariant),
         if (filter.playing)
           Tooltip(
             message: context.l10n.wallpaperGroupPlaying,
-            child: Icon(AIcons.wallpaperPlaying, size: size, color: colors.tertiary),
-          ),
-        if (filter.stopped)
+            child: Icon(AIcons.visibleRangeActive, size: size, color: colors.primary),
+          )
+        else if (filter.paused)
+          Tooltip(
+            message: context.l10n.wallpaperGroupPaused,
+            child: Icon(AIcons.pause, size: size, color: colors.onSurfaceVariant),
+          )
+        else if (filter.stopped)
           Tooltip(
             message: context.l10n.wallpaperGroupStopped,
             child: Icon(AIcons.wallpaperStopped, size: size, color: colors.onSurfaceVariant),

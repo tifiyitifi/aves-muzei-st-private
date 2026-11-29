@@ -255,3 +255,15 @@ derived from a persisted seed and cursor, so a restart resumes the same cycle,
 and SHALL start over when the group, range, ordering or pool size changes.
 
 Rules: `ORD-10`, `ORD-11`.
+
+### FR-22 — The group switcher marks the playing group
+
+WHEN the grouped wallpaper is playing a group, THE SYSTEM SHALL mark exactly that
+group with the active lamp and SHALL mark every other enabled group as paused.
+WHEN the wallpaper is off, THE SYSTEM SHALL mark the group that was current as
+paused and every other enabled group as stopped; group 0 SHALL carry the stop
+mark while nothing plays. A disabled group SHALL be dimmed, SHALL lose its primary
+badge tint and SHALL carry no state mark. The chips and the group cards SHALL use
+the same marks, and no separate play icon SHALL compete with the lamp.
+
+Rules: `SWITCHUI-1`.

@@ -118,6 +118,20 @@ void main() {
     expect(applied, ['group-a']);
   });
 
+  test('a rule that already names the current group bakes nothing', () async {
+    groups = const [
+      WallpaperSwitchGroupFact(id: 'group-a', enabled: true, current: true),
+      WallpaperSwitchGroupFact(id: 'group-b', enabled: true, current: false),
+    ];
+    final service = await buildService(rules: [rule()]);
+    final decision = await service.evaluate();
+    expect(decision.alreadyCurrent, isTrue);
+    expect(decision.applies, isFalse);
+    expect(applied, isEmpty);
+    // The edge is still consumed, so the same match does not retry forever.
+    expect((await store.load()).state.lastMatchedRuleId, 'r1');
+  });
+
   test('leaving the match clears the edge so re-entering switches again', () async {
     final service = await buildService(rules: [rule()]);
     await service.evaluate();

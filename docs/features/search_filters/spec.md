@@ -116,3 +116,7 @@
   the recent-history row and above the date filters.
 - WHEN the user applies the assist, THE SYSTEM SHALL union the built filters with
   the typed query and add them to the collection.
+
+## Regression requirements
+
+- WHEN a container holding a relative-time filter is reversed, THE SYSTEM SHALL keep the filter's cutoff.

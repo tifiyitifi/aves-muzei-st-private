@@ -201,9 +201,18 @@ class WallpaperRenderer(
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         Log.d(TAG, "surface.created")
         destroyed = false
-        // A new EGL context invalidates every texture id from the previous one,
-        // so drop the frames instead of deleting ids that may now belong to the
-        // new context.
+        // The vendored service reuses its EGL context when only the surface is
+        // recreated (lock/unlock, configuration change), so the texture and
+        // program ids are still live and dropping the references leaks GPU
+        // memory. Deleting an id from a freshly created context is a no-op, so
+        // the cleanup is safe on a real process restart too.
+        incoming?.destroy()
+        queued?.destroy()
+        current?.destroy()
+        if (program != 0) {
+            GLES20.glDeleteProgram(program)
+            program = 0
+        }
         current = null
         incoming = null
         queued = null
@@ -547,7 +556,9 @@ class WallpaperRenderer(
         current = frame
         incoming = null
         old?.destroy()
-        writeRuntime(frame)
+        // The promotion was already persisted by `loadNextFrame` before the
+        // crossfade started. Writing it again here would roll `runtime.json` back
+        // to this frame after a second tap promoted a deeper slot meanwhile.
         val next = queued
         queued = null
         if (next != null) {

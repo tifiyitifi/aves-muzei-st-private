@@ -81,7 +81,7 @@ Out of scope:
 | Defaults version | 4 (`VisibleRangeStore.defaultsVersion`) |
 | Store keys | `gallery.current`, `lock.preset`, `seeded`, `defaults.version`, `view.activeStyle`, `pin.injection.mode`, `pin.injection.remembered` |
 | Migrations | v5 tables, v6 descriptions, v9 base activation flag, v19 visibility groups, v20 gallery reset, v21 temporary fields |
-| Schema version | 21 |
+| Schema version | 23 |
 | Entry points | visible-range page, group editor, gallery chip, save sheet, selection app bar, wallpaper group page |
 | Rule check | `scripts/check-visible-range-rules.ps1` |
 

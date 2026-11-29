@@ -3,14 +3,18 @@ import 'dart:async';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
 import 'package:aves/features/batch_ops/model/batch_paths.dart';
+import 'package:aves/features/batch_ops/services/batch_entry_actions.dart';
 import 'package:aves/features/batch_ops/services/batch_result_recorder.dart';
 import 'package:aves/features/batch_ops/services/batch_run_controller.dart';
 import 'package:aves/features/batch_ops/services/batch_service.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/origins.dart';
+import 'package:aves/services/common/services.dart';
+import 'package:aves/services/media/media_fetch_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../common.dart';
+import '../../fake/media_fetch_service.dart';
 
 /// The controller is the only place that decides what becomes a result row and
 /// what reaches the native job. Both decisions are cheap to get wrong: a video
@@ -33,6 +37,7 @@ void main() {
     service = _FakeBatchService();
     recorder = _FakeRecorder();
     controller = BatchRunController(service: service, recorder: recorder);
+    (getIt<MediaFetchService>() as FakeMediaFetchService).entries = {};
   });
 
   tearDown(() async {
@@ -56,6 +61,28 @@ void main() {
     expect(recorder.recorded.single.item.uri, 'content://media/1');
     expect(controller.done, 1);
     expect(controller.failed, 1);
+  });
+
+  test('a mixed pixel-and-trash chain trashes the source, not the result', () async {
+    final source = _entry(1, 'IMG_0001.jpg');
+    final result = _entry(10, 'IMG_0001.jpg');
+    (getIt<MediaFetchService>() as FakeMediaFetchService).entries = {result};
+    final actions = _FakeEntryActions();
+    final mixed = BatchRunController(service: service, recorder: recorder, entryActions: actions);
+
+    await mixed.run(entries: {source}, actions: [BatchActions.rotate(), BatchActions.trash()]);
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', name: 'IMG_0001.jpg'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 1));
+    await mixed.recordsSettled;
+    mixed.dispose();
+
+    // The native result is the placement target; the trash stage still acts on
+    // the original the user selected.
+    expect(actions.entries.single?.uri, 'content://media/10');
+    expect(actions.sources.single?.uri, 'content://media/1');
+    expect(recorder.recorded.single.resultUri, 'content://media/10');
+    expect(recorder.recorded.single.item.uri, 'content://media/1');
   });
 
   test('a share-target item reaches the recorder with the share output', () async {
@@ -240,6 +267,23 @@ class _FakeBatchService extends Fake implements BatchService {
 
   @override
   Future<void> cancel(String jobId) async {}
+}
+
+class _FakeEntryActions extends Fake implements BatchEntryActionsService {
+  final List<AvesEntry?> entries = [];
+  final List<AvesEntry?> sources = [];
+
+  @override
+  Future<BatchEntryActionResult> apply({
+    required AvesEntry entry,
+    required Iterable<BatchAction> actions,
+    AvesEntry? source,
+    bool resultIsProduct = false,
+  }) async {
+    entries.add(entry);
+    sources.add(source);
+    return BatchEntryActionResult(success: true, changed: true, entry: entry);
+  }
 }
 
 class _FakeRecorder extends Fake implements BatchResultRecorder {

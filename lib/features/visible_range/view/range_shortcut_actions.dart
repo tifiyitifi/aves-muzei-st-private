@@ -5,6 +5,7 @@ import 'package:aves/features/logging/log.dart';
 import 'package:aves/features/visible_range/model/range_shortcut.dart';
 import 'package:aves/features/visible_range/model/visible_range.dart';
 import 'package:aves/features/visible_range/services/range_shortcut_service.dart';
+import 'package:aves/features/visible_range/log.dart';
 import 'package:aves/features/visible_range/services/visible_range_controller.dart';
 import 'package:aves/features/visible_range/view/range_shortcut_dialog.dart';
 import 'package:aves/features/visible_range/view/visible_range_labels.dart';

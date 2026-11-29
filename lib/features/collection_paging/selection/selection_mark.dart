@@ -237,15 +237,30 @@ class CollectionSelectionMark extends ChangeNotifier implements SelectionMark<Av
     notifyListeners();
   }
 
-  /// Whether two scopes compile to the same SQL.
+  /// Whether two scopes compile to the same SQL *and bind the same values*.
   ///
   /// The lens re-resolves its predicate on every refresh (a media store event, a
   /// settings change), so identity would treat an unchanged view as a narrowing
-  /// one and stack the same fragments over and over.
+  /// one and stack the same fragments over and over. Comparing the SQL alone is
+  /// not enough: an album, query or rating change keeps the fragment's shape and
+  /// only swaps its variable, and the mark must follow the value to the new
+  /// scope.
   static bool _sameScope(CollectionWindowPredicate? a, CollectionWindowPredicate b) {
     if (a == null || a.trashedOnly != b.trashedOnly || a.conjunction.length != b.conjunction.length) return false;
     for (var i = 0; i < a.conjunction.length; i++) {
-      if (a.conjunction[i].sql != b.conjunction[i].sql) return false;
+      final left = a.conjunction[i];
+      final right = b.conjunction[i];
+      if (left.sql != right.sql || left.variables.length != right.variables.length) return false;
+      for (var j = 0; j < left.variables.length; j++) {
+        final leftValue = left.variables[j].value;
+        final rightValue = right.variables[j].value;
+        final same = leftValue is List && rightValue is List
+            ? listEquals(leftValue, rightValue)
+            : leftValue is Set && rightValue is Set
+                ? setEquals(leftValue, rightValue)
+                : leftValue == rightValue;
+        if (!same) return false;
+      }
     }
     return true;
   }

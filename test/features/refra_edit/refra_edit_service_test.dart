@@ -87,6 +87,32 @@ void main() {
     expect(mediaEdit.moves.single.values.single.map((entry) => entry.uri), [_editedUri]);
   });
 
+  test('an explicit staged key cannot transfer the unedited copy back', () async {
+    final session = _session();
+    await store.insertSession(session);
+    await store.addOutput(_output('staged', RefraEditOutputKind.staged, uri: _stagedUri, path: '$_staging/1.jpg'));
+    await store.addOutput(_output('edited', RefraEditOutputKind.builtIn, uri: _editedUri, path: '$_staging/1 (1).jpg'));
+    final stagedEntry = _entry(100, _stagedUri, '$_staging/1.jpg');
+    final editedEntry = _entry(101, _editedUri, '$_staging/1 (1).jpg');
+    await mediaDb.insertEntries({stagedEntry, editedEntry});
+    fetch.entries[_stagedUri] = stagedEntry;
+    fetch.entries[_editedUri] = editedEntry;
+
+    // The records page names every listed file, including the unedited staged
+    // copy; the service must still refuse it while an edited output exists.
+    final records = await service.records();
+    final staged = records.firstWhere((item) => item.record.kind == RefraEditOutputKind.staged).record;
+    final ok = await service.transferBack(
+      session,
+      outputKeys: {staged.key},
+      copy: false,
+      nameConflictStrategy: NameConflictStrategy.replace,
+    );
+
+    expect(ok, isFalse);
+    expect(mediaEdit.moves, isEmpty);
+  });
+
   test('copying back rewrites where each output lives', () async {
     final session = _session();
     await store.insertSession(session);

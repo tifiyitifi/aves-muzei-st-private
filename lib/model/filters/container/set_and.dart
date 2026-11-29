@@ -51,6 +51,14 @@ class SetAndFilter extends CollectionFilter with ContainerFilter {
     if (reversed) 'reversed': reversed,
   };
 
+  /// Toggles the container's own negation without rebuilding its members.
+  ///
+  /// The default reversal round-trips through JSON, which rebuilds a
+  /// `RelativeTimeFilter` and re-anchors its window. Reusing the members keeps
+  /// the positive range and its summary exclusion on the same cutoff.
+  @override
+  CollectionFilter reverse() => SetAndFilter(innerFilters, reversed: !reversed);
+
   @override
   EntryPredicate get positiveTest => _test;
 

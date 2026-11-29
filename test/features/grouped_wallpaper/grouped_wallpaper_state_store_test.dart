@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -36,6 +37,32 @@ void main() {
     ],
     bakedAt: 7,
   );
+
+  test('two store instances serialize a read-modify-write', () async {
+    // The page and the headless worker each build their own store over the same
+    // root. Without the file lock, both read generation G and write G+1.
+    final first = GroupedWallpaperStateStore(dir);
+    final second = GroupedWallpaperStateStore(dir);
+    final firstEntered = Completer<void>();
+    final release = Completer<void>();
+    var secondEntered = false;
+
+    final held = first.runExclusive(() async {
+      firstEntered.complete();
+      await release.future;
+    });
+    await firstEntered.future;
+
+    final waiting = second.runExclusive(() async {
+      secondEntered = true;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(secondEntered, isFalse, reason: 'the second writer must wait for the first');
+
+    release.complete();
+    await Future.wait([held, waiting]);
+    expect(secondEntered, isTrue);
+  });
 
   test('a missing state file reads as no state', () async {
     expect(await store.readState(), isNull);

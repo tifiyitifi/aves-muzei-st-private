@@ -17,14 +17,15 @@ bool visibleRangeLocksEntrySetAction(EntrySetAction action) => switch (action) {
   .convert ||
   .rotateCCW ||
   .rotateCW ||
-  .flip ||
+  .flip =>
+    !VisibleRangeGate.allows(VisibleRangeMutation.edit),
   .editDate ||
   .editLocation ||
   .editTitleDescription ||
   .editRating ||
   .editTags ||
   .removeMetadata =>
-    !VisibleRangeGate.allows(VisibleRangeMutation.edit),
+    !VisibleRangeGate.allows(VisibleRangeMutation.metadata),
   _ => false,
 };
 
@@ -40,14 +41,15 @@ bool visibleRangeLocksEntryAction(EntryAction action) => switch (action) {
   .rotateCCW ||
   .rotateCW ||
   .flip ||
-  .convert ||
+  .convert =>
+    !VisibleRangeGate.allows(VisibleRangeMutation.edit),
   .editDate ||
   .editLocation ||
   .editTitleDescription ||
   .editRating ||
   .editTags ||
   .removeMetadata =>
-    !VisibleRangeGate.allows(VisibleRangeMutation.edit),
+    !VisibleRangeGate.allows(VisibleRangeMutation.metadata),
   _ => false,
 };
 

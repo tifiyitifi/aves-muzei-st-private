@@ -28,3 +28,9 @@ One row per case the feature has to get right. Coverage tokens are defined in
 | EDI-9 | Partial delete | WHEN some files cannot be deleted, THE SYSTEM SHALL commit the ones that were and keep the rest | a single failure used to abort every row | `F:refra_edit_service_test#a partial delete commits the files that were removed and keeps the rest` |
 | EDI-10 | Last output | WHEN a session loses its last output, THE SYSTEM SHALL forget the session | an empty session has no file to act on | `F:refra_edit_store_test#deleting the last output forgets its session` |
 | EDI-11 | Source directory | WHEN a record has no source directory outside the staging tree, THE SYSTEM SHALL not offer a transfer back | moving into the staging tree only renames the copy | `F:refra_edit_store_test#a record can only go back to a source folder outside the staging tree` |
+
+## Regression fixes
+
+| ID | Case | Scenario | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- | --- |
+| EDI-REG-1 | Explicit staged key | The records page names the unedited staged copy beside an edited output | WHEN a caller names explicit output keys, THE SYSTEM SHALL still drop the unedited copy | a replace conflict would overwrite the original with an unedited duplicate | `F:refra_edit_service_test#an explicit staged key cannot transfer the unedited copy back` |

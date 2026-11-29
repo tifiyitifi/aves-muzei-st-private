@@ -1,6 +1,6 @@
 import 'package:aves/features/logging/log.dart';
 import 'package:aves/features/visible_range/model/range_shortcut.dart';
-import 'package:aves/features/visible_range/services/visible_range_controller.dart';
+import 'package:aves/features/visible_range/log.dart';
 import 'package:aves/services/common/channel.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:flutter/services.dart';

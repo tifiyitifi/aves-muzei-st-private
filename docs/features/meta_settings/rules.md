@@ -116,3 +116,9 @@ token.
 | SRCH-6 | Empty history | WHEN there is no history, THE SYSTEM SHALL return the target | search must work on a fresh install | `F:def_search_test#returns the target for an empty history` |
 | SRCH-7 | Any key matches | WHEN one key of a def is recent, THE SYSTEM SHALL treat the def as matched | a def may write several keys | `F:def_search_test#treats a def as matched when any of its keys is recent` |
 | MIGR-1 | Settings table | WHEN a v1 database upgrades, THE SYSTEM SHALL create the settings value table | the engine cannot store a value without it | `F:migration_v2_test#a v1 database upgrades to the current schema with the settings value table` |
+
+## Regression fixes
+
+| ID | Case | Scenario | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- | --- |
+| INIT-REG-1 | Fallback clear | The metadata engine failed to open and the user resets settings | WHEN a fallback session clears, THE SYSTEM SHALL keep the stored gate on v2 | the legacy clear wipes the shared preferences file, so re-asserting the fallback would stop every retry | `F:settings_store_router_test#clearing a fallback session keeps the gate on v2` |

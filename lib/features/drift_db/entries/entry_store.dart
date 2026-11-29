@@ -538,11 +538,15 @@ class EntryStore {
         return [for (final row in rows) SectionHeader.album(directory: row.data['k'] as String?, count: (row.data['n'] as int?) ?? 0)];
       case SectionGrouping.month:
       case SectionGrouping.day:
-        const bestDateSecs = '$bestDateExpression / 1000';
+        // `bestDateIfSetExpression`, not the `0`-falling-back `bestDateExpression`:
+        // an entry without a usable date has no month/day, and grouping it would
+        // invent a 1970 bucket the day window (which excludes those rows) never
+        // shows.
+        const bestDateSecs = '$bestDateIfSetExpression / 1000';
         final parts = grouping == SectionGrouping.month ? "strftime('%Y', $bestDateSecs, 'unixepoch', 'localtime') AS y, strftime('%m', $bestDateSecs, 'unixepoch', 'localtime') AS m" : "strftime('%Y', $bestDateSecs, 'unixepoch', 'localtime') AS y, strftime('%m', $bestDateSecs, 'unixepoch', 'localtime') AS m, strftime('%d', $bestDateSecs, 'unixepoch', 'localtime') AS d";
         final dir = reverse ? 'ASC' : 'DESC';
         final rows = await db.customSelect(
-          'SELECT $parts, COUNT(*) AS n ${_from(predicate, dateTaken: true)} ${where.sql} GROUP BY y, m${grouping == SectionGrouping.day ? ', d' : ''} ORDER BY y $dir, m $dir${grouping == SectionGrouping.day ? ', d $dir' : ''}',
+          'SELECT $parts, COUNT(*) AS n ${_from(predicate, dateTaken: true)} ${where.sql} AND $bestDateIfSetExpression IS NOT NULL GROUP BY y, m${grouping == SectionGrouping.day ? ', d' : ''} ORDER BY y $dir, m $dir${grouping == SectionGrouping.day ? ', d $dir' : ''}',
           variables: where.variables,
         ).get();
         return [
@@ -899,6 +903,36 @@ class EntryStore {
     for (final pair in pairs) {
       await _applyGroupTiles(await _directoryPairRows(pair.$1, pair.$2), hasBurstKey: false);
     }
+  }
+
+  /// Fills the stack index for rows written before it existed (legacy imports,
+  /// pre-v4 writes), then settles every group.
+  ///
+  /// `baseName` and `stackKey` cannot be derived in SQL, so the rows are read in
+  /// bounded chunks and rewritten in place. Used by `MigrationV4` and by the
+  /// legacy import, which copies rows that predate the maintained columns.
+  Future<void> backfillStackIndex() async {
+    const chunkSize = 500;
+    while (true) {
+      final rows = await db.customSelect('SELECT id, path FROM $_table WHERE baseName IS NULL AND path IS NOT NULL LIMIT $chunkSize').get();
+      if (rows.isEmpty) break;
+      await db.batch((batch) {
+        for (final row in rows) {
+          final path = row.data['path'] as String;
+          final directory = directoryOf(path);
+          final baseName = StackGrouping.baseNameOf(path);
+          batch.update(
+            db.entriesTable,
+            EntriesTableCompanion(
+              baseName: Value(baseName),
+              stackKey: Value(StackGrouping.stackKeyOf(directory: directory, baseName: baseName, patterns: burstPatterns)),
+            ),
+            where: (t) => t.id.equals(row.data['id'] as int),
+          );
+        }
+      });
+    }
+    await reindexAllStacks();
   }
 
   /// Recomputes every stack group in the table (used by `MigrationV4`).

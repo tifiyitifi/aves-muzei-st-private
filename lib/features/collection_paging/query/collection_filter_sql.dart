@@ -186,11 +186,13 @@ WindowFragment? _tagFragment(String tag) {
     // `entry.tags.isEmpty`: no metadata row, or no non-empty `;`-segment.
     return (sql: "(m.id IS NULL OR COALESCE(m.xmpSubjects, '') = '')", variables: const [], requires: requires);
   }
-  // `;`-wrapped membership so a tag never leaks into a longer one; LIKE
-  // metacharacters in the tag itself are escaped.
+  // `;`-wrapped membership so a tag never leaks into a longer one. `INSTR` is
+  // case-sensitive, matching the in-memory `tags.contains(tag)`; `LIKE` would
+  // fold ASCII case and make a paged view disagree with the legacy one. It also
+  // treats `%` and `_` in the tag literally.
   return (
-    sql: "(';' || COALESCE(m.xmpSubjects, '') || ';') LIKE ? ESCAPE '\\'",
-    variables: [Variable('%;${escapeLike(tag)};%')],
+    sql: "INSTR(';' || COALESCE(m.xmpSubjects, '') || ';', ?) > 0",
+    variables: [Variable(';$tag;')],
     requires: requires,
   );
 }

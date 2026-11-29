@@ -40,8 +40,10 @@ class LiveWallpaperRefillWorker(context: Context, parameters: WorkerParameters) 
     }
 
     override suspend fun doWork(): Result {
-        val target = LiveWallpaperTarget.fromId(inputData.getString(KEY_TARGET))
-        val advance = inputData.getBoolean(KEY_ADVANCE, true)
+        val target = LiveWallpaperTarget.fromId(inputData.getString(KEY_TARGET)) ?: return Result.failure()
+        // Fail closed: the Dart contract advances only on the literal `true`, so
+        // a request that lost the key must not change the wallpaper.
+        val advance = inputData.getBoolean(KEY_ADVANCE, false)
         val advanceLock = inputData.getBoolean(KEY_ADVANCE_LOCK, false)
         val command = inputData.getString(KEY_COMMAND)
         return LiveWallpaperRefillTargets.run(applicationContext, target, advance, advanceLock, command)

@@ -228,11 +228,18 @@ class BatchRunController extends ChangeNotifier {
   }
 
   Future<void> _applyDartAndRecord(String jobId, int index, BatchEvent event, String resultUri) async {
-    final source = _sourceByUri[event.uri];
+    // `itemDone.uri` is the result the native engine wrote, not the source it
+    // read: the source map is keyed by the source URI, so look it up by the
+    // item's own URI. Without this, a chain that combines a pixel tool with
+    // `fileTrash` would pass a null source and trash the freshly written result.
+    final source = _sourceByUri[_items[index].uri];
     var current = await resolveTransferredEntry(resultUri);
     final dartActions = _actions.where((action) => action.enabled && action.runsInDart).toList(growable: false);
     if (dartActions.isNotEmpty) {
-      final target = current ?? source;
+      // A placement must act on the result; falling back to the source would
+      // move the user's original when the result cannot be read back yet.
+      final hasPlacement = dartActions.any((action) => action.stage == BatchActionStage.placement);
+      final target = current ?? (hasPlacement ? null : source);
       if (target == null) {
         _dartFailed++;
         notifyListeners();

@@ -30,6 +30,11 @@ class SettingsStoreRouter implements SettingsStore {
 
   SettingsEngineVersion _version = SettingsEngineVersion.defaultVersion;
 
+  /// The metadata store could not be opened this session and the router is
+  /// serving the legacy engine. The stored gate still names v2, so [clear] must
+  /// not overwrite it with the fallback engine.
+  bool _fellBackToLegacy = false;
+
   SettingsEngineVersion get version => _version;
 
   bool get isMeta => _version == SettingsEngineVersion.v2;
@@ -75,6 +80,7 @@ class SettingsStoreRouter implements SettingsStore {
         // launch with a healthy database retries v2.
         _log.e('failed to open the metadata engine, falling back to the legacy engine', error, stack);
         _version = SettingsEngineVersion.v1;
+        _fellBackToLegacy = true;
       }
     }
     _log.i('settings engine=${_version.name}');
@@ -100,6 +106,7 @@ class SettingsStoreRouter implements SettingsStore {
       throw StateError('failed to persist the settings engine gate=${version.name}');
     }
     _version = version;
+    _fellBackToLegacy = false;
     if (isMeta) {
       await MetaSettingsSeeder(legacy: _legacy, meta: _meta).seedIfNeeded();
     }
@@ -116,7 +123,9 @@ class SettingsStoreRouter implements SettingsStore {
 
   @override
   Future<bool> clear() async {
-    final version = _version;
+    // A fallback session serves v1 without touching the stored gate, so clearing
+    // must keep naming v2: the next healthy launch retries the metadata engine.
+    final version = _fellBackToLegacy ? SettingsEngineVersion.v2 : _version;
     final result = await _active.clear();
     // The gate key lives in the same SharedPreferences file as v1, so a v1 clear
     // wipes the selector; re-assert it. A failed re-assert is reported rather

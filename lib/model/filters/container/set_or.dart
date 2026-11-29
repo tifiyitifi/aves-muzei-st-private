@@ -51,6 +51,13 @@ class SetOrFilter extends CollectionFilter with ContainerFilter {
     if (reversed) 'reversed': reversed,
   };
 
+  /// Toggles the container's own negation without rebuilding its members.
+  ///
+  /// See `SetAndFilter.reverse`: a JSON round-trip would re-anchor a relative
+  /// time member and break the positive/exclusion partition.
+  @override
+  CollectionFilter reverse() => SetOrFilter(innerFilters, reversed: !reversed);
+
   @override
   EntryPredicate get positiveTest => _test;
 

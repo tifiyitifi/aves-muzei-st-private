@@ -78,6 +78,19 @@ void main() {
     expect(await gate.read(), SettingsEngineVersion.v2);
   });
 
+  test('clearing a fallback session keeps the gate on v2', () async {
+    await gate.write(SettingsEngineVersion.v2);
+    final failing = SettingsStoreRouter(legacy: legacy, meta: _ThrowingMetaStore(), gate: gate);
+    await failing.init();
+    expect(failing.version, SettingsEngineVersion.v1);
+
+    await failing.clear();
+
+    // The legacy store shares the gate's preferences file, so the clear wipes it;
+    // the fallback must re-assert v2 so a healthy launch retries the database.
+    expect(await gate.read(), SettingsEngineVersion.v2);
+  });
+
   test('a failed gate write aborts the switch and leaves the engine unchanged', () async {
     await gate.write(SettingsEngineVersion.v1);
     final failing = SettingsStoreRouter(legacy: legacy, meta: meta, gate: _FailingGate());

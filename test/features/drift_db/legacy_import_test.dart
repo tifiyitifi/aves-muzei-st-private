@@ -8,26 +8,29 @@ import 'package:aves/features/drift_db/migration/legacy_import_state_store.dart'
 import 'package:aves/features/logging/log.dart';
 import 'package:aves/features/logging/log_keys.dart';
 import 'package:aves/model/db/db_sqflite_schema.dart';
+import 'package:aves/model/entry/origins.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
-import 'package:aves/services/common/services.dart';
+import 'package:aves/model/settings/settings.dart';
+import 'package:aves/ref/bursts.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../../common.dart';
 import '../../helpers/sqlite3_loader.dart';
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
+    // The import now backfills the stack index, which reads the burst settings;
+    // the shared services also force the POSIX path context the app uses.
+    await setUpAllServices();
     ensureSqlite3Loaded();
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;
-    // `pContext` (used by the entry directory backfill) is resolved from GetIt;
-    // tests force a POSIX context so path handling matches the app.
-    getIt.registerLazySingleton<p.Context>(() => p.Context(style: p.Style.posix));
   });
 
-  tearDownAll(getIt.reset);
+  tearDownAll(tearDownAllServices);
 
   late Directory tempDir;
   late String legacyPath;
@@ -269,6 +272,95 @@ void main() {
     expect(await status(db), LegacyImportStatus.done);
     expect(await count(db, 'entry'), 3);
     expect(messages.any((m) => m.contains('corrupt legacy import cursor')), isTrue);
+
+    await db.close();
+  });
+
+  test('duplicate media-store rows collapse to the oldest row instead of failing', () async {
+    final legacy = await databaseFactory.openDatabase(
+      legacyPath,
+      options: OpenDatabaseOptions(
+        version: 16,
+        onCreate: (db, version) => SqfliteLocalMediaDbSchema.createLatestVersion(db),
+      ),
+    );
+    // The same media-store file reported twice: the target's partial unique
+    // index on (contentId, sourceMimeType, origin) used to turn the second
+    // `INSERT OR REPLACE` into a silent delete, and verification then failed on
+    // every launch.
+    for (final (id, name) in [(1, 'a'), (2, 'b')]) {
+      await legacy.insert('entry', {
+        'id': id,
+        'contentId': 500,
+        'uri': 'content://$id',
+        'path': '/album/$name.jpg',
+        'sourceMimeType': 'image/jpeg',
+        'width': 10,
+        'height': 20,
+        'sourceRotationDegrees': 0,
+        'sizeBytes': 5,
+        'title': name,
+        'dateAddedSecs': 1,
+        'dateModifiedMillis': 2,
+        'sourceDateTakenMillis': 3,
+        'durationMillis': 0,
+        'trashed': 0,
+        'origin': EntryOrigins.mediaStoreContent,
+      });
+    }
+    await legacy.close();
+
+    final db = AppDatabase(NativeDatabase.memory());
+    await LegacyImport(db, AppMetaStore(db)).runIfNeeded(legacyPath: legacyPath);
+
+    expect(await status(db), LegacyImportStatus.done);
+    expect(await count(db, 'entry'), 1);
+    expect((await db.customSelect('SELECT id FROM entry').get()).single.data['id'], 1);
+
+    await db.close();
+  });
+
+  test('backfills the stack index for imported burst rows', () async {
+    settings.collectionBurstPatterns = [BurstPatterns.samsung];
+    addTearDown(() => settings.collectionBurstPatterns = []);
+
+    final legacy = await databaseFactory.openDatabase(
+      legacyPath,
+      options: OpenDatabaseOptions(
+        version: 16,
+        onCreate: (db, version) => SqfliteLocalMediaDbSchema.createLatestVersion(db),
+      ),
+    );
+    for (final (id, name) in [(1, '20151021_072800_001'), (2, '20151021_072800_002')]) {
+      await legacy.insert('entry', {
+        'id': id,
+        'contentId': 600 + id,
+        'uri': 'content://$id',
+        'path': '/album/$name.jpg',
+        'sourceMimeType': 'image/jpeg',
+        'width': 10,
+        'height': 20,
+        'sourceRotationDegrees': 0,
+        'sizeBytes': 5,
+        'title': name,
+        'dateAddedSecs': 1,
+        'dateModifiedMillis': 2,
+        'sourceDateTakenMillis': 3,
+        'durationMillis': 0,
+        'trashed': 0,
+        'origin': EntryOrigins.mediaStoreContent,
+      });
+    }
+    await legacy.close();
+
+    final db = AppDatabase(NativeDatabase.memory());
+    await LegacyImport(db, AppMetaStore(db)).runIfNeeded(legacyPath: legacyPath);
+
+    final rows = await db.customSelect('SELECT id, baseName, stackKey, stackTileId FROM entry ORDER BY id').get();
+    expect(rows.map((row) => row.data['baseName']), ['20151021_072800_001', '20151021_072800_002']);
+    expect(rows.map((row) => row.data['stackKey']).toSet(), {'/album/20151021_072800'});
+    expect(rows[0].data['stackTileId'], isNull, reason: 'the first frame shows');
+    expect(rows[1].data['stackTileId'], 1, reason: 'the second frame hides behind the first');
 
     await db.close();
   });

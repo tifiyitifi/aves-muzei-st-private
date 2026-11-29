@@ -61,3 +61,10 @@ evidence.
   commit the generated file.
 - WHEN the generated schema is missing, THE SYSTEM SHALL fail the build rather
   than run against a stale schema.
+
+## Regression requirements
+
+- WHEN a legacy file reports the same media-store identity twice, THE SYSTEM SHALL keep the oldest row and still verify the import.
+- WHEN a legacy import finishes, THE SYSTEM SHALL fill the stack index before marking the import done.
+- WHEN month or day headers are built, THE SYSTEM SHALL exclude entries without a usable date.
+- WHEN a tag filter is compiled, THE SYSTEM SHALL match case-sensitively, like the in-memory filter.

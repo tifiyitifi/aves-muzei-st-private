@@ -267,3 +267,7 @@ badge tint and SHALL carry no state mark. The chips and the group cards SHALL us
 the same marks, and no separate play icon SHALL compete with the lamp.
 
 Rules: `SWITCHUI-1`.
+
+## Regression requirements
+
+- WHEN the page and the headless worker write the same state root, THE SYSTEM SHALL serialize the read-modify-write.

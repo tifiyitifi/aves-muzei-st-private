@@ -5,6 +5,7 @@ import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/logging/log.dart';
 import 'package:aves/features/visible_range/data/default_presets.dart';
+import 'package:aves/features/visible_range/log.dart';
 import 'package:aves/features/visible_range/db/visible_range_store.dart';
 import 'package:aves/features/visible_range/model/entry_set_filter.dart';
 import 'package:aves/features/visible_range/model/visible_range.dart';
@@ -20,11 +21,6 @@ import 'package:aves/services/common/services.dart';
 import 'package:aves/utils/android_file_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
-
-const String visibleRangeLogKey = 'log.visible_range';
-
-/// Channels this feature owns, opened in debug builds by `Log.init`.
-const List<String> visibleRangeDebugLogKeys = [visibleRangeLogKey];
 
 const AreaKeyLog _log = AreaKeyLog(visibleRangeLogKey);
 

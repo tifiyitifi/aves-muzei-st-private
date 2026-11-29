@@ -206,3 +206,10 @@ One row per case the feature has to get right. Coverage tokens are defined in
 | ID | Case | Behaviour | Why | Coverage |
 | --- | --- | --- | --- | --- |
 | PLT-1 | Timed step | WHEN a platform step answers, timeouts or fails, THE SYSTEM SHALL pass the value, read it as missing or report it | one slow channel must not hang the resolve | `F:platform_timeout_test#a step that answers passes its value through`; `F:platform_timeout_test#a step that never answers is bounded and reads as missing`; `F:platform_timeout_test#a failing step is reported, not thrown at the resolve` |
+
+## Regression fixes
+
+| ID | Case | Scenario | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- | --- |
+| SYN-REG-1 | Monitoring after bootstrap | A paged view finishes its bootstrap | WHEN the bootstrap completes, THE SYSTEM SHALL leave media-store monitoring on | a paused source made the bridge defer every store change forever | `F:paged_bootstrap_test#bootstrap leaves media-store monitoring on` |
+| SEL-REG-1 | Mark scope by value | A filter keeps its SQL shape and changes its bound value | WHEN the view scope changes, THE SYSTEM SHALL narrow the mark even though the SQL text is unchanged | album, query and rating changes only swap a variable | `F:selection_mark_test#a scope that keeps its SQL but changes a value narrows the mark` |

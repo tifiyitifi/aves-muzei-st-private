@@ -490,3 +490,7 @@ Rules: `UI-12`.
 - A retention policy for batch results (only copy & share gets one).
 - A separate results list for share output: the share copies appear in the same
   results page, and each output album's banner only acts on its own rows.
+
+## Regression requirements
+
+- WHEN a chain combines a pixel tool with trash, THE SYSTEM SHALL trash the original source and record the native result.

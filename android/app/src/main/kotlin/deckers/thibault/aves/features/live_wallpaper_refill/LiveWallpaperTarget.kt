@@ -30,7 +30,13 @@ enum class LiveWallpaperTarget(val id: String) {
     GROUPED("grouped");
 
     companion object {
-        /** Unknown ids fall back to Muzei so an old work request still runs. */
-        fun fromId(value: String?): LiveWallpaperTarget = entries.firstOrNull { it.id == value } ?: MUZEI
+        /**
+         * The target a work request names, or null when it names none.
+         *
+         * An unknown id must be rejected instead of falling back to another
+         * wallpaper: a stale or hand-written request would otherwise advance a
+         * wallpaper the user did not ask for.
+         */
+        fun fromId(value: String?): LiveWallpaperTarget? = entries.firstOrNull { it.id == value }
     }
 }

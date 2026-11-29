@@ -218,3 +218,9 @@ it `superseded by <ID>` and leave the coverage that used to hold it.
 | ACT-5 | Trash gate | A disabled bin | WHEN the bin is disabled, THE SYSTEM SHALL not enable a trash row and SHALL not run a chain containing one | permanent delete is not a chain action | `-:settings gate, device` |
 | ACT-6 | Triage seeds | The three sample move rows | WHEN a fresh install opens the sorting wheel, THE SYSTEM SHALL seed move presets `sample move 1`, `sample move 2` and `sample move 3` into `Pictures/aves_batch_results/sample move 1..3`, and SHALL upgrade an untouched old `1/2/3` seed without rewriting a customized one | the wheel and Batch share one preset pool, and the seed labels say what the buckets are | `F:batch_result_store_test#seeds the three defaults and the three triage buckets once in one global list`; `F:batch_result_store_test#upgrades an untouched triage seed to the sample move label and folder`; `F:batch_result_store_test#leaves a customized triage seed alone` |
 | ACT-7 | Catalog entry | The new file and metadata rows | WHEN the preset editor opens, THE SYSTEM SHALL list the file and metadata actions after the common tools | the user must be able to add them to a chain | `F:batch_tool_catalog_test#the file and metadata actions are runnable and follow the common tools` |
+
+## Regression fixes
+
+| ID | Case | Scenario | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- | --- |
+| RUN-REG-1 | Mixed chain source | A pixel tool combined with trash | WHEN the native side reports a result, THE SYSTEM SHALL trash the original source and record the result | the reported URI is the result, not the source | `F:batch_run_controller_test#a mixed pixel-and-trash chain trashes the source, not the result` |

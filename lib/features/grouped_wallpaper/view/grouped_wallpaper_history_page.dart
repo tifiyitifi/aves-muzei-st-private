@@ -321,6 +321,7 @@ class _GroupedWallpaperHistoryPageState extends State<GroupedWallpaperHistoryPag
   }
 
   Widget _buildRow(BuildContext context, _HistoryItem item) {
+    final l10n = context.l10n;
     final row = item.row;
     final entry = item.entry;
     const extent = 56.0;
@@ -341,7 +342,7 @@ class _GroupedWallpaperHistoryPageState extends State<GroupedWallpaperHistoryPag
         ),
       ),
       title: Text(entry.bestTitle ?? entry.uri, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text('$groupName · $usedAt', maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(l10n.wallpaperGroupHistoryEntrySubtitle(groupName, usedAt), maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: () => unawaited(_openEntry(entry)),
     );
   }

@@ -123,3 +123,9 @@ token.
 | ASI-15 | Hidden folders | WHEN hidden folders are toggled on, THE SYSTEM SHALL list dot-directories | hidden target folders were unreachable | `-:layout and dart:io listings; device-level` |
 | ASI-16 | Field empty labels | WHEN a numeric field has no bound, THE SYSTEM SHALL show that field's own empty label | "Any date" on the size tab misread the condition | `-:the labels come from ARB keys; the selection is layout` |
 | ASI-17 | Section order | WHEN the search page renders, THE SYSTEM SHALL place Assist below recent history and above the date filters | the assist was buried below metadata | `-:layout; no host test` |
+
+## Regression fixes
+
+| ID | Case | Scenario | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- | --- |
+| RTF-REG-1 | Container reversal | A relative-time filter inside an AND/OR container | WHEN the container is reversed, THE SYSTEM SHALL keep the member's cutoff | the JSON round-trip re-anchored the window and broke the positive/exclusion partition | `F:relative_time_filter_test#reversing a container keeps the member anchor` |

@@ -72,9 +72,78 @@ class GroupedWallpaperStateStore {
   static const String framesDirName = 'frames';
   static const String frameMetaFileName = 'frame.json';
 
+  /// Serializes the Dart writers (the page and the headless refill) across
+  /// isolates. The native renderer owns `runtime.json` and does not take it.
+  static const String lockFileName = 'writer.lock';
+
   final Directory root;
 
+  /// Nesting depth of [runExclusive] in this isolate.
+  int _lockDepth = 0;
+
   new(this.root);
+
+  File get lockFile => File(p.join(root.path, lockFileName));
+
+  /// Runs [body] while holding the grouped wallpaper writer lock.
+  ///
+  /// The page and the background worker are different isolates: both read
+  /// `state.json`, decide the next generation and write it back. Serializing the
+  /// whole read-modify-write is what makes the second writer act on what the
+  /// first committed instead of overwriting it with stale slots.
+  ///
+  /// Re-entrant within one isolate, because a serialized step can call another
+  /// helper that writes state.
+  Future<T> runExclusive<T>(Future<T> Function() body, {Duration timeout = const Duration(seconds: 45)}) async {
+    if (_lockDepth > 0) {
+      _lockDepth++;
+      try {
+        return await body();
+      } finally {
+        _lockDepth--;
+      }
+    }
+    final handle = await _openLock(timeout);
+    _lockDepth = 1;
+    try {
+      return await body();
+    } finally {
+      _lockDepth = 0;
+      await _closeLock(handle);
+    }
+  }
+
+  Future<RandomAccessFile?> _openLock(Duration timeout) async {
+    await ensureLayout();
+    final deadline = DateTime.now().add(timeout);
+    while (true) {
+      final candidate = await lockFile.open(mode: FileMode.append);
+      try {
+        // Non-blocking lock: poll instead of blocking forever, so a crashed
+        // writer can never wedge the wallpaper.
+        await candidate.lock(FileLock.exclusive);
+        return candidate;
+      } on FileSystemException {
+        await candidate.close();
+        if (DateTime.now().isAfter(deadline)) {
+          groupedWallpaperLog.w('grouped wallpaper writer lock timed out');
+          return null;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+    }
+  }
+
+  Future<void> _closeLock(RandomAccessFile? handle) async {
+    if (handle == null) return;
+    try {
+      await handle.unlock();
+    } on FileSystemException {
+      // The lock disappears with the handle anyway.
+    } finally {
+      await handle.close();
+    }
+  }
 
   /// The production location: `<app files>/grouped_wallpaper`.
   static GroupedWallpaperStateStore inAppFiles(Directory filesDir) => GroupedWallpaperStateStore(Directory(p.join(filesDir.path, 'grouped_wallpaper')));

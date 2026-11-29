@@ -318,19 +318,19 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   /// when no frame is baked: the app rewrites the state the service is reading and
   /// then asks it to refresh, which is what makes the toggle immediate.
   @override
-  Future<void> setNotification(bool enabled) async {
-    await planStore.setNotification(enabled);
-    final store = _store;
-    if (store != null) {
-      final state = await store.readState();
-      if (state != null && state.notification != enabled) {
-        // No generation bump: the frame on screen does not change, and a bump
-        // would make the renderer's runtime stale and cost a re-bake.
-        await store.writeState(state.copyWith(notification: enabled));
-      }
-    }
-    await platform.refreshNotification();
-  }
+  Future<void> setNotification(bool enabled) => _serialize(() async {
+        await planStore.setNotification(enabled);
+        final store = _store;
+        if (store != null) {
+          final state = await store.readState();
+          if (state != null && state.notification != enabled) {
+            // No generation bump: the frame on screen does not change, and a bump
+            // would make the renderer's runtime stale and cost a re-bake.
+            await store.writeState(state.copyWith(notification: enabled));
+          }
+        }
+        await platform.refreshNotification();
+      });
 
   /// Records which button set the unlocked bar shows and re-posts it.
   ///
@@ -340,17 +340,17 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   /// the group actions, which is what stops a stray tap from leaving the group
   /// the lock is protecting.
   @override
-  Future<void> setNotificationActions(GroupedWallpaperNotificationActions actions) async {
-    await planStore.setNotificationActions(actions);
-    final store = _store;
-    if (store != null) {
-      final state = await store.readState();
-      if (state != null && state.notificationActions != actions) {
-        await store.writeState(state.copyWith(notificationActions: actions));
-      }
-    }
-    await platform.refreshNotification();
-  }
+  Future<void> setNotificationActions(GroupedWallpaperNotificationActions actions) => _serialize(() async {
+        await planStore.setNotificationActions(actions);
+        final store = _store;
+        if (store != null) {
+          final state = await store.readState();
+          if (state != null && state.notificationActions != actions) {
+            await store.writeState(state.copyWith(notificationActions: actions));
+          }
+        }
+        await platform.refreshNotification();
+      });
 
   /// Shows the queued neighbour without waiting for a bake.
   ///
@@ -677,7 +677,14 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   /// Runs [body] after every earlier run, and keeps the queue alive after a
   /// failure so one bad bake cannot disable the engine for the session.
   Future<T> _serialize<T>(Future<T> Function() body) {
-    final result = _queue.then((_) => body());
+    // The in-isolate queue alone cannot fence the background worker: both
+    // isolates read `state.json`, bump its generation and write it back. The
+    // file lock makes the read-modify-write cross-process atomic.
+    final result = _queue.then((_) async {
+      final store = _store;
+      if (store == null) return await body();
+      return await store.runExclusive(body);
+    });
     _queue = result.then((_) {}, onError: (Object _, StackTrace _) {});
     return result;
   }

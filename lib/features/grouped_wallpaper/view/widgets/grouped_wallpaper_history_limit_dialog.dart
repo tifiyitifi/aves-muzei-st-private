@@ -61,9 +61,9 @@ class _HistoryLimitDialogState extends State<_HistoryLimitDialog> {
             keyboardType: TextInputType.number,
             inputFormatters: const [_HistoryLimitFormatter()],
             onSubmitted: (_) => _submit(),
-            decoration: const InputDecoration(
-              hintText: '0–${GroupedWallpaperHistoryLimit.maxLimit}',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              hintText: l10n.wallpaperGroupHistoryLimitRange(GroupedWallpaperHistoryLimit.maxLimit),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 8),

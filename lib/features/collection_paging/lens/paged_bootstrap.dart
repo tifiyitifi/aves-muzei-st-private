@@ -23,8 +23,9 @@ const _log = AreaKeyLog(collectionPagingLogKey);
 /// covers, timezone parity, catalog dates, pinned albums, generation) but
 /// never loads entries: totals, headers and windows resolve on demand. All
 /// calls use public APIs so the upstream load path is untouched. Monitoring
-/// stays paused — MediaStore changes cannot materialize rows the database
-/// does not know about yet (fresh discovery is a later step).
+/// stays on: a database-owned source consumes store changes through
+/// `PagedMediaStoreBridge`, whose generation sync is what discovers rows the
+/// database does not know about yet.
 class PagedBootstrap {
   static bool _essentialsDone = false;
 
@@ -68,7 +69,6 @@ class PagedBootstrap {
       // whole bootstrap (and every view waiting on it).
       await withPlatformTimeout(source.updateGeneration, label: 'media store generation');
     }
-    source.pauseMonitoring();
     if (driveState) source.state = SourceState.ready;
     source.notifyAlbumsChanged();
     _log.d('paged bootstrap complete in ${stopwatch.elapsed.inMilliseconds}ms');

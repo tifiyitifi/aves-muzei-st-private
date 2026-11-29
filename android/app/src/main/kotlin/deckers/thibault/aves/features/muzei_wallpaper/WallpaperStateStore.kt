@@ -146,7 +146,7 @@ class WallpaperStateStore(val root: File) {
             next2 = json.optInt("next2", -1),
             slots = slots,
             // Must match `WallpaperGestures`' defaults on the Dart side.
-            doubleTapAction = gestures?.optString("doubleTap", "temporaryDisable") ?: "temporaryDisable",
+            doubleTapAction = gestures?.optString("doubleTap", "nextArtwork") ?: "nextArtwork",
             threeFingerAction = gestures?.optString("threeFinger", "none") ?: "none",
         )
     }

@@ -69,3 +69,7 @@ evidence.
   stored value unchanged.
 - WHEN a sub-page def is searched, THE SYSTEM SHALL resolve the keys its page
   writes.
+
+## Regression requirements
+
+- WHEN a fallback session clears the settings, THE SYSTEM SHALL keep the stored gate naming the metadata engine.

@@ -441,9 +441,14 @@ class RefraEditService {
     if (destination.isEmpty || isRefraEditStagingPath(destination)) return false;
 
     final all = await refreshOutputs(session);
+    // The filter is applied even when the caller names explicit keys: a record
+    // page can select the unedited staged copy that sits next to an edited
+    // output, and a replace conflict would then overwrite the original with an
+    // unedited duplicate.
+    final transferable = transferableOf(all);
     final chosen = outputKeys == null
-        ? transferableOf(all)
-        : all.where((output) => outputKeys.contains(_outputKey(output))).toList(growable: false);
+        ? transferable
+        : transferable.where((output) => outputKeys.contains(_outputKey(output))).toList(growable: false);
     if (chosen.isEmpty) return false;
 
     final entries = await _db.loadEntriesByUris(chosen.map((output) => output.uri).toSet());

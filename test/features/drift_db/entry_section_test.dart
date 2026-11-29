@@ -40,6 +40,7 @@ void main() {
     int id, {
     String? dir,
     int dateTaken = 0,
+    int dateModified = 2,
     bool trashed = false,
   }) {
     return AvesEntry(
@@ -55,7 +56,7 @@ void main() {
       sizeBytes: 5,
       sourceTitle: 'title$id',
       dateAddedSecs: 1,
-      dateModifiedMillis: 2,
+      dateModifiedMillis: dateModified,
       sourceDateTakenMillis: dateTaken,
       durationMillis: 0,
       trashed: trashed,
@@ -89,6 +90,19 @@ void main() {
 
       final days = await service.loadSectionHeaders(grouping: SectionGrouping.day, reverse: false);
       expect(days.map((h) => (h.year, h.month, h.day, h.count)).toList(), [(2024, 3, 5, 1), (2024, 1, 15, 2)]);
+    });
+
+    test('a date-less entry does not invent a 1970 bucket', () async {
+      await service.insertEntries({entry(1), entry(2, dateModified: 0)});
+      await service.saveCatalogMetadata({CatalogMetadata(id: 1, dateMillis: millis(2024, 1))});
+
+      final months = await service.loadSectionHeaders(grouping: SectionGrouping.month, reverse: false);
+      expect(months.map((h) => (h.year, h.month, h.count)).toList(), [(2024, 1, 1)]);
+
+      final days = await service.loadSectionHeaders(grouping: SectionGrouping.day, reverse: false);
+      expect(days.map((h) => (h.year, h.month, h.day, h.count)).toList(), [(2024, 1, 15, 1)]);
+      // The header now agrees with the window it introduces.
+      expect(await service.countDays(predicate: const CollectionWindowPredicate()), 1);
     });
 
     test('groups ratings with unrated defaulting to zero', () async {

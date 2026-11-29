@@ -320,3 +320,9 @@ token.
 | SC-24 | Icon keep | WHEN a shortcut is updated without a new cover, THE SYSTEM SHALL keep the pinned icon | an edit of the policy must not replace the artwork | `M` |
 | SC-25 | Configuration PIN | WHEN a switch-capable shortcut is saved, THE SYSTEM SHALL ask the visible-range PIN once and SHALL cancel the save on a wrong or cancelled PIN | the configuration is the gate, not the launch | `M` |
 | SC-26 | Entry point | WHEN the app is not Android, THE SYSTEM SHALL not offer the action; WHEN the platform cannot pin or update, THE SYSTEM SHALL explain it instead | the platform feature is optional | `M` |
+
+## Regression fixes
+
+| ID | Case | Scenario | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- | --- |
+| LCK-REG-1 | Metadata permission | A lock that allows raster edits and withholds metadata edits | WHEN a metadata action runs, THE SYSTEM SHALL gate it on the metadata permission | the switch was persisted but mapped to the edit permission | `F:visible_range_locks_test#a metadata-only lock withholds metadata edits but allows raster edits` |

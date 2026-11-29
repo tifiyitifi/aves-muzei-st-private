@@ -1,6 +1,6 @@
 # Migrations — the upgrade register
 
-Forward-only. Every step from v2 to v18 owns a `MigrationVN` and an upgrade test
+Forward-only. Every step from v2 to v23 owns a `MigrationVN` and an upgrade test
 that opens a database at `N-1` and asserts the new shape. v1 is the initial
 schema created by `onCreate`.
 
@@ -26,6 +26,8 @@ schema created by `onCreate`.
 | v19 | visibility groups: base to source, shared outside pool, presets to groups | `test/features/drift_db/migration_v19_test.dart` |
 | v20 | gallery scope reset; group 0 becomes the unrestricted sentinel | `test/features/drift_db/migration_v20_test.dart` |
 | v21 | temporary visibility: expiry, transient flag and return target | `test/features/drift_db/migration_v21_test.dart` |
+| v22 | batch run history | `test/features/drift_db/migration_v22_test.dart` |
+| v23 | batch preset description and serial | `test/features/drift_db/migration_v23_test.dart` |
 
 ## How the tests build an old database
 

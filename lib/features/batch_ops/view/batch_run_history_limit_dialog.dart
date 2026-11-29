@@ -53,9 +53,9 @@ class _RunHistoryLimitDialogState extends State<_RunHistoryLimitDialog> {
             keyboardType: TextInputType.number,
             inputFormatters: const [_RunHistoryLimitFormatter()],
             onSubmitted: (_) => _submit(),
-            decoration: const InputDecoration(
-              hintText: '0–${BatchRunHistoryLimit.maxLimit}',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              hintText: l10n.batchRunHistoryLimitRange(BatchRunHistoryLimit.maxLimit),
+              border: const OutlineInputBorder(),
             ),
           ),
           const SizedBox(height: 8),

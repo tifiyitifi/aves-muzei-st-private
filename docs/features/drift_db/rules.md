@@ -73,3 +73,15 @@ One row per case the feature has to get right. Coverage tokens are defined in
 | ID | Case | Behaviour | Why | Coverage |
 | --- | --- | --- | --- | --- |
 | GEN-1 | Regeneration | WHEN a table, column or migration changes, THE SYSTEM SHALL regenerate and commit `app_database.g.dart` | a stale schema fails at runtime, not at compile time | `-:governance, enforced by review and a clean analyze` |
+
+## Regression fixes
+
+| ID | Case | Scenario | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- | --- |
+| LEG-REG-1 | Duplicate media-store rows | A legacy file reports the same content id and mime twice | WHEN the import copies entries, THE SYSTEM SHALL keep the oldest row and SHALL still verify the import | `OR REPLACE` used to delete a row and fail verification on every launch | `F:legacy_import_test#duplicate media-store rows collapse to the oldest row instead of failing` |
+| LEG-REG-2 | Stack index after import | A legacy file with burst frames | WHEN the import finishes copying, THE SYSTEM SHALL fill the stack index | the legacy file predates `baseName`/`stackKey`, and a fresh install never runs the v4 migration | `F:legacy_import_test#backfills the stack index for imported burst rows` |
+| QRY-REG-1 | Date-less section header | A month/day grouping with an entry that has no usable date | WHEN headers are built, THE SYSTEM SHALL exclude date-less rows instead of inventing a 1970 bucket | the day window already excludes them, so the header disagreed with its rows | `F:entry_section_test#a date-less entry does not invent a 1970 bucket` |
+| QRY-REG-2 | Tag case | A tag filter whose case differs from the stored subject | WHEN a tag is compiled to SQL, THE SYSTEM SHALL match case-sensitively, like the in-memory filter | `LIKE` folded ASCII case and split the paged and legacy views | `F:selection_mark_test#a tag filter matches case-sensitively` |
+
+| MIG-21 | Batch run history | WHEN a v21 database upgrades, THE SYSTEM SHALL create the run history table and its index | an ad-hoc run must survive a restart | `F:migration_v22_test#a v21 database upgrades to v22 with the run history table and index` |
+| MIG-22 | Preset description and serial | WHEN a v22 database upgrades, THE SYSTEM SHALL add the description and serial columns and number user presets | seeded rows must stay serial 0 and the first user preset must be 1 | `F:migration_v23_test#a v22 database upgrades to v23 with the preset columns and serials` |

@@ -156,3 +156,8 @@ evidence.
   as missing.
 - WHEN a platform step fails, THE SYSTEM SHALL report it instead of throwing it
   at the resolve.
+
+## Regression requirements
+
+- WHEN the paged bootstrap completes, THE SYSTEM SHALL leave the source's media-store monitoring on.
+- WHEN the view's scope changes a bound value, THE SYSTEM SHALL narrow the declared mark even though the SQL text is unchanged.

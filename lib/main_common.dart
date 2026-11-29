@@ -18,7 +18,7 @@ import 'package:aves/features/nav_drawer/log.dart';
 import 'package:aves/features/refra_edit/log.dart';
 import 'package:aves/features/session_restore/log.dart';
 import 'package:aves/features/triage/log.dart';
-import 'package:aves/features/visible_range/services/visible_range_controller.dart';
+import 'package:aves/features/visible_range/log.dart';
 import 'package:aves/features/wallpaper_auto_advance/log.dart';
 import 'package:aves/features/wallpaper_auto_switch/log.dart';
 import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';

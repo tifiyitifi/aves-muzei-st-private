@@ -36,3 +36,7 @@ evidence.
 - WHEN another file of the same request cannot be deleted, THE SYSTEM SHALL keep
   its row and report the partial result.
 - WHEN a session loses its last output, THE SYSTEM SHALL forget the session.
+
+## Regression requirements
+
+- WHEN a caller names explicit output keys, THE SYSTEM SHALL still exclude the unedited staged copy whenever an edited output exists.

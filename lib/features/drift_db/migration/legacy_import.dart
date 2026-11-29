@@ -12,6 +12,7 @@ import 'package:aves/features/logging/log.dart';
 import 'package:aves/features/logging/log_keys.dart';
 import 'package:aves/model/db/db_sqflite_schema.dart';
 import 'package:aves/model/db/db_sqflite_upgrade.dart';
+import 'package:aves/model/entry/origins.dart';
 import 'package:drift/drift.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 
@@ -179,6 +180,10 @@ class LegacyImport {
       var reimports = 0;
       while (true) {
         await _copyTables(owner: owner, legacy: legacy, onProgress: onProgress);
+        // The legacy file predates the maintained stack index: fill it now, so a
+        // fresh install with an old library does not show every burst frame as a
+        // separate tile until the user opens the burst settings.
+        await EntryStore(db).backfillStackIndex();
 
         final mismatches = await db.transaction(() async {
           await _state.takeWriteLock();
@@ -344,13 +349,24 @@ class LegacyImport {
       case 'entry':
         // Legacy rows predate the maintained `directory` column (v3): stamp it
         // while copying, as the v3 backfill runs before the import.
-        return (batch, rows) => _insertAll(batch, db.entriesTable, [
-              for (final row in rows)
-                {
-                  ...row,
-                  EntryStore.directoryColumn: EntryStore.directoryOf(row['path'] as String?),
-                },
-            ]);
+        //
+        // A media-store file can be reported more than once in the legacy file
+        // (the same `contentId` within one collection). The target table has a
+        // partial unique index on that identity, so `INSERT OR REPLACE` would
+        // silently drop the older row and make verification fail forever;
+        // `OR IGNORE` keeps the oldest row, which is what `MigrationV16` does.
+        return (batch, rows) => _insertAll(
+              batch,
+              db.entriesTable,
+              [
+                for (final row in rows)
+                  {
+                    ...row,
+                    EntryStore.directoryColumn: EntryStore.directoryOf(row['path'] as String?),
+                  },
+              ],
+              ignore: true,
+            );
       case 'dateTaken':
         return (batch, rows) => _insertAll(batch, db.dateTakenTable, rows);
       case 'metadata':
@@ -376,13 +392,36 @@ class LegacyImport {
     }
   }
 
-  static void _insertAll<T extends Table, D>(Batch batch, TableInfo<T, D> table, List<Map<String, Object?>> rows) {
+  static void _insertAll<T extends Table, D>(Batch batch, TableInfo<T, D> table, List<Map<String, Object?>> rows, {bool ignore = false}) {
     for (final row in rows) {
-      batchInsertReplace(batch, table, row);
+      if (ignore) {
+        batchInsertIgnore(batch, table, row);
+      } else {
+        batchInsertReplace(batch, table, row);
+      }
     }
   }
 
+  /// The number of `entry` rows the target can hold.
+  ///
+  /// Rows that share a media-store identity collapse into the oldest one, so the
+  /// raw legacy count overstates a file that was reported twice. Kept in sync
+  /// with the `OR IGNORE` insert so verification does not reject a faithful copy.
+  Future<int> _expectedEntryCount(sqflite.Database legacy) async {
+    final rows = await legacy.rawQuery(
+      'SELECT COUNT(*) AS c FROM ('
+      'SELECT id FROM entry WHERE contentId IS NULL OR sourceMimeType IS NULL OR origin IS NULL OR origin != ? '
+      'UNION ALL '
+      'SELECT MIN(id) FROM entry WHERE contentId IS NOT NULL AND sourceMimeType IS NOT NULL AND origin = ? GROUP BY contentId, sourceMimeType'
+      ')',
+      [EntryOrigins.mediaStoreContent, EntryOrigins.mediaStoreContent],
+    );
+    return rows.first['c'] as int? ?? 0;
+  }
+
   Future<int> _countLegacyRows(sqflite.Database legacy) async {
+    // Progress tracks the rows actually read from the legacy file, so a duplicate
+    // that the copy ignores still advances the counter and it never overshoots.
     var total = 0;
     for (final table in _legacyTables) {
       final rows = await legacy.rawQuery('SELECT COUNT(*) AS c FROM $table');
@@ -397,8 +436,9 @@ class LegacyImport {
   Future<List<_TableMismatch>> _verifyCounts(sqflite.Database legacy) async {
     final mismatches = <_TableMismatch>[];
     for (final table in _legacyTables) {
-      final legacyRows = await legacy.rawQuery('SELECT COUNT(*) AS c FROM $table');
-      final legacyCount = legacyRows.first['c'] as int? ?? 0;
+      final legacyCount = table == 'entry'
+          ? await _expectedEntryCount(legacy)
+          : await legacy.rawQuery('SELECT COUNT(*) AS c FROM $table').then((rows) => rows.first['c'] as int? ?? 0);
       final driftRows = await db.customSelect('SELECT COUNT(*) AS c FROM $table').get();
       final driftCount = driftRows.first.data['c'] as int? ?? 0;
       if (legacyCount != driftCount) {

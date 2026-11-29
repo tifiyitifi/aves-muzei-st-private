@@ -423,3 +423,7 @@ database row.
 - WHEN the editor's session is closed, THE SYSTEM SHALL render the range page.
 - WHEN the group editor's page is restored after a process death, THE SYSTEM
   SHALL land on the visible-range page: the editor's group is session state.
+
+## Regression requirements
+
+- WHEN a lock withholds metadata edits, THE SYSTEM SHALL refuse metadata actions while still allowing the raster edits it permits.

@@ -529,57 +529,65 @@ class WallpaperController extends ChangeNotifier {
   /// the other kind for switching back, so editing that data must persist but
   /// must not rebake, advance or touch the current slots.
   Future<void> setScope(WallpaperSourceScope scope) async {
-    if (!scope.isConfigured) {
-      // A source can become unconfigured when its picture and private copy are
-      // both gone. Keep the wallpaper already on screen and only record the
-      // scope: there is nothing to bake, and the page must still be able to
-      // persist edits to the other source without switching to it.
-      if (!_initialized) await init();
-      await idle;
-      if (_disposed) return;
-      await prefs.setSourceScope(scope);
-      _state = _state.copyWith(sourceRevision: scope.revision);
-      await store.writeState(_state);
-      _resolution = WallpaperSourceResolution.missing;
-      _notify();
-      return;
-    }
     if (!_initialized) await init();
+    // Wait for the in-isolate bake before taking the writer lock; the refill
+    // also takes it, and waiting inside would deadlock this isolate.
     await idle;
     if (_disposed) return;
-    final revisionChanged = _state.sourceRevision != scope.revision;
-    await prefs.setSourceScope(scope);
-    if (!revisionChanged) {
-      _notify();
-      return;
-    }
-    // The single artwork's copy is deliberately kept when the source changes:
-    // the chosen photo may be gone from the library, and it must still be there
-    // when the user switches back. Only choosing another artwork replaces it.
-    _cursor = 0;
-    await prefs.setCurrentIndex(0);
-    await _discardSlots();
-    _state = WallpaperState(
-      generation: _state.generation + 1,
-      sourceRevision: scope.revision,
-      // The history outlives a source change: it is exactly what the page falls
-      // back to when the new source is empty.
-      recent: _state.recent,
-      effects: prefs.effects,
-      gestures: prefs.gestures,
-    );
-    await store.writeState(_state);
-    await store.writeRuntime(WallpaperRuntime.empty);
-    await _reloadRenderer();
-    _resolution = await repository.resolve(scope);
-    if (_resolution?.isReady == true) {
-      // A new source means a new "new photos" baseline; without it every photo
-      // would count as new and the ordering would walk the whole library first.
-      _state = _state.copyWith(newestEntryId: await repository.newestEntryId(scope));
+    var shouldAdvance = false;
+    await store.runExclusive(() async {
+      // A background refill may have written a newer generation while the
+      // source page was open; start from that state, not the stale cache.
+      await _refreshFromDisk();
+      if (!scope.isConfigured) {
+        // A source can become unconfigured when its picture and private copy are
+        // both gone. Keep the wallpaper already on screen and only record the
+        // scope: there is nothing to bake, and the page must still be able to
+        // persist edits to the other source without switching to it.
+        await prefs.setSourceScope(scope);
+        _state = _state.copyWith(sourceRevision: scope.revision);
+        await store.writeState(_state);
+        _resolution = WallpaperSourceResolution.missing;
+        _notify();
+        return;
+      }
+      final revisionChanged = _state.sourceRevision != scope.revision;
+      await prefs.setSourceScope(scope);
+      if (!revisionChanged) {
+        _notify();
+        return;
+      }
+      // The single artwork's copy is deliberately kept when the source changes:
+      // the chosen photo may be gone from the library, and it must still be there
+      // when the user switches back. Only choosing another artwork replaces it.
+      _cursor = 0;
+      await prefs.setCurrentIndex(0);
+      await _discardSlots();
+      _state = WallpaperState(
+        generation: _state.generation + 1,
+        sourceRevision: scope.revision,
+        // The history outlives a source change: it is exactly what the page falls
+        // back to when the new source is empty.
+        recent: _state.recent,
+        effects: prefs.effects,
+        gestures: prefs.gestures,
+      );
       await store.writeState(_state);
-    }
-    _notify();
-    await advance();
+      await store.writeRuntime(WallpaperRuntime.empty);
+      await _reloadRenderer();
+      _resolution = await repository.resolve(scope);
+      if (_resolution?.isReady == true) {
+        // A new source means a new "new photos" baseline; without it every photo
+        // would count as new and the ordering would walk the whole library first.
+        _state = _state.copyWith(newestEntryId: await repository.newestEntryId(scope));
+        await store.writeState(_state);
+      }
+      _notify();
+      shouldAdvance = true;
+    });
+    // `advance` takes the lock itself; running it inside would keep the worker
+    // waiting for the whole bake.
+    if (shouldAdvance) await advance();
   }
 
   /// Removes the private copy of the single artwork while keeping its source.
@@ -594,10 +602,13 @@ class WallpaperController extends ChangeNotifier {
     if (_disposed) return false;
     final removed = await singleArtworkStore.removeCopy();
     if (!removed) return false;
-    await prefs.setSourceScope(scope);
-    _state = _state.copyWith(sourceRevision: scope.revision);
-    await store.writeState(_state);
-    _resolution = scope.isConfigured ? await repository.resolve(scope) : WallpaperSourceResolution.missing;
+    await store.runExclusive(() async {
+      await _refreshFromDisk();
+      await prefs.setSourceScope(scope);
+      _state = _state.copyWith(sourceRevision: scope.revision);
+      await store.writeState(_state);
+      _resolution = scope.isConfigured ? await repository.resolve(scope) : WallpaperSourceResolution.missing;
+    });
     _notify();
     return true;
   }
@@ -637,17 +648,24 @@ class WallpaperController extends ChangeNotifier {
     _error = null;
     _notify();
     try {
+      // Wait for the in-isolate bake before taking the writer lock; the refill
+      // also takes it, and waiting inside would deadlock this isolate.
       await idle;
-      while (_pendingEffects != null && !_disposed) {
-        final target = _pendingEffects!;
-        _pendingEffects = null;
-        final rebaked = await _rebakeEffects(target);
-        if (rebaked) {
-          await _commit(_state.copyWith(generation: _state.generation + 1, effects: target));
-        } else {
-          _state = _state.copyWith(effects: target);
+      await store.runExclusive(() async {
+        // The background refill may have replaced the slots while the slider
+        // moved: rebake the slots that are on disk now, not the cached ones.
+        await _refreshFromDisk();
+        while (_pendingEffects != null && !_disposed) {
+          final target = _pendingEffects!;
+          _pendingEffects = null;
+          final rebaked = await _rebakeEffects(target);
+          if (rebaked) {
+            await _commit(_state.copyWith(generation: _state.generation + 1, effects: target));
+          } else {
+            _state = _state.copyWith(effects: target);
+          }
         }
-      }
+      });
     } finally {
       _baking = false;
       _notify();
@@ -680,8 +698,11 @@ class WallpaperController extends ChangeNotifier {
 
   Future<void> setGestures(WallpaperGestures gestures) async {
     await prefs.setGestures(gestures);
-    if (_state.gestures == gestures) return;
-    await _commit(_state.copyWith(generation: _state.generation + 1, gestures: gestures));
+    await store.runExclusive(() async {
+      await _refreshFromDisk();
+      if (_state.gestures == gestures) return;
+      await _commit(_state.copyWith(generation: _state.generation + 1, gestures: gestures));
+    });
   }
 
   /// Persists the auto-advance contract and hands the schedule to the native

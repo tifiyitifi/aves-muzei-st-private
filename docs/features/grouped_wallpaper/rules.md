@@ -160,3 +160,9 @@ it `superseded by <ID>` and leave the coverage that used to hold it.
 | NOP-2 | A sync fails | Reading, querying, baking or writing failed after a picture was baked | WHEN the sync fails, THE SYSTEM SHALL keep the picture already on screen, record the group, and explain the no-op once per episode | a fault must not blank the wallpaper or look like a group switch | `F:grouped_wallpaper_engine_test#a plan read failure keeps the frame already on screen and reports once` |
 | NOP-3 | Nothing was ever baked | A first-run failure has no frame to keep | WHEN there is no picture to keep, THE SYSTEM SHALL show its placeholder | there is nothing to preserve on a first run | `F:grouped_wallpaper_engine_test#a bake failure on the first frame clears the photos and shows the placeholder`; `-:native GroupedWallpaperFileStateTest` |
 
+
+## Regression fixes
+
+| ID | Case | Scenario | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- | --- |
+| STA-REG-1 | Cross-process write | The page and the headless worker write the same state root | WHEN two writers run, THE SYSTEM SHALL serialize the read-modify-write with the writer lock | both isolates used to read generation G and write G+1 | `F:grouped_wallpaper_state_store_test#two store instances serialize a read-modify-write` |

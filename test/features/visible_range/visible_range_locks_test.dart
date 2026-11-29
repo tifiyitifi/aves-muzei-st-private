@@ -75,6 +75,16 @@ void main() {
     expect(VisibleRangeGate.allows(VisibleRangeMutation.vault), isFalse);
   });
 
+  test('a metadata-only lock withholds metadata edits but allows raster edits', () async {
+    await restrict();
+    await controller.lock(permissions: const VisibleRangePermissions(edit: true, metadata: false));
+
+    expect(VisibleRangeGate.allows(VisibleRangeMutation.edit), isTrue);
+    expect(VisibleRangeGate.allows(VisibleRangeMutation.metadata), isFalse);
+    expect(visibleRangeLocksEntryAction(EntryAction.editTags), isTrue, reason: 'a metadata edit is withheld');
+    expect(visibleRangeLocksEntryAction(EntryAction.rotateCW), isFalse, reason: 'a raster edit is allowed');
+  });
+
   test('unlocking restores every operation', () async {
     await restrict();
     await controller.lock(permissions: VisibleRangePermissions.readOnly);

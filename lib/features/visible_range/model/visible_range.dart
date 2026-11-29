@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:aves/features/visible_range/model/entry_set_filter.dart';
+import 'package:aves/features/logging/log.dart';
+import 'package:aves/features/visible_range/log.dart';
 import 'package:aves/model/filters/container/set_and.dart';
 import 'package:aves/model/filters/container/set_or.dart';
 import 'package:aves/model/filters/filters.dart';
@@ -744,7 +746,7 @@ abstract final class VisibleRangeFilterCodec {
       // A corrupt row must never crash a browse: an unreadable range reads as
       // 「不限」, which is the same direction the feature already treats an empty
       // base.
-      debugPrint('failed to decode visible range filters: $error');
+      const AreaKeyLog(visibleRangeLogKey).w('failed to decode visible range filters', error);
       return {};
     }
   }

@@ -2663,6 +2663,25 @@
   "wallpaperGroupHistoryClearConfirm": "Clear the whole usage history? This cannot be undone.",
   "wallpaperGroupHistoryLimit": "History limit",
   "wallpaperGroupHistoryLimitHint": "0–1000. Changing this does not clear old records; it only affects new ones.",
+  "wallpaperGroupHistoryLimitRange": "0–{max}",
+  "@wallpaperGroupHistoryLimitRange": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "wallpaperGroupHistoryEntrySubtitle": "{group} · {time}",
+  "@wallpaperGroupHistoryEntrySubtitle": {
+    "placeholders": {
+      "group": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "wallpaperGroupHistorySwitchGroup": "Switch group",
   "wallpaperGroupSeparateLockRange": "Separate lock",
   "wallpaperGroupClosePage": "Close wallpaper page",
@@ -3699,6 +3718,14 @@
     }
   },
   "batchRunHistoryLimitHint": "0–1000. 0 turns recording off without deleting existing runs.",
+  "batchRunHistoryLimitRange": "0–{max}",
+  "@batchRunHistoryLimitRange": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
   "batchRunHistoryClear": "Clear run history",
   "batchRunHistoryClearConfirm": "Clear every recorded run? This cannot be undone.",
   "batchRunHistoryCleared": "Run history cleared.",

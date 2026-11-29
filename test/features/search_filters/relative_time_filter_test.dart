@@ -3,6 +3,7 @@ import 'package:aves/features/search_filters/model/search_assist.dart';
 import 'package:aves/features/search_filters/model/time_to_now.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/origins.dart';
+import 'package:aves/model/filters/container/set_and.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -64,6 +65,16 @@ void main() {
     expect((restored! as RelativeTimeFilter).span, filter.span);
     // Equality is the condition, not the instant it was created.
     expect(restored, filter);
+  });
+
+  test('reversing a container keeps the member anchor', () {
+    final filter = lastDays(7);
+    final reversed = SetAndFilter({filter}).reverse() as SetAndFilter;
+
+    final member = reversed.innerFilters.single as RelativeTimeFilter;
+    expect(reversed.reversed, isTrue);
+    expect(member.cutoffMillis, filter.cutoffMillis, reason: 'the summary exclusion must use the same window');
+    expect(member.reversed, isFalse);
   });
 
   test('reversing keeps the window anchor', () {

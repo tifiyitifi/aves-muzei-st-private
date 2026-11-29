@@ -229,6 +229,13 @@ void main() {
       expect(mark.isMarked(entry(1, rating: 5)), isTrue);
     });
 
+    test('a tag filter matches case-sensitively', () async {
+      await seed({entry(1, tags: 'Beach')});
+
+      expect(await driftDb.countEntries(predicateForFilters({TagFilter('beach')})!), 0);
+      expect(await driftDb.countEntries(predicateForFilters({TagFilter('Beach')})!), 1);
+    });
+
     test('the count, the walk and the highlight answer the same rows', () async {
       final rows = {
         entry(1, tags: 'x'),
@@ -265,6 +272,29 @@ void main() {
       expect(walked, [1, 4, 5]);
       expect(mark.count, await driftDb.countEntries(mark.tilePredicate));
       expect(walked.length, mark.count);
+    });
+
+    test('a scope that keeps its SQL but changes a value narrows the mark', () async {
+      await seed({
+        entry(1, dir: '/a'),
+        entry(2, dir: '/b'),
+      });
+      final a = predicateForFilters({StoredAlbumFilter('/a', null)})!;
+      final b = predicateForFilters({StoredAlbumFilter('/b', null)})!;
+      final totalA = await driftDb.countEntries(a);
+      final mark = CollectionSelectionMark(
+        scope: SelectionScope(tiles: a, entries: a),
+        count: totalA,
+        expandedCount: totalA,
+      );
+
+      // Both albums compile to `e.directory = ?`; only the bound value moved.
+      mark.refresh(SelectionScope(tiles: b, entries: b));
+
+      // `isMarked` only reports the manual/trait layers for a row already in the
+      // view; the count is what proves the mark followed the new scope.
+      expect(await settledCount(mark), 0, reason: 'the mark must not stay on the previous album');
+      expect(await driftDb.countEntries(mark.tilePredicate), 0);
     });
 
     test('clearing the mark drops the traits and the manual layers', () async {

@@ -399,6 +399,7 @@ class RefraBakeRunner(private val context: Context) {
                     readRow = { y, out -> current.getPixels(out, 0, current.width, 0, y, current.width, 1) },
                     atTop = atTop,
                     tolerancePercent = spec.tolerancePercent,
+                    maxLabelLinePercent = spec.maxLabelLinePercent,
                 )
             } else {
                 FooterBandDetector.fixedBand(current.height, spec.heightPercent)

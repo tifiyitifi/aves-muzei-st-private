@@ -203,12 +203,15 @@ abstract final class BatchActions {
   /// colours and heights. [heightPercent] only applies when [autoDetect] is off,
   /// and has the same meaning as [footer]'s band height so the two are inverses.
   /// [tolerancePercent] absorbs the softening of a footer that was uploaded and
-  /// saved again.
+  /// saved again. [maxLabelLinePercent] is the tallest a single line of the
+  /// label may be: several lines up to that height are one label, while a taller
+  /// block is read as the picture that ends the band.
   static BatchAction footerTrim({
     FooterTrimEdge edge = FooterTrimEdge.bottom,
     bool autoDetect = true,
     int heightPercent = 8,
     int tolerancePercent = 8,
+    int maxLabelLinePercent = 12,
   }) => BatchAction(
     kind: BatchToolKind.footerTrim,
     settings: {
@@ -216,6 +219,7 @@ abstract final class BatchActions {
       'autoDetect': autoDetect,
       'heightPercent': heightPercent,
       'tolerancePercent': tolerancePercent,
+      'maxLabelLinePercent': maxLabelLinePercent,
     },
   );
 

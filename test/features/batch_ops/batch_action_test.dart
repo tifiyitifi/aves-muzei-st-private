@@ -57,7 +57,14 @@ void main() {
       expect(action.settings['edge'], 'bottom');
       expect(action.settings['autoDetect'], isTrue);
       expect(action.settings['tolerancePercent'], 8);
+      expect(action.settings['maxLabelLinePercent'], 12);
       expect(action.toToolSpec()['id'], 'decorate.footer.trim');
+    });
+
+    test('footer trim keeps a custom label line height', () {
+      final restored = BatchAction.tryFromJson(BatchActions.footerTrim(maxLabelLinePercent: 18).toJson());
+      expect(restored, isNotNull);
+      expect(restored!.settings['maxLabelLinePercent'], 18);
     });
 
     test('file and metadata actions run in Dart, pixel tools stay native', () {

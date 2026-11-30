@@ -63,7 +63,7 @@ Which file holds which rule family:
 | `test/features/drift_db/migration_v22_test.dart` | `SCH-3` |
 | `test/features/drift_db/migration_v23_test.dart` | `SCH-4` |
 | `test/utils/android_file_utils_test.dart` | `SHR-7` |
-| `android/app/src/test/kotlin/.../features/batch/FooterBandDetectorTest.kt` | `RUN-14`, `RUN-15` |
+| `android/app/src/test/kotlin/.../features/batch/FooterBandDetectorTest.kt` | `RUN-14`, `RUN-15`, `RUN-21` |
 | `android/app/src/test/kotlin/.../features/batch/BatchNamesTest.kt` | `RUN-20` |
 
 Database tests need a full native sqlite3 on a Windows host; see `AGENTS.md`

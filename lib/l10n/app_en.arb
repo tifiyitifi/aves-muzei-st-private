@@ -3412,6 +3412,8 @@
   "batchEditorFooterTrimHeight": "Band height",
   "batchEditorFooterTrimTolerance": "Detection tolerance",
   "batchEditorFooterTrimToleranceDescription": "Raise it when the band was uploaded and saved again and its edge became soft.",
+  "batchEditorFooterTrimMaxLabelLine": "Maximum label line height",
+  "batchEditorFooterTrimMaxLabelLineDescription": "One line of label text; a wrapped label may have several. A taller block is treated as the picture, not a footer. Raise it for a very tall footer.",
   "batchEditorFormatKeep": "Keep source format",
   "batchEditorFormatJpeg": "JPEG",
   "batchEditorFormatPng": "PNG",

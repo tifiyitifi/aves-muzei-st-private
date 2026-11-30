@@ -33,3 +33,6 @@ are inverses.
   The content is unchanged, and the alternative (guessing) is worse.
 - Detection has no host-side `Bitmap` dependency; `FooterBandDetector` is tested
   on row buffers.
+
+Refined by [0033](0033-a-footer-band-reads-blank-label-blank.md): the label may
+span several lines, and the band must be closed by a blank row behind it.

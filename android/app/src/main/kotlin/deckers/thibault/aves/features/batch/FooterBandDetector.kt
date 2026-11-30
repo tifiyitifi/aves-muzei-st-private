@@ -7,11 +7,13 @@ import kotlin.math.roundToInt
 /**
  * Finds the solid band a filename footer adds, scanning inward from one edge.
  *
- * The band a footer leaves is `background -> text -> background -> content`, so
- * a band row is almost entirely one colour while the centred text rows carry a
- * small fraction of contrasting pixels. Requiring that text signature is what
- * keeps a plain white border, a letterbox or a white wall from being cropped:
- * the detector answers `null` instead of guessing.
+ * The band a footer leaves is `blank -> label -> blank -> picture`, where the
+ * label may wrap to several lines separated by blank rows. Blank rows belong to
+ * the band; a continuous ink run no taller than a label line is a line of the
+ * label; a taller run, or a row that is mostly ink, is the picture and ends the
+ * band. A label must be centred and must be followed by a blank row inside the
+ * band, so a scan that was cut through its own label answers `null` instead of
+ * cropping half of it.
  *
  * Detection is per image: two photos in one run may have bands of different
  * colours and heights. [tolerancePercent] is the colour distance that still
@@ -25,8 +27,11 @@ object FooterBandDetector {
     /** Horizontal samples per row: enough for statistics, cheap on 50 MP images. */
     private const val SAMPLE_TARGET = 256
 
-    /** A band row is background plus at most this share of label pixels. */
-    private const val BAND_MAX_OFF_RATIO = 0.30f
+    /** A row this close to the band colour is blank band, not label ink. */
+    private const val BAND_BLANK_MAX_OFF_RATIO = 0.05f
+
+    /** A row with more ink than this is picture content, not a label line. */
+    private const val CONTENT_MAX_OFF_RATIO = 0.60f
 
     /** A band that is thicker than this is a border or the picture itself. */
     private const val MAX_BAND_PERCENT = 40
@@ -34,8 +39,14 @@ object FooterBandDetector {
     /** Ignore a one-pixel seam; a real footer is thicker than half a percent. */
     private const val MIN_BAND_PERCENT = 0.5f
 
-    /** A row needs at least this share of contrasting pixels to count as text. */
-    private const val TEXT_MIN_RATIO = 0.005f
+    /** A taller continuous ink run is the picture, not another line of the label. */
+    const val DEFAULT_LABEL_LINE_PERCENT = 12
+
+    /** The label-line setting the editor offers: never below half a footer band. */
+    const val MIN_LABEL_LINE_PERCENT = 5
+
+    /** Above this a "label line" would be a slice of the picture. */
+    const val MAX_LABEL_LINE_PERCENT = 40
 
     /** The label is centred; a block hugging one side is picture content. */
     private const val TEXT_CENTER_TOLERANCE = 0.15f
@@ -48,6 +59,11 @@ object FooterBandDetector {
 
     /**
      * Height of the band at [atTop], or `null` when there is no text footer.
+     *
+     * [maxLabelLinePercent] is the tallest a single line of label text may be,
+     * as a percentage of the image height. A run of ink taller than that is the
+     * picture, which is what lets several label lines read as one band while a
+     * low-contrast picture edge still ends it.
      */
     fun detect(
         width: Int,
@@ -55,6 +71,7 @@ object FooterBandDetector {
         readRow: (y: Int, out: IntArray) -> Unit,
         atTop: Boolean,
         tolerancePercent: Int,
+        maxLabelLinePercent: Int = DEFAULT_LABEL_LINE_PERCENT,
     ): Int? {
         if (width <= 0 || height <= 0) return null
 
@@ -67,16 +84,44 @@ object FooterBandDetector {
         val minBand = max(4, (height * MIN_BAND_PERCENT / 100f).roundToInt())
         if (maxBand <= minBand) return null
 
+        val labelLinePercent = maxLabelLinePercent.coerceIn(MIN_LABEL_LINE_PERCENT, MAX_LABEL_LINE_PERCENT)
+        val maxLabelRun = max(2, height * labelLinePercent / 100)
+
         val row = IntArray(width)
         val reference = readBandColor(height, atTop, REFERENCE_ROWS, step, sampleCount, readRow, row) ?: return null
 
         var bandRows = 0
-        var textRows = 0
-        var offTotal = 0
-        var minOffX = Int.MAX_VALUE
-        var maxOffX = -1
-        var minOffY = Int.MAX_VALUE
-        var maxOffY = -1
+        var labelSeen = false
+        var labelRows = 0
+        var labelOffTotal = 0
+        var labelMinX = Int.MAX_VALUE
+        var labelMaxX = -1
+        var labelMinY = Int.MAX_VALUE
+        var labelMaxY = -1
+
+        // One ink run is measured on its own until it closes, because a run can
+        // turn out to be the picture rather than another line of the label.
+        var runStart = -1
+        var runRows = 0
+        var runOffTotal = 0
+        var runMinX = Int.MAX_VALUE
+        var runMaxX = -1
+
+        fun closeRun() {
+            if (runRows == 0) return
+            labelSeen = true
+            labelRows += runRows
+            labelOffTotal += runOffTotal
+            if (runMinX < labelMinX) labelMinX = runMinX
+            if (runMaxX > labelMaxX) labelMaxX = runMaxX
+            if (runStart < labelMinY) labelMinY = runStart
+            if (runStart + runRows - 1 > labelMaxY) labelMaxY = runStart + runRows - 1
+            runStart = -1
+            runRows = 0
+            runOffTotal = 0
+            runMinX = Int.MAX_VALUE
+            runMaxX = -1
+        }
 
         for (i in 0 until maxBand) {
             val y = if (atTop) i else height - 1 - i
@@ -97,31 +142,47 @@ object FooterBandDetector {
                 sample++
             }
 
-            // The label rows are part of the band: a row stops the scan only
-            // when it is no longer mostly the band colour.
             val offRatio = off.toFloat() / sampleCount
-            if (offRatio > BAND_MAX_OFF_RATIO) break
-            bandRows = i + 1
-
-            if (off > 0 && offRatio >= TEXT_MIN_RATIO) {
-                textRows++
-                offTotal += off
-                if (rowMinX < minOffX) minOffX = rowMinX
-                if (rowMaxX > maxOffX) maxOffX = rowMaxX
-                if (i < minOffY) minOffY = i
-                if (i > maxOffY) maxOffY = i
+            if (offRatio <= BAND_BLANK_MAX_OFF_RATIO) {
+                // Blank rows belong to the band and end a label line.
+                closeRun()
+                bandRows = i + 1
+                continue
             }
+            if (offRatio > CONTENT_MAX_OFF_RATIO) {
+                // A mostly-ink row inside a label run cannot be told from a
+                // thick glyph; answer "no footer" rather than crop half a label.
+                if (runRows > 0) return null
+                break
+            }
+
+            if (runRows == 0) runStart = i
+            runRows++
+            runOffTotal += off
+            if (rowMinX < runMinX) runMinX = rowMinX
+            if (rowMaxX > runMaxX) runMaxX = rowMaxX
+            if (runRows > maxLabelRun) {
+                // A continuous block taller than a label line is the picture:
+                // the band ends where the block started.
+                bandRows = runStart
+                runStart = -1
+                runRows = 0
+                break
+            }
+            bandRows = i + 1
         }
+        closeRun()
 
         if (bandRows < minBand || bandRows > maxBand) return null
-        if (textRows == 0 || offTotal < 4) return null
-        if (minOffX > maxOffX) return null
-        // A single contrasting row is noise; a label has some height.
-        if (maxOffY <= minOffY) return null
+        if (!labelSeen || labelRows < 2 || labelOffTotal < 4) return null
+        if (labelMinX > labelMaxX) return null
+        // The label sits inside the band, not on the picture edge: a scan cut
+        // through its label leaves no blank row behind it, so it is rejected.
+        if (labelMaxY >= bandRows - 1) return null
 
-        val textWidth = maxOffX - minOffX + 1
+        val textWidth = labelMaxX - labelMinX + 1
         if (textWidth > sampleCount * TEXT_MAX_WIDTH) return null
-        val textCenter = (minOffX + maxOffX) / 2f
+        val textCenter = (labelMinX + labelMaxX) / 2f
         val rowCenter = (sampleCount - 1) / 2f
         if (abs(textCenter - rowCenter) > sampleCount * TEXT_CENTER_TOLERANCE) return null
 

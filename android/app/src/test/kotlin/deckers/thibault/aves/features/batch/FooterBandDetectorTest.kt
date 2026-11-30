@@ -41,12 +41,13 @@ class FooterBandDetectorTest {
         pixels = IntArray(width * height) { index -> pixel(index % width, index / width) },
     )
 
-    private fun detect(rows: Rows, atTop: Boolean = false, tolerance: Int = 8): Int? = FooterBandDetector.detect(
+    private fun detect(rows: Rows, atTop: Boolean = false, tolerance: Int = 8, maxLabelLinePercent: Int = FooterBandDetector.DEFAULT_LABEL_LINE_PERCENT): Int? = FooterBandDetector.detect(
         width = rows.width,
         height = rows.height,
         readRow = rows::read,
         atTop = atTop,
         tolerancePercent = tolerance,
+        maxLabelLinePercent = maxLabelLinePercent,
     )
 
     /** A 40 px band at the requested edge with a centred 100 px label. */
@@ -102,6 +103,86 @@ class FooterBandDetectorTest {
             }
         }
         assertEquals(40, detect(rows))
+    }
+
+    @Test
+    fun `a dense label still removes the whole band`() {
+        // A real file name covers 45% of the row, and the tips of its glyphs are
+        // sparser still: the sparse/full pattern used to pass the text signature
+        // while the scan stopped at the first dense row, cropping only the blank
+        // margin below the text.
+        val rows = image(400, 500) { x, y ->
+            when {
+                y < 460 -> photo
+                y in 488..489 && x in 197..201 -> black
+                y in 476..487 && x in 20..379 && x % 2 == 0 -> black
+                else -> white
+            }
+        }
+        assertEquals(40, detect(rows))
+    }
+
+    @Test
+    fun `a multi-line label is one band`() {
+        // Two lines separated by a blank gap are one label: the gap must not end
+        // the band, or only the line nearer the edge would be cropped.
+        val rows = image(400, 500) { x, y ->
+            when {
+                y < 460 -> photo
+                y in 470..475 && x in 20..379 && x % 2 == 0 -> black
+                y in 480..485 && x in 20..379 && x % 2 == 0 -> black
+                else -> white
+            }
+        }
+        assertEquals(40, detect(rows))
+    }
+
+    @Test
+    fun `a solid bar through the label is not a footer`() {
+        // A row that is almost all ink inside a label run cannot be told from a
+        // thick glyph, so the detector answers "no band" instead of cropping the
+        // rows below the bar and leaving the rest.
+        val rows = image(400, 500) { x, y ->
+            when {
+                y < 460 -> photo
+                y == 478 -> black
+                y in 479..488 && x in 20..379 && x % 2 == 0 -> black
+                else -> white
+            }
+        }
+        assertNull(detect(rows))
+    }
+
+    @Test
+    fun `a tall low-contrast picture edge ends the band and is not cropped`() {
+        // The picture rows carry only 25% ink, below the content threshold, so
+        // the run height is what tells them from a label line.
+        val rows = image(400, 500) { x, y ->
+            when {
+                y >= 460 -> when {
+                    y in 484..489 && x in 20..379 && x % 2 == 0 -> black
+                    else -> white
+                }
+                x in 150..249 -> black
+                else -> white
+            }
+        }
+        assertEquals(40, detect(rows))
+    }
+
+    @Test
+    fun `a label line taller than the setting is picture content`() {
+        // A 30-row line is a band at the default 12% ceiling but too tall to be
+        // a line of type at 5%, where it is treated as the picture and skipped.
+        val rows = image(400, 500) { x, y ->
+            when {
+                y < 440 -> photo
+                y in 455..484 && x in 20..379 && x % 2 == 0 -> black
+                else -> white
+            }
+        }
+        assertEquals(60, detect(rows))
+        assertNull(detect(rows, maxLabelLinePercent = 5))
     }
 
     @Test

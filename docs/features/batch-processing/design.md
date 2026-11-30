@@ -264,12 +264,19 @@ rule, so both surfaces show or copy the same stem.
 `decorate.footer.trim` reverses it. A fixed height uses the same percentage
 meaning as the footer's band height, so 8% in both directions returns the
 original size. Automatic mode measures every image on its own: it reads the band
-colour from the outermost rows, scans inward while rows are almost entirely that
-colour, and requires a centred text signature before cropping. A plain white
-border, a letterbox or a white wall has no such signature and is skipped. The
-tolerance absorbs the softened edges of a footer that was uploaded and saved
-again. Detection is capped at 40% of the height, and the crop happens right after
-decode (orientation already normal) and before the adjustment replay.
+colour from the outermost rows and walks inward in blank and ink runs. Blank
+rows belong to the band and close a label line; an ink run no taller than
+`maxLabelLinePercent` of the height is a line of the label, and several lines
+separated by blank rows are unioned into one label. A taller run, or a row over
+60% ink, is the picture and ends the band at its first row. The label must be
+centred, narrower than 96% of the row, at least two rows tall, and followed by a
+blank row inside the band: a scan that was cut through its own label is reported
+as "no band" instead of cropping half of it. `maxLabelLinePercent` is an action
+setting, defaults to 12% and is never below 5%. A plain white border, a letterbox
+or a white wall has no such signature and is skipped. The tolerance absorbs the
+softened edges of a footer that was uploaded and saved again. Detection is capped
+at 40% of the height, and the crop happens right after decode (orientation
+already normal) and before the adjustment replay.
 
 ### A chain with no pixel work
 

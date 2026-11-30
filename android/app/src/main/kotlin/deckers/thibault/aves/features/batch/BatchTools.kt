@@ -158,6 +158,7 @@ private object FooterTrimTool : BatchTool {
             autoDetect = settings["autoDetect"] != false,
             heightPercent = ((settings["heightPercent"] as? Number)?.toInt() ?: 8).coerceIn(1, 40),
             tolerancePercent = ((settings["tolerancePercent"] as? Number)?.toInt() ?: 8).coerceIn(0, 50),
+            maxLabelLinePercent = ((settings["maxLabelLinePercent"] as? Number)?.toInt() ?: FooterBandDetector.DEFAULT_LABEL_LINE_PERCENT),
         )
     }
 }

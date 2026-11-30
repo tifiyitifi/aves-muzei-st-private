@@ -34,13 +34,16 @@ enum class FooterTrimEdge { BOTTOM, TOP, BOTH }
  * [autoDetect] measures every image on its own, because a batch mixes pictures
  * with different band colours and heights. [tolerancePercent] is the colour
  * distance that still counts as the band, which is what lets a re-uploaded,
- * softened footer be recognised.
+ * softened footer be recognised. [maxLabelLinePercent] is the tallest a single
+ * line of label text may be: a taller continuous block is read as the picture,
+ * so a wrapped label stays one band while a low-contrast picture edge ends it.
  */
 data class FooterTrimSpec(
     val edge: FooterTrimEdge,
     val autoDetect: Boolean,
     val heightPercent: Int,
     val tolerancePercent: Int,
+    val maxLabelLinePercent: Int = FooterBandDetector.DEFAULT_LABEL_LINE_PERCENT,
 )
 
 /** Output resizing, applied after the geometry adjustments and before the footer. */

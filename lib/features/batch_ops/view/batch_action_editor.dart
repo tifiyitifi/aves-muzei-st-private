@@ -543,6 +543,7 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
     final autoDetect = _action.settings['autoDetect'] != false;
     final height = (_action.settings['heightPercent'] as num?)?.toInt() ?? 8;
     final tolerance = (_action.settings['tolerancePercent'] as num?)?.toInt() ?? 8;
+    final maxLabelLine = (_action.settings['maxLabelLinePercent'] as num?)?.toInt() ?? 12;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -573,6 +574,17 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
           value: autoDetect,
           onChanged: (value) => _update({..._action.settings, 'autoDetect': value}),
         ),
+        if (autoDetect) ...[
+          Text(l10n.batchEditorPercent(l10n.batchEditorFooterTrimMaxLabelLine, maxLabelLine)),
+          Slider(
+            value: maxLabelLine.clamp(5, 30).toDouble(),
+            min: 5,
+            max: 30,
+            divisions: 25,
+            onChanged: (value) => _update({..._action.settings, 'maxLabelLinePercent': value.round()}),
+          ),
+          Text(l10n.batchEditorFooterTrimMaxLabelLineDescription, style: Theme.of(context).textTheme.bodySmall),
+        ],
         if (!autoDetect) ...[
           Text(l10n.batchEditorPercent(l10n.batchEditorFooterTrimHeight, height)),
           Slider(

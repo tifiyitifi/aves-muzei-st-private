@@ -25,6 +25,7 @@ Options:
   --flavor FLAVOR         play | izzy | libre | custom (default: custom)
   --serial SERIAL         Target device when several are connected
   --codegen               Run build_runner before the build
+  --no-clean              Keep the stale build caches after the build
   --dry-run               Print the detected target and commands, then exit
   -h, --help              Show this help
 EOF
@@ -34,6 +35,7 @@ MODE=profile
 FLAVOR=custom
 SERIAL=
 DO_CODEGEN=false
+DO_CLEAN=true
 DRY_RUN=false
 
 while [ "$#" -gt 0 ]; do
@@ -62,6 +64,10 @@ while [ "$#" -gt 0 ]; do
             ;;
         --codegen)
             DO_CODEGEN=true
+            shift
+            ;;
+        --no-clean)
+            DO_CLEAN=false
             shift
             ;;
         --dry-run)
@@ -127,6 +133,16 @@ if [ -z "$ABI" ]; then
 fi
 [ -n "$ABI" ] || die "unsupported device ABI: '$RAW_ABI' (abilist: '${ABILIST:-}')"
 
+# Flutter AOT-compiles every supported ABI by default, which costs build time
+# and one extra Flutter build directory per configuration. Only the connected
+# device ever runs this APK, so build just its ABI.
+case "$ABI" in
+    arm64-v8a)   TARGET_PLATFORM=android-arm64 ;;
+    armeabi-v7a) TARGET_PLATFORM=android-arm ;;
+    x86_64)      TARGET_PLATFORM=android-x64 ;;
+    *)           die "no target platform for abi: $ABI" ;;
+esac
+
 # A flavor swap overwrites tracked root files; require it to be applied first.
 cmp -s pubspec.yaml "flavors/pubspec_$FLAVOR.yaml" || die "root pubspec is not the $FLAVOR flavor; run scripts/apply_flavor_$FLAVOR.sh first"
 cmp -s pubspec.lock "flavors/pubspec_$FLAVOR.lock" || die "root pubspec.lock is not the $FLAVOR flavor; run scripts/apply_flavor_$FLAVOR.sh first"
@@ -163,9 +179,12 @@ if [ "$DRY_RUN" = true ]; then
         echo "  ./flutterw pub run build_runner build --delete-conflicting-outputs"
     fi
     echo "  ./flutterw gen-l10n"
-    echo "  ./flutterw build apk --$MODE --flavor $FLAVOR -t lib/main_$FLAVOR.dart --split-per-abi"
+    echo "  ./flutterw build apk --$MODE --flavor $FLAVOR -t lib/main_$FLAVOR.dart --split-per-abi --target-platform $TARGET_PLATFORM"
     echo "  adb -s $SERIAL install -r $APK"
     echo "  adb -s $SERIAL shell dumpsys package $PACKAGE"
+    if [ "$DO_CLEAN" = true ]; then
+        echo "  ./scripts/clean_build_cache.sh"
+    fi
     exit 0
 fi
 
@@ -179,7 +198,7 @@ INSTALL_LOG=$(mktemp)
 trap 'rm -f "$LOG" "$INSTALL_LOG"' EXIT INT TERM
 
 set +e
-./flutterw build apk "--$MODE" --flavor "$FLAVOR" -t "lib/main_$FLAVOR.dart" --split-per-abi > "$LOG" 2>&1
+./flutterw build apk "--$MODE" --flavor "$FLAVOR" -t "lib/main_$FLAVOR.dart" --split-per-abi --target-platform "$TARGET_PLATFORM" > "$LOG" 2>&1
 BUILD_STATUS=$?
 set -e
 cat "$LOG"
@@ -212,3 +231,10 @@ ACTUAL=$(printf '%s\n' "$INFO" | sed -n 's/.*versionCode=\([0-9][0-9]*\).*/\1/p'
 VERSION=$(printf '%s\n' "$INFO" | sed -n 's/.*versionName=\([^ ]*\).*/\1/p' | head -n 1)
 echo "installed $PACKAGE versionName=$VERSION versionCode=$ACTUAL"
 [ "$ACTUAL" = "$EXPECTED" ] || die "versionCode mismatch: installed $ACTUAL, build reported $EXPECTED"
+
+# The APK is installed and the build is verified, so the caches that the next
+# build will not read again can go: Flutter keeps one flutter_build directory
+# per build configuration and one test kernel per dart-define set forever.
+if [ "$DO_CLEAN" = true ]; then
+    ./scripts/clean_build_cache.sh || echo "warning: build cache cleanup failed" >&2
+fi

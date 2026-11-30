@@ -40,8 +40,11 @@ class BatchRunController extends ChangeNotifier {
   int _failed = 0;
   int _skipped = 0;
   int _dartFailed = 0;
+  final Set<int> _dartFailedIndices = {};
   bool _cancelRequested = false;
   int _copiedNames = 0;
+  final Map<int, String> _clipboardNames = {};
+  bool _hasDartStage = false;
   String? _lastOutputUri;
   String? _error;
 
@@ -113,8 +116,11 @@ class BatchRunController extends ChangeNotifier {
     _failed = 0;
     _skipped = 0;
     _dartFailed = 0;
+    _dartFailedIndices.clear();
     _cancelRequested = false;
     _copiedNames = 0;
+    _clipboardNames.clear();
+    _hasDartStage = actions.any((action) => action.enabled && action.runsInDart);
     _lastOutputUri = null;
     _error = null;
     _state = BatchRunState.running;
@@ -195,6 +201,9 @@ class BatchRunController extends ChangeNotifier {
       case BatchEventType.itemDone:
         _done++;
         _lastOutputUri = event.uri ?? _lastOutputUri;
+        final index = event.index;
+        final clipboardName = event.clipboardName;
+        if (index != null && clipboardName != null) _clipboardNames[index] = clipboardName;
         _enqueueRecord(event);
       case BatchEventType.itemFailed:
         _failed++;
@@ -206,8 +215,11 @@ class BatchRunController extends ChangeNotifier {
         _done = event.done ?? _done;
         _failed = event.failed ?? _failed;
         _skipped = event.skipped ?? _skipped;
-        _copiedNames = event.copiedNames ?? _copiedNames;
         _finish(event.cancelled ? BatchRunState.cancelled : BatchRunState.done);
+        // The native engine reports a finished pixel job; the Dart stage of the
+        // last item may still be queued. The clipboard write goes last so a
+        // metadata or placement failure can drop its name.
+        _enqueueClipboardWrite();
         return;
     }
     notifyListeners();
@@ -242,12 +254,14 @@ class BatchRunController extends ChangeNotifier {
       final target = current ?? (hasPlacement ? null : source);
       if (target == null) {
         _dartFailed++;
+        _dartFailedIndices.add(index);
         notifyListeners();
         return;
       }
       final outcome = await entryActions.apply(entry: target, actions: dartActions, source: source);
       if (!outcome.success) {
         _dartFailed++;
+        _dartFailedIndices.add(index);
         notifyListeners();
         return;
       }
@@ -284,6 +298,42 @@ class BatchRunController extends ChangeNotifier {
       // A failed record must never fail the run: the file exists either way.
       batchLog.w('failed to record batch result ${recorded.resultUri}', error, stack);
     }
+  }
+
+  /// Writes the run's clipboard list once no later stage can fail an item.
+  ///
+  /// The native engine reports a name only for an item whose pixel pipeline
+  /// finished; [index] still has to survive placement and metadata. A chain with
+  /// no Dart stage has nothing left to fail, so it writes at `jobDone`; a mixed
+  /// chain waits behind the record queue, which is what makes the failure set
+  /// final. A failure contributes nothing, and an empty list leaves the previous
+  /// clipboard content alone.
+  void _enqueueClipboardWrite() {
+    if (_clipboardNames.isEmpty) return;
+    if (_hasDartStage) {
+      _recordQueue = _recordQueue.then((_) => _writeClipboardNames());
+    } else {
+      unawaited(_writeClipboardNames());
+    }
+  }
+
+  Future<void> _writeClipboardNames() async {
+    final indices = _clipboardNames.keys.where((index) => !_dartFailedIndices.contains(index)).toList()..sort();
+    final names = [for (final index in indices) _clipboardNames[index]!];
+    if (names.isEmpty) {
+      _copiedNames = 0;
+      notifyListeners();
+      return;
+    }
+    try {
+      final copied = await appService.copyToClipboard(text: names.join('\n'));
+      if (copied) _copiedNames = names.length;
+    } catch (error, stack) {
+      // The files are already written; a clipboard surface that refuses the
+      // write must not turn the run into a failure.
+      batchLog.w('failed to copy ${names.length} batch file names', error, stack);
+    }
+    notifyListeners();
   }
 
   void _finish(BatchRunState state) {

@@ -14,6 +14,7 @@ import 'package:aves/services/media/media_fetch_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../common.dart';
+import '../../fake/android_app_service.dart';
 import '../../fake/media_fetch_service.dart';
 
 /// The controller is the only place that decides what becomes a result row and
@@ -38,6 +39,7 @@ void main() {
     recorder = _FakeRecorder();
     controller = BatchRunController(service: service, recorder: recorder);
     (getIt<MediaFetchService>() as FakeMediaFetchService).entries = {};
+    (appService as FakeAppService).reset();
   });
 
   tearDown(() async {
@@ -120,14 +122,56 @@ void main() {
     expect(controller.state, BatchRunState.done);
   });
 
-  test('surfaces how many names the native side copied', () async {
-    await controller.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: [BatchActions.copyName()]);
+  test('writes the finished names once after the whole chain', () async {
+    await controller.run(entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')}, actions: [BatchActions.copyName()]);
 
-    service.emit(const BatchEvent(type: BatchEventType.jobDone, done: 1, copiedNames: 2));
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', clipboardName: 'IMG_0001'))
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 1, entryId: 2, uri: 'content://media/20', clipboardName: 'IMG_0002'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 2));
 
-    await controller.settled;
+    await controller.recordsSettled;
+    await pumpEventQueue();
 
+    expect((appService as FakeAppService).lastCopiedText, 'IMG_0001\nIMG_0002');
     expect(controller.copiedNames, 2);
+  });
+
+  test('a Dart-stage failure keeps its name off the clipboard', () async {
+    final actions = _FakeEntryActions()..failures = {'content://media/2'};
+    final mixed = BatchRunController(service: service, recorder: recorder, entryActions: actions);
+    await mixed.run(
+      entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')},
+      actions: [BatchActions.copyName(), BatchActions.addTag('keep')],
+    );
+
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', clipboardName: 'IMG_0001'))
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 1, entryId: 2, uri: 'content://media/20', clipboardName: 'IMG_0002'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 2));
+    await mixed.recordsSettled;
+    mixed.dispose();
+
+    // The first item finished the whole chain; the second one failed its tag
+    // write, so only the first name may reach the clipboard.
+    expect((appService as FakeAppService).lastCopiedText, 'IMG_0001');
+    expect(mixed.copiedNames, 1);
+    expect(mixed.failed, 1);
+  });
+
+  test('an all-failed run leaves the clipboard untouched', () async {
+    final actions = _FakeEntryActions()..failures = {'content://media/1'};
+    final mixed = BatchRunController(service: service, recorder: recorder, entryActions: actions);
+    await mixed.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: [BatchActions.copyName(), BatchActions.addTag('keep')]);
+
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', clipboardName: 'IMG_0001'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 1));
+    await mixed.recordsSettled;
+    mixed.dispose();
+
+    expect((appService as FakeAppService).lastCopiedText, isNull);
+    expect(mixed.copiedNames, 0);
   });
 
   test('runs only on standard images, skipping videos and RAW', () async {
@@ -273,6 +317,10 @@ class _FakeEntryActions extends Fake implements BatchEntryActionsService {
   final List<AvesEntry?> entries = [];
   final List<AvesEntry?> sources = [];
 
+  /// Entries whose Dart stage must fail, to reproduce a native success that the
+  /// rest of the chain cannot finish.
+  Set<String> failures = {};
+
   @override
   Future<BatchEntryActionResult> apply({
     required AvesEntry entry,
@@ -282,6 +330,7 @@ class _FakeEntryActions extends Fake implements BatchEntryActionsService {
   }) async {
     entries.add(entry);
     sources.add(source);
+    if (failures.contains(entry.uri)) return const BatchEntryActionResult.failure(message: 'tag write failed');
     return BatchEntryActionResult(success: true, changed: true, entry: entry);
   }
 }

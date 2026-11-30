@@ -45,10 +45,9 @@ class BatchNamesTest {
     }
 
     @Test
-    fun `copied names are one per line and respect the extension flag`() {
-        val names = listOf("IMG_0001.jpg", "IMG_0002.png", "2024.05.vacation")
-
-        assertEquals("IMG_0001\nIMG_0002\n2024.05.vacation", BatchNames.formatCopiedNames(names, includeExtension = false))
-        assertEquals("IMG_0001.jpg\nIMG_0002.png\n2024.05.vacation", BatchNames.formatCopiedNames(names, includeExtension = true))
+    fun `a copied name respects the extension flag`() {
+        assertEquals("IMG_0001", BatchNames.formatCopiedName("IMG_0001.jpg", includeExtension = false))
+        assertEquals("IMG_0001.jpg", BatchNames.formatCopiedName("IMG_0001.jpg", includeExtension = true))
+        assertEquals("2024.05.vacation", BatchNames.formatCopiedName("2024.05.vacation", includeExtension = false))
     }
 }

@@ -35,6 +35,7 @@ import java.nio.FloatBuffer
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.max
@@ -113,6 +114,16 @@ class WallpaperRenderer(
     // turn into a crossfade.
     private val reloadAgainImmediate = AtomicBoolean(false)
     private val advanceInFlight = AtomicBoolean(false)
+
+    /**
+     * Bumped before a promoted frame is published.
+     *
+     * A frame decoded before the promotion must not write `runtime.json` after
+     * it: the two share the state generation, so the old slot would survive a
+     * restart even though the user already advanced. Every frame carries the
+     * epoch it was loaded under, and only the current epoch may write.
+     */
+    private val runtimeEpoch = AtomicLong(0)
 
     /**
      * Taps that arrived while no slot was baked yet.
@@ -533,6 +544,7 @@ class WallpaperRenderer(
             effectTexture = effectTexture,
             aspect = width.toFloat() / height.toFloat(),
             refillRequested = loaded.refillRequested,
+            runtimeEpoch = loaded.runtimeEpoch,
         )
         Log.d(
             TAG,
@@ -695,6 +707,9 @@ class WallpaperRenderer(
             doubleTapBinding = state.doubleTapAction
             threeFingerBinding = state.threeFingerAction
             val frame = decodeFrame(state, target.next, immediate = false, refillRequested = true) ?: return null
+            // Bump before the write: a stale frame may be consumed by the GL
+            // thread at any point, and its epoch check must already reject it.
+            val epoch = runtimeEpoch.incrementAndGet()
             // The promotion is persisted before the crossfade so a reload cannot
             // fall back to the old artwork. `frame.next` carries the deeper spare
             // so the second tap is served without waiting for Flutter.
@@ -706,6 +721,7 @@ class WallpaperRenderer(
                     refillRequested = true,
                 ),
             )
+            frame.runtimeEpoch = epoch
             Log.d(TAG, "advance.promote generation=${state.generation} slot=${target.next.id} next=${frame.next}")
             // Ask the running app to adopt this slot and bake the next one; the
             // wallpaper already shows the artwork, so the refill is invisible.
@@ -741,6 +757,7 @@ class WallpaperRenderer(
         slot: WallpaperSlotFiles,
         immediate: Boolean,
         refillRequested: Boolean = false,
+        epoch: Long = runtimeEpoch.get(),
     ): LoadedFrame? {
         val sharpFile = store.resolve(slot.sharp) ?: return null
         val effectFile = slot.effectFor(lockScreenVisible)?.let(store::resolve)
@@ -771,6 +788,7 @@ class WallpaperRenderer(
             identity = identity,
             immediate = immediate,
             refillRequested = refillRequested,
+            runtimeEpoch = epoch,
         )
     }
 
@@ -789,6 +807,12 @@ class WallpaperRenderer(
 
     private fun writeRuntime(frame: UploadedFrame) {
         if (frame.generation < 0) return
+        if (frame.runtimeEpoch != runtimeEpoch.get()) {
+            // A promotion ran after this frame was decoded; it already wrote the
+            // newer slot, and this frame shares its state generation.
+            Log.d(TAG, "runtime.write skipped after promotion current=${frame.current}")
+            return
+        }
         try {
             store.writeRuntime(
                 WallpaperRuntime(
@@ -866,6 +890,7 @@ class WallpaperRenderer(
         val identity: String,
         val immediate: Boolean,
         val refillRequested: Boolean,
+        var runtimeEpoch: Long,
     ) {
         fun recycle() {
             if (!sharp.isRecycled) sharp.recycle()
@@ -883,6 +908,7 @@ class WallpaperRenderer(
         val effectTexture: Int,
         val aspect: Float,
         val refillRequested: Boolean,
+        val runtimeEpoch: Long,
     ) {
         fun destroy() {
             val textures = intArrayOf(sharpTexture, effectTexture).filter { it != 0 }.toIntArray()

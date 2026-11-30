@@ -2,6 +2,8 @@
 
 Status: accepted (copy filename)
 
+Superseded by: `0032-the-clipboard-write-follows-the-whole-chain` (the one write now happens in Dart after the last placement/metadata stage, so a Dart-stage failure contributes no name)
+
 ## Context
 
 "Copy the filename" is a batch action, but a clipboard is a single cell, not a

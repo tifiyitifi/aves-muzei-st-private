@@ -966,6 +966,28 @@ void main() {
       expect(state.queueLength, 3);
     });
 
+    test('a back promotion wins over a concurrent advance', () async {
+      serve(entries(12));
+      await engine.prepare();
+      await engine.nextArtwork();
+      final moved = (await store.readState())!;
+      expect(moved.currentSlot?.entryId, 49);
+      expect(moved.previousSlot?.entryId, 50);
+      // The native bar promoted the previous photo while this run was due: the
+      // runtime names it as current and the frame it left as the forward spare.
+      await store.runtimeFile.writeAsString(
+        '{"generation":${moved.generation},"current":${moved.previous},"next":${moved.current},"refillRequested":true}',
+      );
+
+      expect(await engine.syncNow(), GroupedWallpaperSyncResult.baked);
+
+      final state = (await store.readState())!;
+      // The adoption is the user's newest intent; this run's own advance must
+      // not step straight back to the photo the promotion moved away from.
+      expect(state.currentSlot?.entryId, 50);
+      expect(state.generation, moved.generation + 1);
+    });
+
     test('adopts a promotion made while the queue was baking', () async {
       serve(entries(12));
       await engine.prepare();
@@ -1589,6 +1611,27 @@ void main() {
     expect(await engine.syncNow(), GroupedWallpaperSyncResult.failed);
     expect((await store.readState())!.generation, generation);
     expect(groupedWallpaperEmptyNotice.isPending, isTrue);
+  });
+
+  test('a reload failure after the write does not rewind the queue', () async {
+    serve(entries(12));
+    await engine.prepare();
+    final before = (await store.readState())!;
+    var thrown = false;
+    platform.onReload = () {
+      if (thrown) return;
+      thrown = true;
+      throw StateError('renderer reload failed');
+    };
+
+    expect(await engine.syncNow(), GroupedWallpaperSyncResult.failed);
+
+    final state = (await store.readState())!;
+    // The bake landed before the reload failed: the state on disk is the newer
+    // one, and the failure path must not write the pre-run snapshot over it.
+    expect(state.currentSlot?.entryId, 49);
+    expect(state.status, GroupedWallpaperStatus.ready);
+    expect(state.generation, before.generation + 1);
   });
 
   test('concurrent runs are serialized instead of writing at the same time', () async {

@@ -21,6 +21,7 @@ Native Kotlin tests have no host resolution and are recorded as
 | STA-10 | Slot files | WHEN a slot is written, THE SYSTEM SHALL write its PNG and `art.json`, and clear SHALL remove the feature directory | the files and the state must not drift | `F:wallpaper_state_test#writes a slot file through the temp directory`; `F:wallpaper_state_test#writes slot artwork JSON and deletes the slot`; `F:wallpaper_state_test#clear removes the whole feature directory` |
 | STA-11 | Exclusive writer | WHEN two stores share a directory, THE SYSTEM SHALL never write at the same time, and a nested section SHALL reuse the held lock | the page and the refill both write | `F:wallpaper_state_store_test#two stores on the same directory never write at the same time`; `F:wallpaper_state_store_test#a nested exclusive section reuses the held lock` |
 | STA-12 | Spare depth | WHEN a state predates the second spare, THE SYSTEM SHALL keep one spare; an invalid second spare SHALL be ignored | an older file must keep working | `F:wallpaper_state_test#a state without next2 keeps a single spare`; `F:wallpaper_state_test#an invalid next2 is ignored` |
+| STA-13 | Lock timeout | The writer lock times out while another writer commits | WHEN the section runs fail-open, THE SYSTEM SHALL NOT write a state older than the generation already on disk | a crashed writer must not wedge the wallpaper, but a live one must not be overwritten | `F:wallpaper_state_store_test#a timed-out section does not overwrite a newer state` |
 
 ## Baking and appearance
 
@@ -62,6 +63,13 @@ Native Kotlin tests have no host resolution and are recorded as
 | CTL-13 | Spare identity | WHEN the spare is picked, THE SYSTEM SHALL exclude the queued artwork; a duplicate from an older build SHALL be repaired; a single artwork SHALL keep its repeated spare | two slots with one photo waste a tap | `F:wallpaper_controller_test#the spare pick excludes the artwork already queued`; `F:wallpaper_controller_test#a duplicate spare left by an older build is repaired on startup`; `F:wallpaper_controller_test#a single-artwork source keeps its repeated spare` |
 | CTL-14 | Random advance | WHEN advancing with random ordering, THE SYSTEM SHALL never repeat a queued artwork and SHALL remember what it promoted without slot paths | a repeat looks like a broken tap | `F:wallpaper_controller_test#advancing with a random ordering never repeats a queued artwork`; `F:wallpaper_controller_test#advancing remembers the artwork it promotes, without slot paths` |
 | CTL-15 | Fallback | WHEN the queue is empty, THE SYSTEM SHALL fall back to the newest artwork whose original still exists, and SHALL show nothing when none does | history must not resurrect a deleted file | `F:wallpaper_controller_test#the fallback skips artworks whose original file is gone`; `F:wallpaper_controller_test#the fallback is empty when nothing survived` |
+
+## Native renderer
+
+| ID | Case | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- |
+| RND-1 | Promotion monotonicity | A frame decoded before a tap reaches the GL thread after the promotion wrote `runtime.json` | WHEN a frame's runtime epoch predates the promotion, THE SYSTEM SHALL not write its slot to `runtime.json` | the stale frame shares the state generation, so a write would survive a restart and rewind the tap | `M` |
+| BRG-1 | Detach handshake | The page closes while a wallpaper tap is being posted | WHEN the page detaches, THE SYSTEM SHALL keep its handler until the native side acknowledges, and SHALL NOT let a late ack clear a newer page's handler | a synchronous clear let the native flag stay true while Dart had no handler, so the tap was neither delivered nor sent to the refill | `-:platform channel detach ack, no host fixture` |
 
 ## Sources and scopes
 

@@ -81,6 +81,13 @@ class GroupedWallpaperStateStore {
   /// Nesting depth of [runExclusive] in this isolate.
   int _lockDepth = 0;
 
+  /// The current section could not take the lock and is running fail-open.
+  ///
+  /// The timeout keeps a crashed writer from wedging the wallpaper forever, so
+  /// the body still runs. A state write then refuses to replace a strictly newer
+  /// generation that landed while the section was running.
+  bool _lockTimedOut = false;
+
   new(this.root);
 
   File get lockFile => File(p.join(root.path, lockFileName));
@@ -105,10 +112,12 @@ class GroupedWallpaperStateStore {
     }
     final handle = await _openLock(timeout);
     _lockDepth = 1;
+    _lockTimedOut = handle == null;
     try {
       return await body();
     } finally {
       _lockDepth = 0;
+      _lockTimedOut = false;
       await _closeLock(handle);
     }
   }
@@ -445,6 +454,13 @@ class GroupedWallpaperStateStore {
 
   Future<void> writeState(GroupedWallpaperState state) async {
     await ensureLayout();
+    if (_lockTimedOut) {
+      final existing = await readState();
+      if (existing != null && existing.generation > state.generation) {
+        groupedWallpaperLog.w('state.write skipped: newer generation ${existing.generation} > ${state.generation}');
+        return;
+      }
+    }
     await _writeJson(stateFile, state.toJsonMap(), 'state.json');
     groupedWallpaperLog.d('state.write generation=${state.generation} status=${state.status.name} entry=${state.entryId}');
   }

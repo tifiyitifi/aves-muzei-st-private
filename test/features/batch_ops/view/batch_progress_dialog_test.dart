@@ -43,8 +43,9 @@ void main() {
     WidgetTester tester, {
     required bool autoCloseOnDone,
     ValueChanged<bool>? onAutoCloseChanged,
+    List<BatchAction>? actions,
   }) async {
-    await controller.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: [BatchActions.rotate()]);
+    await controller.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: actions ?? [BatchActions.rotate()]);
     await tester.pumpWidget(_host());
     unawaited(
       _showProgressDialog(
@@ -70,9 +71,11 @@ void main() {
 
   testWidgets('a completed run keeps its completion page until it is closed', (tester) async {
     final choices = <bool>[];
-    await openDialog(tester, autoCloseOnDone: false, onAutoCloseChanged: choices.add);
+    await openDialog(tester, autoCloseOnDone: false, onAutoCloseChanged: choices.add, actions: [BatchActions.copyName()]);
 
-    service.emit(const BatchEvent(type: BatchEventType.jobDone, done: 1, copiedNames: 1));
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', clipboardName: 'IMG_0001'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 1));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);

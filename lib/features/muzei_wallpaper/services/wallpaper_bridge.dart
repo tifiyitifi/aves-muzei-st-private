@@ -16,6 +16,10 @@ class WallpaperBridge {
 
   static const WallpaperBridge instance = WallpaperBridge();
 
+  /// Orders overlapping attach/detach calls, so a late native ack cannot clear
+  /// the handler a newer page just installed.
+  static int _requestHandlerGeneration = 0;
+
   const new();
 
   /// Whether [AvesLiveWallpaperService] is the current system wallpaper.
@@ -67,20 +71,30 @@ class WallpaperBridge {
     VoidCallback? onReloadRequested,
   }) {
     final attached = onAdvanceRequested != null || onReloadRequested != null;
-    unawaited(_invoke<void>('setRequestHandler', {'attached': attached}));
-    if (!attached) {
-      _channel.setMethodCallHandler(null);
-      return;
+    final generation = ++_requestHandlerGeneration;
+    if (attached) {
+      // Install before telling native: once the native flag is true a tap may be
+      // posted at any moment, and a missing handler would drop it while the
+      // native side still believes the page is listening.
+      _channel.setMethodCallHandler((call) async {
+        switch (call.method) {
+          case 'advanceRequested':
+            onAdvanceRequested?.call();
+          case 'reloadRequested':
+            onReloadRequested?.call();
+        }
+        return null;
+      });
     }
-    _channel.setMethodCallHandler((call) async {
-      switch (call.method) {
-        case 'advanceRequested':
-          onAdvanceRequested?.call();
-        case 'reloadRequested':
-          onReloadRequested?.call();
-      }
-      return null;
-    });
+    // Detach waits for the native ack before clearing the handler. A tap landing
+    // in that window is still delivered to the page instead of being dropped
+    // because the native flag and the Dart handler disagreed.
+    unawaited(
+      _invoke<void>('setRequestHandler', {'attached': attached}).then((_) {
+        if (generation != _requestHandlerGeneration) return;
+        if (!attached) _channel.setMethodCallHandler(null);
+      }),
+    );
   }
 
   Future<T?> _invoke<T>(String method, [Map<String, Object?>? arguments]) async {

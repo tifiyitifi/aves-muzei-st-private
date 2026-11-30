@@ -60,7 +60,7 @@ Out of scope for v1:
 | Name pattern, replace previous | `{name}` |
 | Name pattern, keep versions | `{name}_{date}` |
 | Name pattern, copy & share | `{name}_{date}` |
-| Clipboard tool | `file.copyName`, one main-thread write per run, source names only |
+| Clipboard tool | `file.copyName`, one write per run after the whole chain, source names only |
 | Completion page | kept after a successful run; `batch.doneAutoClose` default off |
 | Run history | ad-hoc normal batch only; default 100, `batch.runHistoryLimit` 0–1000 |
 | Preset name suggestion | `Preset {serial}`; the description defaults to the creation time |

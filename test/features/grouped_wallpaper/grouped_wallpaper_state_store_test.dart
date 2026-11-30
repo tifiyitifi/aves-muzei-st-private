@@ -64,6 +64,28 @@ void main() {
     expect(secondEntered, isTrue);
   });
 
+  test('a timed-out section does not overwrite a newer state', () async {
+    final holder = GroupedWallpaperStateStore(dir);
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    final held = holder.runExclusive(() async {
+      entered.complete();
+      await release.future;
+    });
+    await entered.future;
+
+    // The other writer committed while this section was waiting for the lock.
+    await store.writeState(state);
+    await store.runExclusive(
+      () => store.writeState(state.copyWith(generation: state.generation - 1)),
+      timeout: const Duration(milliseconds: 1),
+    );
+
+    expect((await store.readState())!.generation, state.generation);
+    release.complete();
+    await held;
+  });
+
   test('a missing state file reads as no state', () async {
     expect(await store.readState(), isNull);
     expect(await store.readRuntime(), isNull);

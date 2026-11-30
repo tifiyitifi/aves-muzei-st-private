@@ -834,7 +834,12 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     // A forward step walks the usage history: both neighbours are already
     // baked, so a wallpaper tap, the interval and the bar's "next" are the same
     // move, and only the newest record creates a new photo.
-    final move = advance ? _moveTo(current, current.next, navigated: true) : null;
+    //
+    // A promotion adopted above is the newest intent, and the automatic advance
+    // of this run must not walk over it. For a forward promotion the target is
+    // already spent; for a backward one its `next` is the frame it left, so
+    // stepping there would undo the user's tap before the settle re-adopts it.
+    final move = advance && !promoted ? _moveTo(current, current.next, navigated: true) : null;
     if (move != null) {
       final result = await _settle(
         store,
@@ -2299,6 +2304,19 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     // A repeated failure for the group already recorded needs no second write;
     // only the one-time notice may be reported again (it dedupes itself).
     if (previous != null && previous.status == GroupedWallpaperStatus.unavailable && previous.groupId == groupId) {
+      if (groupId.isNotEmpty) groupedWallpaperEmptyNotice.report(groupId: groupId, groupName: groupName, failed: true);
+      return;
+    }
+    // The reload that failed can come after the state write succeeded (a bake
+    // landed, the renderer refused the reload). Writing the pre-run snapshot now
+    // would bump the generation a second time and rewind the queue to a slot the
+    // failed run already freed, so the newer state on disk stays authoritative.
+    final stored = await store.readState();
+    final writtenAlready = previous == null
+        ? (stored?.generation ?? 0) > 0
+        : stored != null && stored.generation > previous.generation;
+    if (writtenAlready) {
+      groupedWallpaperLog.w('sync.failure after a write generation=${stored!.generation}');
       if (groupId.isNotEmpty) groupedWallpaperEmptyNotice.report(groupId: groupId, groupName: groupName, failed: true);
       return;
     }

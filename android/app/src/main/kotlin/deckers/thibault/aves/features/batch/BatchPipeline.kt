@@ -50,12 +50,12 @@ data class ResizeSpec(
 )
 
 /**
- * Puts the source file names of the finished items on the clipboard once at the
- * end of the run.
+ * Reports the source file name of each finished item to the controller.
  *
  * [includeExtension] decides whether the copied name keeps its known image
  * extension. This is a run-level side effect, not per-item pixel work: the
- * executor collects the names and writes the clipboard after the loop.
+ * executor formats each name with `itemDone`, and the controller writes the
+ * clipboard after the Dart stage of every item has settled.
  */
 data class CopyNameSpec(
     val includeExtension: Boolean = false,

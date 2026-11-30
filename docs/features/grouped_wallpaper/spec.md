@@ -272,6 +272,12 @@ Rules: `SWITCHUI-1`.
 
 - WHEN the page and the headless worker write the same state root, THE SYSTEM SHALL serialize the read-modify-write.
 - WHEN the stored state is upgraded, THE SYSTEM SHALL do it under the writer lock.
+- WHEN the writer lock times out, THE SYSTEM SHALL still run the section but
+  SHALL NOT replace a state whose generation is newer than the one it writes.
 - WHEN an empty group's config changes, THE SYSTEM SHALL rewrite the state.
 - WHEN one step is persisted, THE SYSTEM SHALL bump the generation once.
+- WHEN a run adopts a promotion the renderer already made, THE SYSTEM SHALL not
+  also apply its own advance in that run.
+- WHEN a run fails after its state write landed, THE SYSTEM SHALL keep the newer
+  state instead of writing the pre-run snapshot over it.
 - WHEN frames are pruned after a history-limit change, THE SYSTEM SHALL use the same 6..24 cache bound as every other prune.

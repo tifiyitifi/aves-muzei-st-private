@@ -76,6 +76,10 @@ class _MuzeiWallpaperPageState extends State<MuzeiWallpaperPage> with WidgetsBin
   /// the user's pan and zoom.
   (String, Size, Size)? _viewportGeometry;
 
+  /// The page is tearing down: the request handler may still be installed until
+  /// the native detach ack, so a late tap must not touch the controller.
+  bool _closing = false;
+
   @override
   void initState() {
     super.initState();
@@ -92,7 +96,10 @@ class _MuzeiWallpaperPageState extends State<MuzeiWallpaperPage> with WidgetsBin
     // A wallpaper tap promotes the prefetched slot natively. Adopt it and refill
     // the freed slot right away instead of waiting for the app to resume.
     WallpaperBridge.instance.setRequestHandler(
-      onAdvanceRequested: () => unawaited(controller.syncRuntime()),
+      onAdvanceRequested: () {
+        if (_closing) return;
+        unawaited(controller.syncRuntime());
+      },
     );
     unawaited(_loadSingleEntryTitle(controller));
     unawaited(_loadFallback(controller));
@@ -151,6 +158,7 @@ class _MuzeiWallpaperPageState extends State<MuzeiWallpaperPage> with WidgetsBin
 
   @override
   void dispose() {
+    _closing = true;
     WidgetsBinding.instance.removeObserver(this);
     WallpaperBridge.instance.setRequestHandler();
     _viewport.dispose();

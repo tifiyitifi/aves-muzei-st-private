@@ -22,9 +22,7 @@ object BatchNames {
         return if (KNOWN_EXTENSIONS.contains(extension)) name.substring(0, dot) else name
     }
 
-    /** The clipboard text for one run, one finished item per line. */
-    fun formatCopiedNames(names: List<String>, includeExtension: Boolean): String =
-        names.joinToString("\n") { name ->
-            if (includeExtension) name else stripKnownExtension(name)
-        }
+    /** One finished item's clipboard line, before the run joins them. */
+    fun formatCopiedName(name: String, includeExtension: Boolean): String =
+        if (includeExtension) name else stripKnownExtension(name)
 }

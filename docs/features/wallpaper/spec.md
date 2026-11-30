@@ -25,6 +25,8 @@ evidence.
   renderer's slot as current.
 - WHEN two processes write the state, THE SYSTEM SHALL serialise them with the
   file lock.
+- WHEN the writer lock times out, THE SYSTEM SHALL still run the section but
+  SHALL NOT replace a state whose generation is newer than the one it writes.
 
 ## Taps and promotion
 
@@ -38,6 +40,11 @@ evidence.
   startup.
 - WHEN a tap arrives while no app engine runs, THE SYSTEM SHALL enqueue a
   background refill instead of dropping it.
+- WHEN a frame decoded before a promotion reaches the renderer, THE SYSTEM SHALL
+  not let it overwrite the promoted `runtime.json`.
+- WHEN the page detaches its request handler, THE SYSTEM SHALL keep receiving
+  until the native side acknowledges the detach, so a tap in flight is not
+  dropped.
 
 ## Sources, ordering and single artwork
 

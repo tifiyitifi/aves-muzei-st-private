@@ -343,10 +343,12 @@ Rules: `RUN-18`, `UI-10`.
 ### FR-39 — The copy-name tool puts the source names on the clipboard
 
 WHEN the copy-name tool is enabled, THE SYSTEM SHALL collect the source file name
-of every item that finishes, SHALL write them once as newline-separated text at
-the end of the run, and SHALL include a known image extension only when the
-tool's switch asks for it. A failed, skipped or cancelled item SHALL NOT add a
-name.
+of every item whose whole chain finishes, SHALL write them once as
+newline-separated text after the last item's placement and metadata stage has
+settled, and SHALL include a known image extension only when the tool's switch
+asks for it. A failed, skipped or cancelled item SHALL NOT add a name, including
+an item whose native pixel stage succeeded but whose placement or metadata stage
+failed.
 
 Rules: `RUN-20`.
 

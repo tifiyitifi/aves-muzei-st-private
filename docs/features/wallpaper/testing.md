@@ -50,6 +50,9 @@ because the host register checker only resolves Dart test names.
    screen for three cycles: expect the decoy to change and the home photo to
    stay. Turn the screen off across a cycle: expect no bake. (`AUT-13`, `AUT-14`,
    `AUT-15`)
+8. Tap the wallpaper once while a home/lock surface switch is still decoding,
+   then force-stop and relaunch. Expect the promoted photo to be the one the
+   renderer adopted, not the surface that finished decoding later. (`RND-1`)
 
 ## Privacy
 

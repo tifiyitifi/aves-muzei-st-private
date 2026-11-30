@@ -33,7 +33,7 @@ collection/viewer action
   -> batch_stream channel              arguments are the whole job
   -> BatchStreamHandler                parses, launches on the IO scope
   -> BatchExecutor                     one item at a time, cancellation between items,
-                                       collects names, one clipboard write at the end
+                                       reports each finished item's clipboard name
   -> BatchToolRegistry                 tools describe work, they never touch pixels
   -> BatchPipeline                     adjustments/resize/footer/footerTrim/format/refreshTime/copyName
   -> RefraBakeRunner                   no-pixel chain: byte copy
@@ -76,13 +76,16 @@ is `itemSkipped`, counted separately and never recorded.
 
 ### The clipboard is a run-level side effect
 
-`file.copyName` does not touch pixels: it asks the executor to collect the source
-name of every item that finished. After the loop, before `jobDone`, the executor
-writes one newline-separated list on the main thread, so a multi-item run leaves
-one list instead of overwriting the clipboard per item. The write suspends rather
-than posting fire-and-forget, so the terminal event reports the names it really
-copied; a clipboard failure is logged and never turns a written file into a
-failed item. A cancelled run still copies the names of the items it finished. A
+`file.copyName` does not touch pixels: the executor formats the source name of
+every item it finished and reports it with `itemDone`. The controller collects
+those names and writes one newline-separated list through the app service once
+the Dart stage of the whole run has settled, so a multi-item run leaves one list
+instead of overwriting the clipboard per item and an item whose placement or
+metadata write failed contributes nothing. A chain with no Dart stage writes at
+`jobDone`; a mixed chain appends the write to the record queue, so it runs after
+the failure set is final. The completion page therefore reports the names that
+really reached the clipboard; a clipboard failure is logged and never turns a
+written file into a failed item. A cancelled run still copies the names of the items it finished. A
 chain with no pixel work still writes a result copy: a batch action always
 produces one, and the clipboard is attached to that run rather than replacing it.
 

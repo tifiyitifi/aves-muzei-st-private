@@ -37,6 +37,13 @@ class WallpaperStateStore {
   /// which is what serializes the foreground page and the background refill.
   int _lockDepth = 0;
 
+  /// The current section could not take the lock and is running fail-open.
+  ///
+  /// The timeout keeps a crashed writer from wedging the wallpaper forever, so
+  /// the body still runs. A state write then refuses to replace a strictly newer
+  /// generation that landed while the section was running.
+  bool _lockTimedOut = false;
+
   new(this.root);
 
   File get lockFile => File(p.join(root.path, lockFileName));
@@ -61,10 +68,12 @@ class WallpaperStateStore {
     }
     final handle = await _openLock(timeout);
     _lockDepth = 1;
+    _lockTimedOut = handle == null;
     try {
       return await body();
     } finally {
       _lockDepth = 0;
+      _lockTimedOut = false;
       await _closeLock(handle);
     }
   }
@@ -153,6 +162,13 @@ class WallpaperStateStore {
   }
 
   Future<void> writeState(WallpaperState state) async {
+    if (_lockTimedOut) {
+      final existing = await readState();
+      if (existing != null && existing.generation > state.generation) {
+        wallpaperLog.w('state.write skipped: newer generation ${existing.generation} > ${state.generation}');
+        return;
+      }
+    }
     await _writeJsonAtomic(stateFile, state.toJsonMap());
     wallpaperLog.d('state.write generation=${state.generation} current=${state.current} next=${state.next} next2=${state.next2}');
   }

@@ -57,7 +57,7 @@ void main() {
       expect(action.settings['edge'], 'bottom');
       expect(action.settings['autoDetect'], isTrue);
       expect(action.settings['tolerancePercent'], 8);
-      expect(action.settings['maxLabelLinePercent'], 12);
+      expect(action.settings['maxLabelLinePercent'], 10);
       expect(action.toToolSpec()['id'], 'decorate.footer.trim');
     });
 

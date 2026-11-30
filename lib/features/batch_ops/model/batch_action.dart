@@ -211,7 +211,7 @@ abstract final class BatchActions {
     bool autoDetect = true,
     int heightPercent = 8,
     int tolerancePercent = 8,
-    int maxLabelLinePercent = 12,
+    int maxLabelLinePercent = 10,
   }) => BatchAction(
     kind: BatchToolKind.footerTrim,
     settings: {

@@ -123,6 +123,49 @@ class FooterBandDetectorTest {
     }
 
     @Test
+    fun `a short label on a wide image is detected`() {
+        // A one-letter name covers only a few percent of a wide row. The blank
+        // threshold must stay low enough that its lines are not read as empty
+        // band, or every short label on a large photo is missed.
+        val rows = image(4000, 1000) { x, y ->
+            when {
+                y < 800 -> photo
+                y in 880..919 && x in 1950..2049 -> black
+                else -> white
+            }
+        }
+        assertEquals(200, detect(rows))
+    }
+
+    @Test
+    fun `a label flush with the edge is not a footer`() {
+        // The tool draws the label inside a blank margin; a centred block
+        // touching the edge is picture content.
+        val rows = image(400, 500) { x, y ->
+            when {
+                y < 460 -> photo
+                y >= 493 && x in 150..249 -> black
+                else -> white
+            }
+        }
+        assertNull(detect(rows))
+    }
+
+    @Test
+    fun `a centred solid picture bar is not a footer`() {
+        // A 40% wide solid run has the width and position of a label, but not
+        // the glyph gaps: it is one contiguous block, so it is picture content.
+        val rows = image(400, 500) { x, y ->
+            when {
+                y < 440 -> photo
+                y in 450..459 && x in 120..279 -> black
+                else -> white
+            }
+        }
+        assertNull(detect(rows))
+    }
+
+    @Test
     fun `a multi-line label is one band`() {
         // Two lines separated by a blank gap are one label: the gap must not end
         // the band, or only the line nearer the edge would be cropped.
@@ -172,7 +215,7 @@ class FooterBandDetectorTest {
 
     @Test
     fun `a label line taller than the setting is picture content`() {
-        // A 30-row line is a band at the default 12% ceiling but too tall to be
+        // A 30-row line is a band at the default 10% ceiling but too tall to be
         // a line of type at 5%, where it is treated as the picture and skipped.
         val rows = image(400, 500) { x, y ->
             when {

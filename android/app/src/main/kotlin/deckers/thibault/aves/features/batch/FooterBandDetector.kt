@@ -11,9 +11,10 @@ import kotlin.math.roundToInt
  * label may wrap to several lines separated by blank rows. Blank rows belong to
  * the band; a continuous ink run no taller than a label line is a line of the
  * label; a taller run, or a row that is mostly ink, is the picture and ends the
- * band. A label must be centred and must be followed by a blank row inside the
- * band, so a scan that was cut through its own label answers `null` instead of
- * cropping half of it.
+ * band. A label must start after a blank edge, be centred, and be followed by a
+ * blank row inside the band, so a scan that was cut through its own label
+ * answers `null` instead of cropping half of it. A single contiguous ink run
+ * wider than a solid-block ceiling is picture content, not text.
  *
  * Detection is per image: two photos in one run may have bands of different
  * colours and heights. [tolerancePercent] is the colour distance that still
@@ -27,11 +28,26 @@ object FooterBandDetector {
     /** Horizontal samples per row: enough for statistics, cheap on 50 MP images. */
     private const val SAMPLE_TARGET = 256
 
-    /** A row this close to the band colour is blank band, not label ink. */
-    private const val BAND_BLANK_MAX_OFF_RATIO = 0.05f
+    /**
+     * A row this close to the band colour is blank band, not label ink.
+     *
+     * Keeping this low matters for a short label on a wide image: a one-letter
+     * name can cover less than 5% of the row, and a higher floor would read the
+     * whole line as blank. Compression noise still stays below half a percent.
+     */
+    private const val BAND_BLANK_MAX_OFF_RATIO = 0.005f
 
     /** A row with more ink than this is picture content, not a label line. */
     private const val CONTENT_MAX_OFF_RATIO = 0.60f
+
+    /**
+     * A single contiguous ink run wider than this is a solid block, not text.
+     *
+     * Dense text can cover most of a row, but its glyphs leave gaps; a solid bar
+     * is one run. Measured in full pixels, not samples, so a fine gap is never
+     * skipped by the sampling step.
+     */
+    private const val MAX_SOLID_RUN_RATIO = 0.30f
 
     /** A band that is thicker than this is a border or the picture itself. */
     private const val MAX_BAND_PERCENT = 40
@@ -40,7 +56,7 @@ object FooterBandDetector {
     private const val MIN_BAND_PERCENT = 0.5f
 
     /** A taller continuous ink run is the picture, not another line of the label. */
-    const val DEFAULT_LABEL_LINE_PERCENT = 12
+    const val DEFAULT_LABEL_LINE_PERCENT = 10
 
     /** The label-line setting the editor offers: never below half a footer band. */
     const val MIN_LABEL_LINE_PERCENT = 5
@@ -98,6 +114,7 @@ object FooterBandDetector {
         var labelMaxX = -1
         var labelMinY = Int.MAX_VALUE
         var labelMaxY = -1
+        var labelLongestSolidRun = 0
 
         // One ink run is measured on its own until it closes, because a run can
         // turn out to be the picture rather than another line of the label.
@@ -106,6 +123,7 @@ object FooterBandDetector {
         var runOffTotal = 0
         var runMinX = Int.MAX_VALUE
         var runMaxX = -1
+        var runLongestSolidRun = 0
 
         fun closeRun() {
             if (runRows == 0) return
@@ -116,11 +134,13 @@ object FooterBandDetector {
             if (runMaxX > labelMaxX) labelMaxX = runMaxX
             if (runStart < labelMinY) labelMinY = runStart
             if (runStart + runRows - 1 > labelMaxY) labelMaxY = runStart + runRows - 1
+            if (runLongestSolidRun > labelLongestSolidRun) labelLongestSolidRun = runLongestSolidRun
             runStart = -1
             runRows = 0
             runOffTotal = 0
             runMinX = Int.MAX_VALUE
             runMaxX = -1
+            runLongestSolidRun = 0
         }
 
         for (i in 0 until maxBand) {
@@ -161,12 +181,15 @@ object FooterBandDetector {
             runOffTotal += off
             if (rowMinX < runMinX) runMinX = rowMinX
             if (rowMaxX > runMaxX) runMaxX = rowMaxX
+            val solidRun = longestOffRun(row, reference, tolerance)
+            if (solidRun > runLongestSolidRun) runLongestSolidRun = solidRun
             if (runRows > maxLabelRun) {
                 // A continuous block taller than a label line is the picture:
                 // the band ends where the block started.
                 bandRows = runStart
                 runStart = -1
                 runRows = 0
+                runLongestSolidRun = 0
                 break
             }
             bandRows = i + 1
@@ -176,9 +199,15 @@ object FooterBandDetector {
         if (bandRows < minBand || bandRows > maxBand) return null
         if (!labelSeen || labelRows < 2 || labelOffTotal < 4) return null
         if (labelMinX > labelMaxX) return null
+        // The band starts with a blank margin: a centred block flush with the
+        // edge is picture content, not the footer the tool draws.
+        if (labelMinY <= 0) return null
         // The label sits inside the band, not on the picture edge: a scan cut
         // through its label leaves no blank row behind it, so it is rejected.
         if (labelMaxY >= bandRows - 1) return null
+        // A dense line of text still has glyph gaps; one wide solid run is a
+        // picture block that happens to sit in the band's colour.
+        if (labelLongestSolidRun > width * MAX_SOLID_RUN_RATIO) return null
 
         val textWidth = labelMaxX - labelMinX + 1
         if (textWidth > sampleCount * TEXT_MAX_WIDTH) return null
@@ -245,6 +274,21 @@ object FooterBandDetector {
         val sorted = values.copyOf(count)
         sorted.sort()
         return sorted[count / 2]
+    }
+
+    /** Longest contiguous run of non-band pixels in [row], in full pixels. */
+    private fun longestOffRun(row: IntArray, band: BandColor, tolerance: Int): Int {
+        var longest = 0
+        var current = 0
+        for (color in row) {
+            if (isBandColor(color, band, tolerance)) {
+                current = 0
+            } else {
+                current++
+                if (current > longest) longest = current
+            }
+        }
+        return longest
     }
 
     private fun isBandColor(color: Int, band: BandColor, tolerance: Int): Boolean {

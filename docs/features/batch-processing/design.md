@@ -268,11 +268,13 @@ colour from the outermost rows and walks inward in blank and ink runs. Blank
 rows belong to the band and close a label line; an ink run no taller than
 `maxLabelLinePercent` of the height is a line of the label, and several lines
 separated by blank rows are unioned into one label. A taller run, or a row over
-60% ink, is the picture and ends the band at its first row. The label must be
-centred, narrower than 96% of the row, at least two rows tall, and followed by a
-blank row inside the band: a scan that was cut through its own label is reported
-as "no band" instead of cropping half of it. `maxLabelLinePercent` is an action
-setting, defaults to 12% and is never below 5%. A plain white border, a letterbox
+60% ink, is the picture and ends the band at its first row. The label must start
+after a blank margin, be centred, narrower than 96% of the row, at least two rows
+tall, and be followed by a blank row inside the band: a scan that was cut through
+its own label is reported as "no band" instead of cropping half of it. A single
+contiguous ink run wider than 30% of the row is a solid block, not text, and is
+skipped the same way. `maxLabelLinePercent` is an action setting, defaults to 10%
+and is bounded to 5%..40%. A plain white border, a letterbox
 or a white wall has no such signature and is skipped. The tolerance absorbs the
 softened edges of a footer that was uploaded and saved again. Detection is capped
 at 40% of the height, and the crop happens right after decode (orientation

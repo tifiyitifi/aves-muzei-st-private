@@ -20,22 +20,27 @@ the same half-crop, one line later.
 The band is read as blank rows, a centred label, then blank rows before the
 picture:
 
-- a blank row is at most 5% off the band colour and always extends the band;
+- a blank row is at most 0.5% off the band colour and always extends the band;
+  the floor stays low so a short label on a wide photo is not read as blank;
 - an ink run is a label line while it is no taller than `maxLabelLinePercent`
-  of the height (default 12%, action setting, never below 5%);
+  of the height (default 10%, action setting, 5%..40%);
 - a run taller than that, or a single row over 60% ink, is the picture and ends
   the band at the run's first row;
 - a row over 60% ink inside an open label run makes the detection answer "no
   band" rather than guess;
+- a single contiguous ink run wider than 30% of the row is a solid block, not a
+  line of text, and also makes the detection answer "no band";
 - several label lines separated by blank rows are one label, and their bounds
   are unioned;
-- the label must be followed by a blank row inside the band.
+- the label must start after at least one blank row at the edge, and must be
+  followed by a blank row inside the band.
 
 ## Consequences
 
-- A long, dense, multi-line label is removed whole; a plain white edge is still
-  not a footer.
+- A long, dense, multi-line label is removed whole; a short label on a wide
+  photo still works, and a plain white edge is still not a footer.
 - A band the scan cannot close behind its label is skipped, not half-cropped.
+- A solid centred block is skipped instead of being cropped as text.
 - The worst case is a false negative on a footer whose text line is taller than
   the setting, which is why the value is user-adjustable.
 - `0015` still owns per-image detection; this record refines how the label is

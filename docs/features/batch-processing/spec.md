@@ -240,10 +240,11 @@ Rules: `RUN-16`.
 ### FR-27 — A filename footer can be removed
 
 WHEN the footer-removal tool is enabled, THE SYSTEM SHALL detect the solid band
-photo by photo and crop it from the chosen edge. A band reads blank, a centred
-label (one or more text lines), then blank before the picture. THE SYSTEM SHALL
-NOT crop a photo whose edge has no such label, and SHALL NOT crop a band the
-scan cannot close behind its label. WHEN a photo has no detected band, THE SYSTEM
+photo by photo and crop it from the chosen edge. A band reads a blank edge, a
+centred text label (one or more lines with glyph gaps), then blank before the
+picture. THE SYSTEM SHALL NOT crop a photo whose edge has no such label, SHALL
+NOT crop a solid block that has no glyph gaps, and SHALL NOT crop a band the scan
+cannot close behind its label. WHEN a photo has no detected band, THE SYSTEM
 SHALL skip it instead of writing an unchanged result.
 
 Rules: `RUN-14`, `RUN-15`, `RUN-17`, `RUN-21`.

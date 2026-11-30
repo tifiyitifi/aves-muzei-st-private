@@ -59,6 +59,7 @@ Which file holds which rule family:
 | `test/features/batch_ops/view/batch_share_done_snack_bar_test.dart` | `SHR-19` |
 | `test/features/batch_ops/view/batch_share_settings_page_test.dart` | `SHR-15`, `SHR-16`, `SHR-17`, `PRF-22` |
 | `test/features/batch_ops/view/batch_share_confirm_sheet_test.dart` | `SHR-25`, `SHR-26` |
+| `test/widgets/common/grid/selector_test.dart` | `UI-13` |
 | `test/features/drift_db/migration_v17_test.dart` | `SCH-1`, `SCH-2` |
 | `test/features/drift_db/migration_v22_test.dart` | `SCH-3` |
 | `test/features/drift_db/migration_v23_test.dart` | `SCH-4` |
@@ -227,6 +228,12 @@ file name.
 39. Upgrade from an older build: existing user presets get a description (their
     creation time) and a serial in creation order; seeded rows stay unnumbered.
     (`SCH-4`)
+40. Open the results album with at least two pending results so the waiting card
+    is expanded. Long-press the first tile under the card: the tile under the
+    finger is the one highlighted. Scroll to the end of a month section and
+    long-press its last row: that row is highlighted. Collapse the card with Not
+    now and repeat; then enter selection mode and tap a tile: the same tile
+    toggles. (`UI-13`)
 
 ## 6. Privacy gate
 

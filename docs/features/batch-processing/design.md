@@ -358,6 +358,11 @@ merely contains the folder, or a multi-filter view, gets no banner: the banner
 offers to overwrite originals, so it must only appear where the user is looking
 at results.
 
+The banner is a sliver above the grid, so it moves the layout space the selection
+hit test resolves against. The hit test takes that space from the sectioned
+sliver's `precedingScrollExtent` (`UI-13`), so the card's extent needs no
+measurement and a long press lands on the tile under the finger.
+
 The results page and the banner both call `pruneMissingResults()` before
 reading, so a result deleted from the album cannot keep offering an action.
 

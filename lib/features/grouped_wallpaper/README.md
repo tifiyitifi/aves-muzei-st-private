@@ -1361,9 +1361,10 @@ first, because browsing is then unrestricted.
 
 In the chips and five-column switcher styles the switcher is a `headerBuilder`
 sliver between the app bar and the sections, so it shifts the layout space every
-selection hit test resolves against. `FilterGridPage` measures it and
-`GridSelectionGestureDetector` subtracts it, which is what makes a long press
-select the tile under the finger instead of the row above.
+selection hit test resolves against. The hit test derives that space from the
+sectioned sliver's `precedingScrollExtent` (`RenderSectionedListSliver`), so the
+switcher is covered without being measured, and a long press selects the tile
+under the finger instead of a row below it.
 
 Locking a group (`group_lock_rules.dart`, persisted in AppMeta) pins the
 switcher to group 0 and the locked group, disables edits to the locked group's

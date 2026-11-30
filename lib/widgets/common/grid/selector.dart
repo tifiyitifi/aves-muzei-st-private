@@ -8,8 +8,8 @@ import 'package:aves/widgets/common/basic/gestures/gesture_detector.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/extensions/media_query.dart';
 import 'package:aves/widgets/common/grid/sections/list_layout.dart';
+import 'package:aves/widgets/common/grid/sliver.dart';
 import 'package:aves_utils/aves_utils.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -19,13 +19,6 @@ class GridSelectionGestureDetector<T> extends StatefulWidget {
   final List<T> items;
   final ScrollController scrollController;
   final ValueNotifier<double> appBarHeightNotifier;
-
-  /// Extent of a fixed header shown between the app bar and the sections.
-  ///
-  /// The layout space starts below it, so the hit test has to subtract it the
-  /// same way it subtracts the app bar. The header scrolls with the content, so
-  /// it only offsets the position and never the auto-scroll insets.
-  final ValueListenable<double>? headerHeight;
 
   /// Whether [item] belongs to the same selection as [selected].
   ///
@@ -44,7 +37,6 @@ class GridSelectionGestureDetector<T> extends StatefulWidget {
     required this.items,
     required this.scrollController,
     required this.appBarHeightNotifier,
-    this.headerHeight,
     this.sameSelectionScope,
     required this.child,
   });
@@ -75,8 +67,6 @@ class _GridSelectionGestureDetectorState<T> extends State<GridSelectionGestureDe
   ScrollController get scrollController => widget.scrollController;
 
   double get appBarHeight => widget.appBarHeightNotifier.value;
-
-  double get headerHeight => widget.headerHeight?.value ?? 0;
 
   double get scrollableWidth {
     final scrollableContext = widget.scrollableKey.currentContext!;
@@ -262,7 +252,9 @@ class _GridSelectionGestureDetectorState<T> extends State<GridSelectionGestureDe
     // as of Flutter v1.22.5, `hitTest` on the `ScrollView` render object works fine when it is static,
     // but when it is scrolling (through controller animation), result is incomplete and children are missing,
     // so we use custom layout computation instead to find the item.
-    final offset = Offset(0, scrollController.offset - appBarHeight - headerHeight) + localPosition;
+    final origin = sectionedLayoutOrigin(widget.scrollableKey);
+    if (origin == null) return null;
+    final offset = Offset(0, scrollController.offset - origin) + localPosition;
     final sectionedListLayout = context.read<SectionedListLayout<T>>();
     return sectionedListLayout.getItemAt(context.isRtl ? Offset(scrollableWidth - offset.dx, offset.dy) : offset);
   }

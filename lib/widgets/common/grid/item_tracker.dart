@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:aves/model/highlight.dart';
 import 'package:aves/theme/durations.dart';
 import 'package:aves/widgets/common/grid/sections/list_layout.dart';
+import 'package:aves/widgets/common/grid/sliver.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
@@ -148,9 +149,13 @@ class _GridItemTrackerState<T> extends State<GridItemTracker<T>> with WidgetsBin
 
     final layout = _lastSectionedListLayout;
     final halfSize = _lastScrollableSize / 2;
+    // The pivot is a screen position, so the section layout origin is subtracted
+    // the same way a press is: it already covers the app bar and anything else
+    // the page put above the grid.
+    final origin = sectionedLayoutOrigin(widget.scrollableKey) ?? appBarHeightNotifier.value;
     final center = Offset(
       halfSize.width,
-      halfSize.height + scrollController.offset - appBarHeightNotifier.value,
+      halfSize.height + scrollController.offset - origin,
     );
     var pivotItem = layout.getItemAt(center) ?? layout.getItemAt(Offset(0, center.dy));
     if (pivotItem == null) {

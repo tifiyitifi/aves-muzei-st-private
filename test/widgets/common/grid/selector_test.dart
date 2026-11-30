@@ -2,6 +2,7 @@ import 'package:aves/model/selection.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/widgets/common/grid/selector.dart';
 import 'package:aves/widgets/common/grid/sections/list_layout.dart';
+import 'package:aves/widgets/common/grid/sliver.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -35,29 +36,28 @@ class _RowLayout extends SectionedListLayout<int> {
   }
 }
 
-void main() {
-  setUpAll(() async {
-    await setUpAllServices();
+/// A real scroll view with the collection page's shape: the app bar, then
+/// whatever sliver the page adds, then the sections.
+class _Harness {
+  final int rowCount;
+  final double appBarHeight;
+  final int? forcedItem;
+  final bool Function(int item, Set<int> selected)? sameSelectionScope;
+
+  late final _RowLayout layout = _RowLayout(rowCount: rowCount, forcedItem: forcedItem);
+  late final Selection<int> selection = Selection(toSelectableItems: null);
+  late final ValueNotifier<double> appBarHeightNotifier = ValueNotifier(appBarHeight);
+  final ScrollController scrollController = ScrollController();
+  final GlobalKey scrollableKey = GlobalKey();
+
+  new({
+    required this.rowCount,
+    this.appBarHeight = 0,
+    this.forcedItem,
+    this.sameSelectionScope,
   });
 
-  setUp(() async {
-    await setUpServices();
-  });
-
-  Future<(_RowLayout, Selection<int>)> pumpSelector(
-    WidgetTester tester, {
-    required int rowCount,
-    required double headerHeight,
-    double appBarHeight = 0,
-    int? forcedItem,
-    bool Function(int item, Set<int> selected)? sameSelectionScope,
-  }) async {
-    final layout = _RowLayout(rowCount: rowCount, forcedItem: forcedItem);
-    final selection = Selection<int>(toSelectableItems: null);
-    final scrollController = ScrollController();
-    addTearDown(scrollController.dispose);
-    addTearDown(selection.dispose);
-
+  Future<void> pump(WidgetTester tester, {double headerHeight = 0}) async {
     await tester.pumpWidget(
       MaterialApp(
         home: MultiProvider(
@@ -68,22 +68,62 @@ void main() {
           ],
           child: Scaffold(
             body: GridSelectionGestureDetector<int>(
-              scrollableKey: GlobalKey(),
+              scrollableKey: scrollableKey,
               items: [for (var i = 0; i < rowCount; i++) i],
               scrollController: scrollController,
-              appBarHeightNotifier: ValueNotifier(appBarHeight),
-              headerHeight: ValueNotifier(headerHeight),
+              appBarHeightNotifier: appBarHeightNotifier,
               sameSelectionScope: sameSelectionScope,
-              child: SingleChildScrollView(
+              child: CustomScrollView(
+                key: scrollableKey,
                 controller: scrollController,
-                child: SizedBox(height: rowCount * 40, width: double.infinity),
+                slivers: [
+                  if (appBarHeight > 0) SliverToBoxAdapter(child: SizedBox(height: appBarHeight)),
+                  if (headerHeight > 0) SliverToBoxAdapter(child: SizedBox(height: headerHeight)),
+                  const SectionedListSliver<int>(),
+                  const SliverToBoxAdapter(child: SizedBox(height: 1000)),
+                ],
               ),
             ),
           ),
         ),
       ),
     );
-    return (layout, selection);
+    await tester.pump();
+  }
+
+  void dispose() {
+    scrollController.dispose();
+    selection.dispose();
+    appBarHeightNotifier.dispose();
+  }
+}
+
+void main() {
+  setUpAll(() async {
+    await setUpAllServices();
+  });
+
+  setUp(() async {
+    await setUpServices();
+  });
+
+  Future<_Harness> pumpHarness(
+    WidgetTester tester, {
+    required int rowCount,
+    double appBarHeight = 0,
+    double headerHeight = 0,
+    int? forcedItem,
+    bool Function(int item, Set<int> selected)? sameSelectionScope,
+  }) async {
+    final harness = _Harness(
+      rowCount: rowCount,
+      appBarHeight: appBarHeight,
+      forcedItem: forcedItem,
+      sameSelectionScope: sameSelectionScope,
+    );
+    addTearDown(harness.dispose);
+    await harness.pump(tester, headerHeight: headerHeight);
+    return harness;
   }
 
   Future<void> longPressAt(WidgetTester tester, Offset position) async {
@@ -93,53 +133,72 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('a long press subtracts the app bar and the pinned header', (tester) async {
-    final (layout, selection) = await pumpSelector(tester, rowCount: 6, headerHeight: 80, appBarHeight: 40);
+  testWidgets('a press resolves against the sections, below the app bar and any header', (tester) async {
+    final harness = await pumpHarness(tester, rowCount: 6, appBarHeight: 40, headerHeight: 80);
 
     await longPressAt(tester, const Offset(20, 160));
 
     // 160 - 40 (app bar) - 80 (header) = 40, i.e. the second row.
-    expect(layout.lastPosition?.dy, 40);
-    expect(selection.isSelected([1]), isTrue);
-    expect(selection.isSelecting, isTrue);
+    expect(harness.layout.lastPosition?.dy, 40);
+    expect(harness.selection.isSelected([1]), isTrue);
+    expect(harness.selection.isSelecting, isTrue);
   });
 
-  testWidgets('without a header the press lands one header lower', (tester) async {
-    final (layout, selection) = await pumpSelector(tester, rowCount: 6, headerHeight: 0, appBarHeight: 40);
+  testWidgets('a sliver inserted after the first layout moves the press origin', (tester) async {
+    final harness = await pumpHarness(tester, rowCount: 6, appBarHeight: 40);
 
     await longPressAt(tester, const Offset(20, 160));
+    expect(harness.layout.lastPosition?.dy, 120);
 
-    expect(layout.lastPosition?.dy, 120);
-    expect(selection.isSelected([3]), isTrue);
+    harness.selection.browse();
+    // The batch waiting card loads after the first frame. Its extent must be
+    // part of the origin from the next press on, without the page measuring it.
+    await harness.pump(tester, headerHeight: 80);
+
+    await longPressAt(tester, const Offset(20, 160));
+    expect(harness.layout.lastPosition?.dy, 40);
+    expect(harness.selection.isSelected([1]), isTrue);
+  });
+
+  testWidgets('a scrolled view subtracts the scroll offset', (tester) async {
+    final harness = await pumpHarness(tester, rowCount: 20, appBarHeight: 40, headerHeight: 80);
+
+    harness.scrollController.jumpTo(100);
+    // A press right after a scroll is ignored by design; let the guard expire.
+    await tester.pump(settings.longPressTimeout + const Duration(milliseconds: 200));
+
+    await longPressAt(tester, const Offset(20, 60));
+
+    // 100 (scroll) + 60 - 40 (app bar) - 80 (header) = 40.
+    expect(harness.layout.lastPosition?.dy, 40);
   });
 
   testWidgets('a row outside the selectable list does not start a selection', (tester) async {
-    final (layout, selection) = await pumpSelector(tester, rowCount: 3, headerHeight: 0, forcedItem: 99);
+    final harness = await pumpHarness(tester, rowCount: 3, forcedItem: 99);
 
     await longPressAt(tester, const Offset(20, 20));
 
-    expect(layout.lastPosition, isNotNull);
-    expect(selection.isSelecting, isFalse);
-    expect(selection.selectedItemCount, 0);
+    expect(harness.layout.lastPosition, isNotNull);
+    expect(harness.selection.isSelecting, isFalse);
+    expect(harness.selection.selectedItemCount, 0);
   });
 
   testWidgets('the selection scope keeps a press from the other grid', (tester) async {
-    final (layout, selection) = await pumpSelector(
+    final harness = await pumpHarness(
       tester,
       rowCount: 5,
-      headerHeight: 0,
       sameSelectionScope: (item, selected) => item.isEven,
     );
 
     // Start the selection on row 0, extend it to row 2 (both even).
     await longPressAt(tester, const Offset(20, 20));
     await longPressAt(tester, const Offset(20, 100));
-    expect(selection.isSelected([0, 2]), isTrue);
+    expect(harness.selection.isSelected([0, 2]), isTrue);
 
     // Row 3 is outside the scope: the press is ignored instead of adding it.
     await longPressAt(tester, const Offset(20, 140));
-    expect(layout.lastPosition?.dy, 140);
-    expect(selection.isSelected([3]), isFalse);
-    expect(selection.selectedItemCount, 2);
+    expect(harness.layout.lastPosition?.dy, 140);
+    expect(harness.selection.isSelected([3]), isFalse);
+    expect(harness.selection.selectedItemCount, 2);
   });
 }

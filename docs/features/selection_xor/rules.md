@@ -51,7 +51,7 @@ token.
 
 | ID | Case | Behaviour | Why | Coverage |
 | --- | --- | --- | --- | --- |
-| XOR-19 | One seam | WHEN a grid supports multi-select, THE SYSTEM SHALL route its tap and long press through `GridSelectionGestureDetector` | a per-page copy would drift from the XOR rules | `F:selector_test#a long press subtracts the app bar and the pinned header`; `F:selector_test#without a header the press lands one header lower` |
+| XOR-19 | One seam | WHEN a grid supports multi-select, THE SYSTEM SHALL route its tap and long press through `GridSelectionGestureDetector` | a per-page copy would drift from the XOR rules | `F:selector_test#a press resolves against the sections, below the app bar and any header`; `F:selector_test#a sliver inserted after the first layout moves the press origin` |
 | XOR-20 | Tap during scroll | WHEN a scroll is in progress, THE SYSTEM SHALL not toggle on a tap | the gesture that stops a fling must not pick a row | `-:needs scroll physics and timers; device-level` |
 | XOR-21 | Paint-drag stays separate | WHEN a long press turns into a drag, THE SYSTEM SHALL settle the interval and then paint from the pressed row | unifying the two would double-flip the first painted row | `-:layout and timers; device-level` |
 | XOR-22 | Cross-grid scope | WHEN a page scopes the selection to one grid, THE SYSTEM SHALL ignore a press in another grid | the two grids are two lists, not one range | `F:selector_test#the selection scope keeps a press from the other grid` |

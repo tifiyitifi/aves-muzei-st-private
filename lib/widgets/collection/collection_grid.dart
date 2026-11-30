@@ -641,6 +641,9 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
       scrollCacheExtent: ScrollCacheExtent.pixels(context.select<TileExtentController, double>((controller) => controller.effectiveExtentMax)),
       slivers: [
         appBar,
+        // The selection hit test derives its origin from the sectioned sliver's
+        // `precedingScrollExtent`, so this card needs no measurement of its own:
+        // its extent is already part of where the sections start.
         if (batchOutputDirectory != null) BatchResultsBannerSliver(directory: batchOutputDirectory),
         if (layoutPending)
           SliverFillRemaining(

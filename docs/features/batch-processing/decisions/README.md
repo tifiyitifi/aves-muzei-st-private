@@ -38,3 +38,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0031](0031-the-share-banner-never-replaces-the-original.md) | The share banner never replaces the original |
 | [0032](0032-the-clipboard-write-follows-the-whole-chain.md) | The clipboard write follows the whole chain |
 | [0033](0033-a-footer-band-reads-blank-label-blank.md) | A footer band reads blank, label, blank |
+| [0034](0034-the-hit-test-uses-the-section-origin.md) | The selection hit test derives its origin from the sectioned sliver |

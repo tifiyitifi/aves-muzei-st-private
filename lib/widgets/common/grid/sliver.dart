@@ -9,6 +9,45 @@ import 'package:flutter/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+/// A sliver that lays the section grid out.
+///
+/// [SectionedListLayout] positions tiles from the start of this sliver, so a
+/// screen position only maps to a tile after subtracting the sliver's place in
+/// the scroll content. Publishing it here keeps the selection hit test correct
+/// for whatever a page puts above the sections (app bar, pinned headers, the
+/// batch waiting card) without each page measuring them.
+mixin RenderSectionedListSliver on RenderSliver {
+  /// Content-space origin of the section layout, or null before the first layout.
+  double? layoutOrigin;
+}
+
+/// The content-space origin of the section layout in [scrollableKey]'s viewport.
+///
+/// Derived from the render tree rather than page-supplied heights: every sliver
+/// above the sections is already part of the sectioned sliver's
+/// [SliverConstraints.precedingScrollExtent], including the ones a page adds
+/// after its first frame.
+double? sectionedLayoutOrigin(GlobalKey scrollableKey) {
+  final viewport = _findViewport(scrollableKey.currentContext?.findRenderObject());
+  if (viewport == null) return null;
+  double? origin;
+  viewport.visitChildren((child) {
+    if (origin != null) return;
+    if (child is RenderSectionedListSliver) origin = child.layoutOrigin;
+  });
+  return origin;
+}
+
+RenderAbstractViewport? _findViewport(RenderObject? node) {
+  if (node == null) return null;
+  if (node is RenderAbstractViewport) return node;
+  RenderAbstractViewport? viewport;
+  node.visitChildren((child) {
+    viewport ??= _findViewport(child);
+  });
+  return viewport;
+}
+
 // Use a `SliverList` instead of multiple `SliverGrid` because having one `SliverGrid` per section does not scale up.
 // With the multiple `SliverGrid` solution, thumbnails at the beginning of each sections are built even though they are offscreen
 // because of `RenderSliverMultiBoxAdaptor.addInitialChild` called by `RenderSliverGrid.performLayout` (line 591), as of Flutter v3.3.3.
@@ -57,7 +96,7 @@ class _SliverKnownExtentList extends SliverMultiBoxAdaptorWidget {
   }
 }
 
-class _RenderSliverKnownExtentBoxAdaptor extends RenderSliverMultiBoxAdaptor {
+class _RenderSliverKnownExtentBoxAdaptor extends RenderSliverMultiBoxAdaptor with RenderSectionedListSliver {
   List<SectionLayout> _sectionLayouts;
 
   List<SectionLayout> get sectionLayouts => _sectionLayouts;
@@ -139,6 +178,10 @@ class _RenderSliverKnownExtentBoxAdaptor extends RenderSliverMultiBoxAdaptor {
   @override
   void performLayout() {
     final constraints = this.constraints;
+    // The selection hit test resolves presses against the section layout, so it
+    // needs this sliver's place in the scroll content: every sliver above it,
+    // whichever ones the page put there, is already counted here.
+    layoutOrigin = constraints.precedingScrollExtent;
     childManager.didStartLayout();
     childManager.setDidUnderflow(false);
 

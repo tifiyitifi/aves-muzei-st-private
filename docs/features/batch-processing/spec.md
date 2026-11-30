@@ -486,6 +486,14 @@ SHALL NOT offer to replace the original, and SHALL keep the move-back decision.
 
 Rules: `UI-12`.
 
+### FR-55 — A press in the output album lands on the photo under the finger
+
+WHEN the results album shows the waiting card above the grid, THE SYSTEM SHALL
+resolve a long press, a tap while selecting and a drag to the photo under the
+finger, whatever slivers the page puts above the sections.
+
+Rules: `UI-13`.
+
 ## Non-goals
 
 - Editing pixels of a source during a run.

@@ -494,3 +494,4 @@ Rules: `UI-12`.
 ## Regression requirements
 
 - WHEN a chain combines a pixel tool with trash, THE SYSTEM SHALL trash the original source and record the native result.
+- WHEN a move-back is reported as skipped, THE SYSTEM SHALL keep the result row instead of deleting it.

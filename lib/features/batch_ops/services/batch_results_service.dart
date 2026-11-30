@@ -268,7 +268,9 @@ class BatchResultsService implements BatchResultRecorder {
     )) {
       processed.add(event);
     }
-    final success = processed.where((event) => event.success && !event.deleted).toSet();
+    // A skipped move reports `success` because nothing had to change; it must not
+    // be treated as moved, or the result row is deleted while the file stays put.
+    final success = processed.where((event) => event.success && !event.deleted && !event.skipped).toSet();
     if (success.isEmpty) return 0;
 
     await _syncAfterTransfer(success, byDirectory.values.expand((entries) => entries).toSet(), copy: false);
@@ -402,7 +404,7 @@ class BatchResultsService implements BatchResultRecorder {
 
   Future<AvesEntry?> _rename(AvesEntry entry, String name) async {
     final ops = await _mediaEditService.rename(opId: _mediaEditService.newOpId, entriesToNewName: {entry: name}).toList();
-    final op = ops.where((event) => event.success && !event.deleted).firstOrNull;
+    final op = ops.where((event) => event.success && !event.deleted && !event.skipped).firstOrNull;
     if (op == null) return null;
     await _syncAfterTransfer({op}, {entry}, copy: false);
     final newUri = op.newFields['uri'] as String? ?? entry.uri;

@@ -271,3 +271,7 @@ Rules: `SWITCHUI-1`.
 ## Regression requirements
 
 - WHEN the page and the headless worker write the same state root, THE SYSTEM SHALL serialize the read-modify-write.
+- WHEN the stored state is upgraded, THE SYSTEM SHALL do it under the writer lock.
+- WHEN an empty group's config changes, THE SYSTEM SHALL rewrite the state.
+- WHEN one step is persisted, THE SYSTEM SHALL bump the generation once.
+- WHEN frames are pruned after a history-limit change, THE SYSTEM SHALL use the same 6..24 cache bound as every other prune.

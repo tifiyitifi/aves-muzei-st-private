@@ -251,7 +251,9 @@ class PagedDiscoverer {
     // The store answers with content ids; the delete is by row id. Translating
     // is what keeps the sweep from deleting an unrelated row whose id happens to
     // equal a content id.
-    final rows = await database.loadEntriesByContentIds(obsolete);
+    // Only media-store rows: a vault/other-origin row may carry the same content
+    // id and must not be deleted for a media-store file that went away.
+    final rows = (await database.loadEntriesByContentIds(obsolete)).where((row) => row.origin == EntryOrigins.mediaStoreContent);
     if (rows.isEmpty) return 0;
     final ids = {for (final row in rows) row.id};
     await database.removeIds(ids);
@@ -326,7 +328,9 @@ class PagedDiscoverer {
     }
     final knownByContentId = <({int id, String mimeType}), AvesEntry>{
       for (final entry in await database.loadEntriesByContentIds(byContentId.keys.map((key) => key.id).toSet()))
-        if (entry.contentId != null) (id: entry.contentId!, mimeType: entry.sourceMimeType): entry,
+        // A vault row can share the identity; only a media-store row is the one
+        // this import may overwrite.
+        if (entry.origin == EntryOrigins.mediaStoreContent && entry.contentId != null) (id: entry.contentId!, mimeType: entry.sourceMimeType): entry,
     };
     // Every incoming URI is looked up, not only the id-less ones: a replacement
     // can rewrite a known file in another format, and the
@@ -425,7 +429,9 @@ class PagedDiscoverer {
     final contentId = _usableContentId(entry.contentId);
     entry.contentId = contentId;
     entry.origin = EntryOrigins.mediaStoreContent;
-    var existing = contentId == null ? null : (await database.loadEntriesByContentIds({contentId})).where((row) => row.sourceMimeType == entry.sourceMimeType).firstOrNull;
+    var existing = contentId == null
+        ? null
+        : (await database.loadEntriesByContentIds({contentId})).where((row) => row.origin == EntryOrigins.mediaStoreContent && row.sourceMimeType == entry.sourceMimeType).firstOrNull;
     // A row stored without a content id (or before the provider reported one)
     // is still the same row: match it by URI before inserting a duplicate.
     existing ??= await _mediaStoreRowByUri(uri);
@@ -498,6 +504,8 @@ class PagedDiscoverer {
     final rowsById = <int, List<AvesEntry>>{};
     if (urisByContentId.isNotEmpty) {
       for (final row in await database.loadEntriesByContentIds(urisByContentId.keys.toSet())) {
+        // Restricted to media-store rows so a vault row sharing the id survives.
+        if (row.origin != EntryOrigins.mediaStoreContent) continue;
         final contentId = row.contentId;
         if (contentId != null) (rowsById[contentId] ??= []).add(row);
       }

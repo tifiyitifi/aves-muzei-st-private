@@ -39,8 +39,10 @@ whether or not the name is readable.
 An unreadable name without an identity SHALL NOT match. THE SYSTEM SHALL NOT
 infer that two different names are the same network. A condition that names a
 saved network SHALL NOT match another Wi-Fi just because its name is hidden.
+WHEN the editor switches a Wi-Fi condition to mobile data and back, THE SYSTEM
+SHALL keep the names and identities it stored.
 
-Rules: `NET-1`, `NET-2`, `NET-3`, `NET-5`, `NET-8`.
+Rules: `NET-1`, `NET-2`, `NET-3`, `NET-5`, `NET-8`, `NET-9`.
 
 ### FR-3 — Time, weekday and date conditions are local-clock windows
 

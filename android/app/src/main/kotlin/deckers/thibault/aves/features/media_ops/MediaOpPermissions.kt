@@ -53,7 +53,11 @@ class MediaOpPermissions(
 
         val activity = context as? Activity
         val activityReady = activity != null && !activity.isFinishing && !activity.isDestroyed
-        if (!MediaOpPlan.canRequestPrompt(allowPrompt, Build.VERSION.SDK_INT, requestUris.size, activityReady)) {
+        // Judge the whole set, not the truncated slice: asking with the capped
+        // count made an oversized move raise one prompt for the first 2000 rows
+        // and then fail the rest, while the documented contract is to degrade
+        // silently instead of raising a partial request.
+        if (!MediaOpPlan.canRequestPrompt(allowPrompt, Build.VERSION.SDK_INT, contentUris.size, activityReady)) {
             outcome = Outcome.UNAVAILABLE
             return false
         }

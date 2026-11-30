@@ -54,7 +54,8 @@ Built-in base presets and rules come from `assets/visible_range_presets.json`.
 `defaultsVersion` is stored next to the range. A bump re-seeds the set:
 
 - defaults the user deleted come back;
-- defaults removed from the bundle, and their activation state, are pruned;
+- defaults removed from the bundle, and their activation state, are pruned from
+  the outside rule pool; a built-in group is never pruned (`0005`);
 - user rules and presets are untouched;
 - an active or renamed default keeps its state.
 

@@ -90,6 +90,30 @@ void main() {
       expect(WallpaperNetworkIdentity.tryFromJson({'fingerprint': '  '}), isNull);
     });
 
+    test('a transport round trip keeps the saved networks', () {
+      final wifi = WallpaperSwitchCondition.network(
+        id: 'c',
+        transport: WallpaperNetworkTransport.wifi,
+        ssids: const ['home'],
+        identities: const [WallpaperNetworkIdentity(fingerprint: 'fp-office', label: 'Office')],
+      );
+      final mobile = WallpaperSwitchCondition.network(
+        id: 'c',
+        transport: WallpaperNetworkTransport.mobile,
+        ssids: wifi.networkSsids,
+        identities: wifi.networkIdentities,
+      );
+      final back = WallpaperSwitchCondition.network(
+        id: 'c',
+        transport: WallpaperNetworkTransport.wifi,
+        ssids: mobile.networkSsids,
+        identities: mobile.networkIdentities,
+      );
+
+      expect(back.networkSsids, ['home']);
+      expect(back.networkIdentities, const [WallpaperNetworkIdentity(fingerprint: 'fp-office', label: 'Office')]);
+    });
+
     test('mobile data matches only the mobile transport', () {
       final condition = WallpaperSwitchCondition.network(id: 'c', transport: WallpaperNetworkTransport.mobile);
       final now = DateTime(2026, 11, 28);

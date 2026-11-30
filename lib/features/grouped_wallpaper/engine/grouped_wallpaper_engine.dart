@@ -406,7 +406,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       if (state.historyLimit == value && state.rewind.length == rewind.length && state.rewindCursor == rewindCursor) return;
       final updated = state.copyWith(historyLimit: value, rewind: rewind, rewindCursor: rewindCursor);
       await store.writeState(updated);
-      await store.pruneFrames(keep: _keepPaths(updated), maxFrames: value <= 0 ? 6 : value);
+      await store.pruneFrames(keep: _keepPaths(updated), maxFrames: _frameCacheDepthFor(value));
       await platform.refreshNotification();
     });
   }
@@ -643,11 +643,18 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     final store = _store;
     if (store == null) return;
     try {
-      final state = await store.readState();
-      if (state == null || !state.needsUpgrade) return;
-      await store.writeState(state.copyWith(version: GroupedWallpaperState.currentVersion, needsUpgrade: false));
+      // The headless worker can attach on the same root at the same moment: the
+      // read-modify-write must run under the writer lock like every other write,
+      // or the upgrade can overwrite a newer bake with its stale snapshot.
+      final upgraded = await store.runExclusive(() async {
+        final state = await store.readState();
+        if (state == null || !state.needsUpgrade) return null;
+        await store.writeState(state.copyWith(version: GroupedWallpaperState.currentVersion, needsUpgrade: false));
+        return state;
+      });
+      if (upgraded == null) return;
       await platform.refreshNotification();
-      groupedWallpaperLog.i('state upgraded version=${state.version} -> ${GroupedWallpaperState.currentVersion}');
+      groupedWallpaperLog.i('state upgraded version=${upgraded.version} -> ${GroupedWallpaperState.currentVersion}');
     } catch (error, stack) {
       // A failed upgrade must not keep the engine from attaching.
       groupedWallpaperLog.w('failed to upgrade the wallpaper state', error, stack);
@@ -1301,8 +1308,11 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
             ].take(limit).toList(growable: false);
       cursor = 0;
     }
+    // No generation bump here: [_settleOnce] owns the single bump for the write.
+    // Pre-bumping made one step look like two generations and, worse, made
+    // `runtime.matches(state)` fail for a promotion the renderer recorded while
+    // the queue was baking.
     final moved = state.copyWith(
-      generation: state.generation + 1,
       status: GroupedWallpaperStatus.ready,
       current: target,
       previous: back ? -1 : state.current,
@@ -1384,6 +1394,10 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     // [exclude] holds the entry that just failed to resolve: picking it again
     // would loop between "the photo is gone" and "start over".
     final excluded = <int>{for (final entry in base.recent) entry.entryId, ...exclude};
+    // Keep every old slot id reserved so the fresh frame cannot reuse the id the
+    // renderer is currently showing. That id difference is what makes it honor
+    // the restart without a generation pre-bump.
+    final reservedSlotIds = {if (previous != null) for (final slot in previous.slots) slot.id};
     for (var attempt = 0; attempt < maxBakeAttempts; attempt++) {
       final pick = await entrySource.pick(
         plan.range,
@@ -1397,7 +1411,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       final entry = pick.entry;
       if (entry == null) break;
       try {
-        final slot = await _slotForEntry(store, plan, entry, _nextSlotId(const {}), surface, scrollEffect);
+        final slot = await _slotForEntry(store, plan, entry, _nextSlotId(reservedSlotIds), surface, scrollEffect);
         final limit = plan.historyLimit;
         final rewind = limit <= 0
             ? const <GroupedWallpaperRewindEntry>[]
@@ -1406,7 +1420,6 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
                 ...base.rewind.where((record) => record.entryId != entry.id),
               ].take(limit).toList(growable: false);
         final seeded = base.copyWith(
-          generation: base.generation + 1,
           status: GroupedWallpaperStatus.ready,
           current: slot.id,
           previous: -1,
@@ -1639,7 +1652,11 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
         slots[queued.id] = queued;
         usedIds.add(queued.id);
       } else {
-        final picked = await _pickNext(store, plan, state, currentSlot, previousSlot, slots, usedIds, total: total, surface: surface, scrollEffect: scrollEffect);
+        // Pick from the marker this run re-seeded, not from the stale one on the
+        // stored state: otherwise a marker reset by an ordering edit upgrades the
+        // state but still walks the old sequence.
+        final pickState = newestEntryId == state.newestEntryId && markerSeeded == state.markerSeeded ? state : state.copyWith(newestEntryId: newestEntryId, markerSeeded: markerSeeded);
+        final picked = await _pickNext(store, plan, pickState, currentSlot, previousSlot, slots, usedIds, total: total, surface: surface, scrollEffect: scrollEffect);
         nextSlot = picked?.slot;
         if (picked != null) {
           pickCursor = picked.cursor;
@@ -1866,7 +1883,12 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   ///
   /// Bounded so a long history does not turn into hundreds of megabytes of PNGs;
   /// a frame beyond the cache is baked once more when it is reached.
-  static int _frameCacheDepth(GroupedWallpaperPlan plan) => math.max(6, math.min(plan.historyLimit, 24));
+  static int _frameCacheDepth(GroupedWallpaperPlan plan) => _frameCacheDepthFor(plan.historyLimit);
+
+  /// The retained frame cache is bounded to a small window regardless of how long
+  /// the usage history is: `historyLimit` may be 1000, but only a handful of
+  /// frames are ever needed around the current one.
+  static int _frameCacheDepthFor(int limit) => math.max(6, math.min(limit, 24));
 
   /// Whether a slot's files are all still on disk.
   static bool _slotUsable(GroupedWallpaperStateStore store, GroupedWallpaperSlot slot) {
@@ -2201,7 +2223,23 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   /// slots, the current slot and the decoy stay exactly as they were. The notice
   /// lets the page explain the no-op once.
   Future<GroupedWallpaperSyncResult> _recordEmptyGroup(GroupedWallpaperStateStore store, GroupedWallpaperPlan plan, GroupedWallpaperState? previous) async {
-    final recorded = previous != null && previous.groupId == plan.group.id && previous.status == GroupedWallpaperStatus.emptyGroup && previous.count == 0;
+    // The status alone is not enough: renaming a group, changing its ordering or
+    // gestures edits the plan, and the notification bar and renderer read that
+    // config from the state. Rewrite when any of it differs.
+    final configMatches = previous != null &&
+        previous.groupNumber == plan.group.number &&
+        previous.groupName == _resolveName(plan.group) &&
+        previous.ordering == plan.ordering &&
+        previous.gestures == plan.gestures &&
+        previous.notification == plan.notification &&
+        previous.notificationActions == plan.notificationActions &&
+        previous.historyLimit == plan.historyLimit &&
+        previous.transitionMs == plan.transition.durationMs &&
+        previous.frameRetention == plan.frameRetention &&
+        previous.switchLocked == _groupSwitchLocked() &&
+        previous.switchLockedGroupId == (wallpaperLockService.groupSwitchLockedGroupId ?? '') &&
+        const ListEquality<GroupedWallpaperGroup>().equals(previous.groups, _groupSnapshot(plan));
+    final recorded = previous != null && previous.groupId == plan.group.id && previous.status == GroupedWallpaperStatus.emptyGroup && previous.count == 0 && configMatches;
     if (!recorded) {
       final next = previous?.copyWith(
             version: GroupedWallpaperState.currentVersion,

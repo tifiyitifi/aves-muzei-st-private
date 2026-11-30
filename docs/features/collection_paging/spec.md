@@ -161,3 +161,4 @@ evidence.
 
 - WHEN the paged bootstrap completes, THE SYSTEM SHALL leave the source's media-store monitoring on.
 - WHEN the view's scope changes a bound value, THE SYSTEM SHALL narrow the declared mark even though the SQL text is unchanged.
+- WHEN an obsolete media-store row is swept, THE SYSTEM SHALL leave rows of other origins that share its content id untouched.

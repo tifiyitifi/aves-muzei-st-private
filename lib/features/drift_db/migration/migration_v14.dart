@@ -204,6 +204,15 @@ class MigrationV14 {
           continue;
         }
         final usageId = targetId.isEmpty ? 'base.$homeId' : 'rule.$targetId';
+        // Both surfaces can have recorded the same target: the lock usage row is
+        // then renamed to an id the home row already owns. A plain UPDATE would
+        // raise `UNIQUE constraint failed` and abort the whole upgrade, so keep
+        // the home row and drop the duplicate instead.
+        final existing = await db.customSelect('SELECT id FROM visible_range_rule_usage WHERE id = ?', variables: [Variable.withString(usageId)]).get();
+        if (existing.isNotEmpty && existing.first.data['id'] != row.data['id']) {
+          await db.customStatement('DELETE FROM visible_range_rule_usage WHERE id = ?', [row.data['id'] as String]);
+          continue;
+        }
         await db.customStatement('UPDATE visible_range_rule_usage SET id = ?, rangeId = ? WHERE id = ?', [usageId, homeId, row.data['id'] as String]);
       }
       await db.customStatement('DELETE FROM visible_range_rules WHERE rangeId = ?', [lockId]);

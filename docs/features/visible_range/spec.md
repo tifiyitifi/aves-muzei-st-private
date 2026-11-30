@@ -414,7 +414,8 @@ database row.
   candidate.
 - WHEN the Pictures album is resolved but empty, THE SYSTEM SHALL still seed it.
 - WHEN the defaults version is newer than the stored one, THE SYSTEM SHALL
-  re-seed built-ins, prune removed ones and keep user rules and state.
+  re-seed built-in rules and groups, prune removed built-in outside rules, and
+  keep user rules, groups and state; a built-in group SHALL never be pruned.
 - WHEN defaults are seeded, THE SYSTEM SHALL switch restriction and supplement
   defaults off.
 - WHEN a deleted default is restored, THE SYSTEM SHALL restore it switched off.

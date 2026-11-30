@@ -41,6 +41,19 @@ void main() {
     expect(database.askedUnder, {'/storage/emulated/0'});
   });
 
+  test('a vault row sharing a content id survives the obsolete sweep', () async {
+    database.contentIds = {1, 2};
+    database.vaultContentIds = {2};
+    mediaStore.obsolete = {2};
+
+    final removed = await discoverer.reconcileObsoleteMediaStoreRows(mountedVolumePaths: {'/storage/emulated/0'});
+
+    // The media-store row is gone, but the vault row carries the same id and was
+    // never removed from its own source.
+    expect(removed, 1);
+    expect(database.removed, {1002});
+  });
+
   test('a live library removes nothing', () async {
     database.contentIds = {1, 2, 3};
 
@@ -85,6 +98,7 @@ class _FakeMediaFetch extends Fake implements MediaFetchService;
 
 class _FakeDb extends Fake implements LocalMediaDb {
   Set<int> contentIds = {};
+  Set<int> vaultContentIds = {};
   final Set<int> removed = {};
   Set<String>? askedUnder;
 
@@ -96,7 +110,10 @@ class _FakeDb extends Fake implements LocalMediaDb {
 
   @override
   Future<Set<AvesEntry>> loadEntriesByContentIds(Set<int> ids) async => {
-        for (final contentId in ids) _entry(contentId),
+        for (final contentId in ids) ...[
+          _entry(contentId),
+          if (vaultContentIds.contains(contentId)) _entry(contentId, id: 9000 + contentId, origin: 3),
+        ],
       };
 
   @override
@@ -106,9 +123,9 @@ class _FakeDb extends Fake implements LocalMediaDb {
   Future<void> insertEntries(Set<AvesEntry> entries) async {}
 
   /// Row id 1000 + content id, so a content-id delete is distinguishable from a
-  /// row-id delete in the assertions.
-  static AvesEntry _entry(int contentId) => AvesEntry(
-        id: 1000 + contentId,
+  /// row-id delete in the assertions. A vault row uses 9000 + content id.
+  static AvesEntry _entry(int contentId, {int? id, int origin = 0}) => AvesEntry(
+        id: id ?? 1000 + contentId,
         uri: 'content://media/external/images/media/$contentId',
         path: '/storage/emulated/0/a/$contentId.jpg',
         contentId: contentId,
@@ -124,6 +141,6 @@ class _FakeDb extends Fake implements LocalMediaDb {
         sourceDateTakenMillis: 3,
         durationMillis: 0,
         trashed: false,
-        origin: 0,
+        origin: origin,
       );
 }

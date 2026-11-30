@@ -108,6 +108,10 @@ class WallpaperRenderer(
 
     private val reloadInFlight = AtomicBoolean(false)
     private val reloadAgain = AtomicBoolean(false)
+    // Carries `immediate` into the follow-up run: the in-flight loader clears
+    // `immediateNextLoad`, so a home/lock switch queued behind it would otherwise
+    // turn into a crossfade.
+    private val reloadAgainImmediate = AtomicBoolean(false)
     private val advanceInFlight = AtomicBoolean(false)
 
     /**
@@ -277,6 +281,7 @@ class WallpaperRenderer(
         if (immediate) immediateNextLoad = true
         if (destroyed) return
         if (!reloadInFlight.compareAndSet(false, true)) {
+            if (immediate) reloadAgainImmediate.set(true)
             reloadAgain.set(true)
             return
         }
@@ -293,8 +298,9 @@ class WallpaperRenderer(
                 publish(loaded)
                 reloadInFlight.set(false)
                 if (reloadAgain.compareAndSet(true, false)) {
-                    requestReload()
+                    requestReload(immediate = reloadAgainImmediate.getAndSet(false))
                 } else {
+                    reloadAgainImmediate.set(false)
                     // Nothing to show yet; keep the surface switch pending so the
                     // next successful load does not fade between home and lock.
                     if (loaded == null) immediateNextLoad = immediateNow
@@ -355,8 +361,13 @@ class WallpaperRenderer(
                     // ask for a refill even though no slot was promoted.
                     WallpaperAppBridge.requestMissingSlot(context)
                     enqueueAdvance(requestedAt)
+                } else {
+                    // Only a real frame may replace the one already waiting: a
+                    // null load here means "no next slot", not "show nothing", and
+                    // publishing it would recycle a frame a concurrent reload just
+                    // decoded.
+                    publish(loaded)
                 }
-                publish(loaded)
                 advanceInFlight.set(false)
             }
         } catch (e: RejectedExecutionException) {
@@ -819,6 +830,9 @@ class WallpaperRenderer(
         if (status[0] == 0) {
             val log = GLES20.glGetProgramInfoLog(id)
             GLES20.glDeleteProgram(id)
+            // The program is gone, but its shaders are still live objects.
+            GLES20.glDeleteShader(vertexShader)
+            GLES20.glDeleteShader(fragmentShader)
             throw RuntimeException("program link failed: $log")
         }
 

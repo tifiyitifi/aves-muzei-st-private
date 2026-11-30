@@ -43,4 +43,30 @@ void main() {
     final seeded = await db.customSelect("SELECT lockRangeSeeded FROM wallpaper_groups WHERE id = 'g1'").getSingle();
     expect(seeded.data['lockRangeSeeded'], 1, reason: 'the lock surface was seeded once');
   });
+
+  test('both surfaces recording the base does not abort the upgrade', () async {
+    final db = await openDatabaseAt(13, (seed) async {
+      await seed.customStatement('ALTER TABLE visible_ranges DROP COLUMN baseSurfaces');
+      await seed.customStatement('ALTER TABLE visible_range_rules DROP COLUMN surfaces');
+      await seed.customStatement('ALTER TABLE wallpaper_groups DROP COLUMN lockRangeSeeded');
+      await seed.customStatement("INSERT INTO wallpaper_groups (id, createdAt, updatedAt) VALUES ('g1', 1, 2)");
+      await seed.customStatement(
+        'INSERT INTO visible_ranges (id, scope, ownerId, baseFilters, baseActive, createdAt, updatedAt) VALUES '
+        "('g1', 'wallpaper', 'g1', '[{\"type\":\"favourite\"}]', 1, 1, 2), "
+        "('g1.lock.range', 'wallpaper', 'g1', '[{\"type\":\"favourite\"}]', 1, 1, 2)",
+      );
+      // Both surfaces applied the base before the fold. Folding renames the lock
+      // usage to `base.g1`, which already exists: a plain UPDATE aborts the
+      // upgrade with a UNIQUE constraint failure.
+      await seed.customStatement(
+        'INSERT INTO visible_range_rule_usage (id, rangeId, targetId, kind, usedAt) VALUES '
+        "('base.g1', 'g1', '', 'base', 1), "
+        "('base.g1.lock.range', 'g1.lock.range', '', 'base', 2)",
+      );
+    });
+
+    final rows = await db.customSelect("SELECT id, rangeId FROM visible_range_rule_usage WHERE id = 'base.g1'").get();
+    expect(rows, hasLength(1), reason: 'the home row survives and the duplicate lock row is dropped');
+    expect(rows.single.data['rangeId'], 'g1');
+  });
 }

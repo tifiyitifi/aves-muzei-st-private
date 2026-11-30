@@ -1199,6 +1199,28 @@ void main() {
     expect((await store.readState())!.generation, generation);
   });
 
+  test('an empty group rewrites when its config changes', () async {
+    serve(entries(2));
+    await engine.prepare();
+    serve(const []);
+    planStore.plan = const GroupedWallpaperPlan(group: WallpaperGroup(id: 'group.2', number: 2, name: 'B', current: true, updatedAt: 11));
+    await engine.prepare();
+    final first = (await store.readState())!;
+    expect(first.status, GroupedWallpaperStatus.emptyGroup);
+
+    // Same group, status and count, but the ordering changed: the bar and the
+    // renderer read it from the state, so the early return must not skip the write.
+    planStore.plan = const GroupedWallpaperPlan(
+      group: WallpaperGroup(id: 'group.2', number: 2, name: 'B', current: true, updatedAt: 12),
+      ordering: GroupedWallpaperOrdering.inOrder,
+    );
+    expect(await engine.prepare(), GroupedWallpaperSyncResult.empty);
+
+    final changed = (await store.readState())!;
+    expect(changed.ordering, GroupedWallpaperOrdering.inOrder);
+    expect(changed.generation, first.generation + 1);
+  });
+
   test('an empty lock range keeps the previous decoy', () async {
     final homeRange = VisibleRange(id: wallpaperGroupRangeId('group.1'), scope: VisibleRangeScope.wallpaper, ownerId: 'group.1', updatedAt: 1);
     final lockRange = VisibleRange(id: wallpaperGroupLockRangeId('group.1'), scope: VisibleRangeScope.wallpaper, ownerId: wallpaperGroupLockOwnerId('group.1'), updatedAt: 1);
@@ -1855,6 +1877,17 @@ void main() {
     final state = (await store.readState())!;
     expect(state.currentSlot?.entryId, 49);
     expect(state.recent.map((entry) => entry.entryId), [49, 50]);
+  });
+
+  test('a step bumps the generation once', () async {
+    serve(entries(12));
+    await engine.prepare();
+    final before = (await store.readState())!;
+
+    expect(await engine.nextArtwork(), GroupedWallpaperSyncResult.baked);
+
+    final after = (await store.readState())!;
+    expect(after.generation, before.generation + 1);
   });
 
   test('previous photo skips a photo that left the media set', () async {

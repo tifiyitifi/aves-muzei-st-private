@@ -179,6 +179,25 @@ void main() {
     expect(await (await service.store()).getResults(), isEmpty);
   });
 
+  test('a skipped move keeps the result row', () async {
+    store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_shareDir/1_20260101_120000.jpg');
+    await record(
+      output: batchShareRelativeRoot,
+      resultUri: 'content://media/200',
+      resultPath: '$_shareDir/1_20260101_120000.jpg',
+      resultName: '1_20260101_120000.jpg',
+    );
+    final row = (await (await service.store()).getResults()).single;
+
+    // The source already lives in the destination: the native side reports a
+    // skipped move, which is not a file that actually moved.
+    mediaEdit.moveSkips = true;
+    final moved = await service.moveBack([row]);
+
+    expect(moved, 0);
+    expect(await (await service.store()).getResults(), hasLength(1));
+  });
+
   test('a share run does not supersede a batch result of the same source', () async {
     store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_resultsDir/1.jpg');
     await record(resultUri: 'content://media/200', resultPath: '$_resultsDir/1.jpg');
@@ -445,6 +464,7 @@ class _FakeMediaEdit extends Fake implements MediaEditService {
   final List<Map<String, Iterable<AvesEntry>>> moves = [];
   NameConflictStrategy? lastConflict;
   bool renameSucceeds = true;
+  bool moveSkips = false;
 
   @override
   String get newOpId => 'op';
@@ -507,6 +527,10 @@ class _FakeMediaEdit extends Fake implements MediaEditService {
     lastConflict = nameConflictStrategy;
     for (final destination in entriesByDestination.entries) {
       for (final entry in destination.value) {
+        if (moveSkips) {
+          yield MoveOpEvent(success: true, skipped: true, uri: entry.uri, newFields: const {}, deleted: false);
+          continue;
+        }
         final newUri = store.nextUri();
         final name = (entry.path ?? entry.uri).split('/').last;
         final moved = entry.copyWith(uri: newUri, path: '${destination.key}/$name');

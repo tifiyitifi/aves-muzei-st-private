@@ -137,10 +137,13 @@ class WallpaperSwitchCondition extends Equatable {
     id: id,
     kind: WallpaperSwitchConditionKind.network,
     enabled: enabled,
+    // Keep the saved networks whichever transport is selected: the editor
+    // rebuilds the condition on every radio change, and dropping them here made
+    // a round trip through "mobile data" turn a named network into "any Wi-Fi".
     settings: {
       'transport': transport.name,
-      if (transport == WallpaperNetworkTransport.wifi) 'ssids': [for (final ssid in ssids) ssid.trim()].where((ssid) => ssid.isNotEmpty).toList(),
-      if (transport == WallpaperNetworkTransport.wifi && identities.isNotEmpty) 'identities': [for (final identity in identities) identity.toJson()],
+      if (ssids.isNotEmpty) 'ssids': [for (final ssid in ssids) ssid.trim()].where((ssid) => ssid.isNotEmpty).toList(),
+      if (identities.isNotEmpty) 'identities': [for (final identity in identities) identity.toJson()],
     },
   );
 

@@ -252,7 +252,15 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
         _wifiFailure = failure;
       });
     } catch (_) {
-      if (mounted) setState(() => _wifiFailure = WallpaperWifiReadFailure.hidden);
+      // A failed read means the old value no longer describes the connected
+      // network; keeping it would let "use this network" capture a stranger.
+      if (mounted) {
+        setState(() {
+          _wifiFailure = WallpaperWifiReadFailure.hidden;
+          _currentSsid = null;
+          _currentFingerprint = null;
+        });
+      }
     } finally {
       _checkingWifi = false;
     }
@@ -327,7 +335,13 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
         await _captureHiddenNetwork(fingerprint);
       }
     } catch (_) {
-      if (mounted) setState(() => _wifiFailure = WallpaperWifiReadFailure.hidden);
+      if (mounted) {
+        setState(() {
+          _wifiFailure = WallpaperWifiReadFailure.hidden;
+          _currentSsid = null;
+          _currentFingerprint = null;
+        });
+      }
     } finally {
       if (mounted) setState(() => _readingWifi = false);
     }

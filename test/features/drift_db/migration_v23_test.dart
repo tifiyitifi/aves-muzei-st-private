@@ -89,12 +89,12 @@ void main() {
     expect(serial, 1);
   });
 
-  test('a fresh v23 database has the same columns', () async {
+  test('a fresh database has the same batch columns', () async {
     final db = AppDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     await db.customSelect('SELECT 1').get();
 
-    expect(db.schemaVersion, 23);
+    expect(db.schemaVersion, greaterThanOrEqualTo(23));
     final columns = await db.customSelect('PRAGMA table_info(batch_profiles)').get();
     final names = {for (final row in columns) row.data['name'] as String};
     expect(names, containsAll(['description', 'serial']));

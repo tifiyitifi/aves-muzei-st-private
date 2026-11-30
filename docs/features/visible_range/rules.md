@@ -60,6 +60,7 @@ token.
 | CND-10 | Unrestricted match | WHEN a candidate has no filters, THE SYSTEM SHALL match everything | an unrestricted candidate is not a filter | `F:visible_range_candidate_filter_test#an unrestricted candidate matches everything` |
 | CND-11 | Fallback label | WHEN a candidate has no explicit label, THE SYSTEM SHALL use its filter labels | user rules need a name without prompting | `F:visible_range_candidate_filter_test#the universal label falls back to the filter labels` |
 | CND-12 | Reversed filter | WHEN a filter is reversed, THE SYSTEM SHALL keep the reverse semantics | summary exclusion uses the complement | `F:visible_range_candidate_filter_test#a reversed filter keeps its reverse semantics` |
+| CND-13 | Add tile key | WHEN the add tile's stats key is built, THE SYSTEM SHALL not reuse the empty filter set's key | the unrestricted group owns that cover and count | `F:visible_range_candidate_test#the add tile does not share the empty filter stats key` |
 | SUM-1 | Source named | WHEN a source is named like its group, THE SYSTEM SHALL not repeat it | the summary would read twice | `F:visible_range_summary_test#a base named like its group is not repeated` |
 | SUM-2 | Restrictions counted | WHEN active restrictions exist, THE SYSTEM SHALL count them | the summary states how many narrowers apply | `F:visible_range_summary_test#active restrictions are counted` |
 | SUM-3 | Supplements ignored | WHEN supplements are active, THE SYSTEM SHALL not count them as narrowers | they widen | `F:visible_range_summary_test#supplements are never counted` |
@@ -80,6 +81,7 @@ token.
 | STO-6 | Delete range | WHEN a range is deleted, THE SYSTEM SHALL delete its rules and applied targets | orphans would point at a missing range | `F:visible_range_store_test#deleting a range clears its rules and applied targets` |
 | STO-7 | Presets and state | WHEN presets and view state are written, THE SYSTEM SHALL read them back | the page must survive a restart | `F:visible_range_store_test#presets and state round-trip` |
 | STO-8 | Applied targets | WHEN an applied target is recorded, THE SYSTEM SHALL keep it tied to its rule | the pin sheet writes back over it | `F:visible_range_store_test#applied targets round-trip and follow their rule` |
+| STO-9 | Enabled flag | WHEN a group is saved, THE SYSTEM SHALL round-trip its enabled flag | disabling is data, not a session choice | `F:visible_range_store_test#round-trips the enabled flag` |
 
 ## Defaults
 
@@ -90,8 +92,15 @@ token.
 | DEF-3 | Standard directory | WHEN a preset names a standard directory, THE SYSTEM SHALL resolve it instead of hardcoding a path | the path differs per device | `F:default_presets_test#a standard directory is resolved instead of hardcoded` |
 | DEF-4 | Unresolvable directory | WHEN a standard directory cannot be resolved, THE SYSTEM SHALL skip that candidate | an unusable candidate must not appear | `F:default_presets_test#an unresolvable standard directory skips the candidate` |
 | DEF-5 | Group order | WHEN the bundle is shipped, THE SYSTEM SHALL keep the curated group order | the page reads top to bottom | `F:default_presets_test#the shipped bundle keeps the curated group order` |
-| DEF-6 | Time presets | WHEN the bundle is shipped, THE SYSTEM SHALL offer the curated time presets only | 6h, 12h and 7d are the chosen set | `F:default_presets_test#the shipped time presets are 6h, 12h and 7d only` |
+| DEF-6 | Time presets | WHEN the bundle is shipped, THE SYSTEM SHALL offer the curated time presets only | 6h, 24h and 7d are the chosen set | `F:default_presets_test#the shipped time presets are 6h, 24h and 7d only` |
 | DEF-7 | Unique ids | WHEN the bundle is shipped, THE SYSTEM SHALL have unique ids, declared sections and decodable filters | a duplicate id overwrites a tile | `F:default_presets_test#the shipped bundle parses with unique ids, sections and decodable filters` |
+| DEF-8 | Standard album | WHEN a preset names a standard album, THE SYSTEM SHALL resolve it to album filters instead of a hardcoded path | the album path differs per device and volume | `F:default_presets_test#a standard album resolves to an album filter, never a hardcoded path` |
+| DEF-9 | Album variants | WHEN one standard album resolves to several directories, THE SYSTEM SHALL combine them into one OR condition | two filters in a rule would AND instead | `F:default_presets_test#several paths of one standard album become one OR condition` |
+| DEF-10 | Multiple sources | WHEN a base declares several sources, THE SYSTEM SHALL keep every source separate | Camera and 100ANDRO are two alternative sources | `F:default_presets_test#a base entry can declare several OR-ed sources` |
+| DEF-11 | Unresolved album | WHEN a standard album cannot be resolved, THE SYSTEM SHALL skip that candidate | an empty album would match nothing silently | `F:default_presets_test#an unresolved standard album skips the candidate` |
+| DEF-12 | Reference groups | WHEN the bundle ships a reference group, THE SYSTEM SHALL seed it disabled | panorama, RAW and motion photos are examples, not browsing choices | `F:default_presets_test#the reference groups ship disabled, the browsing groups enabled` |
+| DEF-13 | Size restrictions | WHEN the bundle ships size restrictions, THE SYSTEM SHALL use at most 5 MB, at most 20 MB and more than 20 MB | over-20 must exclude exactly 20 MB | `F:default_presets_test#the shipped size restrictions use the requested bounds` |
+| DEF-14 | Whole source dropped | WHEN a standard in a source cannot be resolved, THE SYSTEM SHALL drop the whole source instead of keeping its remaining filters | a camera-only preset must not become “everything recent” | `F:default_presets_test#an unresolved standard skips the whole source, not just that filter` |
 
 ## Controller
 
@@ -114,6 +123,13 @@ token.
 | CTL-15 | Re-add defaults | WHEN defaults are re-added, THE SYSTEM SHALL skip existing groups | re-adding must not duplicate | `F:visible_range_controller_test#re-adding defaults skips groups that already exist` |
 | CTL-16 | Inactive defaults | WHEN restriction and supplement defaults are seeded, THE SYSTEM SHALL seed them switched off in the outside pool | they are candidates, not decisions | `F:visible_range_controller_test#restriction and supplement defaults are seeded switched off in the outside pool` |
 | CTL-17 | Restore default | WHEN a deleted outside default is restored, THE SYSTEM SHALL restore it switched off | restoring must not change the result | `F:visible_range_controller_test#a deleted outside default is restored switched off` |
+| CTL-18 | Multiple sources | WHEN a built-in definition declares several sources, THE SYSTEM SHALL seed one source rule per source | Camera and 100ANDRO stay independently editable | `F:visible_range_controller_test#a built-in definition with several sources seeds one rule per source` |
+| CTL-19 | Disable current | WHEN the current group is disabled, THE SYSTEM SHALL browse Unrestricted and persist the flag | a hidden group must not keep restricting | `F:visible_range_controller_test#disabling the current group returns to unrestricted and persists` |
+| CTL-20 | Enable | WHEN a disabled group is enabled, THE SYSTEM SHALL keep browsing unchanged | enabling is not selecting | `F:visible_range_controller_test#enabling a disabled group does not switch browsing to it` |
+| CTL-21 | Sentinel enabled | WHEN group 0 is disabled, THE SYSTEM SHALL keep it enabled | it is the browsing fallback | `F:visible_range_controller_test#group 0 can never be disabled` |
+| CTL-22 | Copy group | WHEN a group is copied, THE SYSTEM SHALL copy its filters and enabled state with fresh rule ids and insert it after the source | the copy must not share rows or become current | `F:visible_range_controller_test#duplicating a group copies its rules and enabled state, and inserts after it` |
+| CTL-23 | Hidden target | WHEN a group is disabled, THE SYSTEM SHALL not offer it as a save target | a hidden group must not be written to silently | `F:visible_range_controller_test#a disabled group is not a save target` |
+| CTL-24 | Re-add missing | WHEN defaults are re-added and a built-in group is missing, THE SYSTEM SHALL write it with its declared sources | the restore action must actually restore, not only count | `F:visible_range_controller_test#re-adding defaults restores a missing group with its declared sources` |
 
 ## Apply and write-back
 
@@ -187,6 +203,7 @@ token.
 | UI-6 | Header style | WHEN a header is rendered, THE SYSTEM SHALL keep it a bare role name without the small-caps styling, adding only the count | 「Exclusive」 describes the groups, not the base sources, and the page style is shared with the collection | `F:visible_range_section_key_test#headers drop the small-caps styling`; `F:visible_range_section_key_test#a header without a count stays a bare group name`; `F:visible_range_section_key_test#the Chinese base header names the role without an exclusivity note` |
 | UI-8 | Empty section | WHEN a section holds no condition, THE SYSTEM SHALL show its header without a count | a 「None」 slot is a placeholder, not a condition | `F:visible_range_section_key_test#a rule section counts switched-off rules but an empty section has no count` |
 | UI-9 | Header icon | WHEN a section header is titled, THE SYSTEM SHALL lead the base with a checklist of independent sources, keeping the rule and supplement icons | `remove_done` read as an exclusive pick after the base became an OR union | `F:visible_range_section_key_test#the base header icon shows switchable sources` |
+| UI-10 | Add tile | WHEN the add-group tile is built, THE SYSTEM SHALL draw a plus and ignore a borrowed cover or count | the empty filter set is shared with the unrestricted group | `F:visible_range_tile_test#the add tile draws a plus and ignores a borrowed cover and count` |
 | UI-7 | Tile selection | WHEN a tile is selected, THE SYSTEM SHALL draw its own badge, including outside selection mode | the grid is not the collection | `F:visible_range_tile_test#renders without a page Selection provider`; `F:visible_range_tile_test#draws its own selection badge`; `F:visible_range_tile_test#a tile that is not selected shows the hollow mark while selecting`; `F:visible_range_tile_test#no mark is drawn outside selection mode` |
 | MIG-1 | Range tables | WHEN a v4 database upgrades, THE SYSTEM SHALL create the visible-range tables | the feature cannot store a range without them | `F:migration_v5_test#a v4 database upgrades with the visible-range tables`; `F:migration_v5_test#a fresh database creates the visible-range tables too` |
 | MIG-2 | Descriptions | WHEN a v5 database upgrades, THE SYSTEM SHALL add empty descriptions | the column is part of the rule model | `F:migration_v6_test#a v5 database upgrades to v6 with empty descriptions`; `F:migration_v6_test#a fresh database has the description columns` |
@@ -194,6 +211,7 @@ token.
 | MIG-4 | Group shape | WHEN a v18 database upgrades, THE SYSTEM SHALL add the group kind, name and position and keep the legacy base columns for a rollback | the migration must be reversible by an older build | `F:migration_v19_test#upgrades to the visibility-group shape` |
 | MIG-5 | Base to source | WHEN a v18 database upgrades, THE SYSTEM SHALL turn each base into a `source` condition and keep its rules and surface marks | the migration must not lose a wallpaper pool | `F:migration_v19_test#a wallpaper base becomes a source condition and keeps its rules` |
 | MIG-6 | Gallery reset | WHEN a v19 database upgrades, THE SYSTEM SHALL reset the pre-release gallery scope and keep the wallpaper pool | group 0 is the 「Unrestricted」 sentinel and cannot carry conditions | `F:migration_v20_test#resets the gallery scope and keeps the wallpaper pool`; `F:migration_v19_test#the gallery scope is reset by v20` |
+| MIG-7 | Enabled flag | WHEN a v23 database upgrades, THE SYSTEM SHALL add the enabled column as true | an upgrade must not hide existing groups | `F:migration_v24_test#a v23 group gains the enabled flag as true`; `F:migration_v24_test#replaying the migration on an already-enabled table does not add the column twice` |
 
 ## The gallery page
 
@@ -205,6 +223,7 @@ token.
 | PAGE-4 | Outside headers | WHEN an outside section is titled, THE SYSTEM SHALL name the shared pool, not the group's own rules | the two layers are edited in different places | `F:visible_range_section_key_test#outside headers name the shared pool` |
 | PAGE-5 | Groups header | WHEN the groups section is titled, THE SYSTEM SHALL name the group list and count it | the section is the exclusive choice | `F:visible_range_section_key_test#the groups header names the sentinel list` |
 | PAGE-6 | Group dim | WHEN a group tile is not the current group, THE SYSTEM SHALL dim it like a switched-off condition | the exclusive choice should read at a glance | `F:visible_range_tile_test#a group that is not current is dimmed like a switched-off condition`; `F:visible_range_tile_test#the current group is drawn at full opacity` |
+| PAGE-7 | Disabled hidden | WHEN a group is disabled, THE SYSTEM SHALL leave it out of the page and keep the sentinel | a disabled group is data, not a browsing choice | `F:visible_range_page_sections_test#a disabled group is kept out of the page but the sentinel stays` |
 
 ## Group 0 and the editor
 
@@ -289,6 +308,7 @@ token.
 | XFER-5 | Outside merge | WHEN the outside pool is imported, THE SYSTEM SHALL append its rules to the existing pool | replacing it would remove the user's own restrictions | `F:visible_range_transfer_test#the outside rules are appended, not replaced` |
 | XFER-6 | Presets | WHEN presets are imported, THE SYSTEM SHALL add them as user presets | built-ins are seeded, not restored from a file | `F:visible_range_transfer_test#presets are appended as user presets` |
 | XFER-7 | Unknown schema | WHEN the file schema is not the current one, THE SYSTEM SHALL refuse the import | partial data is worse than no data | `F:visible_range_transfer_test#an unsupported schema is refused` |
+| XFER-8 | Enabled state | WHEN a group is exported, THE SYSTEM SHALL carry its enabled flag and restore it on import | the hidden state is part of the configuration | `F:visible_range_transfer_test#export carries groups, the outside pool and user presets`; `F:visible_range_transfer_test#import appends with fresh ids and keeps the filter content` |
 
 ## Range shortcuts
 

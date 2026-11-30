@@ -44,12 +44,17 @@ List<VisibleRangePageSection> buildVisibleRangePageSections({
   required String currentGroupId,
   required VisibleRange outside,
 }) {
-  final ordered = [...groups]..sort((a, b) => a.position.compareTo(b.position));
+  final ordered = [...groups]
+    ..sort((a, b) {
+      final byPosition = a.position.compareTo(b.position);
+      return byPosition != 0 ? byPosition : a.createdAt.compareTo(b.createdAt);
+    });
   final groupsSection = VisibleRangePageSection(
     kind: VisibleRangePageSectionKind.groups,
     candidates: [
       for (final group in ordered)
-        if (group.kind == VisibleRangeGroupKind.group) VisibleRangeCandidate.fromGroup(group, active: group.id == currentGroupId, outside: outside),
+        if (group.kind == VisibleRangeGroupKind.group && (group.enabled || group.id == VisibleRange.galleryRangeId))
+          VisibleRangeCandidate.fromGroup(group, active: group.id == currentGroupId, outside: outside),
       VisibleRangeCandidate.addGroup,
     ],
   );

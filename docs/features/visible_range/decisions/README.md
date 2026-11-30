@@ -20,3 +20,5 @@ Append-only records. A reversed decision keeps its text and gains a
 | [`0013-membership-edits-the-entry-set-in-place.md`](0013-membership-edits-the-entry-set-in-place.md) | Collection membership unions/subtracts the one entry set; only a pure collection is editable |
 | [`0014-import-appends-with-fresh-ids.md`](0014-import-appends-with-fresh-ids.md) | Import appends groups with fresh ids; the outside rules merge and the current pointer is not restored |
 | [`0015-range-shortcuts-are-pinned-intents.md`](0015-range-shortcuts-are-pinned-intents.md) | A range shortcut stores its configuration in the pinned intent; a switch-capable one is authorized once, not on every launch |
+| [`0016-disabled-groups-stay-data.md`](0016-disabled-groups-stay-data.md) | A disabled group keeps its conditions and is hidden from browsing and save targets; copying mirrors its enabled state |
+| [`0017-standard-albums-resolve-at-seed-time.md`](0017-standard-albums-resolve-at-seed-time.md) | Standard albums resolve to absolute paths while seeding; each declared source is a separate rule |

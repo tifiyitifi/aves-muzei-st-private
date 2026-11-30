@@ -201,7 +201,10 @@ class VisibleRangeCandidate extends Equatable {
 
   /// Key of the preview statistics: the filter set, not the tile identity, so
   /// the same conditions share one count and one cover.
-  String get statsKey => filterFingerprint(filters);
+  ///
+  /// The add tile is not a filter: its empty filter set would otherwise share
+  /// the unrestricted group's stats and show a real cover and count.
+  String get statsKey => isGroupAdd ? 'group.add' : filterFingerprint(filters);
 
   /// The same candidate in another activation state.
   ///

@@ -52,9 +52,10 @@ class RangeShortcutLaunchPlan extends Equatable {
 RangeShortcutLaunchPlan? planRangeShortcutLaunch(RangeShortcutSpec spec, VisibleRangeController controller) {
   if (!controller.initialized) return null;
   final target = controller.galleryGroupById(spec.groupId);
-  // Group 0 is the unrestricted sentinel and a temporary group is session
-  // state: neither can be a stable home-screen target.
-  if (target == null || controller.isGroupZero(target.id) || target.isTemporary) return null;
+  // Group 0 is the unrestricted sentinel, a temporary group is session state
+  // and a disabled group is not a browsing choice: none can be a stable
+  // home-screen target.
+  if (target == null || controller.isGroupZero(target.id) || target.isTemporary || !target.enabled) return null;
 
   final locked = controller.gallery.locked;
   final isCurrent = controller.currentGalleryGroupId == target.id;

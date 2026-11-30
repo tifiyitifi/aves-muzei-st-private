@@ -186,7 +186,9 @@ class VisibleRangeTile extends StatelessWidget {
 
   Widget _buildChip(BuildContext context, double extent, {required bool showText}) {
     final textScaler = MediaQuery.textScalerOf(context);
-    final infoHeight = showText ? CoveredFilterChip.infoHeight(extent: extent, textScaler: textScaler, showText: true) : 0.0;
+    // The add tile has no count or state to show, so it uses the whole cover.
+    final showDetails = showText && !candidate.isGroupAdd;
+    final infoHeight = showDetails ? CoveredFilterChip.infoHeight(extent: extent, textScaler: textScaler, showText: true) : 0.0;
     final inactiveRule = candidate.rule != null && !candidate.active;
     // A group tile is the section's exclusive choice, so the group browsing is
     // not on is dimmed exactly like a switched-off condition: the current one
@@ -211,7 +213,7 @@ class VisibleRangeTile extends StatelessWidget {
             child: _buildCover(context, extent),
           ),
         ),
-        details: showText ? _buildDetails(context, extent, Theme.of(context).colorScheme.onSurfaceVariant) : null,
+        details: showDetails ? _buildDetails(context, extent, Theme.of(context).colorScheme.onSurfaceVariant) : null,
         heroType: HeroType.never,
         onTap: onTap != null ? (_) => onTap!.call() : null,
         onRemove: summary && onRemove != null ? (_) => onRemove!.call() : null,
@@ -221,6 +223,21 @@ class VisibleRangeTile extends StatelessWidget {
   }
 
   Widget _buildCover(BuildContext context, double extent) {
+    // The trailing tile is an action, not a group: a real cover here reads as
+    // "another group" even though tapping it opens the name dialog.
+    if (candidate.isGroupAdd) {
+      final colors = Theme.of(context).colorScheme;
+      return DecoratedBox(
+        decoration: BoxDecoration(color: colors.primary.withValues(alpha: .12)),
+        child: Center(
+          child: Icon(
+            AIcons.add,
+            size: min(extent * .36, 48),
+            color: colors.primary,
+          ),
+        ),
+      );
+    }
     final cover = stats?.cover;
     if (cover != null) {
       return ThumbnailImage(
@@ -277,7 +294,9 @@ class VisibleRangeTile extends StatelessWidget {
 
   Widget _buildDetails(BuildContext context, double extent, Color? color) {
     final colors = Theme.of(context).colorScheme;
-    final count = stats?.count;
+    // The add tile is an action: a borrowed count from the empty filter set
+    // would read as another group's size.
+    final count = candidate.isGroupAdd ? null : stats?.count;
     final countText = count != null ? settings.avesLocale.decimalNumberFormat().format(count) : null;
     final iconSize = CoveredFilterChip.detailIconSize(extent);
     final textStyle = TextStyle(

@@ -481,6 +481,15 @@ final List<SettingDef> _navigationDefs = [
 /// the same actions as contextual shortcuts, and both read one store.
 final List<SettingDef> _wallpaperDefs = [
   SettingDef(
+    key: MetaPageKeys.visibleRangeGroups,
+    category: SettingsCategory.wallpaper,
+    widgetKind: SettingWidgetKind.subPage,
+    title: (context) => context.l10n.visibleRangeGroupsManage,
+    subtitle: (context) => context.l10n.visibleRangeGroupsManageHint,
+    routeName: MetaPageKeys.visibleRangeGroups,
+    sortOrder: 5,
+  ),
+  SettingDef(
     key: WallpaperGroupStore.keyNavMode,
     category: SettingsCategory.wallpaper,
     widgetKind: SettingWidgetKind.custom,

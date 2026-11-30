@@ -18,6 +18,7 @@ abstract final class MetaPageKeys {
   static const String navigationDrawer = '/settings/navigation/drawer';
   static const String bottomNavActions = '/settings/navigation/bottom_actions';
   static const String confirmationDialog = '/settings/navigation_confirmation';
+  static const String visibleRangeGroups = '/visible_range/groups';
   static const String wallpaperHistory = '/grouped_wallpaper/history';
   static const String wallpaperGestures = '/wallpaper_groups/gestures';
   static const String wallpaperViewPad = '/settings/wallpaper/view_pad';

@@ -5146,6 +5146,21 @@ class $VisibleRangeRowsTable extends VisibleRangeRows
     requiredDuringInsert: false,
     defaultValue: const Constant('intersectFirst'),
   );
+  static const VerificationMeta _enabledMeta = const VerificationMeta(
+    'enabled',
+  );
+  @override
+  late final GeneratedColumn<bool> enabled = GeneratedColumn<bool>(
+    'enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   static const VerificationMeta _lockedMeta = const VerificationMeta('locked');
   @override
   late final GeneratedColumn<bool> locked = GeneratedColumn<bool>(
@@ -5243,6 +5258,7 @@ class $VisibleRangeRowsTable extends VisibleRangeRows
     baseActive,
     baseSurfaces,
     orderMode,
+    enabled,
     locked,
     permissions,
     expiresAt,
@@ -5345,6 +5361,12 @@ class $VisibleRangeRowsTable extends VisibleRangeRows
       context.handle(
         _orderModeMeta,
         orderMode.isAcceptableOrUnknown(data['orderMode']!, _orderModeMeta),
+      );
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(
+        _enabledMeta,
+        enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
       );
     }
     if (data.containsKey('locked')) {
@@ -5456,6 +5478,10 @@ class $VisibleRangeRowsTable extends VisibleRangeRows
         DriftSqlType.string,
         data['${effectivePrefix}orderMode'],
       )!,
+      enabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}enabled'],
+      )!,
       locked: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}locked'],
@@ -5534,6 +5560,9 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
   /// `intersectFirst` (restrictions before supplements) or `unionFirst`
   /// (supplements before restrictions).
   final String orderMode;
+
+  /// Whether the group is listed and applied. A disabled group is kept as data.
+  final bool enabled;
   final bool locked;
 
   /// JSON of `VisibleRangePermissions`; null means the default (read-only with
@@ -5565,6 +5594,7 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
     required this.baseActive,
     required this.baseSurfaces,
     required this.orderMode,
+    required this.enabled,
     required this.locked,
     this.permissions,
     this.expiresAt,
@@ -5588,6 +5618,7 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
     map['baseActive'] = Variable<bool>(baseActive);
     map['baseSurfaces'] = Variable<int>(baseSurfaces);
     map['orderMode'] = Variable<String>(orderMode);
+    map['enabled'] = Variable<bool>(enabled);
     map['locked'] = Variable<bool>(locked);
     if (!nullToAbsent || permissions != null) {
       map['permissions'] = Variable<String>(permissions);
@@ -5618,6 +5649,7 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
       baseActive: Value(baseActive),
       baseSurfaces: Value(baseSurfaces),
       orderMode: Value(orderMode),
+      enabled: Value(enabled),
       locked: Value(locked),
       permissions: permissions == null && nullToAbsent
           ? const Value.absent()
@@ -5652,6 +5684,7 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
       baseActive: serializer.fromJson<bool>(json['baseActive']),
       baseSurfaces: serializer.fromJson<int>(json['baseSurfaces']),
       orderMode: serializer.fromJson<String>(json['orderMode']),
+      enabled: serializer.fromJson<bool>(json['enabled']),
       locked: serializer.fromJson<bool>(json['locked']),
       permissions: serializer.fromJson<String?>(json['permissions']),
       expiresAt: serializer.fromJson<int?>(json['expiresAt']),
@@ -5677,6 +5710,7 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
       'baseActive': serializer.toJson<bool>(baseActive),
       'baseSurfaces': serializer.toJson<int>(baseSurfaces),
       'orderMode': serializer.toJson<String>(orderMode),
+      'enabled': serializer.toJson<bool>(enabled),
       'locked': serializer.toJson<bool>(locked),
       'permissions': serializer.toJson<String?>(permissions),
       'expiresAt': serializer.toJson<int?>(expiresAt),
@@ -5700,6 +5734,7 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
     bool? baseActive,
     int? baseSurfaces,
     String? orderMode,
+    bool? enabled,
     bool? locked,
     Value<String?> permissions = const Value.absent(),
     Value<int?> expiresAt = const Value.absent(),
@@ -5720,6 +5755,7 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
     baseActive: baseActive ?? this.baseActive,
     baseSurfaces: baseSurfaces ?? this.baseSurfaces,
     orderMode: orderMode ?? this.orderMode,
+    enabled: enabled ?? this.enabled,
     locked: locked ?? this.locked,
     permissions: permissions.present ? permissions.value : this.permissions,
     expiresAt: expiresAt.present ? expiresAt.value : this.expiresAt,
@@ -5752,6 +5788,7 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
           ? data.baseSurfaces.value
           : this.baseSurfaces,
       orderMode: data.orderMode.present ? data.orderMode.value : this.orderMode,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
       locked: data.locked.present ? data.locked.value : this.locked,
       permissions: data.permissions.present
           ? data.permissions.value
@@ -5781,6 +5818,7 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
           ..write('baseActive: $baseActive, ')
           ..write('baseSurfaces: $baseSurfaces, ')
           ..write('orderMode: $orderMode, ')
+          ..write('enabled: $enabled, ')
           ..write('locked: $locked, ')
           ..write('permissions: $permissions, ')
           ..write('expiresAt: $expiresAt, ')
@@ -5806,6 +5844,7 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
     baseActive,
     baseSurfaces,
     orderMode,
+    enabled,
     locked,
     permissions,
     expiresAt,
@@ -5830,6 +5869,7 @@ class VisibleRangeRow extends DataClass implements Insertable<VisibleRangeRow> {
           other.baseActive == this.baseActive &&
           other.baseSurfaces == this.baseSurfaces &&
           other.orderMode == this.orderMode &&
+          other.enabled == this.enabled &&
           other.locked == this.locked &&
           other.permissions == this.permissions &&
           other.expiresAt == this.expiresAt &&
@@ -5852,6 +5892,7 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
   final Value<bool> baseActive;
   final Value<int> baseSurfaces;
   final Value<String> orderMode;
+  final Value<bool> enabled;
   final Value<bool> locked;
   final Value<String?> permissions;
   final Value<int?> expiresAt;
@@ -5873,6 +5914,7 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
     this.baseActive = const Value.absent(),
     this.baseSurfaces = const Value.absent(),
     this.orderMode = const Value.absent(),
+    this.enabled = const Value.absent(),
     this.locked = const Value.absent(),
     this.permissions = const Value.absent(),
     this.expiresAt = const Value.absent(),
@@ -5895,6 +5937,7 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
     this.baseActive = const Value.absent(),
     this.baseSurfaces = const Value.absent(),
     this.orderMode = const Value.absent(),
+    this.enabled = const Value.absent(),
     this.locked = const Value.absent(),
     this.permissions = const Value.absent(),
     this.expiresAt = const Value.absent(),
@@ -5921,6 +5964,7 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
     Expression<bool>? baseActive,
     Expression<int>? baseSurfaces,
     Expression<String>? orderMode,
+    Expression<bool>? enabled,
     Expression<bool>? locked,
     Expression<String>? permissions,
     Expression<int>? expiresAt,
@@ -5943,6 +5987,7 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
       if (baseActive != null) 'baseActive': baseActive,
       if (baseSurfaces != null) 'baseSurfaces': baseSurfaces,
       if (orderMode != null) 'orderMode': orderMode,
+      if (enabled != null) 'enabled': enabled,
       if (locked != null) 'locked': locked,
       if (permissions != null) 'permissions': permissions,
       if (expiresAt != null) 'expiresAt': expiresAt,
@@ -5967,6 +6012,7 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
     Value<bool>? baseActive,
     Value<int>? baseSurfaces,
     Value<String>? orderMode,
+    Value<bool>? enabled,
     Value<bool>? locked,
     Value<String?>? permissions,
     Value<int?>? expiresAt,
@@ -5989,6 +6035,7 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
       baseActive: baseActive ?? this.baseActive,
       baseSurfaces: baseSurfaces ?? this.baseSurfaces,
       orderMode: orderMode ?? this.orderMode,
+      enabled: enabled ?? this.enabled,
       locked: locked ?? this.locked,
       permissions: permissions ?? this.permissions,
       expiresAt: expiresAt ?? this.expiresAt,
@@ -6039,6 +6086,9 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
     if (orderMode.present) {
       map['orderMode'] = Variable<String>(orderMode.value);
     }
+    if (enabled.present) {
+      map['enabled'] = Variable<bool>(enabled.value);
+    }
     if (locked.present) {
       map['locked'] = Variable<bool>(locked.value);
     }
@@ -6081,6 +6131,7 @@ class VisibleRangeRowsCompanion extends UpdateCompanion<VisibleRangeRow> {
           ..write('baseActive: $baseActive, ')
           ..write('baseSurfaces: $baseSurfaces, ')
           ..write('orderMode: $orderMode, ')
+          ..write('enabled: $enabled, ')
           ..write('locked: $locked, ')
           ..write('permissions: $permissions, ')
           ..write('expiresAt: $expiresAt, ')
@@ -14464,6 +14515,7 @@ typedef $$VisibleRangeRowsTableCreateCompanionBuilder =
       Value<bool> baseActive,
       Value<int> baseSurfaces,
       Value<String> orderMode,
+      Value<bool> enabled,
       Value<bool> locked,
       Value<String?> permissions,
       Value<int?> expiresAt,
@@ -14487,6 +14539,7 @@ typedef $$VisibleRangeRowsTableUpdateCompanionBuilder =
       Value<bool> baseActive,
       Value<int> baseSurfaces,
       Value<String> orderMode,
+      Value<bool> enabled,
       Value<bool> locked,
       Value<String?> permissions,
       Value<int?> expiresAt,
@@ -14563,6 +14616,11 @@ class $$VisibleRangeRowsTableFilterComposer
 
   ColumnFilters<String> get orderMode => $composableBuilder(
     column: $table.orderMode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -14671,6 +14729,11 @@ class $$VisibleRangeRowsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get locked => $composableBuilder(
     column: $table.locked,
     builder: (column) => ColumnOrderings(column),
@@ -14760,6 +14823,9 @@ class $$VisibleRangeRowsTableAnnotationComposer
   GeneratedColumn<String> get orderMode =>
       $composableBuilder(column: $table.orderMode, builder: (column) => column);
 
+  GeneratedColumn<bool> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
   GeneratedColumn<bool> get locked =>
       $composableBuilder(column: $table.locked, builder: (column) => column);
 
@@ -14835,6 +14901,7 @@ class $$VisibleRangeRowsTableTableManager
                 Value<bool> baseActive = const Value.absent(),
                 Value<int> baseSurfaces = const Value.absent(),
                 Value<String> orderMode = const Value.absent(),
+                Value<bool> enabled = const Value.absent(),
                 Value<bool> locked = const Value.absent(),
                 Value<String?> permissions = const Value.absent(),
                 Value<int?> expiresAt = const Value.absent(),
@@ -14856,6 +14923,7 @@ class $$VisibleRangeRowsTableTableManager
                 baseActive: baseActive,
                 baseSurfaces: baseSurfaces,
                 orderMode: orderMode,
+                enabled: enabled,
                 locked: locked,
                 permissions: permissions,
                 expiresAt: expiresAt,
@@ -14879,6 +14947,7 @@ class $$VisibleRangeRowsTableTableManager
                 Value<bool> baseActive = const Value.absent(),
                 Value<int> baseSurfaces = const Value.absent(),
                 Value<String> orderMode = const Value.absent(),
+                Value<bool> enabled = const Value.absent(),
                 Value<bool> locked = const Value.absent(),
                 Value<String?> permissions = const Value.absent(),
                 Value<int?> expiresAt = const Value.absent(),
@@ -14900,6 +14969,7 @@ class $$VisibleRangeRowsTableTableManager
                 baseActive: baseActive,
                 baseSurfaces: baseSurfaces,
                 orderMode: orderMode,
+                enabled: enabled,
                 locked: locked,
                 permissions: permissions,
                 expiresAt: expiresAt,

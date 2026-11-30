@@ -17,8 +17,11 @@ In scope:
 
 - several mutually exclusive gallery groups plus one shared outside pool, and one
   group per wallpaper group, isolated by scope + owner;
-- a gallery page that lists the groups, the outside restrictions, the outside
-  supplements and the current result; group 0 is the 「Unrestricted」 sentinel;
+- a gallery page that lists the enabled groups, the outside restrictions, the
+  outside supplements and the current result; group 0 is the 「Unrestricted」
+  sentinel and can never be disabled;
+- group management: enabling/disabling a group keeps its data but hides it from
+  browsing and the save targets, and a group can be copied into a new one;
 - a group editor that edits the group's base range, restrictions and supplements
   on a draft, with each condition switched in or out;
 - source (OR), restriction (AND) and supplement (OR) conditions inside a group;
@@ -78,10 +81,11 @@ Out of scope:
 | Shortcut platform | Android 8+ with launcher pin support |
 | Active styles | `section`, `compactChips`, `tiles` |
 | Defaults bundle | `assets/visible_range_presets.json` |
-| Defaults version | 4 (`VisibleRangeStore.defaultsVersion`) |
+| Defaults version | 5 (`VisibleRangeStore.defaultsVersion`) |
+| Standard album tokens | `camera`, `camera_100andro`, `camera_any`, `screenshots_dcim`, `screenshots_pictures`, `pictures`, `dcim` |
 | Store keys | `gallery.current`, `lock.preset`, `seeded`, `defaults.version`, `view.activeStyle`, `pin.injection.mode`, `pin.injection.remembered` |
-| Migrations | v5 tables, v6 descriptions, v9 base activation flag, v19 visibility groups, v20 gallery reset, v21 temporary fields |
-| Schema version | 23 |
+| Migrations | v5 tables, v6 descriptions, v9 base activation flag, v19 visibility groups, v20 gallery reset, v21 temporary fields, v24 group enabled flag |
+| Schema version | 24 |
 | Entry points | visible-range page, group editor, gallery chip, save sheet, selection app bar, wallpaper group page |
 | Rule check | `scripts/check-visible-range-rules.ps1` |
 
@@ -110,7 +114,7 @@ Out of scope:
 | Native shortcut channel | `android/app/src/main/kotlin/deckers/thibault/aves/features/visible_range/RangeShortcutHandler.kt` |
 | Stats | `lib/features/visible_range/services/visible_range_candidate_stats.dart` |
 | Page layout | `lib/features/visible_range/view/visible_range_page_sections.dart` |
-| Views | `lib/features/visible_range/view/`, `visible_range_group_editor_page.dart`, `visible_range_temporary_sheet.dart`, `visible_range_membership_sheet.dart` |
+| Views | `lib/features/visible_range/view/`, `visible_range_group_editor_page.dart`, `visible_range_groups_page.dart`, `visible_range_temporary_sheet.dart`, `visible_range_membership_sheet.dart` |
 | Tests | `test/features/visible_range/` |
 
 ## Privacy note

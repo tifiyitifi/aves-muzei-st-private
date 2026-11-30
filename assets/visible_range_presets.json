@@ -1,28 +1,47 @@
 {
-  "version": 4,
+  "version": 5,
   "presets": [
     { "id": "builtin.image", "kind": "base", "nameKey": "visibleRangePresetImage", "filters": [{ "type": "mime", "mime": "image/*" }] },
     { "id": "builtin.video", "kind": "base", "nameKey": "visibleRangePresetVideo", "filters": [{ "type": "mime", "mime": "video/*" }] },
     { "id": "builtin.camera", "kind": "base", "nameKey": "visibleRangePresetCamera", "filters": [{ "type": "path", "standard": "dcim" }] },
+    {
+      "id": "builtin.cameraAlbum",
+      "kind": "base",
+      "nameKey": "visibleRangePresetCameraAlbum",
+      "sources": [
+        [{ "type": "album", "standard": "camera" }],
+        [{ "type": "album", "standard": "camera_100andro" }]
+      ]
+    },
+    {
+      "id": "builtin.screenshots",
+      "kind": "base",
+      "nameKey": "visibleRangePresetScreenshots",
+      "sources": [
+        [{ "type": "album", "standard": "screenshots_dcim" }],
+        [{ "type": "album", "standard": "screenshots_pictures" }]
+      ]
+    },
     { "id": "builtin.pictures", "kind": "base", "nameKey": "visibleRangePresetPictures", "filters": [{ "type": "path", "standard": "pictures" }] },
-    { "id": "builtin.portrait", "kind": "base", "nameKey": "visibleRangePresetPortrait", "filters": [{ "type": "aspect_ratio", "threshold": 1.0, "op": "<" }] },
-    { "id": "builtin.landscape", "kind": "base", "nameKey": "visibleRangePresetLandscape", "filters": [{ "type": "aspect_ratio", "threshold": 1.0, "op": ">" }] },
-    { "id": "builtin.panorama", "kind": "base", "nameKey": "visibleRangePresetPanorama", "filters": [{ "type": "type", "itemType": "panorama" }] },
-    { "id": "builtin.raw", "kind": "base", "nameKey": "visibleRangePresetRaw", "filters": [{ "type": "type", "itemType": "raw" }] },
-    { "id": "builtin.motionPhoto", "kind": "base", "nameKey": "visibleRangePresetMotionPhoto", "filters": [{ "type": "type", "itemType": "motion_photo" }] },
+    { "id": "builtin.picturesAlbum", "kind": "base", "nameKey": "visibleRangePresetPicturesAlbum", "filters": [{ "type": "album", "standard": "pictures" }] },
     { "id": "builtin.animated", "kind": "base", "nameKey": "visibleRangePresetAnimated", "filters": [{ "type": "type", "itemType": "animated" }] },
-    { "id": "builtin.recent6h", "kind": "base", "nameKey": "visibleRangePresetRecent6h", "filters": [{ "type": "relative_time", "span": "6h" }] },
-    { "id": "builtin.recent12h", "kind": "base", "nameKey": "visibleRangePresetRecent12h", "filters": [{ "type": "relative_time", "span": "12h" }] },
-    { "id": "builtin.recent7d", "kind": "base", "nameKey": "visibleRangePresetRecent7d", "filters": [{ "type": "relative_time", "span": "7d" }] },
     {
       "id": "builtin.cameraRecent6h",
       "kind": "base",
       "nameKey": "visibleRangePresetCameraRecent6h",
-      "filters": [{ "type": "path", "standard": "dcim" }, { "type": "relative_time", "span": "6h" }]
+      "sources": [[
+        { "type": "album", "standard": "camera_any" },
+        { "type": "relative_time", "span": "6h" }
+      ]]
     },
     { "id": "builtin.favourite", "kind": "base", "nameKey": "visibleRangePresetFavourite", "filters": [{ "type": "favourite" }] },
-    { "id": "builtin.rating5", "kind": "base", "nameKey": "visibleRangePresetRating5", "filters": [{ "type": "rating", "rating": 5, "op": ">=" }] },
-    { "id": "builtin.rating3", "kind": "base", "nameKey": "visibleRangePresetRating3", "filters": [{ "type": "rating", "rating": 3, "op": ">=" }] },
+    { "id": "builtin.portrait", "kind": "base", "nameKey": "visibleRangePresetPortrait", "filters": [{ "type": "aspect_ratio", "threshold": 1.0, "op": "<" }] },
+    { "id": "builtin.notPortrait", "kind": "base", "nameKey": "visibleRangePresetNotPortrait", "filters": [{ "type": "aspect_ratio", "threshold": 1.0, "op": "<", "reversed": true }] },
+    { "id": "builtin.landscape", "kind": "base", "nameKey": "visibleRangePresetLandscape", "filters": [{ "type": "aspect_ratio", "threshold": 1.0, "op": ">" }] },
+    { "id": "builtin.notLandscape", "kind": "base", "nameKey": "visibleRangePresetNotLandscape", "filters": [{ "type": "aspect_ratio", "threshold": 1.0, "op": ">", "reversed": true }] },
+    { "id": "builtin.panorama", "kind": "base", "nameKey": "visibleRangePresetPanorama", "enabled": false, "filters": [{ "type": "type", "itemType": "panorama" }] },
+    { "id": "builtin.raw", "kind": "base", "nameKey": "visibleRangePresetRaw", "enabled": false, "filters": [{ "type": "type", "itemType": "raw" }] },
+    { "id": "builtin.motionPhoto", "kind": "base", "nameKey": "visibleRangePresetMotionPhoto", "enabled": false, "filters": [{ "type": "type", "itemType": "motion_photo" }] },
 
     { "id": "builtin.restriction.image", "kind": "restriction", "nameKey": "visibleRangePresetImage", "filters": [{ "type": "mime", "mime": "image/*" }] },
     { "id": "builtin.restriction.video", "kind": "restriction", "nameKey": "visibleRangePresetVideo", "filters": [{ "type": "mime", "mime": "video/*" }] },
@@ -41,24 +60,36 @@
       "filters": [{ "type": "aspect_ratio", "threshold": 1.0, "op": ">", "reversed": true }]
     },
     { "id": "builtin.restriction.recent6h", "kind": "restriction", "nameKey": "visibleRangePresetRecent6h", "filters": [{ "type": "relative_time", "span": "6h" }] },
-    { "id": "builtin.restriction.recent12h", "kind": "restriction", "nameKey": "visibleRangePresetRecent12h", "filters": [{ "type": "relative_time", "span": "12h" }] },
+    { "id": "builtin.restriction.recent24h", "kind": "restriction", "nameKey": "visibleRangePresetRecent24h", "filters": [{ "type": "relative_time", "span": "24h" }] },
     { "id": "builtin.restriction.recent7d", "kind": "restriction", "nameKey": "visibleRangePresetRecent7d", "filters": [{ "type": "relative_time", "span": "7d" }] },
+    {
+      "id": "builtin.restriction.size5",
+      "kind": "restriction",
+      "nameKey": "visibleRangePresetSizeAtMost5mb",
+      "filters": [{ "type": "assist_range", "field": "size", "max": 5242880 }]
+    },
+    {
+      "id": "builtin.restriction.size20",
+      "kind": "restriction",
+      "nameKey": "visibleRangePresetSizeAtMost20mb",
+      "filters": [{ "type": "assist_range", "field": "size", "max": 20971520 }]
+    },
+    {
+      "id": "builtin.restriction.sizeOver20",
+      "kind": "restriction",
+      "nameKey": "visibleRangePresetSizeOver20mb",
+      "filters": [{ "type": "assist_range", "field": "size", "min": 20971520, "minInclusive": false }]
+    },
     { "id": "builtin.restriction.favourite", "kind": "restriction", "nameKey": "visibleRangePresetFavourite", "filters": [{ "type": "favourite" }] },
-    { "id": "builtin.restriction.rating5", "kind": "restriction", "nameKey": "visibleRangePresetRating5", "filters": [{ "type": "rating", "rating": 5, "op": ">=" }] },
-    { "id": "builtin.restriction.notCamera", "kind": "restriction", "nameKey": "visibleRangePresetNotCamera", "filters": [{ "type": "path", "standard": "dcim", "reversed": true }] },
 
     { "id": "builtin.supplement.image", "kind": "supplement", "nameKey": "visibleRangePresetImage", "filters": [{ "type": "mime", "mime": "image/*" }] },
     { "id": "builtin.supplement.video", "kind": "supplement", "nameKey": "visibleRangePresetVideo", "filters": [{ "type": "mime", "mime": "video/*" }] },
-    { "id": "builtin.supplement.raw", "kind": "supplement", "nameKey": "visibleRangePresetRaw", "filters": [{ "type": "type", "itemType": "raw" }] },
-    { "id": "builtin.supplement.panorama", "kind": "supplement", "nameKey": "visibleRangePresetPanorama", "filters": [{ "type": "type", "itemType": "panorama" }] },
-    { "id": "builtin.supplement.motionPhoto", "kind": "supplement", "nameKey": "visibleRangePresetMotionPhoto", "filters": [{ "type": "type", "itemType": "motion_photo" }] },
     { "id": "builtin.supplement.animated", "kind": "supplement", "nameKey": "visibleRangePresetAnimated", "filters": [{ "type": "type", "itemType": "animated" }] },
     { "id": "builtin.supplement.camera", "kind": "supplement", "nameKey": "visibleRangePresetCamera", "filters": [{ "type": "path", "standard": "dcim" }] },
     { "id": "builtin.supplement.pictures", "kind": "supplement", "nameKey": "visibleRangePresetPictures", "filters": [{ "type": "path", "standard": "pictures" }] },
     { "id": "builtin.supplement.favourite", "kind": "supplement", "nameKey": "visibleRangePresetFavourite", "filters": [{ "type": "favourite" }] },
-    { "id": "builtin.supplement.rating5", "kind": "supplement", "nameKey": "visibleRangePresetRating5", "filters": [{ "type": "rating", "rating": 5, "op": ">=" }] },
     { "id": "builtin.supplement.recent6h", "kind": "supplement", "nameKey": "visibleRangePresetRecent6h", "filters": [{ "type": "relative_time", "span": "6h" }] },
-    { "id": "builtin.supplement.recent12h", "kind": "supplement", "nameKey": "visibleRangePresetRecent12h", "filters": [{ "type": "relative_time", "span": "12h" }] },
+    { "id": "builtin.supplement.recent24h", "kind": "supplement", "nameKey": "visibleRangePresetRecent24h", "filters": [{ "type": "relative_time", "span": "24h" }] },
     { "id": "builtin.supplement.recent7d", "kind": "supplement", "nameKey": "visibleRangePresetRecent7d", "filters": [{ "type": "relative_time", "span": "7d" }] }
   ]
 }

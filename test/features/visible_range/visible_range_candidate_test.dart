@@ -82,6 +82,10 @@ void main() {
     expect(renamed.label, 'My rule');
   });
 
+  test('the add tile does not share the empty filter stats key', () {
+    expect(VisibleRangeCandidate.addGroup.statsKey, isNot(filterFingerprint({})));
+  });
+
   test('candidates with the same filters share a stats key', () {
     final a = VisibleRangeCandidate.fromRule(rule('a', VisibleRangeRuleKind.restriction, {image}));
     final b = VisibleRangeCandidate.fromRule(rule('b', VisibleRangeRuleKind.supplement, {image}));

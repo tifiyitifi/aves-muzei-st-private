@@ -17,6 +17,7 @@ import 'package:aves/features/visible_range/view/visible_range_candidate_filter.
 import 'package:aves/features/visible_range/view/visible_range_group_actions.dart';
 import 'package:aves/features/visible_range/view/visible_range_transfer_actions.dart';
 import 'package:aves/features/visible_range/view/visible_range_group_open.dart';
+import 'package:aves/features/visible_range/view/visible_range_groups_page.dart';
 import 'package:aves/features/visible_range/view/visible_range_labels.dart';
 import 'package:aves/features/visible_range/view/visible_range_page_sections.dart';
 import 'package:aves/features/visible_range/view/visible_range_section_key.dart';
@@ -63,7 +64,9 @@ enum _MoreAction {
   editGroup,
   editCurrentGroup,
   renameGroup,
+  duplicateGroup,
   deleteGroup,
+  manageGroups,
   keepTemporary,
   endTemporary,
   moveGroupLeft,
@@ -308,12 +311,13 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
         builder: (context, _) => VisibleRangeTile(
           gridItem: item,
           // The gallery preview stands for the whole range, not for the empty
-          // filter set it shares its stats key with.
-          stats: candidate.isGallery ? _resultStats : _stats[candidate.statsKey],
+          // filter set it shares its stats key with. The add tile is an action,
+          // so it must not borrow the unrestricted group's cover or count.
+          stats: candidate.isGallery ? _resultStats : (candidate.isGroupAdd ? null : _stats[candidate.statsKey]),
           tileLayout: settings.getTileLayout(VisibleRangePage.routeName),
           tileSize: tileSize,
           summary: summary,
-          showStateIcon: !candidate.isGallery,
+          showStateIcon: !candidate.isGallery && !candidate.isGroupAdd,
           selectable: !summary && (candidate.isApplicable || candidate.isGroup),
           selecting: _selection.isSelecting,
           selected: _selection.selectedItems.contains(item),
@@ -491,6 +495,7 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
           if (!isZero) ...[
             _menuItem<_MoreAction>(context, _MoreAction.editGroup, AIcons.edit, context.l10n.visibleRangeGroupEdit),
             _menuItem<_MoreAction>(context, _MoreAction.renameGroup, AIcons.edit, context.l10n.visibleRangeGroupRename),
+            _menuItem<_MoreAction>(context, _MoreAction.duplicateGroup, AIcons.copy, context.l10n.visibleRangeGroupDuplicate),
             _menuItem<_MoreAction>(context, _MoreAction.moveGroupLeft, Icons.chevron_left, context.l10n.visibleRangeGroupMoveLeft),
             _menuItem<_MoreAction>(context, _MoreAction.moveGroupRight, Icons.chevron_right, context.l10n.visibleRangeGroupMoveRight),
             if (!temporary && Platform.isAndroid) _menuItem<_MoreAction>(context, _MoreAction.shortcut, AIcons.addShortcut, context.l10n.visibleRangeShortcutAction),
@@ -527,6 +532,7 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
         _menuItem(context, _MoreAction.endTemporary, AIcons.visibleRangeInactive, l10n.visibleRangeTemporaryEndAction),
       ],
       const PopupMenuDivider(),
+      _menuItem(context, _MoreAction.manageGroups, AIcons.group, l10n.visibleRangeGroupsManage),
       _menuItem(context, _MoreAction.reAddDefaults, AIcons.newTier, l10n.visibleRangeReAddDefaults),
       _menuItem(context, _MoreAction.exportGroups, AIcons.fileExport, l10n.visibleRangeTransferExport),
       _menuItem(context, _MoreAction.importGroups, AIcons.fileImport, l10n.visibleRangeTransferImport),
@@ -1012,6 +1018,12 @@ class _VisibleRangePageState extends State<VisibleRangePage> {
       case _MoreAction.renameGroup:
         final id = _editGroupId(_selection);
         if (id != null) await _renameGroup(id);
+      case _MoreAction.duplicateGroup:
+        final id = _editGroupId(_selection);
+        final group = id == null ? null : _controller.galleryGroupById(id);
+        if (group != null) await duplicateVisibleRangeGroup(context, group);
+      case _MoreAction.manageGroups:
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VisibleRangeGroupsPage()));
       case _MoreAction.deleteGroup:
         final id = _editGroupId(_selection);
         if (id != null) await _deleteGroup(id);

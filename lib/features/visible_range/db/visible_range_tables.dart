@@ -83,6 +83,9 @@ class VisibleRangeRows extends Table {
   /// (supplements before restrictions).
   TextColumn get orderMode => text().named('orderMode').withDefault(const Constant('intersectFirst'))();
 
+  /// Whether the group is listed and applied. A disabled group is kept as data.
+  BoolColumn get enabled => boolean().withDefault(const Constant(true))();
+
   BoolColumn get locked => boolean().withDefault(const Constant(false))();
 
   /// JSON of `VisibleRangePermissions`; null means the default (read-only with

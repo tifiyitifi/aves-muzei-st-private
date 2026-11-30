@@ -32,7 +32,7 @@ void main() {
   VisibleRangeRule sourceRule(String rangeId, {Set<CollectionFilter>? filters}) =>
       VisibleRangeRule(id: 's1', rangeId: rangeId, kind: VisibleRangeRuleKind.source, position: 0, filters: filters ?? {image});
 
-  VisibleRange makeRange({String id = 'gallery', VisibleRangePermissions permissions = VisibleRangePermissions.readOnly}) => VisibleRange(
+  VisibleRange makeRange({String id = 'gallery', bool enabled = true, VisibleRangePermissions permissions = VisibleRangePermissions.readOnly}) => VisibleRange(
     id: id,
     scope: VisibleRangeScope.gallery,
     ownerId: id,
@@ -40,6 +40,7 @@ void main() {
     position: 2,
     rules: [sourceRule(id)],
     order: VisibleRangeOrder.unionFirst,
+    enabled: enabled,
     locked: true,
     permissions: permissions,
     createdAt: 10,
@@ -78,6 +79,12 @@ void main() {
     expect(loaded.rules[2].description, 'pinned on a rainy day');
     expect(loaded.rules[1].description, isEmpty);
     expect(loaded.rules[2].active, isFalse);
+  });
+
+  test('round-trips the enabled flag', () async {
+    await store.saveRange(makeRange(enabled: false));
+    final loaded = await store.loadRange(scope: VisibleRangeScope.gallery, ownerId: 'gallery');
+    expect(loaded!.enabled, isFalse);
   });
 
   test('round-trips the temporary session fields', () async {

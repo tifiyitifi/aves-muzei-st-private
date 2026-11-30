@@ -40,6 +40,7 @@ void main() {
         ownerId: 'group.1',
         name: 'Private',
         position: 1,
+        enabled: false,
         rules: [
           VisibleRangeRule(
             id: 'rule.1',
@@ -81,6 +82,7 @@ void main() {
     final groups = json['groups'] as List;
     expect(groups, hasLength(1));
     expect((groups.single as Map)['name'], 'Private');
+    expect((groups.single as Map)['enabled'], isFalse);
     expect((json['outside'] as Map)['rules'], hasLength(1));
     expect(json['presets'], hasLength(1));
   });
@@ -117,6 +119,7 @@ void main() {
     expect(groups, hasLength(2));
     final imported = groups.firstWhere((group) => group.name == 'Private' && group.id != 'group.1');
     expect(imported.id, isNot('group.1'));
+    expect(imported.enabled, isFalse);
     expect(imported.rules.single.filters, {PathFilter('/private')});
     expect(imported.rules.single.rangeId, imported.id);
   });

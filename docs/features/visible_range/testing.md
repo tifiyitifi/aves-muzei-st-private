@@ -94,35 +94,55 @@
     the removal action to ask for the PIN. (`SET-6`, `SET-7`, `SET-10`,
     `SET-12`)
 
+## Group management
+
+14. Open More → 「Manage groups」 and expect every data group, enabled and
+    disabled, with a switch and a copy action. Disable the current group; expect
+    browsing to return to 「Unrestricted」, the page to drop the group, and a
+    restart to keep it hidden. Re-enable it and expect it back without becoming
+    current. (`CTL-19`, `CTL-20`, `PAGE-7`)
+15. Disable group 0 from the management page if the switch is offered; expect it
+    to stay enabled. (`CTL-21`)
+16. Copy a group; expect the name to default to “<name> copy”, the copy to appear
+    right after its source, the same conditions and enabled state, and the same
+    browsing group unchanged. (`CTL-22`)
+17. On a fresh install expect the Camera album group to list two base sources
+    (`Camera` and `100ANDRO`) when both folders exist, the Screenshots group to
+    list the DCIM and Pictures folders when both exist, and the Pictures album
+    group to show its real count even when it is zero. (`DEF-8`, `DEF-9`,
+    `DEF-10`, `DEF-11`)
+18. Expect the add-group tile at the end of the group list to draw a plus, never a
+    photo or a count; tapping it opens the name dialog. (`UI-10`)
+
 ## Range shortcuts
 
-15. From a group's overflow, create a shortcut with a name, a cover, the lock
+19. From a group's overflow, create a shortcut with a name, a cover, the lock
     behavior, the read-only preset and the keep policy. Expect the launcher pin
     dialog; after pinning, open it and expect that group current and locked.
     Open the app from its normal icon and expect the same locked range. (`SC-22`,
     `SC-23`)
-16. Edit the shortcut from the same overflow. Expect the label and policy
+20. Edit the shortcut from the same overflow. Expect the label and policy
     pre-filled; change the preset to manageable without choosing a new cover and
     update. Expect the icon unchanged, and the next launch to re-apply the new
     preset. (`SC-1`, `SC-12`, `SC-24`)
-17. While the range is locked, create a shortcut for another group with the
+21. While the range is locked, create a shortcut for another group with the
     toggle behavior and the switch policy. Expect the visible-range PIN once on
     save; cancel and expect nothing pinned, then confirm. Launch it and expect
     the target range unlocked without a second PIN prompt; launch again and
     expect it locked. (`SC-5`, `SC-13`, `SC-17`, `SC-25`)
-18. Lock group A, then launch a keep shortcut for group B, then an accept
+22. Lock group A, then launch a keep shortcut for group B, then an accept
     shortcut for B. Expect both to stay on group A with its lock. (`SC-15`,
     `SC-18`)
-19. Delete group A and launch its still-pinned shortcut. Expect the app to open
+23. Delete group A and launch its still-pinned shortcut. Expect the app to open
     normally on the current range; remove the stale icon by long-pressing it on
     the launcher. (`SC-19`)
-20. On an Android version or launcher without pinned-shortcut support, expect
+24. On an Android version or launcher without pinned-shortcut support, expect
     the action to report that the platform cannot pin, without changing the
     range. (`SC-26`)
 
 ## Import and export
 
-14. Export the ranges, delete a group, then import the file. Expect the deleted
+25. Export the ranges, delete a group, then import the file. Expect the deleted
     group to come back as a copy, the current group to stay where it was, and a
     second import to add another copy. Import a file with an unsupported schema
     and expect a failure message, not a partial set. (`XFER-1`…`XFER-7`)

@@ -71,6 +71,7 @@ class VisibleRangeTransfer {
             position: position++,
             rules: _rules(body['rules'], id, nonce, sequence),
             order: VisibleRangeOrder.parse(_stringOrNull(body['order'])),
+            enabled: body['enabled'] is bool ? body['enabled'] as bool : true,
             createdAt: stamp,
             updatedAt: stamp,
           ),
@@ -164,6 +165,7 @@ class VisibleRangeTransfer {
     'name': range.name,
     'order': range.order.name,
     'position': range.position,
+    'enabled': range.enabled,
     'rules': [
       for (final rule in range.rules)
         {

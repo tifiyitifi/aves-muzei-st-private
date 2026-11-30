@@ -103,10 +103,11 @@ class VisibleRangeController extends ChangeNotifier {
   /// browsing (or keep a PIN lock) past its end.
   VisibleRange get gallery {
     final current = _galleryGroups.firstWhereOrNull((group) => group.id == _currentGalleryGroupId);
-    if (current == null) return _galleryGroups.firstOrNull ?? VisibleRange.emptyGallery();
+    if (current == null || !current.enabled) return _zeroGroup;
     if (!current.isExpired(_now)) return current;
     final returnId = _resolveReturnGroupId(current);
-    return _galleryGroups.firstWhereOrNull((group) => group.id == returnId) ?? _zeroGroup;
+    final target = _galleryGroups.firstWhereOrNull((group) => group.id == returnId && group.enabled);
+    return target ?? _zeroGroup;
   }
 
   VisibleRange get _zeroGroup => _galleryGroups.firstWhereOrNull((group) => isGroupZero(group.id)) ?? VisibleRange.emptyGallery(now: _now);
@@ -128,7 +129,7 @@ class VisibleRangeController extends ChangeNotifier {
   /// pretending they do not exist.
   List<VisibleRange> get entrySetCollections => [
     for (final group in _galleryGroups)
-      if (group.entrySetFilter != null && !group.isTemporary) group,
+      if (group.entrySetFilter != null && !group.isTemporary && group.enabled) group,
   ];
 
   /// The 1-based number shown on a group badge.
@@ -232,10 +233,12 @@ class VisibleRangeController extends ChangeNotifier {
       }
       _galleryGroups = await _normalizeGroups(store, _galleryGroups);
       final storedCurrent = await store.readState(VisibleRangeStore.keyCurrentGalleryGroupId);
-      _currentGalleryGroupId = _galleryGroups.any((group) => group.id == storedCurrent) ? storedCurrent! : _galleryGroups.first.id;
+      final storedGroup = _galleryGroups.firstWhereOrNull((group) => group.id == storedCurrent);
+      _currentGalleryGroupId = storedGroup != null && storedGroup.enabled ? storedCurrent! : VisibleRange.galleryRangeId;
       await _expireStaleGroups(store: store);
-      if (!_galleryGroups.any((group) => group.id == _currentGalleryGroupId)) {
-        _currentGalleryGroupId = _galleryGroups.first.id;
+      final currentGroup = _galleryGroups.firstWhereOrNull((group) => group.id == _currentGalleryGroupId);
+      if (currentGroup == null || !currentGroup.enabled) {
+        _currentGalleryGroupId = VisibleRange.galleryRangeId;
       }
       if (storedCurrent != _currentGalleryGroupId) {
         await store.writeState(VisibleRangeStore.keyCurrentGalleryGroupId, _currentGalleryGroupId);
@@ -304,24 +307,7 @@ class VisibleRangeController extends ChangeNotifier {
       final id = visibleRangeBuiltinGroupId(definition.id);
       final existing = groups.firstWhereOrNull((group) => group.id == id);
       if (existing == null) {
-        final group =
-            VisibleRange.emptyGroup(
-              scope: VisibleRangeScope.gallery,
-              id: id,
-              name: '@${definition.nameKey}',
-              position: position,
-              now: _now,
-            ).copyWith(
-              rules: [
-                VisibleRangeRule(
-                  id: _newId('rule'),
-                  rangeId: id,
-                  kind: VisibleRangeRuleKind.source,
-                  filters: definition.filters,
-                ),
-              ],
-            );
-        await store.saveRange(group);
+        await store.saveRange(_builtinGroup(definition, id: id, position: position));
       } else {
         await store.saveRange(
           existing.copyWith(
@@ -375,22 +361,57 @@ class VisibleRangeController extends ChangeNotifier {
     await store.writeState(VisibleRangeStore.keyDefaultsVersion, '${VisibleRangeStore.defaultsVersion}');
   }
 
+  /// Materializes one base definition as a gallery group.
+  ///
+  /// A definition may declare several OR-ed sources (the two Camera album
+  /// variants, the two Screenshots folders). Each source becomes its own rule so
+  /// the group editor keeps them independently editable; a legacy definition
+  /// with one filter set still becomes one source.
+  VisibleRange _builtinGroup(VisibleRangePresetDefinition definition, {required String id, required int position}) {
+    final sources = definition.effectiveSources;
+    return VisibleRange.emptyGroup(
+      scope: VisibleRangeScope.gallery,
+      id: id,
+      name: '@${definition.nameKey}',
+      position: position,
+      now: _now,
+    ).copyWith(
+      enabled: definition.enabled,
+      rules: [
+        for (var i = 0; i < sources.length; i++)
+          VisibleRangeRule(
+            id: _newId('rule'),
+            rangeId: id,
+            kind: VisibleRangeRuleKind.source,
+            position: i,
+            filters: sources[i],
+          ),
+      ],
+    );
+  }
+
   /// Makes the stored group list match the sentinel layout.
   ///
-  /// Group 0 is always present, empty and first: it is 「Unrestricted」, not a
-  /// container, so a pre-refactor base (or a dev build's own rules) must not
-  /// linger there. The data groups keep their relative order and are renumbered
-  /// from 1.
+  /// Group 0 is always present, empty, enabled and first: it is 「Unrestricted」,
+  /// not a container, so a pre-refactor base (or a dev build's own rules) must
+  /// not linger there. The data groups keep their relative order and are
+  /// renumbered from 1.
   Future<List<VisibleRange>> _normalizeGroups(VisibleRangeStore store, List<VisibleRange> groups) async {
     final existingZero = groups.firstWhereOrNull((group) => isGroupZero(group.id));
     var zero = existingZero ?? VisibleRange.emptyGallery(now: _now);
     if (existingZero == null) {
       await store.saveRange(zero);
-    } else if (zero.rules.isNotEmpty || zero.position != 0) {
-      zero = zero.copyWith(rules: const [], position: 0);
+    } else if (zero.rules.isNotEmpty || zero.position != 0 || !zero.enabled) {
+      zero = zero.copyWith(rules: const [], position: 0, enabled: true);
       await store.saveRange(zero);
     }
-    final dataGroups = groups.where((group) => !isGroupZero(group.id) && group.kind == VisibleRangeGroupKind.group).toList()..sort((a, b) => a.position.compareTo(b.position));
+    final dataGroups = groups.where((group) => !isGroupZero(group.id) && group.kind == VisibleRangeGroupKind.group).toList()
+      ..sort((a, b) {
+        final byPosition = a.position.compareTo(b.position);
+        // A bundle bump can leave a removed group on a position a new default
+        // also claims; creation order keeps the result deterministic.
+        return byPosition != 0 ? byPosition : a.createdAt.compareTo(b.createdAt);
+      });
     final result = <VisibleRange>[zero];
     for (final group in dataGroups) {
       final position = result.length;
@@ -486,12 +507,84 @@ class VisibleRangeController extends ChangeNotifier {
   }
 
   /// Makes [id] the current group; browsing re-resolves on the notification.
+  ///
+  /// A disabled group is not a browsing choice: it is kept as data for the
+  /// management page, so selecting it is refused instead of reviving it silently.
   Future<void> selectGalleryGroup(String id) async {
     _ensureEditable();
-    if (!_galleryGroups.any((group) => group.id == id) || id == _currentGalleryGroupId) return;
+    final group = galleryGroupById(id);
+    if (group == null || !group.enabled || id == _currentGalleryGroupId) return;
     _currentGalleryGroupId = id;
     await _requireStore().writeState(VisibleRangeStore.keyCurrentGalleryGroupId, id);
     notifyListeners();
+  }
+
+  /// Enables or disables [id] without losing its conditions.
+  ///
+  /// Disabling the current group returns browsing to 「Unrestricted」, so a
+  /// hidden group can never keep restricting the library.
+  Future<void> setGalleryGroupEnabled(String id, bool enabled) async {
+    _ensureEditable();
+    if (isGroupZero(id)) return;
+    final group = galleryGroupById(id);
+    if (group == null || group.enabled == enabled) return;
+    await _saveRange(group.copyWith(enabled: enabled, updatedAt: _now));
+    if (!enabled && _currentGalleryGroupId == id) {
+      _currentGalleryGroupId = VisibleRange.galleryRangeId;
+      await _requireStore().writeState(VisibleRangeStore.keyCurrentGalleryGroupId, _currentGalleryGroupId);
+    }
+    notifyListeners();
+  }
+
+  /// Copies [id] into a new group inserted after it.
+  ///
+  /// The copy keeps the source's conditions, order and enabled state, but never
+  /// becomes current and never copies a temporary session, a lock or a range
+  /// shortcut. Rule ids are fresh so the two groups never share a row. Returns
+  /// null for group 0 or an unknown id.
+  Future<VisibleRange?> duplicateGalleryGroup(String id, {required String name}) async {
+    _ensureEditable();
+    final source = galleryGroupById(id);
+    if (source == null || isGroupZero(id)) return null;
+    final store = _requireStore();
+    final now = _now;
+    final copyId = _newId('group');
+    final copy = VisibleRange.emptyGroup(
+      scope: VisibleRangeScope.gallery,
+      id: copyId,
+      name: name.trim().isEmpty ? source.name : name.trim(),
+      position: source.position + 1,
+      now: now,
+    ).copyWith(
+      enabled: source.enabled,
+      order: source.order,
+      rules: [
+        for (final rule in source.rules)
+          VisibleRangeRule(
+            id: _newId('rule'),
+            rangeId: copyId,
+            kind: rule.kind,
+            position: rule.position,
+            label: rule.label,
+            description: rule.description,
+            filters: rule.filters,
+            active: rule.active,
+            surfaces: rule.surfaces,
+          ),
+      ],
+    );
+    final index = _galleryGroups.indexWhere((group) => group.id == id);
+    final reordered = [..._galleryGroups]..insert(index + 1, copy);
+    final saved = <VisibleRange>[];
+    for (var i = 0; i < reordered.length; i++) {
+      final group = reordered[i];
+      final next = group.position == i ? group : group.copyWith(position: i);
+      await store.saveRange(next);
+      saved.add(next);
+    }
+    _galleryGroups = saved;
+    notifyListeners();
+    return saved.firstWhereOrNull((group) => group.id == copyId);
   }
 
   /// Deletes data groups, keeping group 0 and the current pointer valid.
@@ -517,7 +610,8 @@ class VisibleRangeController extends ChangeNotifier {
       }
     }
     if (!remaining.any((group) => group.id == _currentGalleryGroupId)) {
-      _currentGalleryGroupId = returnId != null && remaining.any((group) => group.id == returnId) ? returnId : remaining.first.id;
+      final returnTarget = remaining.firstWhereOrNull((group) => group.id == returnId && group.enabled);
+      _currentGalleryGroupId = returnTarget?.id ?? remaining.firstWhere((group) => group.enabled, orElse: () => remaining.first).id;
       await store.writeState(VisibleRangeStore.keyCurrentGalleryGroupId, _currentGalleryGroupId);
     }
     _rescheduleExpiry();
@@ -820,24 +914,9 @@ class VisibleRangeController extends ChangeNotifier {
         skipped++;
         continue;
       }
-      final group =
-          VisibleRange.emptyGroup(
-            scope: VisibleRangeScope.gallery,
-            id: id,
-            name: '@${definition.nameKey}',
-            position: _galleryGroups.length + added,
-            now: _now,
-          ).copyWith(
-            rules: [
-              VisibleRangeRule(
-                id: _newId('rule'),
-                rangeId: id,
-                kind: VisibleRangeRuleKind.source,
-                filters: definition.filters,
-              ),
-            ],
-          );
-      await _saveRange(group);
+      final group = _builtinGroup(definition, id: id, position: _galleryGroups.length);
+      await _requireStore().saveRange(group);
+      _galleryGroups = [..._galleryGroups, group];
       added++;
     }
     final outside = _galleryOutside;
@@ -912,7 +991,7 @@ class VisibleRangeController extends ChangeNotifier {
     final galleryLocked = gallery.locked;
     return [
       for (final group in _galleryGroups)
-        if (!isGroupZero(group.id))
+        if (!isGroupZero(group.id) && group.enabled)
           VisibleRangePinTarget(
             id: group.id,
             rangeId: group.id,
@@ -1207,7 +1286,8 @@ class VisibleRangeController extends ChangeNotifier {
       _galleryGroups = [for (final candidate in _galleryGroups) candidate.id == group.id ? next : candidate];
     }
     if (isCurrent) {
-      final target = returnId != null && _galleryGroups.any((candidate) => candidate.id == returnId) ? returnId : _galleryGroups.first.id;
+      final returnTarget = _galleryGroups.firstWhereOrNull((candidate) => candidate.id == returnId && candidate.enabled);
+      final target = returnTarget?.id ?? _galleryGroups.firstWhere((candidate) => candidate.enabled, orElse: () => _galleryGroups.first).id;
       _currentGalleryGroupId = target;
       await targetStore.writeState(VisibleRangeStore.keyCurrentGalleryGroupId, target);
     }
@@ -1240,6 +1320,7 @@ class VisibleRangeController extends ChangeNotifier {
       final target = _galleryGroups.firstWhereOrNull((candidate) => candidate.id == id);
       if (target == null) return VisibleRange.galleryRangeId;
       if (isGroupZero(target.id)) return target.id;
+      if (!target.enabled) return VisibleRange.galleryRangeId;
       if (target.isTemporary) {
         id = target.returnToGroupId;
         continue;

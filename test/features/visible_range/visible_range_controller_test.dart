@@ -69,6 +69,95 @@ void main() {
     expect(group.name, '@visibleRangePresetImage');
   });
 
+  test('a built-in definition with several sources seeds one rule per source', () async {
+    final localDb = AppDatabase(NativeDatabase.memory());
+    addTearDown(localDb.close);
+    final local = VisibleRangeController(
+      injectedDatabase: localDb,
+      presetLoader: () async => [
+        VisibleRangePresetDefinition(
+          id: 'builtin.multi',
+          nameKey: 'visibleRangePresetCameraAlbum',
+          sources: [
+            {image},
+            {video},
+          ],
+        ),
+        VisibleRangePresetDefinition(
+          id: 'builtin.hidden',
+          nameKey: 'visibleRangePresetPanorama',
+          filters: {favourite},
+          enabled: false,
+        ),
+      ],
+      clock: () => now,
+    );
+    addTearDown(local.dispose);
+    await local.init();
+
+    final multi = local.galleryGroupById(visibleRangeBuiltinGroupId('builtin.multi'))!;
+    expect(multi.rulesOf(VisibleRangeRuleKind.source).map((rule) => rule.filters), [
+      {image},
+      {video},
+    ]);
+    final hidden = local.galleryGroupById(visibleRangeBuiltinGroupId('builtin.hidden'))!;
+    expect(hidden.enabled, isFalse);
+  });
+
+  test('disabling the current group returns to unrestricted and persists', () async {
+    final id = visibleRangeBuiltinGroupId('builtin.video');
+    await controller.selectGalleryGroup(id);
+    expect(controller.galleryFilter, video);
+
+    await controller.setGalleryGroupEnabled(id, false);
+
+    expect(controller.currentGalleryGroupId, VisibleRange.galleryRangeId);
+    expect(controller.galleryFilter, isNull);
+    final reloaded = await VisibleRangeStore(db).loadRange(scope: VisibleRangeScope.gallery, ownerId: id);
+    expect(reloaded!.enabled, isFalse);
+
+    await controller.setGalleryGroupEnabled(id, true);
+    expect(controller.galleryGroupById(id)!.enabled, isTrue);
+  });
+
+  test('enabling a disabled group does not switch browsing to it', () async {
+    final id = visibleRangeBuiltinGroupId('builtin.video');
+    await controller.setGalleryGroupEnabled(id, false);
+    expect(controller.currentGalleryGroupId, VisibleRange.galleryRangeId);
+
+    await controller.setGalleryGroupEnabled(id, true);
+
+    expect(controller.currentGalleryGroupId, VisibleRange.galleryRangeId);
+    expect(controller.galleryGroupById(id)!.enabled, isTrue);
+  });
+
+  test('group 0 can never be disabled', () async {
+    await controller.setGalleryGroupEnabled(VisibleRange.galleryRangeId, false);
+    expect(controller.galleryGroupById(VisibleRange.galleryRangeId)!.enabled, isTrue);
+  });
+
+  test('a disabled group is not a save target', () async {
+    final id = visibleRangeBuiltinGroupId('builtin.image');
+    await controller.setGalleryGroupEnabled(id, false);
+    final targets = await controller.loadPinTargets();
+    expect(targets.where((target) => target.id == id), isEmpty);
+  });
+
+  test('duplicating a group copies its rules and enabled state, and inserts after it', () async {
+    final sourceId = visibleRangeBuiltinGroupId('builtin.image');
+    final source = controller.galleryGroupById(sourceId)!;
+    final index = controller.galleryGroups.indexWhere((group) => group.id == sourceId);
+
+    final copy = await controller.duplicateGalleryGroup(sourceId, name: 'Copy');
+
+    expect(copy, isNotNull);
+    expect(copy!.enabled, source.enabled);
+    expect(copy.rulesOf(VisibleRangeRuleKind.source).single.filters, {image});
+    expect(copy.rules.single.id, isNot(source.rules.single.id));
+    expect(controller.galleryGroups.indexWhere((group) => group.id == copy.id), index + 1);
+    expect(controller.currentGalleryGroupId, isNot(copy.id));
+  });
+
   test('selecting a source persists and resolves', () async {
     await controller.addGalleryGroup(name: 'Test');
     final groupId = controller.currentGalleryGroupId;
@@ -258,6 +347,19 @@ void main() {
     expect(migrated.galleryGroupById(visibleRangeBuiltinGroupId('builtin.video')), isNotNull);
     expect(migrated.galleryGroupById(userGroup.id)?.name, 'Mine');
     expect(await store.readState(VisibleRangeStore.keyDefaultsVersion), '${VisibleRangeStore.defaultsVersion}');
+  });
+
+  test('re-adding defaults restores a missing group with its declared sources', () async {
+    final id = visibleRangeBuiltinGroupId('builtin.image');
+    await controller.deleteGalleryGroups({id});
+    expect(controller.galleryGroupById(id), isNull);
+
+    final result = await controller.reAddDefaultPresets();
+
+    expect(result.added, greaterThan(0));
+    final restored = controller.galleryGroupById(id);
+    expect(restored, isNotNull);
+    expect(restored!.rulesOf(VisibleRangeRuleKind.source).single.filters, {image});
   });
 
   test('re-adding defaults skips groups that already exist', () async {

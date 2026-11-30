@@ -337,7 +337,9 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
           children: [
             ActionChip(label: Text(l10n.searchAssistSizeSmall), onPressed: () => _setSize(max: 1 << 20)),
             ActionChip(label: Text(l10n.searchAssistSizeMedium), onPressed: () => _setSize(max: 5 << 20)),
+            ActionChip(label: Text(l10n.searchAssistSizeOver5AtMost20mb), onPressed: () => _setSize(min: 5 << 20, max: 20 << 20, minExclusive: true)),
             ActionChip(label: Text(l10n.searchAssistSizeLarge), onPressed: () => _setSize(max: 20 << 20)),
+            ActionChip(label: Text(l10n.searchAssistSizeOver20mb), onPressed: () => _setSize(min: 20 << 20, minExclusive: true)),
           ],
         ),
         const SizedBox(height: 20),
@@ -380,14 +382,15 @@ class _OtherAssistSheetState extends State<_OtherAssistSheet> {
     );
   }
 
-  void _setSize({int? min, int? max}) {
+  void _setSize({int? min, int? max, bool minExclusive = false, bool maxExclusive = false}) {
     setState(() {
       _sizeUnit = AssistSizeUnit.mb;
       _sizeMin.text = _formatSize(min);
       _sizeMax.text = _formatSize(max);
-      // Presets are inclusive bounds.
-      if (min != null) _sizeMinExclusive = false;
-      if (max != null) _sizeMaxExclusive = false;
+      // Most presets are inclusive bounds; the size buckets make the shared
+      // boundary exclusive so the three ranges do not overlap.
+      if (min != null) _sizeMinExclusive = minExclusive;
+      if (max != null) _sizeMaxExclusive = maxExclusive;
     });
     _scheduleCount();
   }

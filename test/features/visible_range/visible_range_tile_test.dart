@@ -1,5 +1,6 @@
 import 'package:aves/features/visible_range/model/visible_range.dart';
 import 'package:aves/features/visible_range/model/visible_range_candidate.dart';
+import 'package:aves/features/visible_range/services/visible_range_candidate_stats.dart';
 import 'package:aves/features/visible_range/view/visible_range_candidate_filter.dart';
 import 'package:aves/features/visible_range/view/widgets/visible_range_tile.dart';
 import 'package:aves/l10n/l10n.dart';
@@ -122,6 +123,28 @@ void main() {
 
     expect(find.byIcon(AIcons.selected), findsNothing);
     expect(find.byIcon(AIcons.unselected), findsNothing);
+  });
+
+  testWidgets('the add tile draws a plus and ignores a borrowed cover and count', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        VisibleRangeTile(
+          gridItem: FilterGridItem(VisibleRangeCandidateFilter(VisibleRangeCandidate.addGroup), null),
+          // The empty filter set is shared with the unrestricted group; the add
+          // tile must not show that group's thumbnails or count.
+          stats: const VisibleRangeCandidateStats(count: 42),
+          tileLayout: TileLayout.grid,
+          tileSize: const Size(120, 120),
+          showStateIcon: false,
+          onTap: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byIcon(AIcons.add), findsOneWidget);
+    expect(find.text('42'), findsNothing);
   });
 
   testWidgets('a group that is not current is dimmed like a switched-off condition', (tester) async {

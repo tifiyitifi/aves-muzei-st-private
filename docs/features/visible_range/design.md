@@ -62,6 +62,27 @@ A per-item tombstone would preserve deletions, at the cost of a second source of
 truth (see `0003`). Restriction and supplement defaults are materialized switched
 off, because they are candidates, not a decision.
 
+A base entry may declare `sources: [[...], [...]]` instead of one flat `filters`
+list; each entry becomes its own OR-ed source rule. This is what lets the Camera
+group hold `Camera` and `100ANDRO` as two editable sources. A source's own
+filters are still AND-ed.
+
+Standard album tokens (`camera`, `screenshots_*`, `pictures`, ...) are resolved
+while seeding, never persisted: the group stores ordinary `StoredAlbumFilter`
+paths, and several existing variants/volumes become one `SetOrFilter` inside the
+source. The group is therefore a snapshot of the device at seed time (see
+`0017`).
+
+## A disabled group is data, not a browsing choice
+
+`enabled` lives on the group row (schema v24). The page and the save targets read
+only enabled groups; the management page reads every group so the switch can be
+reversed. The controller's `gallery` getter falls back to group 0 when the stored
+current group is disabled, so a hidden group can never keep filtering. Group 0 is
+always enabled, and disabling the current group writes the pointer back to it.
+Copies mirror the source's enabled state and conditions with fresh rule ids (see
+`0016`).
+
 ## The wallpaper page overlays, it does not replace
 
 The wallpaper page's group range is browsing state, not a second gallery range:

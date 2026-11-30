@@ -36,6 +36,15 @@ group. Inside a group, conditions play one of three roles:
 - WHEN a group is deleted and it was current, THE SYSTEM SHALL fall back to the
   first remaining group.
 - WHEN the last group would be deleted, THE SYSTEM SHALL refuse and keep one.
+- WHEN a group is disabled, THE SYSTEM SHALL keep its conditions and hide it from
+  the page and the save targets.
+- WHEN the current group is disabled, THE SYSTEM SHALL browse 「Unrestricted」
+  until another enabled group is selected.
+- WHEN group 0 is disabled, THE SYSTEM SHALL keep it enabled.
+- WHEN a group is copied, THE SYSTEM SHALL copy its conditions, order and
+  enabled state, SHALL give the copy fresh ids, SHALL insert it after the source,
+  and SHALL NOT copy the current pointer, a temporary session, a lock,
+  its permissions or a range shortcut.
 - WHEN a lock is on, THE SYSTEM SHALL refuse to switch groups, create them or
   edit any condition until the PIN unlocks it.
 - WHEN the gallery lock is on, THE SYSTEM SHALL freeze the whole gallery scope:
@@ -52,8 +61,15 @@ group. Inside a group, conditions play one of three roles:
 
 ## The gallery page
 
-- WHEN the page is built, THE SYSTEM SHALL list the groups, then the outside
-  restrictions, then the outside supplements, then the current result.
+- WHEN the page is built, THE SYSTEM SHALL list the enabled groups, then the
+  outside restrictions, then the outside supplements, then the current result.
+- WHEN a group is disabled, THE SYSTEM SHALL not list it on the page.
+- WHEN the add-group tile is built, THE SYSTEM SHALL draw a plus action and SHALL
+  NOT borrow a group's cover, count or state icon.
+- WHEN the overflow is opened, THE SYSTEM SHALL offer group management; the same
+  page SHALL be reachable from Settings › Visible & wallpaper.
+- WHEN group management is opened, THE SYSTEM SHALL list enabled and disabled
+  groups, let each data group be switched, and let it be copied.
 - WHEN a group tile is built, THE SYSTEM SHALL show the group's browsed result
   (its own conditions joined with the outside pool) as its cover and count.
 - WHEN a group tile is not the current group, THE SYSTEM SHALL dim it like a
@@ -385,13 +401,29 @@ database row.
 - WHEN the preset document is parsed, THE SYSTEM SHALL skip malformed entries.
 - WHEN a preset names a standard directory, THE SYSTEM SHALL resolve it instead of
   hardcoding a path.
-- WHEN a standard directory cannot be resolved, THE SYSTEM SHALL skip that
+- WHEN a preset names a standard album, THE SYSTEM SHALL resolve it to the
+  existing album directories of every storage volume instead of hardcoding a
+  path.
+- WHEN a standard album names several existing variants or volumes, THE SYSTEM
+  SHALL combine them into one OR condition inside that source.
+- WHEN a base definition declares several sources, THE SYSTEM SHALL seed one
+  source rule per declared source.
+- WHEN a standard directory or album cannot be resolved, THE SYSTEM SHALL drop
+  the whole source instead of keeping its remaining filters.
+- WHEN every source of a candidate is dropped, THE SYSTEM SHALL skip that
   candidate.
+- WHEN the Pictures album is resolved but empty, THE SYSTEM SHALL still seed it.
 - WHEN the defaults version is newer than the stored one, THE SYSTEM SHALL
   re-seed built-ins, prune removed ones and keep user rules and state.
 - WHEN defaults are seeded, THE SYSTEM SHALL switch restriction and supplement
   defaults off.
 - WHEN a deleted default is restored, THE SYSTEM SHALL restore it switched off.
+- WHEN a bundled group is declared disabled, THE SYSTEM SHALL seed it disabled;
+  the panorama, RAW and motion-photo reference groups ship that way.
+- WHEN the bundled time presets are listed, THE SYSTEM SHALL offer 6 hours,
+  24 hours and 7 days.
+- WHEN the bundled size restrictions are listed, THE SYSTEM SHALL offer at most
+  5 MB, at most 20 MB and more than 20 MB.
 
 ## The bar and the two fork pages
 

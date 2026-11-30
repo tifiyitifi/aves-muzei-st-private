@@ -349,6 +349,13 @@ class VisibleRange extends Equatable {
   final int position;
   final List<VisibleRangeRule> rules;
   final VisibleRangeOrder order;
+
+  /// Whether the group is offered on the visible-range page and applied.
+  ///
+  /// A disabled group keeps all of its data; it is only hidden from the browsing
+  /// list and the save targets until the user re-enables it from the group
+  /// management page. Group 0 is the sentinel and is always enabled.
+  final bool enabled;
   final bool locked;
   final VisibleRangePermissions permissions;
 
@@ -381,6 +388,7 @@ class VisibleRange extends Equatable {
     this.position = 0,
     this.rules = const [],
     this.order = VisibleRangeOrder.intersectFirst,
+    this.enabled = true,
     this.locked = false,
     this.permissions = VisibleRangePermissions.readOnly,
     this.expiresAt,
@@ -557,6 +565,7 @@ class VisibleRange extends Equatable {
     int? position,
     List<VisibleRangeRule>? rules,
     VisibleRangeOrder? order,
+    bool? enabled,
     bool? locked,
     VisibleRangePermissions? permissions,
     int? expiresAt,
@@ -606,6 +615,7 @@ class VisibleRange extends Equatable {
       position: position ?? this.position,
       rules: nextRules,
       order: order ?? this.order,
+      enabled: enabled ?? this.enabled,
       locked: locked ?? this.locked,
       permissions: permissions ?? this.permissions,
       expiresAt: clearExpiresAt ? null : (expiresAt ?? this.expiresAt),
@@ -710,7 +720,7 @@ class VisibleRange extends Equatable {
   static const galleryOutsideId = 'gallery.outside';
 
   @override
-  List<Object?> get props => [id, scope, kind, ownerId, name, position, rules, order, locked, permissions, expiresAt, transient, returnToGroupId, createdAt, updatedAt];
+  List<Object?> get props => [id, scope, kind, ownerId, name, position, rules, order, enabled, locked, permissions, expiresAt, transient, returnToGroupId, createdAt, updatedAt];
 }
 
 /// Stable fingerprint of a filter set, used to dedupe presets/rules.

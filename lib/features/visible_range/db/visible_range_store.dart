@@ -45,7 +45,7 @@ class VisibleRangeStore {
   /// survive, at the cost of a second source of truth. User-created rules and
   /// presets are never touched, and an active or renamed default keeps its state.
   static const keyDefaultsVersion = 'defaults.version';
-  static const defaultsVersion = 4;
+  static const defaultsVersion = 5;
 
   /// Page view preferences, persisted with the range store so the feature does
   /// not add upstream settings keys.
@@ -98,6 +98,7 @@ class VisibleRangeStore {
           createdAt: range.createdAt,
           updatedAt: range.updatedAt,
           orderMode: Value(range.order.name),
+          enabled: Value(range.enabled),
           locked: Value(range.locked),
           permissions: Value(range.locked ? _encodePermissions(range.permissions) : null),
           expiresAt: Value(range.expiresAt),
@@ -266,6 +267,7 @@ class VisibleRangeStore {
       position: row.position,
       rules: rules,
       order: VisibleRangeOrder.parse(row.orderMode),
+      enabled: row.enabled,
       locked: row.locked,
       permissions: _decodePermissions(row.permissions),
       expiresAt: row.expiresAt,

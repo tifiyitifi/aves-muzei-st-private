@@ -10,3 +10,4 @@ Append-only records. A reversed decision keeps its text and gains a
 | [`0003-the-locks-are-casual-and-per-kind.md`](0003-the-locks-are-casual-and-per-kind.md) | Wallpaper locks are convenience guards with one PIN per kind |
 | [`0004-the-refill-is-one-engine-per-request.md`](0004-the-refill-is-one-engine-per-request.md) | The background refill boots a short-lived Flutter engine per request |
 | [`0005-the-state-files-are-the-contract.md`](0005-the-state-files-are-the-contract.md) | Dart and Kotlin share `state.json` / `runtime.json`, with the generation as the validity key |
+| [`0006-the-writer-lock-fails-open-with-a-generation-guard.md`](0006-the-writer-lock-fails-open-with-a-generation-guard.md) | A timed-out writer lock still runs, but refuses to replace a newer state generation |

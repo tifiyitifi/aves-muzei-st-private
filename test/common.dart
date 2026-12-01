@@ -1,5 +1,6 @@
 import 'package:aves/model/availability.dart';
 import 'package:aves/model/db/db.dart';
+import 'package:aves/model/device.dart';
 import 'package:aves/model/dynamic_albums.dart';
 import 'package:aves/model/grouping/common.dart';
 import 'package:aves/features/meta_settings/model/enum/settings_engine_version.dart';
@@ -55,6 +56,7 @@ Future<void> setUpAllServices() async {
   await (await SharedPreferences.getInstance()).setString(SettingsEngineGate.key, SettingsEngineVersion.v1.name);
   await settings.init(monitorPlatformSettings: false, shouldSanitize: false);
   await androidFileUtils.init();
+  await device.init();
 
   albumGrouping.init();
   tagGrouping.init();

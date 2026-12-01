@@ -107,19 +107,19 @@ class FakeMediaStoreService extends Fake implements MediaStoreService {
 
   @override
   Future<List<int>> checkObsoleteContentIds(List<int?> knownContentIds) async {
-    if (latency != null) await Future.delayed(latency!);
+    if (latency != null) await Future.pause(latency!);
     return [];
   }
 
   @override
   Future<List<int>> checkObsoletePaths(Map<int?, String?> knownPathById) async {
-    if (latency != null) await Future.delayed(latency!);
+    if (latency != null) await Future.pause(latency!);
     return [];
   }
 
   @override
   Future<Map<String, int>?> getGenerationByVolume() async {
-    if (latency != null) await Future.delayed(latency!);
+    if (latency != null) await Future.pause(latency!);
     return null;
   }
 
@@ -205,7 +205,7 @@ class FakeMediaStoreService extends Fake implements MediaStoreService {
     );
   }
 
-  static bool _isVideo(AvesEntry entry) => entry.sourceMimeType.startsWith('video/');
+  static bool _isVideo(AvesEntry entry) => entry.mimeType.startsWith('video/');
 
   static int _sortDateSecs(AvesEntry entry) =>
       // The three dates the platform sorts by, in the same order: capture, then
@@ -283,10 +283,10 @@ class FakeMediaStoreService extends Fake implements MediaStoreService {
       path: '$album/$fileNameWithoutExtension.jpg',
       contentId: contentId,
       pageId: null,
-      sourceMimeType: MimeTypes.jpeg,
+      mimeType: MimeTypes.jpeg,
       width: 360,
       height: 720,
-      sourceRotationDegrees: 0,
+      rotationDegrees: 0,
       sizeBytes: 42,
       sourceTitle: fileNameWithoutExtension,
       dateAddedSecs: _dateSecs,

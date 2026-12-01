@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math';
 
 import 'package:aves/locale/aves_locale.dart';
 import 'package:aves/locale/calendar/calendar_utils.dart';
@@ -31,17 +32,18 @@ import 'package:flutter/foundation.dart';
 class CollectionLens with ChangeNotifier {
   final CollectionSource source;
   final Set<CollectionFilter> filters;
-  late List<String> burstPatterns;
+  late Set<String> burstPatterns;
   late TileLayout tileLayout;
   late SortFactor sortFactor;
   late bool sortReverse;
+  late int sortRandomSeed;
   late EntrySectionFactor sectionFactor;
   late ACalendar calendar;
   final AChangeNotifier filterChangeNotifier = .new();
   final AChangeNotifier layoutChangeNotifier = .new();
   final Set<StreamSubscription> _subscriptions = {};
   int? id;
-  bool listenToSource, stackBursts, stackDevelopedRaws, fixedSort;
+  bool listenToSource, allowStacks, fixedSort;
   List<AvesEntry>? fixedSelection;
 
   // temporary entries created for stacks of original entries
@@ -62,45 +64,28 @@ class CollectionLens with ChangeNotifier {
     Set<CollectionFilter?>? filters,
     this.id,
     this.listenToSource = true,
-    this.stackBursts = true,
-    this.stackDevelopedRaws = true,
+    this.allowStacks = true,
     this.fixedSort = false,
     this.fixedSelection,
   }) : filters = (filters ?? {}).nonNulls.toSet() {
     if (kFlutterMemoryAllocationsEnabled) ChangeNotifier.maybeDispatchObjectCreation(this);
     _updateLayoutFactors();
     id ??= hashCode;
+
+    final sourceEvents = source.eventBus;
     if (listenToSource) {
-      final sourceEvents = source.eventBus;
-      _subscriptions.add(sourceEvents.on<EntryAddedEvent>().listen((e) => _onEntryAdded(e.entries)));
+      _subscriptions.add(sourceEvents.on<EntryAddedEvent>().listen((e) => refresh()));
       _subscriptions.add(sourceEvents.on<EntryRemovedEvent>().listen((e) => _onEntryRemoved(e.entries)));
-      _subscriptions.add(
-        sourceEvents.on<EntryMovedEvent>().listen((e) {
-          switch (e.type) {
-            case .copy:
-            case .export:
-              // refreshing new items is already handled via `EntryAddedEvent`s
-              break;
-            case .move:
-            case .fromBin:
-              refresh();
-            case .toBin:
-              _onEntryRemoved(e.entries);
-          }
-        }),
-      );
+      _subscriptions.add(sourceEvents.on<EntryMovedEvent>().listen((e) => _onEntryMoved(e.type, e.entries)));
       _subscriptions.add(sourceEvents.on<EntryRefreshedEvent>().listen((e) => refresh()));
       _subscriptions.add(sourceEvents.on<FilterVisibilityChangedEvent>().listen((e) => refresh()));
       _subscriptions.add(sourceEvents.on<CatalogMetadataChangedEvent>().listen((e) => refresh()));
-      _subscriptions.add(
-        sourceEvents.on<AddressMetadataChangedEvent>().listen((e) {
-          if (this.filters.any((filter) => filter is LocationFilter)) {
-            refresh();
-          }
-        }),
-      );
+      _subscriptions.add(sourceEvents.on<AddressMetadataChangedEvent>().listen((e) => _onAddressMetadataChanged()));
       favourites.addListener(_onFavouritesChanged);
     }
+    // always process disposed entries
+    _subscriptions.add(sourceEvents.on<EntryDisposedEvent>().listen((e) => _onEntryDisposed(e.entries)));
+
     _subscriptions.add(settings.updateStream.where(_isLayoutFactorEvent).listen((_) => _onLayoutFactorChanged()));
     refresh();
   }
@@ -182,6 +167,7 @@ class CollectionLens with ChangeNotifier {
         return !filters.any((f) => f is RatingFilter);
       case .size:
       case .duration:
+      case .random:
         return false;
       case .chipName:
       case .count:
@@ -235,13 +221,11 @@ class CollectionLens with ChangeNotifier {
     _disposeSyntheticEntries();
     _filteredSortedEntries = List.of(filters.isEmpty ? entries : entries.where((entry) => filters.every((filter) => filter.test(entry))));
 
-    if (tileLayout == .calendar) {
-      _stackByDate();
-    } else {
-      if (stackBursts) {
+    if (allowStacks) {
+      if (tileLayout == .calendar) {
+        _stackByDate();
+      } else {
         _stackBursts();
-      }
-      if (stackDevelopedRaws) {
         _stackDevelopedRaws();
       }
     }
@@ -336,6 +320,10 @@ class CollectionLens with ChangeNotifier {
         _filteredSortedEntries.sort(AvesEntrySort.compareByDuration);
       case .path:
         _filteredSortedEntries.sort(AvesEntrySort.compareByPath);
+      case .random:
+        // sort before shuffle, so that the random order is repeatable for a specific set of items
+        _filteredSortedEntries.sort(AvesEntrySort.compareByDate);
+        _filteredSortedEntries.shuffle(Random(sortRandomSeed));
       case .chipName:
       case .count:
         throw UnimplementedError();
@@ -388,6 +376,7 @@ class CollectionLens with ChangeNotifier {
           sections = groupBy<AvesEntry, EntryRatingSectionKey>(_filteredSortedEntries, (entry) => EntryRatingSectionKey(entry.rating));
         case .size:
         case .duration:
+        case .random:
           sections = Map.fromEntries([
             MapEntry(const SectionKey(), _filteredSortedEntries),
           ]);
@@ -419,12 +408,19 @@ class CollectionLens with ChangeNotifier {
     }
   }
 
+  void _onAddressMetadataChanged() {
+    if (filters.any((filter) => filter is LocationFilter)) {
+      refresh();
+    }
+  }
+
   bool _isLayoutFactorEvent(SettingsChangedEvent event) {
     return [
       SettingKeys.collectionBurstPatternsKey,
       SettingKeys.tileLayoutPrefixKey + CollectionPage.routeName,
       SettingKeys.collectionSortFactorKey,
       SettingKeys.collectionSortReverseKey,
+      SettingKeys.collectionSortRandomSeedKey,
       SettingKeys.collectionSectionFactorKey,
       SettingKeys.calendarKey,
     ].contains(event.key);
@@ -436,6 +432,7 @@ class CollectionLens with ChangeNotifier {
     tileLayout = settings.getEffectiveCollectionTileLayout(_filters);
     sortFactor = settings.getEffectiveCollectionSortFactor(_filters);
     sortReverse = settings.getEffectiveCollectionSortReverse(_filters);
+    sortRandomSeed = settings.collectionSortRandomSeed;
     sectionFactor = settings.getEffectiveCollectionSectionFactor(_filters);
     calendar = settings.calendar;
   }
@@ -445,13 +442,17 @@ class CollectionLens with ChangeNotifier {
     final oldTileLayout = tileLayout;
     final oldSortFactor = sortFactor;
     final oldSortReverse = sortReverse;
+    final oldSortRandomSeed = sortRandomSeed;
     final oldSectionFactor = sectionFactor;
     final oldCalendar = calendar;
 
     _updateLayoutFactors();
 
     final sortFactorChanged = oldSortFactor != sortFactor;
-    final sortOrderChanged = oldSortReverse != sortReverse;
+    final sortOrderChanged = switch (sortFactor) {
+      .random => oldSortRandomSeed != sortRandomSeed,
+      _ => oldSortReverse != sortReverse,
+    };
     final sectionFactorChanged = oldSectionFactor != sectionFactor;
 
     final isCalendarLayout = tileLayout == .calendar;
@@ -479,10 +480,6 @@ class CollectionLens with ChangeNotifier {
     if (needSort || needSection) {
       layoutChangeNotifier.notify();
     }
-  }
-
-  void _onEntryAdded(Set<AvesEntry>? entries) {
-    refresh();
   }
 
   void _onEntryRemoved(Set<AvesEntry> entries) {
@@ -543,6 +540,51 @@ class CollectionLens with ChangeNotifier {
     sections.forEach((key, sectionEntries) => sectionEntries.removeWhere(entries.contains));
     sections = Map.unmodifiable(Map.fromEntries(sections.entries.where((kv) => kv.value.isNotEmpty)));
     notifyListeners();
+  }
+
+  void _onEntryMoved(MoveType type, Set<AvesEntry> entries) {
+    switch (type) {
+      case .copy:
+      case .export:
+        // refreshing new items is already handled via `EntryAddedEvent`s
+        break;
+      case .move:
+      case .fromBin:
+        refresh();
+      case .toBin:
+        _onEntryRemoved(entries);
+    }
+  }
+
+  void _onEntryDisposed(Set<AvesEntry> obsoleteEntries) {
+    _resourceEntries(obsoleteEntries, fixedSelection);
+    refresh();
+  }
+
+  // replace obsolete entries in the `candidates` list by sourced ones
+  void _resourceEntries(Set<AvesEntry> obsoleteEntries, List<AvesEntry>? candidates) {
+    if (candidates == null) return;
+
+    final unsourcedIndices = <int>[];
+
+    // replace obsolete entries by sourced ones
+    for (var i = 0; i < candidates.length; i++) {
+      final candidate = candidates[i];
+      if (obsoleteEntries.contains(candidate)) {
+        final replacement = source.getEntryById(candidate.id);
+        if (replacement != null) {
+          candidates[i] = replacement;
+        } else {
+          // larger index first
+          unsourcedIndices.insert(0, i);
+        }
+      }
+    }
+
+    // remove unsourced entries
+    for (final index in unsourcedIndices) {
+      candidates.removeAt(index);
+    }
   }
 
   @override

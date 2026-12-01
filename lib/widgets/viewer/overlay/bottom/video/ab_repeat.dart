@@ -4,16 +4,11 @@ import 'package:aves/widgets/common/identity/buttons/overlay_button.dart';
 import 'package:aves_video/aves_video.dart';
 import 'package:material_ui/material_ui.dart';
 
-class VideoABRepeatOverlay extends StatefulWidget {
-  final AvesVideoController? controller;
-  final Animation<double> scale;
-
-  const new({
-    super.key,
-    required this.controller,
-    required this.scale,
-  });
-
+class const VideoABRepeatOverlay({
+  super.key,
+  required final AvesVideoController? controller,
+  required final Animation<double> scale,
+}) extends StatefulWidget {
   @override
   State<StatefulWidget> createState() => _VideoABRepeatOverlayState();
 }
@@ -62,24 +57,27 @@ class _VideoABRepeatOverlayState extends State<VideoABRepeatOverlay> {
             tooltip: l10n.resetTooltip,
           );
         }
-        return Row(
-          mainAxisSize: .min,
-          children: [
-            const Spacer(),
-            OverlayButton(
-              scale: scale,
-              child: boundButton,
-            ),
-            const SizedBox(width: 8),
-            OverlayButton(
-              scale: scale,
-              child: IconButton(
-                icon: const Icon(AIcons.repeatOff),
-                onPressed: () => controller?.toggleABRepeat(),
-                tooltip: l10n.stopTooltip,
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            mainAxisSize: .min,
+            children: [
+              const Spacer(),
+              OverlayButton(
+                scale: scale,
+                child: boundButton,
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              OverlayButton(
+                scale: scale,
+                child: IconButton(
+                  icon: const Icon(AIcons.repeatOff),
+                  onPressed: () => controller?.toggleABRepeat(),
+                  tooltip: l10n.stopTooltip,
+                ),
+              ),
+            ],
+          ),
         );
       },
     );

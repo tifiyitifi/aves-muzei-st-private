@@ -31,7 +31,7 @@ void main() {
   });
 
   tearDown(() async {
-    getIt.unregister<AppDatabaseProvider>();
+    await getIt.unregister<AppDatabaseProvider>();
     await db.close();
   });
 

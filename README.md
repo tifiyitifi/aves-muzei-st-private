@@ -20,7 +20,7 @@ Aves is a gallery and metadata explorer app. It is built for Android, with Flutt
       height="80">](https://apt.izzysoft.de/fdroid/index/apk/deckers.thibault.aves)
 [<img src="https://raw.githubusercontent.com/deckerst/common/main/assets/obtainium-badge-english.png"
       alt='Get it on Obtainium'
-      height="80">](https://apps.obtainium.imranr.dev/redirect.html?r=obtainium://add/https://github.com/deckerst/aves)
+      height="80">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/deckerst/aves)
 [<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
       alt='Get it on F-Droid'
       height="80">](https://f-droid.org/packages/deckers.thibault.aves.libre)
@@ -79,15 +79,15 @@ The list of changes for past and future releases is available [here](https://git
 
 ## Permissions
 
-| Permission                                                                                                                                             | Purpose                       |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- |
-| READ_MEDIA_IMAGES<br>READ_MEDIA_VIDEO<br>READ_MEDIA_VISUAL_USER_SELECTED<br>ACCESS_MEDIA_LOCATION                                                      | Media collection read access  |
-| MANAGE_MEDIA                                                                                                                                           | Media collection write access |
-| FOREGROUND_SERVICE<br>FOREGROUND_SERVICE_MEDIA_PROCESSING<br>POST_NOTIFICATIONS<br>ACCESS_NETWORK_STATE<br>ACCESS_WIFI_STATE<br>RECEIVE_BOOT_COMPLETED | Media scan service feedback   |
-| INTERNET                                                                                                                                               | Map view, reverse geocoding   |
-| SET_WALLPAPER                                                                                                                                          | Wallpaper setting             |
-| USE_BIOMETRIC<br>USE_FINGERPRINT                                                                                                                       | Vault lock                    |
-| WAKE_LOCK                                                                                                                                              | Keeping screen on             |
+| Purpose                       | Permission                                                                                                                                             |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Media collection read access  | READ_MEDIA_IMAGES<br>READ_MEDIA_VIDEO<br>READ_MEDIA_VISUAL_USER_SELECTED<br>ACCESS_MEDIA_LOCATION                                                      |
+| Media collection write access | MANAGE_MEDIA                                                                                                                                           |
+| Media scan service feedback   | FOREGROUND_SERVICE<br>FOREGROUND_SERVICE_MEDIA_PROCESSING<br>POST_NOTIFICATIONS<br>ACCESS_NETWORK_STATE<br>ACCESS_WIFI_STATE<br>RECEIVE_BOOT_COMPLETED |
+| Map view, geocoder, C2PA TSA  | INTERNET                                                                                                                                               |
+| Wallpaper setting             | SET_WALLPAPER                                                                                                                                          |
+| Vault lock                    | USE_BIOMETRIC<br>USE_FINGERPRINT                                                                                                                       |
+| Keeping screen on             | WAKE_LOCK                                                                                                                                              |
 
 ## Contributing
 

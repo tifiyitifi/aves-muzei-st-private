@@ -24,7 +24,7 @@ object MemoryUtils {
         return !danger
     }
 
-    fun getAvailableHeapSize() = getHeapSizes(listOf(TYPE_AVAILABLE))[TYPE_AVAILABLE] ?: 0
+    fun getAvailableHeapSize() = Runtime.getRuntime().let { it.maxMemory() - it.totalMemory() + it.freeMemory() }
 
     fun getHeapSizes(types: List<String>): Map<String, Long?> {
         val result = HashMap<String, Long?>()
@@ -69,5 +69,13 @@ object MemoryUtils {
             }
         }
         return result
+    }
+
+    fun getMemoryClasses(context: Context): Map<String, Int?> {
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+        return hashMapOf(
+            "normal" to activityManager?.memoryClass,
+            "large" to activityManager?.largeMemoryClass,
+        )
     }
 }

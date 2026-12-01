@@ -53,9 +53,7 @@ RenderAbstractViewport? _findViewport(RenderObject? node) {
 // because of `RenderSliverMultiBoxAdaptor.addInitialChild` called by `RenderSliverGrid.performLayout` (line 591), as of Flutter v3.3.3.
 // cf https://github.com/flutter/flutter/issues/49027
 // adapted from Flutter `RenderSliverFixedExtentBoxAdaptor` in `/rendering/sliver_fixed_extent_list.dart`
-class SectionedListSliver<T> extends StatelessWidget {
-  const new({super.key});
-
+class const SectionedListSliver<T>({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sectionLayouts = context.watch<SectionedListLayout<T>>().sectionLayouts;
@@ -98,7 +96,6 @@ class _SliverKnownExtentList extends SliverMultiBoxAdaptorWidget {
 
 class _RenderSliverKnownExtentBoxAdaptor extends RenderSliverMultiBoxAdaptor with RenderSectionedListSliver {
   List<SectionLayout> _sectionLayouts;
-
   List<SectionLayout> get sectionLayouts => _sectionLayouts;
 
   set sectionLayouts(List<SectionLayout> value) {

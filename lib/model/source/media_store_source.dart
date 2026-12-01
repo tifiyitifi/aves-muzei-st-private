@@ -80,8 +80,8 @@ class MediaStoreSource extends CollectionSource {
     final catalogOffset = settings.catalogTimeZoneOffsetMillis;
     if (deviceOffset != catalogOffset) {
       unawaited(reportService.log('Time zone offset change: $catalogOffset -> $deviceOffset. Clear catalog metadata to get correct date/times.'));
-      await localMediaDb.clearDates();
-      await localMediaDb.clearCatalogMetadata();
+      await localMediaDb.clearDatesWithoutTimeZone();
+      await localMediaDb.clearCatalogMetadataWithoutTimeZone();
       settings.catalogTimeZoneOffsetMillis = deviceOffset;
     }
     await loadDates();
@@ -113,7 +113,7 @@ class MediaStoreSource extends CollectionSource {
     _log.v('$runtimeType load ${stopwatch.elapsed} fetch known entries');
     final knownEntries = await localMediaDb.loadEntries(origin: EntryOrigins.mediaStoreContent, directory: scopeDirectory);
     final knownLiveEntries = knownEntries.where((entry) => !entry.trashed).toSet();
-    final isLargeCollection = knownEntries.length > 80000;
+    final isLargeCollection = knownEntries.length > 100000;
     if (isLargeCollection && settings.isErrorReportingAllowed) {
       // disable error reporting for large collections, to prevent noisy OOM reports
       settings.isErrorReportingAllowed = false;
@@ -154,17 +154,6 @@ class MediaStoreSource extends CollectionSource {
 
       // trash
       await loadTrashDetails();
-      unawaited(
-        deleteExpiredTrash().then(
-          (deletedUris) {
-            if (deletedUris.isNotEmpty) {
-              _log.d('evicted ${deletedUris.length} expired items from the trash');
-              removeEntries(deletedUris, includeTrash: true);
-            }
-          },
-          onError: (error) => _log.w('failed to evict expired trash', error),
-        ),
-      );
     }
     updateDerivedFilters();
 
@@ -239,7 +228,7 @@ class MediaStoreSource extends CollectionSource {
           },
           onDone: () async {
             if (newEntries.isNotEmpty) {
-              // TODO TLAD perform DB ops with `newEntries` by chunks
+              // TODO TLAD [perf] perform DB ops with `newEntries` by chunks
               _log.v('$runtimeType load ${stopwatch.elapsed} save ${newEntries.length} new entries');
               await localMediaDb.insertEntries(newEntries);
 

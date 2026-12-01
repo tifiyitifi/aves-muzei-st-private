@@ -22,6 +22,16 @@ class Dependencies {
       sourceUrl: 'https://android.googlesource.com/platform/frameworks/support/+/androidx-main/core/core-ktx',
     ),
     Dependency(
+      name: 'Bouncy Castle',
+      license: mit,
+      sourceUrl: 'https://github.com/bcgit/bc-java',
+    ),
+    Dependency(
+      name: 'C2PA Android',
+      license: '$apache2, $mit',
+      sourceUrl: 'https://github.com/contentauth/c2pa-android',
+    ),
+    Dependency(
       name: 'CWAC-Document',
       license: apache2,
       sourceUrl: 'https://github.com/commonsguy/cwac-document',
@@ -210,7 +220,7 @@ class Dependencies {
     Dependency(
       name: 'Flutter Hijri Rrule (Aves fork)',
       license: mit,
-      sourceUrl: 'https://github.com/hb12devtn/flutter_hijri_rrule',
+      sourceUrl: 'https://github.com/deckerst/flutter_hijri_rrule',
     ),
     Dependency(
       name: 'Flutter Map',
@@ -311,9 +321,9 @@ class Dependencies {
       sourceUrl: 'https://github.com/close2/csv',
     ),
     Dependency(
-      name: 'DLNA Dart',
+      name: 'DLNA Dart (Aves fork)',
       license: bsd3,
-      sourceUrl: 'https://github.com/suconghou/dlna-dart',
+      sourceUrl: 'https://github.com/deckerst/dlna-dart',
     ),
     Dependency(
       name: 'Equatable',

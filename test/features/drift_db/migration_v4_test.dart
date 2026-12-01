@@ -15,7 +15,7 @@ void main() {
   setUpAll(() async {
     ensureSqlite3Loaded();
     await setUpAllServices();
-    settings.collectionBurstPatterns = [BurstPatterns.samsung];
+    settings.collectionBurstPatterns = {BurstPatterns.samsung};
   });
 
   tearDownAll(getIt.reset);
@@ -27,14 +27,14 @@ void main() {
       NativeDatabase.memory(
         setup: (raw) {
           raw.execute(
-            'CREATE TABLE entry (id INTEGER NOT NULL PRIMARY KEY, contentId INTEGER, uri TEXT, path TEXT, sourceMimeType TEXT, width INTEGER, height INTEGER, sourceRotationDegrees INTEGER, sizeBytes INTEGER, title TEXT, dateAddedSecs INTEGER, dateModifiedMillis INTEGER, sourceDateTakenMillis INTEGER, durationMillis INTEGER, trashed INTEGER, origin INTEGER, directory TEXT)',
+            'CREATE TABLE entry (id INTEGER NOT NULL PRIMARY KEY, contentId INTEGER, uri TEXT, path TEXT, mimeType TEXT, width INTEGER, height INTEGER, rotationDegrees INTEGER, sizeBytes INTEGER, title TEXT, dateAddedSecs INTEGER, dateModifiedMillis INTEGER, sourceDateTakenMillis INTEGER, durationMillis INTEGER, trashed INTEGER, origin INTEGER, directory TEXT)',
           );
           raw.execute('CREATE TABLE dateTaken (id INTEGER NOT NULL PRIMARY KEY, dateMillis INTEGER)');
           raw.execute('CREATE TABLE metadata (id INTEGER NOT NULL PRIMARY KEY, mimeType TEXT, dateMillis INTEGER, flags INTEGER, rotationDegrees INTEGER, xmpSubjects TEXT, xmpTitle TEXT, latitude REAL, longitude REAL, rating INTEGER)');
           // A burst group (the samsung pattern keys it by `yyyyMMdd_HHmmss`), a
           // developed-raw pair, and a path-less row.
           raw.execute(
-            'INSERT INTO entry (id, path, directory, sourceMimeType) VALUES '
+            'INSERT INTO entry (id, path, directory, mimeType) VALUES '
             "(1, '/cam/20151021_072800_001.jpg', '/cam', 'image/jpeg'), "
             "(2, '/cam/20151021_072800_002.jpg', '/cam', 'image/jpeg'), "
             "(3, '/cam/IMG_1.jpg', '/cam', 'image/jpeg'), "

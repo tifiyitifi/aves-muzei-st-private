@@ -62,7 +62,7 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     driftDb = DriftLocalMediaDb(database: db);
     await driftDb.init();
-    getIt.unregister<LocalMediaDb>();
+    await getIt.unregister<LocalMediaDb>();
     getIt.registerLazySingleton<LocalMediaDb>(() => driftDb);
   });
 
@@ -99,6 +99,7 @@ void main() {
     String dir = '/album',
     int dateTaken = 0,
     bool trashed = false,
+    String mimeType = 'image/jpeg',
   }) {
     return AvesEntry(
       id: id,
@@ -106,10 +107,10 @@ void main() {
       path: '$dir/$id.jpg',
       contentId: 100 + id,
       pageId: null,
-      sourceMimeType: 'image/jpeg',
+      mimeType: mimeType,
       width: 10,
       height: 20,
-      sourceRotationDegrees: 0,
+      rotationDegrees: 0,
       sizeBytes: 5,
       sourceTitle: 'title$id',
       dateAddedSecs: 1,
@@ -139,6 +140,32 @@ void main() {
   bool allReal(PagedCollectionLens lens) => lens.sortedEntries.isNotEmpty && lens.sortedEntries.every((e) => e is! SkeletonEntry);
 
   Future<DriftLocalMediaDb> drift() async => getIt<LocalMediaDb>() as DriftLocalMediaDb;
+
+  test('random sort is a stable seeded order across windows', () async {
+    await driftDb.insertEntries({for (var id = 1; id <= 9; id++) entry(id, dateTaken: id)});
+    settings.collectionSortRandomSeed = 1234;
+    addTearDown(() => settings.collectionSortRandomSeed = 0);
+
+    Future<List<int>> window({int limit = 100, int offset = 0}) async {
+      final rows = await driftDb.loadEntryWindow(sort: SortFactor.random, reverse: false, limit: limit, offset: offset);
+      return rows.map((e) => e.id).toList();
+    }
+
+    final full = await window();
+    expect(full.toSet(), {for (var id = 1; id <= 9; id++) id});
+    // The same seed must not reorder rows between windows.
+    final paged = <int>[];
+    for (var offset = 0; offset < full.length; offset += 3) {
+      paged.addAll(await window(limit: 3, offset: offset));
+    }
+    expect(paged, full);
+
+    // Re-randomising changes the order for the same rows.
+    settings.collectionSortRandomSeed = 5678;
+    final reseeded = await window();
+    expect(reseeded.toSet(), full.toSet());
+    expect(reseeded, isNot(full));
+  });
 
   group('PagedCollectionLens', () {
     test('paints after the first import batch and settles ready when the rest lands', () async {
@@ -512,9 +539,9 @@ void main() {
 
     test('window rows carry the deep metadata an in-memory row carries', () async {
       final service = await drift();
-      await service.insertEntries({entry(1, dateTaken: millis(2024, 1)), entry(2, dateTaken: millis(2024, 2))});
+      await service.insertEntries({entry(1, mimeType: 'image/heic', dateTaken: millis(2024, 1)), entry(2, dateTaken: millis(2024, 2))});
       await service.saveCatalogMetadata({
-        CatalogMetadata(id: 1, rating: 4, xmpSubjects: 'red;blue', latitude: 48.8, longitude: 2.3, mimeType: 'image/heic'),
+        CatalogMetadata(id: 1, rating: 4, xmpSubjects: 'red;blue', latitude: 48.8, longitude: 2.3),
       });
       await service.saveAddresses({const AddressDetails(id: 1, countryCode: 'FR', countryName: 'France', adminArea: 'IDF', locality: 'Paris')});
       // The bootstrap wipes catalog metadata when the device timezone offset
@@ -755,10 +782,10 @@ void main() {
         path: null,
         contentId: 101,
         pageId: null,
-        sourceMimeType: 'image/jpeg',
+        mimeType: 'image/jpeg',
         width: 10,
         height: 20,
-        sourceRotationDegrees: 0,
+        rotationDegrees: 0,
         sizeBytes: 5,
         sourceTitle: 'title1',
         dateAddedSecs: 1,

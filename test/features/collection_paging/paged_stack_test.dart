@@ -28,7 +28,7 @@ void main() {
     ensureSqlite3Loaded();
     SharedPreferencesStorePlatform.instance = InMemorySharedPreferencesStore.empty();
     await setUpAllServices();
-    settings.collectionBurstPatterns = [BurstPatterns.samsung];
+    settings.collectionBurstPatterns = {BurstPatterns.samsung};
   });
 
   late AppDatabase db;
@@ -39,7 +39,7 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     driftDb = DriftLocalMediaDb(database: db);
     await driftDb.init();
-    getIt.unregister<LocalMediaDb>();
+    await getIt.unregister<LocalMediaDb>();
     getIt.registerLazySingleton<LocalMediaDb>(() => driftDb);
   });
 
@@ -73,10 +73,10 @@ void main() {
         path: path,
         contentId: 100 + id,
         pageId: null,
-        sourceMimeType: mime,
+        mimeType: mime,
         width: width,
         height: height,
-        sourceRotationDegrees: 0,
+        rotationDegrees: 0,
         sizeBytes: 5,
         sourceTitle: 'title$id',
         dateAddedSecs: 1,

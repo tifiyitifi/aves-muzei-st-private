@@ -2,7 +2,7 @@ import 'package:aves/features/nav_drawer/log.dart';
 import 'package:aves/features/nav_drawer/model/drawer_page_keys.dart';
 import 'package:aves/features/visible_range/view/visible_range_page.dart';
 import 'package:aves/model/settings/settings.dart';
-import 'package:aves/widgets/explorer/explorer_page.dart';
+import 'package:aves/widgets/explorer/page.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';

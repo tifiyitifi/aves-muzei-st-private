@@ -15,7 +15,7 @@ void main() {
     final db = AppDatabase(
       NativeDatabase.memory(
         setup: (raw) {
-          raw.execute('CREATE TABLE entry (id INTEGER NOT NULL PRIMARY KEY, contentId INTEGER, uri TEXT, path TEXT, origin INTEGER, stackTileId INTEGER, sourceMimeType TEXT)');
+          raw.execute('CREATE TABLE entry (id INTEGER NOT NULL PRIMARY KEY, contentId INTEGER, uri TEXT, path TEXT, origin INTEGER, stackTileId INTEGER, mimeType TEXT)');
           raw.execute(
             'CREATE UNIQUE INDEX idx_entry_media_store_content_id ON entry (contentId) '
             'WHERE contentId IS NOT NULL AND origin = ${EntryOrigins.mediaStoreContent}',
@@ -38,17 +38,17 @@ void main() {
     expect(indexes, isNot(contains('idx_entry_media_store_content_id')));
 
     await db.customStatement(
-      'INSERT INTO entry (id, contentId, uri, path, origin, sourceMimeType) VALUES '
+      'INSERT INTO entry (id, contentId, uri, path, origin, mimeType) VALUES '
       "(1, 501, 'content://media/external/images/media/501', '/a/1.jpg', ${EntryOrigins.mediaStoreContent}, 'image/jpeg')",
     );
     await db.customStatement(
-      'INSERT INTO entry (id, contentId, uri, path, origin, sourceMimeType) VALUES '
+      'INSERT INTO entry (id, contentId, uri, path, origin, mimeType) VALUES '
       "(2, 501, 'content://media/external/video/media/501', '/a/1.mp4', ${EntryOrigins.mediaStoreContent}, 'video/mp4')",
     );
 
     expect(
       () => db.customStatement(
-        'INSERT INTO entry (id, contentId, uri, path, origin, sourceMimeType) VALUES '
+        'INSERT INTO entry (id, contentId, uri, path, origin, mimeType) VALUES '
         "(3, 501, 'content://media/external/images/media/501', '/a/1.jpg', ${EntryOrigins.mediaStoreContent}, 'image/jpeg')",
       ),
       throwsA(predicate((error) => error.toString().contains('UNIQUE'))),

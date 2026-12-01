@@ -2,7 +2,7 @@ import 'package:aves/features/nav_drawer/model/drawer_page_keys.dart';
 import 'package:aves/features/nav_drawer/services/drawer_page_seed.dart';
 import 'package:aves/features/visible_range/view/visible_range_page.dart';
 import 'package:aves/model/settings/settings.dart';
-import 'package:aves/widgets/explorer/explorer_page.dart';
+import 'package:aves/widgets/explorer/page.dart';
 import 'package:aves/widgets/filter_grids/albums_page.dart';
 import 'package:aves/widgets/filter_grids/countries_page.dart';
 import 'package:aves/widgets/filter_grids/tags_page.dart';

@@ -2,34 +2,40 @@ import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/multipage.dart';
 import 'package:aves/theme/text.dart';
 import 'package:aves/widgets/viewer/multipage/controller.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-class OverlayPositionTitleRow extends StatelessWidget {
-  final AvesEntry entry;
-  final String? collectionPosition;
-  final MultiPageController? multiPageController;
-
-  const new({
-    super.key,
-    required this.entry,
-    required this.collectionPosition,
-    required this.multiPageController,
-  });
-
+class const OverlayPositionTitleRow({
+  super.key,
+  required final AvesEntry entry,
+  required final String? collectionPosition,
+  required final MultiPageController? multiPageController,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final _title = entry.bestTitle;
 
-    Text toText({String? pagePosition}) => Text(
-      [
-        if (collectionPosition != null) collectionPosition,
-        ?pagePosition,
-        if (_title != null) '${Unicode.FSI}$_title${Unicode.PDI}',
-      ].join(AText.separator),
-    );
+    Text _toText({String? pagePosition}) {
+      return Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: [
+                if (collectionPosition != null) collectionPosition,
+                ?pagePosition,
+                if (_title != null) '',
+              ].join(AText.separator),
+            ),
+            if (_title != null)
+              ...AText.buildInvisibleCodeAwareTextSpans(
+                context: context,
+                text: _title,
+              ),
+          ],
+        ),
+      );
+    }
 
-    if (multiPageController == null) return toText();
+    if (multiPageController == null) return _toText();
 
     return StreamBuilder<MultiPageInfo?>(
       stream: multiPageController!.infoStream,
@@ -45,7 +51,7 @@ class OverlayPositionTitleRow extends StatelessWidget {
             pagePosition = '${(page?.index ?? 0) + 1}/$pageCount';
           }
         }
-        return toText(pagePosition: pagePosition);
+        return _toText(pagePosition: pagePosition);
       },
     );
   }

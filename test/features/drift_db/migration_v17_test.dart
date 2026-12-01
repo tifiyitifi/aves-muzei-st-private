@@ -16,7 +16,7 @@ void main() {
     final db = AppDatabase(
       NativeDatabase.memory(
         setup: (raw) {
-          raw.execute('CREATE TABLE entry (id INTEGER NOT NULL PRIMARY KEY, contentId INTEGER, sourceMimeType TEXT, origin INTEGER)');
+          raw.execute('CREATE TABLE entry (id INTEGER NOT NULL PRIMARY KEY, contentId INTEGER, mimeType TEXT, origin INTEGER)');
           raw.execute('PRAGMA user_version = 16');
         },
       ),

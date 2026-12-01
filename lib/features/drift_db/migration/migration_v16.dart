@@ -44,27 +44,39 @@ class MigrationV16 {
   }
 
   static Future<void> createNewIndexes(AppDatabase db) async {
+    final mime = await _mimeColumn(db);
     await db.customStatement(
-      'CREATE UNIQUE INDEX IF NOT EXISTS idx_entry_media_store_identity ON entry (contentId, sourceMimeType) '
-      'WHERE contentId IS NOT NULL AND sourceMimeType IS NOT NULL AND origin = ${EntryOrigins.mediaStoreContent}',
+      'CREATE UNIQUE INDEX IF NOT EXISTS idx_entry_media_store_identity ON entry (contentId, $mime) '
+      'WHERE contentId IS NOT NULL AND $mime IS NOT NULL AND origin = ${EntryOrigins.mediaStoreContent}',
     );
+  }
+
+  /// The entry mime column at this point in the chain.
+  ///
+  /// Fresh databases (and `onCreate`) already follow upstream's `mimeType`;
+  /// a database upgraded from an older fork still has `sourceMimeType` until
+  /// `MigrationV25` renames it.
+  static Future<String> _mimeColumn(AppDatabase db) async {
+    final columns = (await db.customSelect('PRAGMA table_info(entry)').get()).map((row) => row.data['name']).toSet();
+    return columns.contains('mimeType') ? 'mimeType' : 'sourceMimeType';
   }
 
   /// Keeps the lowest id of each media-store identity and moves everything that
   /// referenced the dropped rows over to it.
   Future<void> _mergeDuplicateContentIds() async {
+    final mime = await _mimeColumn(db);
     final groups = await db.customSelect(
-      'SELECT contentId, sourceMimeType, MIN(id) AS keepId FROM entry '
-      'WHERE contentId IS NOT NULL AND sourceMimeType IS NOT NULL AND origin = ? '
-      'GROUP BY contentId, sourceMimeType HAVING COUNT(*) > 1',
+      'SELECT contentId, $mime, MIN(id) AS keepId FROM entry '
+      'WHERE contentId IS NOT NULL AND $mime IS NOT NULL AND origin = ? '
+      'GROUP BY contentId, $mime HAVING COUNT(*) > 1',
       variables: [Variable.withInt(EntryOrigins.mediaStoreContent)],
     ).get();
     for (final group in groups) {
       final contentId = group.data['contentId'] as int;
-      final mimeType = group.data['sourceMimeType'] as String;
+      final mimeType = group.data[mime] as String;
       final keepId = group.data['keepId'] as int;
       final droppedRows = await db.customSelect(
-        'SELECT id FROM entry WHERE contentId = ? AND sourceMimeType = ? AND origin = ? AND id != ?',
+        'SELECT id FROM entry WHERE contentId = ? AND $mime = ? AND origin = ? AND id != ?',
         variables: [
           Variable.withInt(contentId),
           Variable.withString(mimeType),
@@ -88,7 +100,7 @@ class MigrationV16 {
         await db.customStatement('UPDATE entry SET stackTileId = ? WHERE stackTileId = ?', [keepId, id]);
       }
       await db.customStatement(
-        'DELETE FROM entry WHERE contentId = ? AND sourceMimeType = ? AND origin = ? AND id != ?',
+        'DELETE FROM entry WHERE contentId = ? AND $mime = ? AND origin = ? AND id != ?',
         [contentId, mimeType, EntryOrigins.mediaStoreContent, keepId],
       );
     }

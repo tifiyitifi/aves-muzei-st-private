@@ -266,14 +266,14 @@ class BatchEntryActionsService {
     await entry.catalog(
       background: false,
       force: dataTypes.contains(EntryDataType.catalog),
-      persist: true,
+      persistSourceFields: true,
     );
     await entry.locate(
       background: false,
       force: dataTypes.contains(EntryDataType.address),
       geocoderLocale: settings.avesLocale,
     );
-    // `refresh(persist: true)` already writes the row; this is a safety net for
+    // `refresh(persistSourceFields: true)` already writes the row; this is a safety net for
     // an entry that a source refresh has not persisted yet. A missing row must
     // not turn a successful metadata write into a failed step.
     try {

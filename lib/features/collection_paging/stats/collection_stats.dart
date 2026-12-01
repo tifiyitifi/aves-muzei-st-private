@@ -132,7 +132,7 @@ class CollectionStatsAccumulator {
       if ((metadata.latitude ?? 0) != 0 || (metadata.longitude ?? 0) != 0) _withGpsCount++;
     }
     final rating = metadata?.rating ?? 0;
-    final mimeType = metadata?.mimeType ?? entry.sourceMimeType;
+    final mimeType = entry.mimeType;
     final tags = metadata?.xmpSubjects?.split(';').where((tag) => tag.isNotEmpty).toSet() ?? const <String>{};
 
     if (address != null) {

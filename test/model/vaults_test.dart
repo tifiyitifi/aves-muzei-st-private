@@ -33,7 +33,7 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     driftDb = DriftLocalMediaDb(database: db);
     await driftDb.init();
-    getIt.unregister<LocalMediaDb>();
+    await getIt.unregister<LocalMediaDb>();
     getIt.registerLazySingleton<LocalMediaDb>(() => driftDb);
   });
 
@@ -57,10 +57,10 @@ void main() {
         path: path,
         contentId: 100 + id,
         pageId: null,
-        sourceMimeType: 'image/jpeg',
+        mimeType: 'image/jpeg',
         width: 10,
         height: 20,
-        sourceRotationDegrees: 0,
+        rotationDegrees: 0,
         sizeBytes: 5,
         sourceTitle: 'title$id',
         dateAddedSecs: 1,

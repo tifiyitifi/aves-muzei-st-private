@@ -27,12 +27,24 @@ class CatalogStore {
     _log.d('$runtimeType clearMetadata deleted $count rows');
   }
 
-  Future<Map<int?, int?>> loadDates() async {
-    final result = <int?, int?>{};
+  Future<Map<int, DateAndZone>> loadDates() async {
+    final result = <int, DateAndZone>{};
     for (final row in await selectAllRows(db, _dateTakenTable)) {
-      result[row.data['id'] as int] = row.data['dateMillis'] as int? ?? 0;
+      final dateMillis = row.data['dateMillis'] as int?;
+      if (dateMillis == null) continue;
+      result[row.data['id'] as int] = (dateMillis, row.data['timeZoneOffsetMinutes'] as int?);
     }
     return result;
+  }
+
+  Future<void> clearDatesWithoutTimeZone() async {
+    final count = await (db.delete(db.dateTakenTable)..where((t) => t.timeZoneOffsetMinutes.isNull())).go();
+    _log.d('$runtimeType clearDatesWithoutTimeZone deleted $count rows');
+  }
+
+  Future<void> clearMetadataWithoutTimeZone() async {
+    final count = await (db.delete(db.metadataTable)..where((t) => t.timeZoneOffsetMinutes.isNull())).go();
+    _log.d('$runtimeType clearMetadataWithoutTimeZone deleted $count rows');
   }
 
   Future<Set<CatalogMetadata>> loadAll() async {
@@ -74,6 +86,7 @@ class CatalogStore {
       batchInsertReplace(batch, db.dateTakenTable, {
         'id': metadata.id,
         'dateMillis': metadata.dateMillis,
+        'timeZoneOffsetMinutes': metadata.timeZoneOffsetMinutes,
       });
     }
     batchInsertReplace(batch, db.metadataTable, metadata.toDbMap());

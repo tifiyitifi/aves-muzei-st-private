@@ -8,22 +8,17 @@ import 'package:aves_video/aves_video.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class VideoControlRow extends StatelessWidget {
-  final AvesVideoController? controller;
-  final Animation<double> scale;
-  final bool canOpenVideoPlayer;
-  final Function(EntryAction value) onActionSelected;
+class const VideoControlRow({
+  super.key,
+  final AvesVideoController? controller,
+  final Animation<double> scale = kAlwaysCompleteAnimation,
+  final bool canOpenVideoPlayer = true,
+  required final Function(EntryAction value) onActionSelected,
+}) extends StatelessWidget {
+  static const double _edgeButtonPadding = 3;
+  static const Radius _radius = Radius.circular(123);
 
-  static const double edgeButtonPadding = 3;
-  static const Radius radius = Radius.circular(123);
-
-  const new({
-    super.key,
-    this.controller,
-    this.scale = kAlwaysCompleteAnimation,
-    this.canOpenVideoPlayer = true,
-    required this.onActionSelected,
-  });
+  static double preferredHeight(BuildContext context) => OverlayButton.getSize(context);
 
   @override
   Widget build(BuildContext context) {
@@ -38,9 +33,9 @@ class VideoControlRow extends StatelessWidget {
           // zero radius yields a square button
           borderRadius = BorderRadius.zero;
           if (action == actions.first) {
-            borderRadius = const BorderRadius.horizontal(left: radius);
+            borderRadius = const BorderRadius.horizontal(left: _radius);
           } else if (action == actions.last) {
-            borderRadius = const BorderRadius.horizontal(right: radius);
+            borderRadius = const BorderRadius.horizontal(right: _radius);
           }
         }
         return _VideoOverlayButton(
@@ -56,27 +51,18 @@ class VideoControlRow extends StatelessWidget {
   }
 
   static double computeWidth(BuildContext context, List<EntryAction> actions) {
-    return actions.length * OverlayButton.getSize(context) + (actions.isEmpty ? 0 : 2 * edgeButtonPadding);
+    return actions.length * OverlayButton.getSize(context) + (actions.isEmpty ? 0 : 2 * _edgeButtonPadding);
   }
 }
 
-class _VideoOverlayButton extends StatelessWidget {
-  final AvesVideoController? controller;
-  final Animation<double> scale;
-  final bool canOpenVideoPlayer;
-  final Function(EntryAction value) onActionSelected;
-  final EntryAction action;
-  final BorderRadius? borderRadius;
-
-  const new({
-    required this.controller,
-    required this.scale,
-    required this.canOpenVideoPlayer,
-    required this.onActionSelected,
-    required this.action,
-    required this.borderRadius,
-  });
-
+class const _VideoOverlayButton({
+  required final AvesVideoController? controller,
+  required final Animation<double> scale,
+  required final bool canOpenVideoPlayer,
+  required final Function(EntryAction value) onActionSelected,
+  required final EntryAction action,
+  required final BorderRadius? borderRadius,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget child;
@@ -98,8 +84,8 @@ class _VideoOverlayButton extends StatelessWidget {
     if (_borderRadius != null) {
       child = Padding(
         padding: EdgeInsets.only(
-          left: _borderRadius.topLeft.x > 0 ? VideoControlRow.edgeButtonPadding : 0,
-          right: _borderRadius.topRight.x > 0 ? VideoControlRow.edgeButtonPadding : 0,
+          left: _borderRadius.topLeft.x > 0 ? VideoControlRow._edgeButtonPadding : 0,
+          right: _borderRadius.topRight.x > 0 ? VideoControlRow._edgeButtonPadding : 0,
         ),
         child: child,
       );

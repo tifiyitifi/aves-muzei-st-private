@@ -350,10 +350,10 @@ class WallpaperSourceRepository {
       path: file.path,
       contentId: null,
       pageId: null,
-      sourceMimeType: artwork.mimeType,
+      mimeType: artwork.mimeType,
       width: artwork.width,
       height: artwork.height,
-      sourceRotationDegrees: artwork.rotationDegrees,
+      rotationDegrees: artwork.rotationDegrees,
       sizeBytes: artwork.sizeBytes,
       sourceTitle: artwork.title,
       dateAddedSecs: null,
@@ -365,10 +365,8 @@ class WallpaperSourceRepository {
     );
     entry.catalogMetadata = CatalogMetadata(
       id: artwork.entryId,
-      mimeType: artwork.mimeType,
       isAnimated: artwork.isAnimated,
       isFlipped: artwork.isFlipped,
-      rotationDegrees: artwork.rotationDegrees,
       // The file is always named `single.*`, so the copy path cannot supply the
       // display title the original had; the snapshot keeps it.
       xmpTitle: artwork.title,

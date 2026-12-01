@@ -36,7 +36,7 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     service = DriftLocalMediaDb(database: db);
     await service.init();
-    getIt.unregister<LocalMediaDb>();
+    await getIt.unregister<LocalMediaDb>();
     getIt.registerSingleton<LocalMediaDb>(service);
     await vaults.init();
   });
@@ -49,7 +49,7 @@ void main() {
 
   setUp(() async {
     await setUpServices();
-    settings.collectionBurstPatterns = [BurstPatterns.samsung];
+    settings.collectionBurstPatterns = {BurstPatterns.samsung};
     await db.delete(db.entriesTable).go();
     await db.delete(db.vaultsTable).go();
     // The vault list caches the rows it read at `init`.
@@ -62,10 +62,10 @@ void main() {
     path: path,
     contentId: 100 + id,
     pageId: null,
-    sourceMimeType: MimeTypes.jpeg,
+    mimeType: MimeTypes.jpeg,
     width: 10,
     height: 20,
-    sourceRotationDegrees: 0,
+    rotationDegrees: 0,
     sizeBytes: sizeBytes,
     sourceTitle: 'title$id',
     dateAddedSecs: 1,

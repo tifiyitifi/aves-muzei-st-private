@@ -16,8 +16,8 @@ class BurstPatternsEditor extends StatelessWidget {
   Widget build(BuildContext context) => MetaMultiSelectionListTile<String>(
         values: BurstPatterns.options,
         getName: (context, value) => BurstPatterns.getName(value),
-        selector: (context, settings) => settings.collectionBurstPatterns,
-        onSelection: (value) => settings.collectionBurstPatterns = value,
+        selector: (context, settings) => settings.collectionBurstPatterns.toList(),
+        onSelection: (value) => settings.collectionBurstPatterns = value.toSet(),
         tileTitle: def.title,
         noneSubtitle: context.l10n.settingsCollectionBurstPatternsNone,
         optionSubtitleBuilder: (value) => '${Unicode.FSI}${BurstPatterns.getExample(value)}${Unicode.PDI}',

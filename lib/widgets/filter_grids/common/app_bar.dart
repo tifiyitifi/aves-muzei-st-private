@@ -13,9 +13,9 @@ import 'package:aves/theme/durations.dart';
 import 'package:aves/view/view.dart';
 import 'package:aves/widgets/aves_app.dart';
 import 'package:aves/widgets/common/action_controls/togglers/title_search.dart';
+import 'package:aves/widgets/common/bars/app_bar.dart';
 import 'package:aves/widgets/common/bars/app_bar_subtitle.dart';
 import 'package:aves/widgets/common/bars/app_bar_title.dart';
-import 'package:aves/widgets/common/bars/app_bar.dart';
 import 'package:aves/widgets/common/bars/crumb_line.dart';
 import 'package:aves/widgets/common/basic/popup/menu_row.dart';
 import 'package:aves/widgets/common/basic/text/fading_line.dart';
@@ -512,7 +512,7 @@ class _FilterGridAppBarState<T extends CollectionFilter, CSAD extends ChipSetAct
           FocusManager.instance.primaryFocus?.unfocus();
 
           // wait for the popup menu to hide before proceeding with the action
-          await Future.delayed(animations.popUpAnimationDelay * timeDilation);
+          await Future.pause(animations.popUpAnimationDelay * timeDilation);
           if (value is ChipSetAction) {
             _onActionSelected(context, value, actionDelegate);
           } else {

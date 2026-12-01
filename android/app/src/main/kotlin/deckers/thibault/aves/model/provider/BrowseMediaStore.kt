@@ -361,10 +361,10 @@ object BrowseMediaStore {
         EntryFields.ORIGIN to SourceEntry.ORIGIN_MEDIA_STORE_CONTENT,
         EntryFields.URI to ContentUris.withAppendedId(contentUri, id).toString(),
         EntryFields.PATH to path,
-        EntryFields.SOURCE_MIME_TYPE to mimeType,
+        EntryFields.MIME_TYPE to mimeType,
         EntryFields.WIDTH to cursor.getInt(columns.width),
         EntryFields.HEIGHT to cursor.getInt(columns.height),
-        EntryFields.SOURCE_ROTATION_DEGREES to if (columns.orientation != -1) cursor.getInt(columns.orientation) else 0,
+        EntryFields.ROTATION_DEGREES to if (columns.orientation != -1) cursor.getInt(columns.orientation) else 0,
         EntryFields.SIZE_BYTES to cursor.getLong(columns.size),
         EntryFields.DATE_ADDED_SECS to if (cursor.isNull(columns.dateAdded)) null else cursor.getLong(columns.dateAdded),
         // A null column must stay null: coercing it to 0 would make the Dart

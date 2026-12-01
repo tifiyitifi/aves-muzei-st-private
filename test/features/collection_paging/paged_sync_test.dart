@@ -43,7 +43,7 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     driftDb = DriftLocalMediaDb(database: db);
     await driftDb.init();
-    getIt.unregister<LocalMediaDb>();
+    await getIt.unregister<LocalMediaDb>();
     getIt.registerLazySingleton<LocalMediaDb>(() => driftDb);
   });
 
@@ -88,10 +88,10 @@ void main() {
       path: '$dir/$id.jpg',
       contentId: contentId,
       pageId: null,
-      sourceMimeType: 'image/jpeg',
+      mimeType: 'image/jpeg',
       width: 10,
       height: 20,
-      sourceRotationDegrees: 0,
+      rotationDegrees: 0,
       sizeBytes: 5,
       sourceTitle: 'title$id',
       dateAddedSecs: 1,
@@ -125,7 +125,7 @@ void main() {
       final video = entry(2, contentId: 501).copyWith(
         uri: 'content://media/external/video/media/501',
         path: '/album/2.mp4',
-        sourceMimeType: 'video/mp4',
+        mimeType: 'video/mp4',
       );
       final store = _ScriptedMediaStore()..entries = {image, video};
       final discoverer = PagedDiscoverer(mediaStore: store, database: driftDb);
@@ -133,24 +133,24 @@ void main() {
       expect(await discoverer.importAll(onProgress: (_) {}), 2);
       expect(await driftDb.countEntries(), 2);
       final rows = await driftDb.loadEntriesByUris({image.uri, video.uri});
-      expect(rows.map((row) => row.sourceMimeType).toSet(), {'image/jpeg', 'video/mp4'});
+      expect(rows.map((row) => row.mimeType).toSet(), {'image/jpeg', 'video/mp4'});
     });
 
     test('updates a known row when the reported mime type changes', () async {
       // A batch replacement can rewrite the same file in another format. The
-      // MediaStore keeps the id and URI, so the `(contentId, sourceMimeType)`
+      // MediaStore keeps the id and URI, so the `(contentId, mimeType)`
       // key changes and used to leave the old row behind while a second one was
       // inserted for the same file.
       final stored = entry(1);
       await driftDb.insertEntries({stored});
-      final converted = entry(1).copyWith(path: '/album/1.png', sourceMimeType: 'image/png');
+      final converted = entry(1).copyWith(path: '/album/1.png', mimeType: 'image/png');
       final store = _ScriptedMediaStore()..entries = {converted};
       final discoverer = PagedDiscoverer(mediaStore: store, database: driftDb);
 
       expect(await discoverer.importAll(onProgress: (_) {}), 1);
       expect(await driftDb.countEntries(), 1);
       final row = (await driftDb.loadEntriesByUris({stored.uri})).single;
-      expect(row.sourceMimeType, 'image/png');
+      expect(row.mimeType, 'image/png');
       expect(row.path, '/album/1.png');
     });
 
@@ -207,10 +207,10 @@ void main() {
         path: '/album/2.jpg',
         contentId: null,
         pageId: null,
-        sourceMimeType: 'image/jpeg',
+        mimeType: 'image/jpeg',
         width: 10,
         height: 20,
-        sourceRotationDegrees: 0,
+        rotationDegrees: 0,
         sizeBytes: 5,
         sourceTitle: 'title2',
         dateAddedSecs: 1,

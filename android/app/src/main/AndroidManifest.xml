@@ -68,7 +68,7 @@
     <uses-permission
         android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"
         tools:ignore="SystemPermissionTypo" />
-    <!-- TODO TLAD still needed to fetch map tiles / reverse geocoding / else ? check in release mode -->
+    <!-- fetch map tiles / reverse geocoding / C2PA signing TSA -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- from Android 12 (API 31), users can optionally grant access to the media management permission -->
     <uses-permission
@@ -84,7 +84,7 @@
         the component, and only this permission allows restoring it silently
     -->
     <uses-permission android:name="android.permission.SET_WALLPAPER_COMPONENT" />
-    <!-- TODO TLAD remove this permission when this is fixed: https://github.com/flutter/flutter/issues/42451 -->
+    <!-- TODO TLAD [permission] remove when this is fixed: https://github.com/flutter/flutter/issues/42451 -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <uses-permission
@@ -100,8 +100,16 @@
     `android.permission.RECEIVE_BOOT_COMPLETED`,
     `android.permission.WAKE_LOCK` by `androidx.work:work-runtime-ktx`, to analyze media in a service
 
+    `android.permission.ACCESS_NETWORK_STATE` by `dev.fluttercommunity.plus.connectivity`,
+
     `android.permission.USE_BIOMETRIC` by `io.flutter.plugins.localauth`, to unlock vaults (API >=28)
     -->
+
+    <!--
+    allow install on API 24, despite the `minSdk` declared in dependencies:
+    - `c2pa-android` is from API 28
+    -->
+    <uses-sdk tools:overrideLibrary="org.contentauth.c2pa" />
 
     <!-- from Android 11 (API 30), we should define <queries> to make other apps visible to this app -->
     <queries>
@@ -139,6 +147,7 @@
         android:fullBackupOnly="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:largeHeap="true"
         android:requestLegacyExternalStorage="true"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
@@ -431,7 +440,7 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
-        <!-- as of Flutter v3.47.0-0.1.pre, panorama rendering with `flutter_cube` is broken with Impeller, cf #1961 -->
+        <!-- as of Flutter v3.50.0, panorama rendering with `flutter_cube` is broken with Impeller, cf #1961 -->
         <meta-data
             android:name="io.flutter.embedding.android.EnableImpeller"
             android:value="false" />

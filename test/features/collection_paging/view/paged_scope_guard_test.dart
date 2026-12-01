@@ -36,7 +36,7 @@ void main() {
     await setUpServices();
     database = _CountingDb();
     // Bind the app-wide seam to this fake before `localMediaDb` is first read.
-    getIt.unregister<LocalMediaDb>();
+    await getIt.unregister<LocalMediaDb>();
     getIt.registerSingleton<LocalMediaDb>(database);
 
     source = MediaStoreSource();

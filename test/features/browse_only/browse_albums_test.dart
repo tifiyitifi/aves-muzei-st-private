@@ -38,10 +38,10 @@ void main() {
       path: '$dir/$name.jpg',
       contentId: 100 + id,
       pageId: null,
-      sourceMimeType: 'image/jpeg',
+      mimeType: 'image/jpeg',
       width: 10,
       height: 20,
-      sourceRotationDegrees: 0,
+      rotationDegrees: 0,
       sizeBytes: size,
       sourceTitle: name,
       dateAddedSecs: 1,
@@ -82,7 +82,10 @@ void main() {
     // hold: the timeline's cap can never shrink an album.
     expect(albums.albums.map((v) => (v.name, v.count)), [('zebra', 12), ('apple', 3)]);
     expect(albums.albums.first.cover.sourceTitle, 'newest');
-    expect(albums.albums.first.maxDateMillis, millis(2024, 3));
+    // `bestDate` returns a UTC instant with the wall clock preserved, so the
+    // raw epoch carries the zone offset; assert the displayed date instead.
+    final maxDate = DateTime.fromMillisecondsSinceEpoch(albums.albums.first.maxDateMillis);
+    expect((maxDate.year, maxDate.month, maxDate.day), (2024, 3, 15));
   });
 
   test('a second load does not re-read the list', () async {

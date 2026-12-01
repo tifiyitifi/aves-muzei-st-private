@@ -15,6 +15,7 @@ import 'package:aves/model/filters/coordinate.dart';
 import 'package:aves/model/filters/covered/location.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/covered/tag.dart';
+import 'package:aves/model/filters/credentials.dart';
 import 'package:aves/model/filters/date.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/filters/mime.dart';
@@ -30,6 +31,7 @@ import 'package:aves/model/metadata/catalog.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/model/metadata/trash.dart';
 import 'package:aves/services/common/services.dart';
+import 'package:aves/services/media/enums.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -86,10 +88,10 @@ void main() {
       path: pathLess ? null : (path ?? '$album/$id.jpg'),
       contentId: nullContentId ? null : 100 + id,
       pageId: null,
-      sourceMimeType: mime,
+      mimeType: mime,
       width: width,
       height: height,
-      sourceRotationDegrees: rotation,
+      rotationDegrees: rotation,
       sizeBytes: size,
       sourceTitle: 'title$id',
       dateAddedSecs: dateAdded,
@@ -179,7 +181,7 @@ void main() {
 
     test('prefers the catalogued date over source dates', () async {
       await service.insertEntries({entry(1, dateTaken: 100), entry(2, dateTaken: 10)});
-      await service.saveCatalogMetadata({CatalogMetadata(id: 2, dateMillis: 1000)});
+      await service.saveCatalogMetadata({CatalogMetadata(id: 2, dateMillis: 1000, timeZoneOffsetMinutes: 0)});
       final window = await service.loadEntryWindow(sort: SortFactor.date, reverse: false, limit: 10, offset: 0);
       expect(window.map((e) => e.id), [2, 1]);
       expect(window.firstWhere((e) => e.id == 2).bestDate?.millisecondsSinceEpoch, 1000);
@@ -495,8 +497,10 @@ void main() {
       final now = RecentlyAddedFilter.nowSecs;
       final entries = [
         entry(1, dateAdded: now - 1),
-        entry(2, dateAdded: now - 86399),
-        entry(3, dateAdded: now - 86400),
+        // Keep a few seconds of slack from the exact 24h boundary: `nowSecs`
+        // advances with the wall clock between the seed and the query.
+        entry(2, dateAdded: now - 86395),
+        entry(3, dateAdded: now - 86405),
         entry(4, dateAdded: now - 100000),
         entry(5, dateAdded: 0),
       ];
@@ -544,7 +548,7 @@ void main() {
       for (final filter in [
         AspectRatioFilter.landscape,
         AspectRatioFilter.portrait,
-        AspectRatioFilter(1, QueryFilter.opEqual),
+        const AspectRatioFilter(1, QueryFilter.opEqual),
         AspectRatioFilter.landscape.reverse(),
       ]) {
         await expectMatchesInMemory({filter}, entries);
@@ -564,14 +568,28 @@ void main() {
         CatalogMetadata(id: 4, latitude: 10, longitude: 179),
       });
 
-      final paris = CoordinateFilter(const LatLng(48.0, 2.0), const LatLng(49.0, 3.0));
+      const paris = CoordinateFilter(LatLng(48.0, 2.0), LatLng(49.0, 3.0));
       // The west edge is east of the east edge: the box wraps the antimeridian.
-      final wrapping = CoordinateFilter(const LatLng(-90, 170), const LatLng(90, -170));
+      const wrapping = CoordinateFilter(LatLng(-90, 170), LatLng(90, -170));
       for (final filter in [paris, wrapping, paris.reverse()]) {
         await expectMatchesInMemory({filter}, entries);
       }
       expect(await windowIds(predicate: predicateForFilters({paris})!), [1]);
       expect(await windowIds(predicate: predicateForFilters({wrapping})!), [4]);
+    });
+
+    test('content credentials filter agrees with the in-memory test', () async {
+      final entries = [entry(1), entry(2), entry(3), entry(4)];
+      await seed(entries, catalog: {
+        CatalogMetadata(id: 1, c2paValidity: C2paValidity.trusted),
+        CatalogMetadata(id: 2, c2paValidity: C2paValidity.valid),
+        CatalogMetadata(id: 3, c2paValidity: C2paValidity.invalid),
+        // id 4 has no metadata row: unknown.
+      });
+      for (final validity in C2paValidity.values) {
+        await expectMatchesInMemory({ContentCredentialsFilter(validity)}, entries);
+        await expectMatchesInMemory({ContentCredentialsFilter(validity, reversed: true)}, entries);
+      }
     });
   });
 

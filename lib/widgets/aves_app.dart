@@ -69,7 +69,6 @@ import 'package:aves_model/aves_model.dart';
 import 'package:aves_utils/aves_utils.dart';
 import 'package:collection/collection.dart';
 import 'package:dynamic_color/dynamic_color.dart';
-import 'package:equatable/equatable.dart';
 import 'package:event_bus/event_bus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -213,7 +212,6 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
-    EquatableConfig.stringify = true;
     _appSetup = _setup();
     _subscriptions.add(_mediaStoreChangeChannel.receiveBroadcastStream().cast<String?>().listen(_mediaStoreSource.onStoreChanged));
     _subscriptions.add(_newIntentChannel.receiveBroadcastStream().cast<Map?>().listen(_onNewIntent));
@@ -554,6 +552,7 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
     _monitorSettings();
     videoControllerFactory.init();
     videoMetadataFetcher.init();
+    videoThumbnailFetcher.init();
 
     unawaited(deviceService.setLocaleConfig(AvesApp.supportedLocales));
     unawaited(storageService.deleteTempDirectory());
@@ -695,6 +694,17 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
     return currentRoute;
   }
 
+  static const _ignoredDefaultIntentDataKeys = {'debug'};
+
+  bool _isDefaultIntentData(Map? intentData) {
+    if (intentData == null) return true;
+    return intentData.entries.where((kv) {
+      if (_ignoredDefaultIntentDataKeys.contains(kv.key)) return false;
+      if (kv.value == null) return false;
+      return true;
+    }).isEmpty;
+  }
+
   void _onNewIntent(Map? intentData) {
     reportService.log('New intent data=$intentData');
 
@@ -703,7 +713,7 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
       final shouldReset = _exitedMainByPop;
       _exitedMainByPop = false;
 
-      if (!shouldReset && (intentData ?? {}).values.nonNulls.isEmpty) {
+      if (!shouldReset && _isDefaultIntentData(intentData)) {
         reportService.log('Relaunch');
         return;
       }
@@ -834,7 +844,11 @@ class _AvesAppContentDecoratorState extends State<AvesAppContentDecorator> with 
 
   CollectionSource get source => widget.source;
 
-  static const _defaultPageTransitionsBuilder = PredictiveBackPageTransitionsBuilder();
+  static const _defaultPageTransitionsBuilder = PredictiveBackPageTransitionsBuilder(
+    // disable snapshotting because it prevents seeing items progressively appearing
+    // while entering route, e.g. with `flutter_staggered_animations` transitions
+    allowSnapshotting: false,
+  );
 
   @override
   void initState() {
@@ -921,7 +935,7 @@ class _AvesAppContentDecoratorState extends State<AvesAppContentDecorator> with 
   // necessary on older devices
   Future<void> _updateSystemUI() async {
     await AvesApp.showSystemUI(true);
-    await Future.delayed(const Duration(milliseconds: 400));
+    await Future.pause(const Duration(milliseconds: 400));
     AvesApp.setSystemUIStyle(Theme.of(context));
   }
 
@@ -959,48 +973,65 @@ class _AvesAppContentDecoratorState extends State<AvesAppContentDecorator> with 
     AvesApp.canGestureToOtherApps.value = await windowService.isInMultiWindowMode() && !isInPipMode;
   }
 
-  Future<void> _onSourceStateChanged() async {
+  void _onSourceStateChanged() {
     final appMode = context.read<ValueNotifier<AppMode>>().value;
     if (appMode == .main) {
       if (source.isReady) {
-        final dirPath = settings.autoExportPath;
-        if (dirPath != null) {
-          final content = await SettingsActionDelegate.getExportContent(
-            source: source,
-            toExport: AppExportItem.values.toSet(),
-          );
-          const mimeType = MimeTypes.json;
-          const suffix = kProfileMode
-              ? '-profile'
-              : kDebugMode
-              ? '-debug'
-              : '';
-          final success = await storageService.createFile(
-            dirPath: dirPath,
-            basename: 'aves$suffix-settings-auto',
-            mimeType: mimeType,
-            bytes: content,
-            reportErrors: false,
-          );
-
-          if (success != null) {
-            if (success) {
-              await reportService.log('Exported settings to dirPath=$dirPath');
-            } else {
-              final l10n = context.l10n;
-              showFeedback(
-                context,
-                FeedbackType.warn,
-                '${l10n.genericFailureFeedback}${AText.separator}${l10n.settingsAutoExportSettings}',
-                SnackBarAction(
-                  label: 'FAQ',
-                  onPressed: () => AvesApp.launchUrl('${AppReference.avesFaq}#why-is-auto-settings-export-failing'),
-                ),
-              );
-            }
-          }
-        }
+        _checkExpiredTrash();
+        _checkSettingsExport();
         source.stateNotifier.removeListener(_onSourceStateChanged);
+      }
+    }
+  }
+
+  Future<void> _checkExpiredTrash() async {
+    try {
+      final deletedUris = await source.deleteExpiredTrash();
+      if (deletedUris.isNotEmpty) {
+        debugPrint('evicted ${deletedUris.length} expired items from the trash');
+        await source.removeEntries(deletedUris, includeTrash: true);
+      }
+    } catch (error) {
+      debugPrint('failed to evict expired trash error=$error');
+    }
+  }
+
+  Future<void> _checkSettingsExport() async {
+    final dirPath = settings.autoExportPath;
+    if (dirPath == null) return;
+
+    final content = await SettingsActionDelegate.getExportContent(
+      source: source,
+      toExport: AppExportItem.values.toSet(),
+    );
+    const mimeType = MimeTypes.json;
+    const suffix = kProfileMode
+        ? '-profile'
+        : kDebugMode
+        ? '-debug'
+        : '';
+    final success = await storageService.createFile(
+      dirPath: dirPath,
+      basename: 'aves$suffix-settings-auto',
+      mimeType: mimeType,
+      bytes: content,
+      reportErrors: false,
+    );
+
+    if (success != null) {
+      if (success) {
+        await reportService.log('Exported settings to dirPath=$dirPath');
+      } else {
+        final l10n = context.l10n;
+        showFeedback(
+          context,
+          FeedbackType.warn,
+          '${l10n.genericFailureFeedback}${AText.separator}${l10n.settingsAutoExportSettings}',
+          SnackBarAction(
+            label: 'FAQ',
+            onPressed: () => AvesApp.launchUrl('${AppReference.avesFaq}#why-is-auto-settings-export-failing'),
+          ),
+        );
       }
     }
   }

@@ -60,6 +60,7 @@ void main() {
     String dir = '/album',
     int size = 5,
     int sourceDateTaken = 0,
+    String mimeType = 'image/jpeg',
   }) {
     return AvesEntry(
       id: id,
@@ -67,10 +68,10 @@ void main() {
       path: '$dir/$id.jpg',
       contentId: 100 + id,
       pageId: null,
-      sourceMimeType: 'image/jpeg',
+      mimeType: mimeType,
       width: 10,
       height: 20,
-      sourceRotationDegrees: 0,
+      rotationDegrees: 0,
       sizeBytes: size,
       sourceTitle: 'title$id',
       dateAddedSecs: 1,
@@ -101,8 +102,7 @@ void main() {
     });
 
     test('the formats load lazily from the database', () async {
-      await database.insertEntries({entry(1), entry(2, sourceDateTaken: 100)});
-      await database.saveCatalogMetadata({CatalogMetadata(id: 2, mimeType: 'image/heic')});
+      await database.insertEntries({entry(1), entry(2, sourceDateTaken: 100, mimeType: 'image/heic')});
       final s = summaries();
 
       // Empty until touched, then served from the database: the search page has
@@ -120,8 +120,7 @@ void main() {
     });
 
     test('album media kinds come from the rows, unioned over a group', () async {
-      await database.insertEntries({entry(1, dir: '/images'), entry(2, dir: '/videos')});
-      await database.saveCatalogMetadata({CatalogMetadata(id: 2, mimeType: 'video/mp4')});
+      await database.insertEntries({entry(1, dir: '/images'), entry(2, dir: '/videos', mimeType: 'video/mp4')});
       final s = summaries();
       await s.ensureLoaded(SummaryDomain.albums);
 

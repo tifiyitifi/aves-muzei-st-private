@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/multipage.dart';
@@ -10,34 +11,31 @@ import 'package:aves/theme/durations.dart';
 import 'package:aves/widgets/common/basic/insets.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/basic/tv_edge_focus.dart';
+import 'package:aves/widgets/common/grid/theme.dart';
 import 'package:aves/widgets/viewer/action/entry_info_action_delegate.dart';
 import 'package:aves/widgets/viewer/controls/notifications.dart';
 import 'package:aves/widgets/viewer/info/basic_section.dart';
 import 'package:aves/widgets/viewer/info/color_section.dart';
+import 'package:aves/widgets/viewer/info/credential/credential_section.dart';
 import 'package:aves/widgets/viewer/info/embedded/embedded_data_opener.dart';
 import 'package:aves/widgets/viewer/info/info_app_bar.dart';
 import 'package:aves/widgets/viewer/info/location_section.dart';
-import 'package:aves/widgets/viewer/info/metadata/metadata_dir.dart';
 import 'package:aves/widgets/viewer/info/metadata/metadata_section.dart';
+import 'package:aves/widgets/viewer/info/metadata/model/metadata_dir.dart';
 import 'package:aves/widgets/viewer/multipage/conductor.dart';
 import 'package:aves/widgets/viewer/page_entry_builder.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class InfoPage extends StatefulWidget {
-  final CollectionLens? collection;
-  final ValueNotifier<AvesEntry?> entryNotifier;
-  final ValueNotifier<bool> isScrollingNotifier;
-  final ValueNotifier<double> pageInViewNotifier;
-
-  const new({
-    super.key,
-    required this.collection,
-    required this.entryNotifier,
-    required this.isScrollingNotifier,
-    required this.pageInViewNotifier,
-  });
+class const InfoPage({
+  super.key,
+  required final CollectionLens? collection,
+  required final ValueNotifier<AvesEntry?> entryNotifier,
+  required final ValueNotifier<bool> isScrollingNotifier,
+  required final ValueNotifier<double> pageInViewNotifier,
+}) extends StatefulWidget {
+  static const double inlineThumbnailExtent = kMinInteractiveDimension;
 
   @override
   State<StatefulWidget> createState() => _InfoPageState();
@@ -47,7 +45,7 @@ class _InfoPageState extends State<InfoPage> {
   final ScrollController _scrollController = ScrollController();
   bool _scrollStartFromTop = false;
 
-  static const splitScreenWidthThreshold = 600;
+  static const double splitScreenWidthThreshold = 600;
 
   @override
   void dispose() {
@@ -74,14 +72,17 @@ class _InfoPageState extends State<InfoPage> {
                   return EmbeddedDataOpener(
                     enabled: !isSelecting,
                     entry: targetEntry,
-                    child: _InfoPageContent(
-                      collection: widget.collection,
-                      entry: targetEntry,
-                      isScrollingNotifier: widget.isScrollingNotifier,
-                      pageInViewNotifier: widget.pageInViewNotifier,
-                      scrollController: _scrollController,
-                      split: MediaQuery.sizeOf(context).width > splitScreenWidthThreshold,
-                      goToViewer: _goToViewer,
+                    child: GridTheme(
+                      extent: InfoPage.inlineThumbnailExtent,
+                      child: _InfoPageContent(
+                        collection: widget.collection,
+                        entry: targetEntry,
+                        isScrollingNotifier: widget.isScrollingNotifier,
+                        pageInViewNotifier: widget.pageInViewNotifier,
+                        scrollController: _scrollController,
+                        split: MediaQuery.sizeOf(context).width > splitScreenWidthThreshold,
+                        goToViewer: _goToViewer,
+                      ),
                     ),
                   );
                 }
@@ -131,25 +132,15 @@ class _InfoPageState extends State<InfoPage> {
   }
 }
 
-class _InfoPageContent extends StatefulWidget {
-  final CollectionLens? collection;
-  final AvesEntry entry;
-  final ValueNotifier<bool> isScrollingNotifier;
-  final ValueNotifier<double> pageInViewNotifier;
-  final ScrollController scrollController;
-  final bool split;
-  final VoidCallback goToViewer;
-
-  const new({
-    required this.collection,
-    required this.entry,
-    required this.isScrollingNotifier,
-    required this.pageInViewNotifier,
-    required this.scrollController,
-    required this.split,
-    required this.goToViewer,
-  });
-
+class const _InfoPageContent({
+  required final CollectionLens? collection,
+  required final AvesEntry entry,
+  required final ValueNotifier<bool> isScrollingNotifier,
+  required final ValueNotifier<double> pageInViewNotifier,
+  required final ScrollController scrollController,
+  required final bool split,
+  required final VoidCallback goToViewer,
+}) extends StatefulWidget {
   @override
   State<_InfoPageContent> createState() => _InfoPageContentState();
 }
@@ -158,12 +149,14 @@ class _InfoPageContentState extends State<_InfoPageContent> {
   final Set<StreamSubscription> _subscriptions = {};
   late EntryInfoActionDelegate _actionDelegate;
   final ValueNotifier<bool> _isBasicSectionVisibleNotifier = ValueNotifier(false);
+  final ValueNotifier<bool> _isCredentialSectionVisibleNotifier = ValueNotifier(false);
   final ValueNotifier<bool> _isMetadataSectionVisibleNotifier = ValueNotifier(false);
   final ValueNotifier<bool> _isColorSectionVisibleNotifier = ValueNotifier(false);
-  final ValueNotifier<Map<String, MetadataDirectory>> _metadataNotifier = ValueNotifier({});
+  final ValueNotifier<SplayTreeMap<String, MetadataDirectory>> _metadataNotifier = ValueNotifier(SplayTreeMap());
   final ValueNotifier<EntryAction?> _isEditingMetadataNotifier = ValueNotifier(null);
 
   static const _basicSectionVisibilityRatio = .2;
+  static const _credentialSectionVisibilityRatio = .5;
   static const _metadataSectionVisibilityRatio = .5;
   static const _colorSectionVisibilityRatio = .8;
   static const _horizontalPadding = EdgeInsets.symmetric(horizontal: 8);
@@ -188,6 +181,7 @@ class _InfoPageContentState extends State<_InfoPageContent> {
       _unregisterWidget(oldWidget);
       _registerWidget(widget);
       _isBasicSectionVisibleNotifier.value = false;
+      _isCredentialSectionVisibleNotifier.value = false;
       _isMetadataSectionVisibleNotifier.value = false;
       _isColorSectionVisibleNotifier.value = false;
     }
@@ -196,6 +190,7 @@ class _InfoPageContentState extends State<_InfoPageContent> {
   @override
   void dispose() {
     _isBasicSectionVisibleNotifier.dispose();
+    _isCredentialSectionVisibleNotifier.dispose();
     _isMetadataSectionVisibleNotifier.dispose();
     _isColorSectionVisibleNotifier.dispose();
     _metadataNotifier.dispose();
@@ -220,6 +215,7 @@ class _InfoPageContentState extends State<_InfoPageContent> {
   void _onPageInViewChanged() {
     final inView = widget.pageInViewNotifier.value;
     _isBasicSectionVisibleNotifier.value |= inView > _basicSectionVisibilityRatio;
+    _isCredentialSectionVisibleNotifier.value |= inView > _credentialSectionVisibilityRatio;
     _isMetadataSectionVisibleNotifier.value |= inView > _metadataSectionVisibilityRatio;
     _isColorSectionVisibleNotifier.value |= inView > _colorSectionVisibilityRatio;
   }
@@ -292,6 +288,18 @@ class _InfoPageContentState extends State<_InfoPageContent> {
                   : const SliverToBoxAdapter(child: SizedBox());
             },
           ),
+          if (!settings.useTvLayout && entry.c2paValidity != .unknown)
+            ValueListenableBuilder<bool>(
+              valueListenable: _isCredentialSectionVisibleNotifier,
+              builder: (context, visible, child) {
+                return visible
+                    ? SliverPadding(
+                        padding: _horizontalPadding + const EdgeInsets.only(bottom: 8),
+                        sliver: CredentialSectionSliver(entry: entry),
+                      )
+                    : const SliverToBoxAdapter(child: SizedBox());
+              },
+            ),
           ValueListenableBuilder<bool>(
             valueListenable: _isMetadataSectionVisibleNotifier,
             builder: (context, visible, child) {
@@ -325,7 +333,7 @@ class _InfoPageContentState extends State<_InfoPageContent> {
   }
 
   void _onActionDelegateEvent(ActionEvent<EntryAction> event) {
-    Future.delayed(ADurations.dialogTransitionLoose).then((_) {
+    Future.delayed(ADurations.dialogTransitionLoose, () {
       if (!mounted) return;
       if (event is ActionStartedEvent) {
         _isEditingMetadataNotifier.value = event.action;

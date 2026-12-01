@@ -391,7 +391,7 @@ class EntryStore {
     final orderBy = 'ORDER BY ${key.map((k) => '${k.expr} ${_dir(descDefault: k.descDefault, reverse: reverse)}').join(', ')}';
     final from = _from(predicate, dateTaken: true, metadata: joinMetadata);
     final rows = await db.customSelect(
-      'SELECT e.*, dt.dateMillis AS dateMillis, t.path AS trashPath, t.dateMillis AS trashDateMillis $from LEFT JOIN trash t ON t.id = e.id ${where.sql} $orderBy LIMIT ? OFFSET ?',
+      'SELECT e.*, dt.dateMillis AS dateMillis, dt.timeZoneOffsetMinutes AS dateTimeZoneOffset, t.path AS trashPath, t.dateMillis AS trashDateMillis $from LEFT JOIN trash t ON t.id = e.id ${where.sql} $orderBy LIMIT ? OFFSET ?',
       variables: [...where.variables, Variable(limit), Variable(offset < 0 ? 0 : offset)],
     ).get();
     return [for (final row in rows) _entryFromWindowRow(row.data)];
@@ -411,7 +411,7 @@ class EntryStore {
     if (limit <= 0) return [];
     final where = _windowWhere(predicate: predicate);
     final rows = await db.customSelect(
-      'SELECT e.*, dt.dateMillis AS dateMillis ${_from(predicate, dateTaken: true)} ${where.sql} AND e.id > ? ORDER BY e.id LIMIT ?',
+      'SELECT e.*, dt.dateMillis AS dateMillis, dt.timeZoneOffsetMinutes AS dateTimeZoneOffset ${_from(predicate, dateTaken: true)} ${where.sql} AND e.id > ? ORDER BY e.id LIMIT ?',
       variables: [...where.variables, Variable(afterId), Variable(limit)],
     ).get();
     return [for (final row in rows) _entryFromWindowRow(row.data)];
@@ -453,6 +453,13 @@ class EntryStore {
             (expr: 'e.id', descDefault: true),
           ],
         SortFactor.chipName || SortFactor.count => null,
+        // Random has no keyset-comparable column, but a seeded hash of the id is
+        // a stable total order: the same window order across pages, and a new
+        // order whenever the user re-randomises (`collectionSortRandomSeed`).
+        SortFactor.random => [
+            (expr: '((e.id * (${settings.collectionSortRandomSeed} * 2 + 1) * 1103515245) & 2147483647)', descDefault: false),
+            (expr: 'e.id', descDefault: false),
+          ],
       };
 
   /// Global index of the entry with [id] in the collection order of
@@ -501,7 +508,7 @@ class EntryStore {
   AvesEntry _entryFromWindowRow(Map<String, Object?> data) {
     final entry = AvesEntry.fromMap(data);
     // Same source as `CollectionSource._savedDates`: the catalogued date.
-    entry.catalogDateMillis = data['dateMillis'] as int?;
+    entry.setCatalogDate(data['dateMillis'] as int?, data['dateTimeZoneOffset'] as int?);
     // Trash rows carry their restore details so bin actions keep working on
     // windowed entries without a separate lookup.
     final trashPath = data['trashPath'] as String?;
@@ -649,7 +656,7 @@ class EntryStore {
     final dir = reverse ? 'ASC' : 'DESC';
     final from = _from(predicate, dateTaken: true);
     final rows = await db.customSelect(
-      'SELECT e.*, dt.dateMillis AS dateMillis, t.path AS trashPath, t.dateMillis AS trashDateMillis, '
+      'SELECT e.*, dt.dateMillis AS dateMillis, dt.timeZoneOffsetMinutes AS dateTimeZoneOffset, t.path AS trashPath, t.dateMillis AS trashDateMillis, '
       '${reverse ? 'MAX' : 'MIN'}($bestDateIfSetExpression) AS dayMillis '
       '$from LEFT JOIN trash t ON t.id = e.id '
       '${where.sql} AND $bestDateIfSetExpression IS NOT NULL '
@@ -730,7 +737,7 @@ class EntryStore {
     final placeholders = keys.map((_) => '?').join(',');
     final where = _windowWhere(predicate: predicate);
     final rows = await db.customSelect(
-      'SELECT e.*, dt.dateMillis AS dateMillis, t.path AS trashPath, t.dateMillis AS trashDateMillis, $_dayKey AS dayKey '
+      'SELECT e.*, dt.dateMillis AS dateMillis, dt.timeZoneOffsetMinutes AS dateTimeZoneOffset, t.path AS trashPath, t.dateMillis AS trashDateMillis, $_dayKey AS dayKey '
       '${_from(predicate, dateTaken: true)} LEFT JOIN trash t ON t.id = e.id '
       '${where.sql} AND $_dayKey IN ($placeholders) '
       'ORDER BY dayKey, $bestDateIfSetExpression ${reverse ? 'DESC' : 'ASC'}',
@@ -850,12 +857,12 @@ class EntryStore {
       ...entry.toDatabaseMap(),
       directoryColumn: directory,
       baseNameColumn: baseName,
-      stackKeyColumn: StackGrouping.stackKeyOf(directory: directory, baseName: baseName, patterns: burstPatterns),
+      stackKeyColumn: StackGrouping.stackKeyOf(directory: directory, baseName: baseName, patterns: burstPatterns.toList()),
     };
   }
 
   /// The burst patterns stack keys are built from.
-  List<String> get burstPatterns => settings.collectionBurstPatterns;
+  Set<String> get burstPatterns => settings.collectionBurstPatterns;
 
   /// The paths of the rows [ids], read before a caller deletes them.
   ///
@@ -890,7 +897,7 @@ class EntryStore {
     for (final path in paths) {
       final directory = directoryOf(path);
       final baseName = StackGrouping.baseNameOf(path);
-      final key = StackGrouping.stackKeyOf(directory: directory, baseName: baseName, patterns: burstPatterns);
+      final key = StackGrouping.stackKeyOf(directory: directory, baseName: baseName, patterns: burstPatterns.toList());
       if (key != null) {
         keys.add(key);
       } else {
@@ -925,7 +932,7 @@ class EntryStore {
             db.entriesTable,
             EntriesTableCompanion(
               baseName: Value(baseName),
-              stackKey: Value(StackGrouping.stackKeyOf(directory: directory, baseName: baseName, patterns: burstPatterns)),
+              stackKey: Value(StackGrouping.stackKeyOf(directory: directory, baseName: baseName, patterns: burstPatterns.toList())),
             ),
             where: (t) => t.id.equals(row.data['id'] as int),
           );
@@ -948,7 +955,7 @@ class EntryStore {
     final pairs = await db.customSelect(
       'SELECT DISTINCT e.directory AS directory, e.baseName AS baseName FROM $_table e '
       'LEFT JOIN metadata m ON m.id = e.id '
-      'WHERE e.stackKey IS NULL AND e.baseName IS NOT NULL AND COALESCE(m.mimeType, e.sourceMimeType) IN ($placeholders)',
+      'WHERE e.stackKey IS NULL AND e.baseName IS NOT NULL AND COALESCE(m.mimeType, e.mimeType) IN ($placeholders)',
       variables: [for (final mime in mimes) Variable(mime)],
     ).get();
     for (final row in pairs) {
@@ -970,7 +977,7 @@ class EntryStore {
   }
 
   Future<void> _doRebuildStackKeys() async {
-    final patterns = burstPatterns;
+    final patterns = burstPatterns.toList();
     var lastId = 0;
     var changed = false;
     while (true) {
@@ -1020,7 +1027,7 @@ class EntryStore {
     if (ids.isEmpty) return const {};
     final placeholders = ids.map((_) => '?').join(',');
     final rows = await db.customSelect(
-      'SELECT e.*, COALESCE(m.mimeType, e.sourceMimeType) AS stackMime FROM $_table e '
+      'SELECT e.*, COALESCE(m.mimeType, e.mimeType) AS stackMime FROM $_table e '
       'LEFT JOIN metadata m ON m.id = e.id '
       'WHERE e.id IN ($placeholders) OR e.stackTileId IN ($placeholders)',
       variables: [for (final id in ids) Variable(id), for (final id in ids) Variable(id)],
@@ -1068,7 +1075,7 @@ class EntryStore {
   /// Rows of one stack group, with the mime type the stack policy reads.
   Future<List<StackRow>> _groupRows(String where, List<Variable> variables) async {
     final rows = await db.customSelect(
-      'SELECT e.id AS id, e.path AS path, COALESCE(m.mimeType, e.sourceMimeType) AS mimeType '
+      'SELECT e.id AS id, e.path AS path, COALESCE(m.mimeType, e.mimeType) AS mimeType '
       'FROM $_table e LEFT JOIN metadata m ON m.id = e.id WHERE $where',
       variables: variables,
     ).get();

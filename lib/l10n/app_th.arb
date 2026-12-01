@@ -230,7 +230,7 @@
     "videoStreamSelectionDialogNoSelection": "ไม่มีแทร็กอื่น",
     "genericSuccessFeedback": "เสร็จแล้ว!",
     "genericFailureFeedback": "ไม่สำเร็จ",
-    "menuActionConfigureView": "ดู",
+    "menuActionConfigureView": "เปลี่ยนเค้าโครง",
     "menuActionSelect": "เลือก",
     "menuActionSelectAll": "เลือกทั้งหมด",
     "menuActionSelectNone": "ไม่เลือกเลย",
@@ -286,8 +286,14 @@
     "aboutBugSaveLogInstruction": "บันทึกล็อกของแอปสู่ไฟล์",
     "aboutBugReportInstruction": "รายงานบน GitHub พร้อมล็อกและข้อมูลระบบ",
     "aboutBugReportButton": "รายงาน",
-    "aboutCreditsWorldAtlas1": "แอปนี้ใช้ไฟล์ TopoJSON จาก",
-    "aboutCreditsWorldAtlas2": "ภายใต้ใบอนุญาต ISC",
+    "aboutCreditsWorldAtlas": "แอปนี้ใช้ไฟล์ TopoJSON จาก [World Atlas]({link}) ภายใต้ใบอนุญาต ISC",
+    "@aboutCreditsWorldAtlas": {
+        "placeholders": {
+            "link": {
+                "type": "String"
+            }
+        }
+    },
     "aboutTranslatorsSectionTitle": "ผู้แปล",
     "policyPageTitle": "นโยบายความเป็นส่วนตัว",
     "viewDialogGroupSectionTitle": "ส่วนแยก",
@@ -515,7 +521,7 @@
     "renameProcessorHash": "แฮช",
     "exportEntryDialogQuality": "คุณภาพ",
     "exportEntryDialogWriteMetadata": "เขียนข้อมูลเมตา",
-    "editEntryDateDialogExtractFromTitle": "สกัดจากชื่อ",
+    "editEntryDateDialogExtractFromTitle": "สกัดจากชื่อไฟล์",
     "editEntryDateDialogShift": "เลื่อน",
     "editEntryLocationDialogImportGpx": "นำเข้า GPX",
     "editEntryLocationDialogTimeShift": "การเลื่อนของเวลา",
@@ -778,7 +784,6 @@
     "settingsThumbnailShowLocationIcon": "แสดงไอคอนตำแหน่ง",
     "settingsThumbnailShowMotionPhotoIcon": "แสดงไอคอนภาพเคลื่อนไหว",
     "settingsThumbnailShowRawIcon": "แสดงไอคอนภาพดิบ",
-    "showThumbnailSlowMotionVideoIcon": "แสดงไอคอนสโลว์โมชั่น",
     "settingsThumbnailShowVideoDuration": "แสดงระยะเวลาของวิดีโอ",
     "settingsCollectionQuickActionsTile": "การกระทำด่วน",
     "settingsCollectionQuickActionEditorPageTitle": "การกระทำด่วน",
@@ -985,5 +990,20 @@
     "settingsVideoEnablePip": "Picture-in-picture (ภาพซ้อนภาพ)",
     "tileLayoutCalendar": "ปฏิทิน",
     "collectionActionShowLayoutBar": "แสดงแถบเลย์เอาต์",
-    "collectionActionHideLayoutBar": "ซ่อนแถบเลย์เอาต์"
+    "collectionActionHideLayoutBar": "ซ่อนแถบเลย์เอาต์",
+    "chipActionCopyCenterCoordinates": "คัดลอกพิกัดศูนย์กลาง",
+    "filterCredentialsValidityUnknownLabel": "ไม่ทราบ",
+    "filterCredentialsValidityInvalidLabel": "ไม่ถูกต้อง",
+    "filterCredentialsValidityValidLabel": "ถูกต้อง",
+    "filterCredentialsValidityTrustedLabel": "เชื่อถือได้",
+    "calendarHijriTabular": "ฮิจเราะห์ (Tabular)",
+    "calendarHijriUmalqura": "ฮิจเราะห์ (Umm al-Qura)",
+    "videoThumbnailMethodEmbeddedImage": "ภาพฝัง",
+    "videoThumbnailMethodPreviewFrame": "ดูตัวอย่างเฟรม",
+    "videoThumbnailMethodFirstFrame": "เฟรมแรก",
+    "renameTagDialogLabelAlreadyExistsHelper": "แท็กมีอยู่แล้ว",
+    "exportEntryDialogDimension": "ขนาด:",
+    "aboutCreditsStateFlags": "State flags มาจาก Wikimedia Commons ซึ่งเป็นโดเมนหลัก ยกเว้น:",
+    "sortRandomly": "อย่างสุ่ม",
+    "settingsVideoThumbnailMethods": "ภาพขนาดย่อที่ต้องการ"
 }

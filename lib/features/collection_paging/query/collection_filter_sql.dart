@@ -14,6 +14,7 @@ import 'package:aves/model/filters/coordinate.dart';
 import 'package:aves/model/filters/covered/location.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/covered/tag.dart';
+import 'package:aves/model/filters/credentials.dart';
 import 'package:aves/model/filters/date.dart';
 import 'package:aves/model/filters/favourite.dart';
 import 'package:aves/model/filters/filters.dart';
@@ -27,6 +28,7 @@ import 'package:aves/model/filters/type.dart';
 import 'package:aves/model/filters/weekday.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/services/common/services.dart';
+import 'package:aves/services/media/enums.dart';
 import 'package:drift/drift.dart';
 
 /// Tables a window fragment reads besides `entry` (alias `e`).
@@ -144,6 +146,8 @@ WindowFragment? _positiveFragment(CollectionFilter filter) {
       return _queryFragment(filter) ?? _titleFragment(filter.title);
     case FavouriteFilter():
       return (sql: 'EXISTS (SELECT 1 FROM favourites f WHERE f.id = e.id)', variables: const [], requires: const {});
+    case ContentCredentialsFilter():
+      return _credentialsFragment(filter.validity);
     default:
       return null;
   }
@@ -233,9 +237,9 @@ WindowFragment? _locationFragment(LocationFilter filter) {
 
 WindowFragment? _mimeFragment(String mime) {
   const requires = {WindowTable.metadata};
-  // `AvesEntry.mimeType = catalogued mimeType ?? sourceMimeType`, lowercased
+  // `AvesEntry.mimeType = catalogued mimeType ?? mimeType`, lowercased
   // comparison mirrors `MimeFilter`'s `lowMime`.
-  const expr = 'LOWER(COALESCE(m.mimeType, e.sourceMimeType))';
+  const expr = 'LOWER(COALESCE(m.mimeType, e.mimeType))';
   final low = mime.toLowerCase();
   if (low.endsWith('/*')) {
     final prefix = low.substring(0, low.length - 2);
@@ -282,7 +286,7 @@ WindowFragment _flagFragment(int mask) => (
 ///
 /// Case-sensitive on purpose: the `MimeTypes` prefix tests are `startsWith`,
 /// which SQLite's `LIKE` would make case-insensitive.
-String _mimeStartsWith(String prefix) => "substr(COALESCE(m.mimeType, e.sourceMimeType), 1, ${prefix.length}) = '$prefix'";
+String _mimeStartsWith(String prefix) => "substr(COALESCE(m.mimeType, e.mimeType), 1, ${prefix.length}) = '$prefix'";
 
 WindowFragment? _typeFragment(TypeFilter filter) {
   // The persisted `itemType` values are private to `TypeFilter`; compare against
@@ -299,7 +303,7 @@ WindowFragment? _typeFragment(TypeFilter filter) {
     // `MimeTypes.rawImages.contains(mimeType)`, exact case.
     final placeholders = MimeTypes.rawImages.map((_) => '?').join(',');
     return (
-      sql: 'COALESCE(m.mimeType, e.sourceMimeType) IN ($placeholders)',
+      sql: 'COALESCE(m.mimeType, e.mimeType) IN ($placeholders)',
       variables: [for (final mime in MimeTypes.rawImages) Variable(mime)],
       requires: const {WindowTable.metadata},
     );
@@ -398,6 +402,21 @@ WindowFragment _recentlyAddedFragment() => (
       requires: const {},
     );
 
+/// `AvesEntry.c2paValidity` as the `metadata.flags` bits `CatalogMetadata`
+/// decodes it from, in the same priority order (trusted, then valid, then
+/// present, else unknown).
+WindowFragment _credentialsFragment(C2paValidity validity) {
+  const present = 1 << 8, valid = 1 << 9, trusted = 1 << 10;
+  const flags = 'COALESCE(m.flags, 0)';
+  final sql = switch (validity) {
+    C2paValidity.trusted => '($flags & $trusted) != 0',
+    C2paValidity.valid => '($flags & $valid) != 0 AND ($flags & $trusted) = 0',
+    C2paValidity.invalid => '($flags & $present) != 0 AND ($flags & $valid) = 0 AND ($flags & $trusted) = 0',
+    C2paValidity.unknown => '($flags & ${present | valid | trusted}) = 0',
+  };
+  return (sql: sql, variables: const [], requires: const {WindowTable.metadata});
+}
+
 /// `AvesEntry.displayAspectRatio`: width/height, swapped when rotated, and `1`
 /// when either side is unknown. `isRotated` is `degrees % 180 == 90`; Dart's `%`
 /// is non-negative for a positive divisor while SQLite's follows C, hence the
@@ -406,7 +425,7 @@ WindowFragment _recentlyAddedFragment() => (
 /// Shared by the aspect-ratio filter and the mosaic layout's ratio channel, so
 /// the two can never disagree about what a tile looks like.
 const String displayAspectRatioExpression = 'CASE WHEN COALESCE(e.width, 0) = 0 OR COALESCE(e.height, 0) = 0 THEN 1.0 '
-    'WHEN ((COALESCE(m.rotationDegrees, e.sourceRotationDegrees, 0) % 180) + 180) % 180 = 90 THEN CAST(COALESCE(e.height, 0) AS REAL) / COALESCE(e.width, 0) '
+    'WHEN ((COALESCE(m.rotationDegrees, e.rotationDegrees, 0) % 180) + 180) % 180 = 90 THEN CAST(COALESCE(e.height, 0) AS REAL) / COALESCE(e.width, 0) '
     'ELSE CAST(COALESCE(e.width, 0) AS REAL) / COALESCE(e.height, 0) END';
 
 WindowFragment? _aspectRatioFragment(double threshold, String op) {
@@ -556,7 +575,7 @@ WindowFragment? _queryFragment(QueryFilter filter) {
 
 /// `AvesEntry.displaySize`: the two sides swap when the entry is rotated.
 String _displayedSizeExpression({required bool isWidth}) {
-  const rotation = 'COALESCE(m.rotationDegrees, e.sourceRotationDegrees, 0)';
+  const rotation = 'COALESCE(m.rotationDegrees, e.rotationDegrees, 0)';
   const width = 'COALESCE(e.width, 0)';
   const height = 'COALESCE(e.height, 0)';
   final unrotated = isWidth ? width : height;

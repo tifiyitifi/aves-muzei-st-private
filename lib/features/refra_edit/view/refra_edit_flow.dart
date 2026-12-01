@@ -8,7 +8,7 @@ import 'package:aves/features/refra_edit/view/refra_edit_records_page.dart';
 import 'package:aves/features/refra_edit/view/refra_edit_sessions_page.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Entry point of the copy-first edit flow.
 ///

@@ -5,6 +5,7 @@ class AppSupport {
     // unsupported
     MimeTypes.aces,
     MimeTypes.art,
+    MimeTypes.base64,
     MimeTypes.cdr,
     MimeTypes.cdrt,
     MimeTypes.cpt,
@@ -13,6 +14,7 @@ class AppSupport {
     MimeTypes.dxf,
     MimeTypes.emf,
     MimeTypes.fits,
+    MimeTypes.fst,
     MimeTypes.jng,
     MimeTypes.jpeg2000,
     MimeTypes.jpx,
@@ -31,9 +33,12 @@ class AppSupport {
     MimeTypes.rgbe,
     MimeTypes.sgif,
     MimeTypes.tap,
+    MimeTypes.tga,
+    MimeTypes.tgaX,
     MimeTypes.vtf,
     MimeTypes.wmf,
     MimeTypes.xbm,
+    MimeTypes.xcf,
     MimeTypes.xpm,
     MimeTypes.xwd,
     // RAW

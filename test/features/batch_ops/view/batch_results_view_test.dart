@@ -45,7 +45,7 @@ void main() {
     await tearDownAllServices();
   });
 
-  setUp(() {
+  setUp(() async {
     db = AppDatabase(NativeDatabase.memory());
     provider = AppDatabaseProvider(injected: db);
     mediaDb = DriftLocalMediaDb(database: db);
@@ -58,12 +58,12 @@ void main() {
     );
     getIt.registerSingleton<AppDatabaseProvider>(provider);
     // The results page looks its thumbnails up through the app-wide entry table.
-    getIt.unregister<LocalMediaDb>();
+    await getIt.unregister<LocalMediaDb>();
     getIt.registerSingleton<LocalMediaDb>(mediaDb);
   });
 
   tearDown(() async {
-    getIt.unregister<AppDatabaseProvider>();
+    await getIt.unregister<AppDatabaseProvider>();
   });
 
   Future<void> seedPendingResult() async {
@@ -227,10 +227,10 @@ AvesEntry _entry(int id, String uri, String path) {
     path: path,
     contentId: id,
     pageId: null,
-    sourceMimeType: 'image/jpeg',
+    mimeType: 'image/jpeg',
     width: 10,
     height: 20,
-    sourceRotationDegrees: 0,
+    rotationDegrees: 0,
     sizeBytes: 5,
     sourceTitle: '$id',
     dateAddedSecs: 1,

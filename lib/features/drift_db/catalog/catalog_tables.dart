@@ -8,6 +8,7 @@ class DateTakenTable extends Table {
 
   IntColumn get id => integer()();
   IntColumn get dateMillis => integer().named('dateMillis').nullable()();
+  IntColumn get timeZoneOffsetMinutes => integer().named('timeZoneOffsetMinutes').nullable()();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -20,6 +21,7 @@ class MetadataTable extends Table {
   IntColumn get id => integer()();
   TextColumn get mimeType => text().named('mimeType').nullable()();
   IntColumn get dateMillis => integer().named('dateMillis').nullable()();
+  IntColumn get timeZoneOffsetMinutes => integer().named('timeZoneOffsetMinutes').nullable()();
   IntColumn get flags => integer().nullable()();
   IntColumn get rotationDegrees => integer().named('rotationDegrees').nullable()();
   TextColumn get xmpSubjects => text().named('xmpSubjects').nullable()();

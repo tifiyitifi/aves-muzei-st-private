@@ -49,12 +49,14 @@ class _DebugCapabilitiesSectionState extends State<DebugCapabilitiesSection> wit
               ),
               InfoRowGroup(
                 info: {
+                  'availableProcessors': '${device.availableProcessors}',
                   'canAuthenticateUser': '${device.canAuthenticateUser}',
                   'canPinShortcut': '${device.canPinShortcut}',
                   'canRenderSubdivisionFlagEmojis': '${device.canRenderSubdivisionFlagEmojis}',
                   'canRequestMediaManagementPermission': '${device.canRequestMediaManagementPermission}',
                   'canRequestNotificationPermission': '${device.canRequestNotificationPermission}',
                   'hasGeocoder': '${device.hasGeocoder}',
+                  'hasStrongBox': '${device.hasStrongBox}',
                   'isDynamicColorAvailable': '${device.isDynamicColorAvailable}',
                   'isTelevision': '${device.isTelevision}',
                   'showPinShortcutFeedback': '${device.showPinShortcutFeedback}',

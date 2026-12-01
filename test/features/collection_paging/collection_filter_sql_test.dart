@@ -86,10 +86,10 @@ void main() {
     test('flags, mime prefixes and raw mimes are distinguished', () {
       expect(filterTestFragment(TypeFilter.animated)!.sql, '(COALESCE(m.flags, 0) & 1) != 0');
       // Panorama is an image flagged 360.
-      expect(filterTestFragment(TypeFilter.panorama)!.sql, contains("substr(COALESCE(m.mimeType, e.sourceMimeType), 1, 5) = 'image'"));
+      expect(filterTestFragment(TypeFilter.panorama)!.sql, contains("substr(COALESCE(m.mimeType, e.mimeType), 1, 5) = 'image'"));
       // Spherical/slow-motion videos are videos with their flag.
-      expect(filterTestFragment(TypeFilter.sphericalVideo)!.sql, contains("substr(COALESCE(m.mimeType, e.sourceMimeType), 1, 5) = 'video'"));
-      expect(filterTestFragment(TypeFilter.raw)!.sql, startsWith('COALESCE(m.mimeType, e.sourceMimeType) IN ('));
+      expect(filterTestFragment(TypeFilter.sphericalVideo)!.sql, contains("substr(COALESCE(m.mimeType, e.mimeType), 1, 5) = 'video'"));
+      expect(filterTestFragment(TypeFilter.raw)!.sql, startsWith('COALESCE(m.mimeType, e.mimeType) IN ('));
     });
 
     test('an unknown item type keeps the legacy path', () {

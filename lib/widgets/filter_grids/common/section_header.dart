@@ -20,9 +20,4 @@ class const FilterChipSectionHeader<T>({
       trailing: sectionKey.buildTrailing(context),
     );
   }
-
-  static double getPreferredHeight(BuildContext context) {
-    final textScaler = MediaQuery.textScalerOf(context);
-    return textScaler.scale(SectionHeader.leadingSize.height) + SectionHeader.padding.vertical + SectionHeader.margin.vertical;
-  }
 }

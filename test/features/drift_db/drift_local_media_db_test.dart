@@ -47,10 +47,10 @@ void main() {
       path: '/album/$id.jpg',
       contentId: 100 + id,
       pageId: null,
-      sourceMimeType: 'image/jpeg',
+      mimeType: 'image/jpeg',
       width: 10,
       height: 20,
-      sourceRotationDegrees: 0,
+      rotationDegrees: 0,
       sizeBytes: 5,
       sourceTitle: title ?? 'title$id',
       dateAddedSecs: 1,
@@ -65,7 +65,7 @@ void main() {
   test('schema pins legacy camelCase column names', () async {
     final rows = await db.customSelect('PRAGMA table_info(entry)').get();
     final names = rows.map((r) => r.data['name']).toSet();
-    expect(names, containsAll(<String>['id', 'contentId', 'sourceMimeType', 'sourceRotationDegrees', 'dateModifiedMillis', 'sourceDateTakenMillis']));
+    expect(names, containsAll(<String>['id', 'contentId', 'mimeType', 'rotationDegrees', 'dateModifiedMillis', 'sourceDateTakenMillis']));
 
     final tableNames = (await db.customSelect("SELECT name FROM sqlite_master WHERE type = 'table'").get()).map((r) => r.data['name']).toSet();
     expect(tableNames, containsAll(<String>['entry', 'dateTaken', 'metadata', 'address', 'favourites', 'covers', 'dynamicAlbums', 'vaults', 'trash', 'videoPlayback', 'debug', 'appMeta']));
@@ -131,9 +131,7 @@ void main() {
   test('catalog metadata and date taken', () async {
     final metadata = CatalogMetadata(
       id: 1,
-      mimeType: 'image/jpeg',
       dateMillis: 5,
-      rotationDegrees: 90,
       xmpSubjects: 'subject',
       xmpTitle: 'xmp',
       latitude: 1.5,
@@ -144,10 +142,9 @@ void main() {
 
     final loaded = (await service.loadCatalogMetadataById({1})).single;
     expect(loaded.rating, 3);
-    expect(loaded.rotationDegrees, 90);
     expect(loaded.latitude, 1.5);
 
-    expect(await service.loadDates(), {1: 5});
+    expect(await service.loadDates(), {1: (5, null)});
 
     await service.updateCatalogMetadata(1, null);
     expect(await service.loadCatalogMetadataById({1}), isEmpty);

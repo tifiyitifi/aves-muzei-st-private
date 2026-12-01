@@ -27,7 +27,7 @@ void main() {
 
   setUp(() async {
     // Reset per test: the rebuild test changes the patterns.
-    settings.collectionBurstPatterns = [BurstPatterns.samsung];
+    settings.collectionBurstPatterns = {BurstPatterns.samsung};
     db = AppDatabase(NativeDatabase.memory());
     service = DriftLocalMediaDb(database: db);
     await service.init();
@@ -41,10 +41,10 @@ void main() {
         path: path,
         contentId: 100 + id,
         pageId: null,
-        sourceMimeType: mime,
+        mimeType: mime,
         width: 10,
         height: 20,
-        sourceRotationDegrees: 0,
+        rotationDegrees: 0,
         sizeBytes: 5,
         sourceTitle: 'title$id',
         dateAddedSecs: 1,
@@ -150,12 +150,12 @@ void main() {
     expect(await tiles(), {1: null, 2: 1});
 
     // The frames no longer share a key, so each shows itself.
-    settings.collectionBurstPatterns = [];
+    settings.collectionBurstPatterns = <String>{};
     await service.rebuildStackKeys();
     expect(await tiles(), {1: null, 2: null});
 
     // Restoring the pattern folds them again, on untouched rows.
-    settings.collectionBurstPatterns = [BurstPatterns.samsung];
+    settings.collectionBurstPatterns = {BurstPatterns.samsung};
     await service.rebuildStackKeys();
     expect(await tiles(), {1: null, 2: 1});
   });

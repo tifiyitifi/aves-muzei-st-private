@@ -6,7 +6,7 @@ import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_wifi_acce
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/format.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A fresh condition of [kind] with sensible defaults.
 WallpaperSwitchCondition newWallpaperSwitchCondition(WallpaperSwitchConditionKind kind, {required String id, required DateTime now}) => switch (kind) {

@@ -248,8 +248,14 @@
     "aboutBugReportInstruction": "Relatório no GitHub com os logs e informações do sistema",
     "aboutBugReportButton": "Relatório",
     "aboutCreditsSectionTitle": "Créditos",
-    "aboutCreditsWorldAtlas1": "Este aplicativo usa um arquivo de TopoJSON",
-    "aboutCreditsWorldAtlas2": "sob licença ISC.",
+    "aboutCreditsWorldAtlas": "Este aplicativo usa um arquivo de TopoJSON [World Atlas]({link}) sob licença ISC.",
+    "@aboutCreditsWorldAtlas": {
+        "placeholders": {
+            "link": {
+                "type": "String"
+            }
+        }
+    },
     "aboutTranslatorsSectionTitle": "Tradutores",
     "aboutLicensesSectionTitle": "Licenças de código aberto",
     "aboutLicensesBanner": "Este aplicativo usa os seguintes pacotes e bibliotecas de código aberto.",
@@ -731,7 +737,6 @@
     "calendarGregorian": "Gregoriano",
     "calendarPersian": "Persa",
     "drawerCollectionSlowMotionVideos": "Vídeos em câmera lenta",
-    "showThumbnailSlowMotionVideoIcon": "Mostrar ícone de câmera lenta",
     "settingsAutoExportSettings": "Exportar configurações automaticamente",
     "settingsAllowNotifications": "Permitir notificações",
     "settingsPermissionsTile": "Permissões",
@@ -739,5 +744,15 @@
     "settingsCalendarTile": "Calendário",
     "mapShowItemTracks": "Mostrar caminhos",
     "mapHideItemTracks": "Ocultar caminhos",
-    "tileLayoutCalendar": "Calendário"
+    "tileLayoutCalendar": "Calendário",
+    "chipActionCopyCenterCoordinates": "Copiar coordenadas centrais",
+    "calendarHijriTabular": "Hijiri (Tabular)",
+    "videoThumbnailMethodEmbeddedImage": "Imagem embutida",
+    "videoThumbnailMethodPreviewFrame": "Visualizar quadro",
+    "videoThumbnailMethodFirstFrame": "Primeiro quadro",
+    "renameTagDialogLabelAlreadyExistsHelper": "Etiqueta já existe",
+    "collectionActionShowLayoutBar": "Mostrar barra de layout",
+    "collectionActionHideLayoutBar": "Ocultar barra de layout",
+    "settingsVideoThumbnailMethods": "Preferência de miniatura",
+    "calendarHijriUmalqura": "Hijiri (Umm al-Qura)"
 }

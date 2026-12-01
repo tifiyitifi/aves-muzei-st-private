@@ -23,13 +23,13 @@ class FilterSummaryStore {
   static const String _bestDate = bestDateExpression;
 
   /// `AvesEntry.mimeType`: catalogued mime first, source mime else.
-  static const String _mime = 'COALESCE(m.mimeType, e.sourceMimeType)';
+  static const String _mime = 'COALESCE(m.mimeType, e.mimeType)';
 
   /// `AvesEntry.isImage` / `isVideo`. The video test also counts an animated
   /// AVIF (`CatalogMetadata.isAnimated` is bit 0 of the metadata flags).
-  static const String _isImage = "SUBSTR(COALESCE(m.mimeType, e.sourceMimeType), 1, 5) = 'image'";
+  static const String _isImage = "SUBSTR(COALESCE(m.mimeType, e.mimeType), 1, 5) = 'image'";
   static const String _isVideo =
-      "SUBSTR(COALESCE(m.mimeType, e.sourceMimeType), 1, 5) = 'video' OR (COALESCE(m.mimeType, e.sourceMimeType) = 'image/avif' AND (COALESCE(m.flags, 0) & 1) != 0)";
+      "SUBSTR(COALESCE(m.mimeType, e.mimeType), 1, 5) = 'video' OR (COALESCE(m.mimeType, e.mimeType) = 'image/avif' AND (COALESCE(m.flags, 0) & 1) != 0)";
 
   static const String _joins = 'FROM entry e LEFT JOIN dateTaken dt ON dt.id = e.id LEFT JOIN metadata m ON m.id = e.id LEFT JOIN address a ON a.id = e.id';
 

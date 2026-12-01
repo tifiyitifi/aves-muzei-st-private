@@ -42,7 +42,7 @@ void main() {
   });
 
   tearDown(() async {
-    getIt.unregister<AppDatabaseProvider>();
+    await getIt.unregister<AppDatabaseProvider>();
   });
 
   Widget wrap({BatchRunTarget target = BatchRunTarget.shareCopy}) => MaterialApp(

@@ -24,12 +24,14 @@ import deckers.thibault.aves.metadata.Metadata
 import deckers.thibault.aves.metadata.Mp4ParserHelper
 import deckers.thibault.aves.metadata.Mp4ParserHelper.dumpBoxes
 import deckers.thibault.aves.metadata.PixyMetaHelper
-import deckers.thibault.aves.metadata.metadataextractor.Helper
+import deckers.thibault.aves.metadata.metadataextractor.MetadataExtractorHelper
+import deckers.thibault.aves.metadata.metadataextractor.SafeXmpReader
+import deckers.thibault.aves.model.ContentAddress
 import deckers.thibault.aves.model.EntryFields
 import deckers.thibault.aves.model.FieldMap
 import deckers.thibault.aves.model.VideoThumbnailMethod
+import deckers.thibault.aves.storage.MediaStoreUriHelper
 import deckers.thibault.aves.storage.StorageUtils
-import deckers.thibault.aves.utils.BitmapUtils
 import deckers.thibault.aves.utils.LogUtils
 import deckers.thibault.aves.utils.MimeTypes
 import deckers.thibault.aves.utils.MimeTypes.canReadWithExifInterface
@@ -37,7 +39,7 @@ import deckers.thibault.aves.utils.MimeTypes.canReadWithMetadataExtractor
 import deckers.thibault.aves.utils.MimeTypes.canReadWithPixyMeta
 import deckers.thibault.aves.utils.MimeTypes.isImage
 import deckers.thibault.aves.utils.MimeTypes.isVideo
-import deckers.thibault.aves.utils.UriUtils.tryParseId
+import deckers.thibault.aves.utils.image.BitmapUtils
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
@@ -202,14 +204,14 @@ class DebugHandler(private val context: Context) : MethodCallHandler {
         }
 
         var contentUri: Uri = uri
-        if (StorageUtils.isMediaStoreContentUri(uri)) {
-            uri.tryParseId()?.let { id ->
+        if (MediaStoreUriHelper.isMediaStoreContentUri(uri)) {
+            MediaStoreUriHelper.tryParseId(uri)?.let { id ->
                 contentUri = when {
                     isImage(mimeType) -> ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
                     isVideo(mimeType) -> ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
                     else -> uri
                 }
-                contentUri = StorageUtils.getOriginalUri(context, contentUri)
+                contentUri = StorageUtils.getSafeInputUri(context, contentUri)
             }
         }
 
@@ -250,27 +252,26 @@ class DebugHandler(private val context: Context) : MethodCallHandler {
     }
 
     private fun getExifInterfaceMetadata(call: MethodCall, result: MethodChannel.Result) {
-        val mimeType = call.argument<String>("mimeType")
-        val uri = call.argument<String>("uri")?.toUri()
+        val contentAddress = ContentAddress.fromMethodCall(call)
         val sizeBytes = call.argument<Number>("sizeBytes")?.toLong()
-        if (mimeType == null || uri == null) {
+        if (contentAddress == null) {
             result.error("getExifInterfaceMetadata-args", "missing arguments", null)
             return
         }
 
         val metadataMap = HashMap<String, String?>()
-        if (canReadWithExifInterface(mimeType, strict = false)) {
+        if (canReadWithExifInterface(contentAddress.mimeType, strict = false)) {
             try {
-                Metadata.openSafeInputStream(context, uri, mimeType, sizeBytes)?.use { input ->
-                    val exif = ExifInterface(input)
-                    for (tag in ExifInterfaceHelper.allTags.keys.filter { exif.hasAttribute(it) }) {
-                        metadataMap[tag] = exif.getAttribute(tag)
+                Metadata.openSafeInputStream(context, contentAddress, sizeBytes)?.use { input ->
+                    val exifInterface = ExifInterface(input)
+                    for (tag in ExifInterfaceHelper.allTags.keys.filter { exifInterface.hasAttribute(it) }) {
+                        metadataMap[tag] = exifInterface.getAttribute(tag)
                     }
                 }
             } catch (e: Exception) {
-                // ExifInterface initialization can fail with a RuntimeException
+                // `ExifInterface` initialization can fail with a RuntimeException
                 // caused by an internal MediaMetadataRetriever failure
-                result.error("getExifInterfaceMetadata-failure", "failed to get exif for uri=$uri", e.message)
+                result.error("getExifInterfaceMetadata-failure", "failed to get exif for $contentAddress", e.message)
                 return
             }
         }
@@ -278,14 +279,14 @@ class DebugHandler(private val context: Context) : MethodCallHandler {
     }
 
     private fun getMediaMetadataRetrieverMetadata(call: MethodCall, result: MethodChannel.Result) {
-        val uri = call.argument<String>("uri")?.toUri()
-        if (uri == null) {
+        val contentAddress = ContentAddress.fromMethodCall(call)
+        if (contentAddress == null) {
             result.error("getMediaMetadataRetrieverMetadata-args", "missing arguments", null)
             return
         }
 
         val metadataMap = HashMap<String, String>()
-        val retriever = StorageUtils.openMetadataRetriever(context, uri)
+        val retriever = StorageUtils.openMetadataRetriever(context, contentAddress)
         if (retriever != null) {
             try {
                 for ((code, name) in MediaMetadataRetrieverHelper.allKeys) {
@@ -302,19 +303,18 @@ class DebugHandler(private val context: Context) : MethodCallHandler {
     }
 
     private fun getMetadataExtractorSummary(call: MethodCall, result: MethodChannel.Result) {
-        val mimeType = call.argument<String>("mimeType")
-        val uri = call.argument<String>("uri")?.toUri()
+        val contentAddress = ContentAddress.fromMethodCall(call)
         val sizeBytes = call.argument<Number>("sizeBytes")?.toLong()
-        if (mimeType == null || uri == null) {
+        if (contentAddress == null) {
             result.error("getMetadataExtractorSummary-args", "missing arguments", null)
             return
         }
 
         val metadataMap = HashMap<String, String>()
-        if (canReadWithMetadataExtractor(mimeType)) {
+        if (canReadWithMetadataExtractor(contentAddress.mimeType)) {
             try {
-                Metadata.openSafeInputStream(context, uri, mimeType, sizeBytes)?.use { input ->
-                    val metadata = Helper.safeRead(input, sizeBytes)
+                Metadata.openSafeInputStream(context, contentAddress, sizeBytes)?.use { input ->
+                    val metadata = MetadataExtractorHelper.safeRead(input, sizeBytes, contentAddress.path, SafeXmpReader.MINIMAL_PARSE_OPTIONS)
                     metadataMap["mimeType"] = metadata.getDirectoriesOfType(FileTypeDirectory::class.java).joinToString { dir ->
                         if (dir.containsTag(FileTypeDirectory.TAG_DETECTED_FILE_MIME_TYPE)) {
                             dir.getString(FileTypeDirectory.TAG_DETECTED_FILE_MIME_TYPE)
@@ -335,11 +335,11 @@ class DebugHandler(private val context: Context) : MethodCallHandler {
                     }
                 }
             } catch (e: Exception) {
-                Log.w(LOG_TAG, "failed to get metadata by metadata-extractor for uri=$uri", e)
+                Log.w(LOG_TAG, "failed to get metadata by metadata-extractor for $contentAddress", e)
             } catch (e: NoClassDefFoundError) {
-                Log.w(LOG_TAG, "failed to get metadata by metadata-extractor for uri=$uri", e)
+                Log.w(LOG_TAG, "failed to get metadata by metadata-extractor for $contentAddress", e)
             } catch (e: AssertionError) {
-                Log.w(LOG_TAG, "failed to get metadata by metadata-extractor for uri=$uri", e)
+                Log.w(LOG_TAG, "failed to get metadata by metadata-extractor for $contentAddress", e)
             }
         }
         result.success(metadataMap)
@@ -457,10 +457,8 @@ class DebugHandler(private val context: Context) : MethodCallHandler {
     )
 
     private suspend fun getThumbnail(call: MethodCall, result: MethodChannel.Result) {
+        val contentAddress = ContentAddress.fromMethodCall(call)
         val method = call.argument<String>("method")
-        val uri = call.argument<String>(EntryFields.URI)?.toUri()
-        val pageId = call.argument<Int>("pageId")
-        val mimeType = call.argument<String>(EntryFields.MIME_TYPE)
         val dateModifiedMillis = call.argument<Number>(EntryFields.DATE_MODIFIED_MILLIS)?.toLong()
         val rotationDegrees = call.argument<Int>(EntryFields.ROTATION_DEGREES)
         val isFlipped = call.argument<Boolean>(EntryFields.IS_FLIPPED)
@@ -468,7 +466,7 @@ class DebugHandler(private val context: Context) : MethodCallHandler {
         val heightDip = call.argument<Number>("heightDip")?.toDouble()
         val videoMethods = call.argument<List<String>>("videoMethods")?.mapNotNull { VideoThumbnailMethod.fromKey(it) }
 
-        if (method == null || uri == null || mimeType == null || rotationDegrees == null || isFlipped == null || widthDip == null || heightDip == null) {
+        if (contentAddress == null || method == null || rotationDegrees == null || isFlipped == null || widthDip == null || heightDip == null) {
             result.error("getThumbnail-args", "missing arguments", null)
             return
         }
@@ -478,10 +476,8 @@ class DebugHandler(private val context: Context) : MethodCallHandler {
         // convert DIP to physical pixels here, instead of using `devicePixelRatio` in Flutter
         val fetcher = ThumbnailFetcher(
             context = context,
-            uri = uri,
-            pageId = pageId,
+            contentAddress = contentAddress,
             decoded = decoded,
-            mimeType = mimeType,
             dateModifiedMillis = dateModifiedMillis ?: (Date().time),
             rotationDegrees = rotationDegrees,
             isFlipped = isFlipped,
@@ -522,14 +518,14 @@ class DebugHandler(private val context: Context) : MethodCallHandler {
         }
 
         // do not recycle bitmaps fetched from `ContentResolver` or Glide as their lifecycle is unknown
-        val bytes = BitmapUtils.getBytes(bitmap, recycle = false, decoded = decoded, applyGainmap = false, mimeType = mimeType)
+        val bytes = BitmapUtils.getBytes(bitmap, recycle = false, decoded = decoded, applyGainmap = false, mimeType = contentAddress.mimeType)
 
         if (bytes == null) {
             var errorDetails: String? = exception?.message
             if (errorDetails?.isNotEmpty() == true) {
                 errorDetails = errorDetails.split(Regex("\n"), 2).first()
             }
-            result.error("getThumbnail-null", "failed to get thumbnail for mimeType=$mimeType uri=$uri", errorDetails)
+            result.error("getThumbnail-null", "failed to get thumbnail for $contentAddress", errorDetails)
         } else {
             result.success(bytes)
         }

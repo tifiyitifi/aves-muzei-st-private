@@ -62,6 +62,10 @@ class LocalMediaDbUpgrader {
           await _upgradeFrom14(db);
         case 15:
           await _upgradeFrom15(db);
+        case 16:
+          await _upgradeFrom16(db);
+        case 17:
+          await _upgradeFrom17(db);
       }
       oldVersion++;
     }
@@ -169,6 +173,7 @@ class LocalMediaDbUpgrader {
 
   static Future<void> _upgradeFrom3(Database db) async {
     debugPrint('upgrading DB from v3');
+
     await db.execute(
       'CREATE TABLE $coverTable ('
       'filter TEXT PRIMARY KEY'
@@ -179,6 +184,7 @@ class LocalMediaDbUpgrader {
 
   static Future<void> _upgradeFrom4(Database db) async {
     debugPrint('upgrading DB from v4');
+
     await db.execute(
       'CREATE TABLE $videoPlaybackTable ('
       'contentId INTEGER PRIMARY KEY'
@@ -189,11 +195,13 @@ class LocalMediaDbUpgrader {
 
   static Future<void> _upgradeFrom5(Database db) async {
     debugPrint('upgrading DB from v5');
+
     await db.execute('ALTER TABLE $metadataTable ADD COLUMN rating INTEGER;');
   }
 
   static Future<void> _upgradeFrom6(Database db) async {
     debugPrint('upgrading DB from v6');
+
     // new primary key column `id` instead of `contentId`
     // new column `trashed`
     await db.transaction((txn) async {
@@ -357,6 +365,7 @@ class LocalMediaDbUpgrader {
 
   static Future<void> _upgradeFrom7(Database db) async {
     debugPrint('upgrading DB from v7');
+
     await db.execute('ALTER TABLE $coverTable ADD COLUMN packageName TEXT;');
     await db.execute('ALTER TABLE $coverTable ADD COLUMN color INTEGER;');
   }
@@ -585,5 +594,73 @@ class LocalMediaDbUpgrader {
       ', message TEXT'
       ')',
     );
+  }
+
+  static Future<void> _upgradeFrom16(Database db) async {
+    debugPrint('upgrading DB from v16');
+
+    await db.delete(dateTakenTable, where: 'dateMillis IS NULL');
+
+    await db.execute('ALTER TABLE $dateTakenTable ADD COLUMN timeZoneOffsetMinutes INTEGER;');
+    await db.execute('ALTER TABLE $metadataTable ADD COLUMN timeZoneOffsetMinutes INTEGER;');
+  }
+
+  static Future<void> _upgradeFrom17(Database db) async {
+    debugPrint('upgrading DB from v17');
+
+    // rename column 'sourceMimeType' to 'mimeType' (merging value from `metadata`)
+    // rename column 'sourceRotationDegrees' to 'rotationDegrees' (merging value from `metadata`)
+    const newEntryTable = '${entryTable}TEMP';
+    await db.execute(
+      'CREATE TABLE $newEntryTable ('
+      'id INTEGER PRIMARY KEY'
+      ', contentId INTEGER'
+      ', uri TEXT'
+      ', path TEXT'
+      ', mimeType TEXT'
+      ', width INTEGER'
+      ', height INTEGER'
+      ', rotationDegrees INTEGER'
+      ', sizeBytes INTEGER'
+      ', title TEXT'
+      ', dateAddedSecs INTEGER DEFAULT (strftime(\'%s\',\'now\'))'
+      ', dateModifiedMillis INTEGER'
+      ', sourceDateTakenMillis INTEGER'
+      ', durationMillis INTEGER'
+      ', trashed INTEGER DEFAULT 0'
+      ', origin INTEGER DEFAULT 0'
+      ')',
+    );
+    await db.rawInsert(
+      'INSERT INTO $newEntryTable (id,contentId,uri,path,mimeType,width,height,rotationDegrees,sizeBytes,title,dateAddedSecs,dateModifiedMillis,sourceDateTakenMillis,durationMillis,trashed,origin)'
+      ' SELECT $entryTable.id,contentId,uri,path,COALESCE(mimeType, sourceMimeType),width,height,COALESCE(rotationDegrees, sourceRotationDegrees),sizeBytes,title,dateAddedSecs,dateModifiedMillis,sourceDateTakenMillis,durationMillis,trashed,origin'
+      ' FROM $entryTable INNER JOIN $metadataTable ON $metadataTable.id = $entryTable.id;',
+    );
+    await db.execute('DROP TABLE $entryTable;');
+    await db.execute('ALTER TABLE $newEntryTable RENAME TO $entryTable;');
+
+    // remove column 'mimeType'
+    // remove column 'rotationDegrees'
+    const newMetadataTable = '${metadataTable}TEMP';
+    await db.execute(
+      'CREATE TABLE $newMetadataTable ('
+      'id INTEGER PRIMARY KEY'
+      ', dateMillis INTEGER'
+      ', timeZoneOffsetMinutes INTEGER'
+      ', flags INTEGER'
+      ', latitude REAL'
+      ', longitude REAL'
+      ', rating INTEGER'
+      ', xmpSubjects TEXT'
+      ', xmpTitle TEXT'
+      ')',
+    );
+    await db.rawInsert(
+      'INSERT INTO $newMetadataTable (id,dateMillis,timeZoneOffsetMinutes,flags,latitude,longitude,rating,xmpSubjects,xmpTitle)'
+      ' SELECT id,dateMillis,timeZoneOffsetMinutes,flags,latitude,longitude,rating,xmpSubjects,xmpTitle'
+      ' FROM $metadataTable;',
+    );
+    await db.execute('DROP TABLE $metadataTable;');
+    await db.execute('ALTER TABLE $newMetadataTable RENAME TO $metadataTable;');
   }
 }

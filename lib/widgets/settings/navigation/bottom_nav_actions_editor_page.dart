@@ -25,8 +25,8 @@ import 'package:aves/widgets/settings/common/quick_actions/editor_page.dart';
 import 'package:aves/widgets/settings/navigation/drawer_editor_page.dart';
 import 'package:aves/widgets/settings/settings_page.dart';
 import 'package:aves_model/aves_model.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 class BottomNavigationActionEditorPage extends StatefulWidget {
@@ -150,7 +150,7 @@ class _BottomNavigationActionEditorPageState extends State<BottomNavigationActio
         },
         onSelected: (action) async {
           // wait for the popup menu to hide before proceeding with the action
-          await Future.delayed(animations.popUpAnimationDelay * timeDilation);
+          await Future.pause(animations.popUpAnimationDelay * timeDilation);
           await _onActionSelected(context, action);
         },
         popUpAnimationStyle: animations.popUpAnimationStyle,

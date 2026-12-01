@@ -31,7 +31,7 @@ void main() {
     await setUpAllServices();
     // The scope probes the app-wide database, which the app resolves once per
     // isolate: one connection for the whole file, cleared between tests.
-    getIt.unregister<LocalMediaDb>();
+    await getIt.unregister<LocalMediaDb>();
     db = AppDatabase(NativeDatabase.memory());
     service = DriftLocalMediaDb(database: db);
     await service.init();
@@ -56,10 +56,10 @@ void main() {
       path: '$directory/$id.jpg',
       contentId: id,
       pageId: null,
-      sourceMimeType: 'image/jpeg',
+      mimeType: 'image/jpeg',
       width: 10,
       height: 20,
-      sourceRotationDegrees: 0,
+      rotationDegrees: 0,
       sizeBytes: 5,
       sourceTitle: '$id',
       dateAddedSecs: 1,

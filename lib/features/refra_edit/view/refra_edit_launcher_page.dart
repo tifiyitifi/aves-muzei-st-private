@@ -1,6 +1,6 @@
 import 'package:aves/features/refra_edit/view/refra_edit_flow.dart';
 import 'package:aves/model/entry/entry.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 /// Runs the copy-first edit flow for an entry the app was launched with.

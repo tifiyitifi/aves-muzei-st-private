@@ -8,7 +8,7 @@ import 'package:aves/features/refra_edit/view/refra_edit_sessions_page.dart';
 import 'package:aves/widgets/common/basic/divider.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Fork settings for the copy-first editor.
 ///

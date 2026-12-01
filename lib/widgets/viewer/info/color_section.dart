@@ -11,16 +11,15 @@ import 'package:aves/widgets/common/basic/color_indicator.dart';
 import 'package:aves/widgets/viewer/info/common.dart';
 import 'package:aves_utils/aves_utils.dart';
 import 'package:flex_color_picker/flex_color_picker.dart' as flex;
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class ColorSectionSliver extends StatefulWidget {
-  final AvesEntry entry;
-
-  const new({super.key, required this.entry});
-
+class const ColorSectionSliver({
+  super.key,
+  required final AvesEntry entry,
+}) extends StatefulWidget {
   @override
   State<ColorSectionSliver> createState() => _ColorSectionSliverState();
 }
@@ -31,7 +30,8 @@ class _ColorSectionSliverState extends State<ColorSectionSliver> {
   @override
   void initState() {
     super.initState();
-    final provider = widget.entry.getThumbnail(extent: min(200, widget.entry.displaySize.longestSide));
+    final entry = widget.entry;
+    final provider = entry.getThumbnail(extent: min(200, entry.displaySize.longestSide));
     _paletteLoader = _loadPalette(provider);
   }
 
@@ -70,7 +70,7 @@ class _ColorSectionSliverState extends State<ColorSectionSliver> {
                         ColorIndicator(value: v),
                         const SizedBox(width: 8),
                         Directionality(
-                          textDirection: TextDirection.ltr,
+                          textDirection: .ltr,
                           child: SelectableText(
                             '#${v.hex}',
                             style: const TextStyle(fontFamily: 'monospace'),

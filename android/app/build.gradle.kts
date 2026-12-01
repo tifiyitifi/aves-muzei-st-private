@@ -79,7 +79,6 @@ android {
         versionCode = buildVersionCode
         versionName = flutter.versionName
         manifestPlaceholders["googleApiKey"] = keystoreProperties["googleApiKey"] ?: "NONE"
-        multiDexEnabled = true
     }
 
     // remove dependency metadata from build artifacts
@@ -87,6 +86,11 @@ android {
     dependenciesInfo {
         includeInApk = false
         includeInBundle = false
+    }
+
+    packaging {
+        // exclude redundant `BouncyCastle` subpackage files
+        resources.excludes.add("META-INF/LICENSE.md")
     }
 
     signingConfigs {
@@ -214,7 +218,7 @@ android {
                 val baseAbiVersionCode = abiCodes[abi]
                 if (baseAbiVersionCode != null) {
                     val versionCodeOverride = versionCode * 100 + baseAbiVersionCode
-                    println("  output versionCodeOverride=$versionCodeOverride for abi=$abi")
+                    println("  output versionCodeOverride=$versionCodeOverride for versionCode=$versionCode abi=$abi")
                     (output as ApkVariantOutputImpl).versionCodeOverride = versionCodeOverride
                 }
             }
@@ -239,6 +243,7 @@ repositories {
     maven {
         url = uri("https://jitpack.io")
         content {
+            includeGroup("com.github.contentauth")
             includeGroup("com.github.deckerst")
             includeGroup("com.github.deckerst.mp4parser")
             // ReFra editor adjustments: stack blur and sharpness primitives.
@@ -289,7 +294,10 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.work.runtime)
 
+    implementation(libs.bouncycastle.bcpg)
+    implementation(libs.bouncycastle.bcpkix)
     implementation(libs.commonsware.cwac)
+    implementation(libs.contentauth.c2pa)
     implementation(libs.metadata.extractor)
     implementation(libs.glide)
     implementation(libs.glide.compose)

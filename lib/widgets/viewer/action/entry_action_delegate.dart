@@ -411,9 +411,9 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
     _metadataActionDelegate.quickRate(context, targetEntry, rating);
   }
 
-  void quickTag(BuildContext context, CollectionFilter filter) {
+  void quickTag(BuildContext context, Set<CollectionFilter> filters) {
     final targetEntry = _getTargetEntry(context, EntryAction.editTags);
-    _metadataActionDelegate.quickTag(context, targetEntry, filter);
+    _metadataActionDelegate.quickTag(context, targetEntry, filters);
   }
 
   Future<void> _addShortcut(BuildContext context, AvesEntry targetEntry) async {
@@ -537,7 +537,7 @@ class EntryActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAwareMix
     if (newName == null || newName.isEmpty || newName == targetEntry.fileNameWithoutExtension) return;
 
     // wait for the dialog to hide
-    await Future.delayed(ADurations.dialogTransitionLoose * timeDilation);
+    await Future.pause(ADurations.dialogTransitionLoose * timeDilation);
     await rename(
       context,
       entriesToNewName: {targetEntry: '$newName${targetEntry.extension}'},

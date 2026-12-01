@@ -27,7 +27,7 @@ void main() {
   late DriftLocalMediaDb service;
 
   setUp(() async {
-    settings.collectionBurstPatterns = [BurstPatterns.samsung];
+    settings.collectionBurstPatterns = {BurstPatterns.samsung};
     db = AppDatabase(NativeDatabase.memory());
     service = DriftLocalMediaDb(database: db);
     await service.init();
@@ -48,10 +48,10 @@ void main() {
         path: path,
         contentId: 100 + id,
         pageId: null,
-        sourceMimeType: 'image/jpeg',
+        mimeType: 'image/jpeg',
         width: 10,
         height: 20,
-        sourceRotationDegrees: 0,
+        rotationDegrees: 0,
         sizeBytes: 5,
         sourceTitle: 'title$id',
         dateAddedSecs: 1,

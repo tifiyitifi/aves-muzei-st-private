@@ -3,7 +3,7 @@ import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_rule.
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/format.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// One-line description of a condition, in the user's language.
 String wallpaperSwitchConditionLabel(BuildContext context, WallpaperSwitchCondition condition) {

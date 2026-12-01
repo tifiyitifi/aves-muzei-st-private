@@ -36,7 +36,7 @@ void main() {
   });
 
   tearDown(() async {
-    getIt.unregister<AppDatabaseProvider>();
+    await getIt.unregister<AppDatabaseProvider>();
   });
 
   Widget wrap(void Function(BuildContext context) onPressed) => MaterialApp(
@@ -113,10 +113,10 @@ AvesEntry _entry() {
     path: '/storage/emulated/0/DCIM/Camera/IMG_0001.jpg',
     contentId: 1,
     pageId: null,
-    sourceMimeType: 'image/jpeg',
+    mimeType: 'image/jpeg',
     width: 10,
     height: 20,
-    sourceRotationDegrees: 0,
+    rotationDegrees: 0,
     sizeBytes: 5,
     sourceTitle: 'IMG_0001.jpg',
     dateAddedSecs: 1,

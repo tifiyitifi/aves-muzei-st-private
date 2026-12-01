@@ -29,7 +29,7 @@ abstract class StoragePermissionService {
   Future<bool> canRequestMediaStoreBulkAccess();
 
   // returns whether user granted access to URIs
-  Future<bool> requestMediaStoreFileAccess(List<String> uris, List<String> mimeTypes);
+  Future<bool> requestMediaStoreWriteAccess(List<String> uris, List<String> mimeTypes, List<String> paths);
 }
 
 class PlatformStoragePermissionService implements StoragePermissionService {
@@ -157,14 +157,15 @@ class PlatformStoragePermissionService implements StoragePermissionService {
 
   // returns whether user granted access to URIs
   @override
-  Future<bool> requestMediaStoreFileAccess(List<String> uris, List<String> mimeTypes) async {
+  Future<bool> requestMediaStoreWriteAccess(List<String> uris, List<String> mimeTypes, List<String> paths) async {
     try {
       final opCompleter = Completer<bool>();
       _stream
           .receiveBroadcastStream(<String, Object?>{
-            'op': 'requestMediaStoreFileAccess',
+            'op': 'requestMediaStoreWriteAccess',
             'uris': uris,
             'mimeTypes': mimeTypes,
+            'paths': paths,
           })
           .listen(
             (data) => opCompleter.complete(data as bool),
@@ -177,8 +178,12 @@ class PlatformStoragePermissionService implements StoragePermissionService {
       // `await` here, so that `completeError` will be caught below
       return await opCompleter.future;
     } on PlatformException catch (e) {
-      if (e.code == 'requestMediaStoreFileAccess-large') {
+      final code = e.code;
+      final customException = CustomPlatformException.fromStandard(e);
+      if (code == 'requestMediaStoreWriteAccess-large') {
         throw TooManyItemsException();
+      } else if (code == 'requestMediaStoreWriteAccess-sendintent') {
+        debugPrint('Unreported `sendIntent` error with exception=$e');
       } else {
         final message = e.message;
         // mute issue in the specific case when an item:
@@ -186,7 +191,7 @@ class PlatformStoragePermissionService implements StoragePermissionService {
         // 2) has no `images` or `video` entry,
         // 3) is in a restricted directory
         if (message == null || !message.contains('/external/file/')) {
-          await mediaStoreFileAccessDenied(CustomPlatformException.fromStandard(e));
+          await mediaStoreFileAccessDenied(customException);
         }
       }
     }

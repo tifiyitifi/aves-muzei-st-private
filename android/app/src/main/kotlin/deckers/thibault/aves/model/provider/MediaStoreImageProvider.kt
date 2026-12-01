@@ -6,7 +6,6 @@ import android.app.RecoverableSecurityException
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
-import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -14,9 +13,11 @@ import android.provider.MediaStore
 import android.util.Log
 import deckers.thibault.aves.MainActivity
 import deckers.thibault.aves.MainActivity.Companion.SCOPED_STORAGE_PERMISSION_REQUEST
+import deckers.thibault.aves.model.ContentAddress
 import deckers.thibault.aves.model.EntryFields
 import deckers.thibault.aves.model.FieldMap
 import deckers.thibault.aves.model.SourceEntry
+import deckers.thibault.aves.storage.MediaStoreUriHelper
 import deckers.thibault.aves.storage.PathSegments
 import deckers.thibault.aves.storage.StorageUtils
 import deckers.thibault.aves.storage.StorageUtils.ensureTrailingSeparator
@@ -25,15 +26,12 @@ import deckers.thibault.aves.storage.apis.FilePermissions
 import deckers.thibault.aves.storage.apis.MediaStorePermissions
 import deckers.thibault.aves.utils.LogUtils
 import deckers.thibault.aves.utils.MimeTypes
-import deckers.thibault.aves.utils.MimeTypes.isHeic
 import deckers.thibault.aves.utils.MimeTypes.isImage
 import deckers.thibault.aves.utils.MimeTypes.isVideo
-import deckers.thibault.aves.utils.UriUtils.tryParseId
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.suspendCancellableCoroutine
 import java.io.File
-import java.io.IOException
 import java.io.OutputStream
 import java.util.concurrent.CompletableFuture
 import kotlin.coroutines.Continuation
@@ -85,18 +83,24 @@ class MediaStoreImageProvider : ImageProvider() {
     // the provided URI can point to the wrong media collection,
     // e.g. a GIF image with the URI `content://media/external/video/media/[ID]`
     // so the effective entry URI may not match the provided URI
-    override fun fetchSingle(context: Context, uri: Uri, sourceMimeType: String?, allowUnsized: Boolean, callback: ImageOpCallback) {
+    override fun fetchSingle(
+        context: Context,
+        mimeTypeHint: String?,
+        uri: Uri,
+        allowUnsized: Boolean,
+        callback: ImageOpCallback,
+    ) {
         var found = false
         val fetched = arrayListOf<FieldMap>()
-        val id = uri.tryParseId()
+        val id = MediaStoreUriHelper.tryParseId(uri)
         val alwaysValid: NewEntryChecker = fun(_: Long, _: Long): Boolean = true
         val onSuccess: NewEntryHandler = fun(entry: FieldMap) { fetched.add(entry) }
         if (id != null) {
-            if (sourceMimeType == null || isImage(sourceMimeType)) {
+            if (mimeTypeHint == null || isImage(mimeTypeHint)) {
                 val contentUri = ContentUris.withAppendedId(IMAGE_CONTENT_URI, id)
                 found = fetchFrom(context, alwaysValid, onSuccess, contentUri, IMAGE_PROJECTION)
             }
-            if (!found && (sourceMimeType == null || isVideo(sourceMimeType))) {
+            if (!found && (mimeTypeHint == null || isVideo(mimeTypeHint))) {
                 val contentUri = ContentUris.withAppendedId(VIDEO_CONTENT_URI, id)
                 found = fetchFrom(context, alwaysValid, onSuccess, contentUri, VIDEO_PROJECTION)
             }
@@ -105,7 +109,7 @@ class MediaStoreImageProvider : ImageProvider() {
             // the uri can be a file media URI (e.g. "content://0@media/external/file/30050")
             // without an equivalent image/video if it is shared from a file browser
             // but the file is not publicly visible
-            found = fetchFrom(context, alwaysValid, onSuccess, uri, BASE_PROJECTION, fileMimeType = sourceMimeType)
+            found = fetchFrom(context, alwaysValid, onSuccess, uri, BASE_PROJECTION, fileMimeType = mimeTypeHint)
         }
 
         if (found && fetched.isNotEmpty()) {
@@ -147,8 +151,8 @@ class MediaStoreImageProvider : ImageProvider() {
                     }
                     cursor.close()
                 }
-            } catch (e: Exception) {
-                Log.e(LOG_TAG, "failed to get content IDs for contentUri=$contentUri", e)
+            } catch (ex: Exception) {
+                Log.e(LOG_TAG, "failed to get content IDs for contentUri=$contentUri", ex)
             }
         }
         check(context, IMAGE_CONTENT_URI)
@@ -174,8 +178,8 @@ class MediaStoreImageProvider : ImageProvider() {
                     }
                     cursor.close()
                 }
-            } catch (e: Exception) {
-                Log.e(LOG_TAG, "failed to get content IDs for contentUri=$contentUri", e)
+            } catch (ex: Exception) {
+                Log.e(LOG_TAG, "failed to get content IDs for contentUri=$contentUri", ex)
             }
         }
         check(context, IMAGE_CONTENT_URI)
@@ -199,8 +203,8 @@ class MediaStoreImageProvider : ImageProvider() {
                     }
                     cursor.close()
                 }
-            } catch (e: Exception) {
-                Log.e(LOG_TAG, "failed to get content IDs for contentUri=$contentUri", e)
+            } catch (ex: Exception) {
+                Log.e(LOG_TAG, "failed to get content IDs for contentUri=$contentUri", ex)
             }
         }
         sinceGenerationByVolume.forEach { (volumeName, sinceGeneration) ->
@@ -234,7 +238,7 @@ class MediaStoreImageProvider : ImageProvider() {
                 val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
                 val pathColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATA)
                 val mimeTypeColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
-                val sizeColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
+                val sizeBytesColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.SIZE)
                 val widthColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.WIDTH)
                 val heightColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.HEIGHT)
                 val dateAddedSecsColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DATE_ADDED)
@@ -258,8 +262,8 @@ class MediaStoreImageProvider : ImageProvider() {
                         // `mimeType` can be registered as null for file media URIs with unsupported media types (e.g. TIFF on old devices)
                         // in that case we try to use the MIME type provided along the URI
                         val mimeType: String? = cursor.getString(mimeTypeColumn) ?: fileMimeType
-                        var width = cursor.getInt(widthColumn)
-                        var height = cursor.getInt(heightColumn)
+                        val width = cursor.getInt(widthColumn)
+                        val height = cursor.getInt(heightColumn)
                         val durationMillis = if (durationColumn != -1) cursor.getLong(durationColumn) else 0L
 
                         if (mimeType == null) {
@@ -276,11 +280,11 @@ class MediaStoreImageProvider : ImageProvider() {
                                     EntryFields.ORIGIN to SourceEntry.ORIGIN_MEDIA_STORE_CONTENT,
                                     EntryFields.URI to itemUri.toString(),
                                     EntryFields.PATH to path,
-                                    EntryFields.SOURCE_MIME_TYPE to mimeType,
+                                    EntryFields.MIME_TYPE to mimeType,
                                     EntryFields.WIDTH to width,
                                     EntryFields.HEIGHT to height,
-                                    EntryFields.SOURCE_ROTATION_DEGREES to if (orientationColumn != -1) cursor.getInt(orientationColumn) else 0,
-                                    EntryFields.SIZE_BYTES to cursor.getLong(sizeColumn),
+                                    EntryFields.ROTATION_DEGREES to if (orientationColumn != -1) cursor.getInt(orientationColumn) else 0,
+                                    EntryFields.SIZE_BYTES to cursor.getLong(sizeBytesColumn),
                                     EntryFields.DATE_ADDED_SECS to cursor.getInt(dateAddedSecsColumn),
                                     EntryFields.DATE_MODIFIED_MILLIS to dateModifiedMillis,
                                     EntryFields.SOURCE_DATE_TAKEN_MILLIS to if (dateTakenColumn != -1) cursor.getLong(dateTakenColumn) else null,
@@ -288,29 +292,6 @@ class MediaStoreImageProvider : ImageProvider() {
                                     // only for map export
                                     EntryFields.CONTENT_ID to id,
                                 )
-
-                                if (isHeic(mimeType) || mimeType == MimeTypes.TIFF) {
-                                    // The reported size for some HEIC images is simply incorrect.
-                                    // Some HEIC images are detected as TIFF.
-                                    try {
-                                        StorageUtils.openInputStream(context, itemUri)?.use { input ->
-                                            val options = BitmapFactory.Options().apply {
-                                                inJustDecodeBounds = true
-                                            }
-                                            BitmapFactory.decodeStream(input, null, options)
-                                            val outWidth = options.outWidth
-                                            val outHeight = options.outHeight
-                                            if (outWidth > 0 && outHeight > 0) {
-                                                width = outWidth
-                                                height = outHeight
-                                                entryFields[EntryFields.WIDTH] = width
-                                                entryFields[EntryFields.HEIGHT] = height
-                                            }
-                                        }
-                                    } catch (_: IOException) {
-                                        // ignore
-                                    }
-                                }
 
                                 if (MimeTypes.isRaw(mimeType)
                                     || (width <= 0 || height <= 0) && needSize(mimeType)
@@ -334,8 +315,8 @@ class MediaStoreImageProvider : ImageProvider() {
                 }
                 cursor.close()
             }
-        } catch (e: Exception) {
-            Log.e(LOG_TAG, "failed to get entries", e)
+        } catch (ex: Exception) {
+            Log.e(LOG_TAG, "failed to get entries", ex)
         }
         return found
     }
@@ -348,21 +329,24 @@ class MediaStoreImageProvider : ImageProvider() {
         oldMediaUri: Uri,
         oldPath: String,
         newFile: File,
-    ): FieldMap = when {
-        FilePermissions.canEdit(context, oldPath) -> {
-            val newPath = FileImageProvider.move(File(oldPath), newFile, copy = false)
-            scanObsoletePath(context, oldMediaUri, oldPath, mimeType)
-            return scanNewPathByMediaStore(context, newPath, mimeType)
-        }
+    ): FieldMap {
+        val oldContentAddress = ContentAddress(mimeType = mimeType, uri = oldMediaUri, path = oldPath, pageId = null)
+        when {
+            FilePermissions.canEdit(context, oldPath) -> {
+                val newPath = FileImageProvider.move(File(oldPath), newFile, copy = false)
+                scanObsoletePath(context, oldMediaUri, oldPath, mimeType)
+                return scanNewPathByMediaStore(context, newPath, mimeType)
+            }
 
-        MediaStorePermissions.canEdit(context, oldMediaUri, mimeType) -> {
-            return MediaStoreImageProvider.rename(context, mimeType, oldMediaUri, newFile)
-        }
+            MediaStorePermissions.canEdit(context, oldContentAddress) -> {
+                return MediaStoreImageProvider.rename(context, mimeType, oldMediaUri, newFile)
+            }
 
-        else -> {
-            val newPath = renameSingleByTreeDoc(context, oldMediaUri, oldPath, newFile)
-            scanObsoletePath(context, oldMediaUri, oldPath, mimeType)
-            return scanNewPathByMediaStore(context, newPath, mimeType)
+            else -> {
+                val newPath = renameSingleByTreeDoc(context, oldMediaUri, oldPath, newFile)
+                scanObsoletePath(context, oldMediaUri, oldPath, mimeType)
+                return scanNewPathByMediaStore(context, newPath, mimeType)
+            }
         }
     }
 
@@ -389,7 +373,11 @@ class MediaStoreImageProvider : ImageProvider() {
         return newPath
     }
 
-    override fun scanPostMetadataEdit(context: Context, path: String, uri: Uri, mimeType: String, newFields: FieldMap, callback: ImageOpCallback) {
+    override fun scanPostMetadataEdit(context: Context, contentAddress: ContentAddress, newFields: FieldMap, callback: ImageOpCallback) {
+        val mimeType = contentAddress.mimeType
+        val uri = contentAddress.uri
+        val path = contentAddress.path
+
         MediaScannerConnection.scanFile(context, arrayOf(path), arrayOf(mimeType)) { _, _ ->
             val projection = arrayOf(
                 MediaStore.MediaColumns.DATE_MODIFIED,
@@ -402,8 +390,8 @@ class MediaStoreImageProvider : ImageProvider() {
                     cursor.getColumnIndex(MediaStore.MediaColumns.SIZE).let { if (it != -1) newFields[EntryFields.SIZE_BYTES] = cursor.getLong(it) }
                     cursor.close()
                 }
-            } catch (e: Exception) {
-                callback.onFailure(e)
+            } catch (ex: Exception) {
+                callback.onFailure(ex)
                 return@scanFile
             }
             getFileModifiedDateMillis(path)?.let { newFields[EntryFields.DATE_MODIFIED_MILLIS] = it }
@@ -428,8 +416,8 @@ class MediaStoreImageProvider : ImageProvider() {
                     }
                     cursor.close()
                 }
-            } catch (e: Exception) {
-                Log.e(LOG_TAG, "failed to get URI for contentUri=$contentUri path=$path", e)
+            } catch (ex: Exception) {
+                Log.e(LOG_TAG, "failed to get URI for contentUri=$contentUri path=$path", ex)
             }
             return mediaContentUri
         }
@@ -560,7 +548,7 @@ class MediaStoreImageProvider : ImageProvider() {
                             val newFields = hashMapOf<String, Any?>(
                                 EntryFields.ORIGIN to SourceEntry.ORIGIN_MEDIA_STORE_CONTENT,
                                 EntryFields.URI to uri.toString(),
-                                EntryFields.CONTENT_ID to uri.tryParseId(),
+                                EntryFields.CONTENT_ID to MediaStoreUriHelper.tryParseId(uri),
                                 EntryFields.PATH to path,
                             )
                             cursor.getColumnIndex(MediaStore.MediaColumns.DATE_ADDED).let { if (it != -1) newFields[EntryFields.DATE_ADDED_SECS] = cursor.getInt(it) }
@@ -569,8 +557,8 @@ class MediaStoreImageProvider : ImageProvider() {
                             getFileModifiedDateMillis(path)?.let { newFields[EntryFields.DATE_MODIFIED_MILLIS] = it }
                             return newFields
                         }
-                    } catch (e: Exception) {
-                        Log.w(LOG_TAG, "failed to scan uri=$uri", e)
+                    } catch (ex: Exception) {
+                        Log.w(LOG_TAG, "failed to scan uri=$uri", ex)
                     }
                     return null
                 }
@@ -579,7 +567,7 @@ class MediaStoreImageProvider : ImageProvider() {
                     var contentUri: Uri? = null
                     // `newURI` is possibly a file media URI (e.g. "content://media/12a9-8b42/file/62872")
                     // but we need an image/video media URI (e.g. "content://media/external/images/media/62872")
-                    val contentId = newUri.tryParseId()
+                    val contentId = MediaStoreUriHelper.tryParseId(newUri)
                     if (contentId != null) {
                         if (isImage(mimeType)) {
                             contentUri = ContentUris.withAppendedId(IMAGE_CONTENT_URI, contentId)
@@ -615,7 +603,7 @@ class MediaStoreImageProvider : ImageProvider() {
             val volumePath = StorageUtils.getVolumePath(context, anyPath = targetDir)
             val relativePath = targetDir.substring(volumePath?.length ?: 0)
 
-            val rootContentUri = StorageUtils.getMediaStoreRootContentUri(context, mimeType = mimeType, anyPath = targetDir)
+            val rootContentUri = MediaStoreUriHelper.getOutputRootContentUriOnVolume(context, mimeType = mimeType, anyPath = targetDir)
                 ?: throw Exception("failed to get MediaStore root content URI for mimeType=$mimeType targetDir=$targetDir")
 
             val values = ContentValues().apply {
@@ -642,10 +630,9 @@ class MediaStoreImageProvider : ImageProvider() {
             newFile: File
         ): FieldMap {
             Log.d(LOG_TAG, "rename content at uri=$mediaUri")
-            val uri = StorageUtils.getMediaStoreScopedStorageSafeUri(mediaUri, mimeType)
 
-            val targetVolume = PathSegments(context, newFile.path).volumePath
-            val queryUri = getMediaUriOnVolume(context, uri, mimeType, targetVolume) ?: uri
+            val contentAddress = ContentAddress(mimeType = mimeType, uri = mediaUri, path = newFile.path, pageId = null)
+            val queryUri = StorageUtils.getSafeOutputUri(context, contentAddress)
 
             // `IS_PENDING` is necessary for `TITLE`, not for `DISPLAY_NAME`
             val tempValues = ContentValues().apply {
@@ -678,8 +665,6 @@ class MediaStoreImageProvider : ImageProvider() {
         ): String? {
             Log.d(LOG_TAG, "move content at uri=$mediaUri")
 
-            val uri = StorageUtils.getMediaStoreScopedStorageSafeUri(mediaUri, mimeType)
-
             val sourceSegments = PathSegments(context, sourceFile.path)
             val targetSegments = PathSegments(context, targetFile.path)
 
@@ -689,7 +674,8 @@ class MediaStoreImageProvider : ImageProvider() {
                 throw Exception("moving from volume $sourceVolume to $targetVolume is not possible via Media Store API")
             }
 
-            val queryUri = getMediaUriOnVolume(context, uri, mimeType, targetVolume) ?: uri
+            val contentAddress = ContentAddress(mimeType = mimeType, uri = mediaUri, path = targetFile.path, pageId = null)
+            val queryUri = StorageUtils.getSafeOutputUri(context, contentAddress)
 
             val values = ContentValues().apply {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, targetFile.name)
@@ -730,7 +716,7 @@ class MediaStoreImageProvider : ImageProvider() {
             } catch (ex: IllegalArgumentException) {
                 throw Exception("failed to update fields for uri=$uri values=$values]", ex)
             } catch (ex: SecurityException) {
-                Log.w(LOG_TAG, "caught a security exception when attempting to update content for uri=$uri values=$values] ex=${ex.message}")
+                Log.w(LOG_TAG, "caught a security exception when attempting to update content for uri=$uri values=$values]", ex)
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || context !is Activity) {
                     throw ex
                 }
@@ -751,18 +737,6 @@ class MediaStoreImageProvider : ImageProvider() {
                 return true
             }
             return false
-        }
-
-        private fun getMediaUriOnVolume(context: Context, uri: Uri, mimeType: String, volumePath: String?): Uri? {
-            var uriOnVolume: Uri? = null
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && volumePath != null) {
-                val rootContentUri = StorageUtils.getMediaStoreRootContentUri(context, mimeType, volumePath)
-                val contentId = uri.tryParseId()
-                if (rootContentUri != null && contentId != null) {
-                    uriOnVolume = ContentUris.withAppendedId(rootContentUri, contentId)
-                }
-            }
-            return uriOnVolume
         }
     }
 }

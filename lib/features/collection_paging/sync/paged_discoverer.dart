@@ -73,7 +73,7 @@ class PagedDiscoverer {
   /// of waiting for the background worker. Failures leave the row
   /// uncatalogued for the worker; never fail the sync.
   static Future<void> _defaultCatalogEntry(LocalMediaDb database, AvesEntry entry) async {
-    await entry.catalog(background: true, force: false, persist: true);
+    await entry.catalog(background: true, force: false, persistSourceFields: true);
     await database.updateCatalogMetadata(entry.id, entry.catalogMetadata);
   }
 
@@ -320,7 +320,7 @@ class PagedDiscoverer {
     for (final entry in byUri.values) {
       final contentId = entry.contentId;
       if (contentId != null) {
-        final key = (id: contentId, mimeType: entry.sourceMimeType);
+        final key = (id: contentId, mimeType: entry.mimeType);
         byContentId.update(key, (v) => _newest(v, entry), ifAbsent: () => entry);
       } else {
         uriOnly[entry.uri] = entry;
@@ -330,11 +330,11 @@ class PagedDiscoverer {
       for (final entry in await database.loadEntriesByContentIds(byContentId.keys.map((key) => key.id).toSet()))
         // A vault row can share the identity; only a media-store row is the one
         // this import may overwrite.
-        if (entry.origin == EntryOrigins.mediaStoreContent && entry.contentId != null) (id: entry.contentId!, mimeType: entry.sourceMimeType): entry,
+        if (entry.origin == EntryOrigins.mediaStoreContent && entry.contentId != null) (id: entry.contentId!, mimeType: entry.mimeType): entry,
     };
     // Every incoming URI is looked up, not only the id-less ones: a replacement
     // can rewrite a known file in another format, and the
-    // `(contentId, sourceMimeType)` key would then miss it and insert a second
+    // `(contentId, mimeType)` key would then miss it and insert a second
     // row for the same file (the unique index accepts both mime types).
     final knownByUri = <String, AvesEntry>{
       for (final entry in await database.loadEntriesByUris(byUri.keys.toSet()))
@@ -354,7 +354,7 @@ class PagedDiscoverer {
       final newer = (entry.dateModifiedMillis ?? 0) > (knownEntry.dateModifiedMillis ?? 0);
       // A format change is a real change even when the provider did not bump
       // the modification date.
-      if (!newer && entry.sourceMimeType == knownEntry.sourceMimeType) return;
+      if (!newer && entry.mimeType == knownEntry.mimeType) return;
       // Matching by URI is a fallback for a provider that reports no id, not a
       // reason to forget the id the row already had.
       entry.contentId ??= _usableContentId(knownEntry.contentId);
@@ -431,14 +431,14 @@ class PagedDiscoverer {
     entry.origin = EntryOrigins.mediaStoreContent;
     var existing = contentId == null
         ? null
-        : (await database.loadEntriesByContentIds({contentId})).where((row) => row.origin == EntryOrigins.mediaStoreContent && row.sourceMimeType == entry.sourceMimeType).firstOrNull;
+        : (await database.loadEntriesByContentIds({contentId})).where((row) => row.origin == EntryOrigins.mediaStoreContent && row.mimeType == entry.mimeType).firstOrNull;
     // A row stored without a content id (or before the provider reported one)
     // is still the same row: match it by URI before inserting a duplicate.
     existing ??= await _mediaStoreRowByUri(uri);
     if (existing != null) {
       final newer = (entry.dateModifiedMillis ?? 0) > (existing.dateModifiedMillis ?? 0);
       // A format change counts even without a newer modification date.
-      if (!newer && existing.path == entry.path && existing.sourceMimeType == entry.sourceMimeType) return false;
+      if (!newer && existing.path == entry.path && existing.mimeType == entry.mimeType) return false;
       // Matching by URI is a fallback for a provider that reports no id, not a
       // reason to forget the id the row already had.
       entry.contentId ??= _usableContentId(existing.contentId);

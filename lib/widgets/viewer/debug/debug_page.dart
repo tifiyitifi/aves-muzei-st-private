@@ -13,15 +13,11 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class ViewerDebugPage extends StatelessWidget {
+class const ViewerDebugPage({
+  super.key,
+  required final AvesEntry entry,
+}) extends StatelessWidget {
   static const routeName = '/viewer/debug';
-
-  final AvesEntry entry;
-
-  const new({
-    super.key,
-    required this.entry,
-  });
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +28,7 @@ class ViewerDebugPage extends StatelessWidget {
       (const Tab(text: 'Thumbs'), ThumbnailsTab(entry: entry)),
     ];
     return Directionality(
-      textDirection: TextDirection.ltr,
+      textDirection: .ltr,
       child: DefaultTabController(
         length: tabs.length,
         child: Scaffold(
@@ -63,13 +59,12 @@ class ViewerDebugPage extends StatelessWidget {
             'origin': '${entry.origin}',
             'contentId': '${entry.contentId}',
             'uri': entry.uri,
+            'mimeType': entry.mimeType,
             'path': entry.path ?? '',
             'directory': entry.directory ?? '',
             'fileNameWithoutExtension': entry.fileNameWithoutExtension ?? '',
             'extension': entry.extension ?? '',
             'sourceTitle': entry.sourceTitle ?? '',
-            'sourceMimeType': entry.sourceMimeType,
-            'mimeType': entry.mimeType,
             'isMissingAtPath': '${entry.isMissingAtPath}',
           },
         ),
@@ -84,7 +79,8 @@ class ViewerDebugPage extends StatelessWidget {
         const Divider(),
         InfoRowGroup(
           info: {
-            'catalogDateMillis': ViewerDebugUtils.toDateValue(entry.catalogDateMillis),
+            'catalogDateMillis': ViewerDebugUtils.toDateValue(entry.catalogDateMillis, isUtc: entry.catalogDateIsUtc),
+            'catalogTimeZoneOffsetMinutes': '${entry.catalogTimeZoneOffsetMinutes}',
             'dateAddedSecs': ViewerDebugUtils.toDateValue(entry.dateAddedSecs, factor: 1000),
             'dateModifiedMillis': ViewerDebugUtils.toDateValue(entry.dateModifiedMillis),
             'sourceDateTakenMillis': ViewerDebugUtils.toDateValue(entry.sourceDateTakenMillis),
@@ -96,7 +92,6 @@ class ViewerDebugPage extends StatelessWidget {
           info: {
             'width': '${entry.width}',
             'height': '${entry.height}',
-            'sourceRotationDegrees': '${entry.sourceRotationDegrees}',
             'rotationDegrees': '${entry.rotationDegrees}',
             'isRotated': '${entry.isRotated}',
             'isFlipped': '${entry.isFlipped}',
@@ -132,6 +127,7 @@ class ViewerDebugPage extends StatelessWidget {
             'canRotate': '${entry.canRotate}',
             'canFlip': '${entry.canFlip}',
             'tags': '${entry.tags}',
+            'c2paValidity': '${entry.c2paValidity}',
           },
         ),
         const Divider(),

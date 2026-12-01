@@ -49,7 +49,15 @@ void main() {
       legacyPath,
       options: OpenDatabaseOptions(
         version: 16,
-        onCreate: (db, version) => SqfliteLocalMediaDbSchema.createLatestVersion(db),
+        onCreate: (db, version) async {
+          await SqfliteLocalMediaDbSchema.createLatestVersion(db);
+          // Simulate the v16 physical shape the importer targets: the entry
+          // columns renamed upstream, and the metadata columns it merges from.
+          await db.execute('ALTER TABLE entry RENAME COLUMN mimeType TO sourceMimeType');
+          await db.execute('ALTER TABLE entry RENAME COLUMN rotationDegrees TO sourceRotationDegrees');
+          await db.execute('ALTER TABLE metadata ADD COLUMN mimeType TEXT');
+          await db.execute('ALTER TABLE metadata ADD COLUMN rotationDegrees INTEGER');
+        },
       ),
     );
     final filterJson = StoredAlbumFilter('/album', null).toJsonString();
@@ -74,7 +82,7 @@ void main() {
       });
     }
     await legacy.insert('favourites', {'id': 1});
-    await legacy.insert('metadata', {'id': 1, 'mimeType': 'image/jpeg', 'dateMillis': 3, 'flags': 0, 'rating': 4});
+    await legacy.insert('metadata', {'id': 1, 'mimeType': 'image/heic', 'dateMillis': 3, 'flags': 0, 'rotationDegrees': 90, 'rating': 4});
     await legacy.insert('dateTaken', {'id': 1, 'dateMillis': 3});
     for (var i = 0; i < coverCount; i++) {
       await legacy.insert('covers', {'filter': StoredAlbumFilter('/cover$i', null).toJsonString(), 'entryId': i + 1, 'packageName': null, 'color': null});
@@ -108,6 +116,11 @@ void main() {
       expect(await count(db, table), 1, reason: 'table=$table');
     }
     expect(await status(db), LegacyImportStatus.done);
+
+    // v16 entry columns are renamed on copy, and the metadata mime/rotation win.
+    final imported = (await db.customSelect('SELECT mimeType, rotationDegrees FROM entry WHERE id = 1').get()).single.data;
+    expect(imported['mimeType'], 'image/heic');
+    expect(imported['rotationDegrees'], 90);
 
     // legacy file renamed to the rollback backup, not deleted
     expect(File(legacyPath).existsSync(), isFalse);
@@ -285,7 +298,7 @@ void main() {
       ),
     );
     // The same media-store file reported twice: the target's partial unique
-    // index on (contentId, sourceMimeType, origin) used to turn the second
+    // index on (contentId, mimeType, origin) used to turn the second
     // `INSERT OR REPLACE` into a silent delete, and verification then failed on
     // every launch.
     for (final (id, name) in [(1, 'a'), (2, 'b')]) {
@@ -294,10 +307,10 @@ void main() {
         'contentId': 500,
         'uri': 'content://$id',
         'path': '/album/$name.jpg',
-        'sourceMimeType': 'image/jpeg',
+        'mimeType': 'image/jpeg',
         'width': 10,
         'height': 20,
-        'sourceRotationDegrees': 0,
+        'rotationDegrees': 0,
         'sizeBytes': 5,
         'title': name,
         'dateAddedSecs': 1,
@@ -321,8 +334,8 @@ void main() {
   });
 
   test('backfills the stack index for imported burst rows', () async {
-    settings.collectionBurstPatterns = [BurstPatterns.samsung];
-    addTearDown(() => settings.collectionBurstPatterns = []);
+    settings.collectionBurstPatterns = {BurstPatterns.samsung};
+    addTearDown(() => settings.collectionBurstPatterns = <String>{});
 
     final legacy = await databaseFactory.openDatabase(
       legacyPath,
@@ -337,10 +350,10 @@ void main() {
         'contentId': 600 + id,
         'uri': 'content://$id',
         'path': '/album/$name.jpg',
-        'sourceMimeType': 'image/jpeg',
+        'mimeType': 'image/jpeg',
         'width': 10,
         'height': 20,
-        'sourceRotationDegrees': 0,
+        'rotationDegrees': 0,
         'sizeBytes': 5,
         'title': name,
         'dateAddedSecs': 1,

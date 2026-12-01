@@ -15,6 +15,7 @@ String formatDateTime(DateTime date, AvesLocale locale, bool use24hour) => [
   formatTime(date, locale, use24hour),
 ].join(AText.separator);
 
+// TODO TLAD [l10n] use locale formatter
 String formatFriendlyDuration(Duration d) {
   final isNegative = d.isNegative;
   final sign = isNegative ? '-' : '';
@@ -36,4 +37,15 @@ String formatPreciseDuration(Duration d) {
   final minutes = (d.inMinutes.remainder(Duration.minutesPerHour)).toString().padLeft(2, '0');
   final hours = (d.inHours).toString().padLeft(2, '0');
   return '$hours:$minutes:$seconds.$millis';
+}
+
+String formatTimeZoneOffset(Duration d) {
+  final isNegative = d.isNegative;
+  final sign = isNegative ? '-' : '+';
+  d = d.abs();
+  final hours = d.inHours;
+  d -= Duration(hours: hours);
+  final minutes = d.inMinutes;
+
+  return '$sign$hours:${minutes.toString().padLeft(2, '0')}';
 }

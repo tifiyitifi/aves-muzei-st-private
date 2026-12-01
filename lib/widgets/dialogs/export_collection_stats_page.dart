@@ -37,7 +37,8 @@ class ExportCollectionStatsPage extends StatefulWidget {
   /// the export walks the database in bounded chunks.
   final PagedStatsSource? pagedSource;
 
-  const new({
+  // ignore: unnecessary_type_name_in_constructor
+  const ExportCollectionStatsPage({
     super.key,
     required this.entries,
     this.pagedSource,
@@ -67,7 +68,6 @@ class _ExportCollectionStatsPageState extends State<ExportCollectionStatsPage> w
   Set<AvesEntry> get entries => widget.entries;
 
   AvesEntry? get sample => _sample ?? entries.firstOrNull;
-
   @override
   void initState() {
     super.initState();

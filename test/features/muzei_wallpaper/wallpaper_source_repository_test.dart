@@ -50,7 +50,7 @@ void main() {
     driftDb = DriftLocalMediaDb(database: db);
     await driftDb.init();
     // Vaults and settings resolve the database through the app-wide singleton.
-    getIt.unregister<LocalMediaDb>();
+    await getIt.unregister<LocalMediaDb>();
     getIt.registerLazySingleton<LocalMediaDb>(() => driftDb);
   });
 
@@ -81,10 +81,10 @@ void main() {
       path: '$dir/$entryId.${mime.startsWith('video/') ? 'mp4' : 'jpg'}',
       contentId: 100 + entryId,
       pageId: null,
-      sourceMimeType: mime,
+      mimeType: mime,
       width: 10,
       height: 20,
-      sourceRotationDegrees: 0,
+      rotationDegrees: 0,
       sizeBytes: 5,
       sourceTitle: 'title$entryId',
       dateAddedSecs: 1,

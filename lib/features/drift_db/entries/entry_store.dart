@@ -366,7 +366,14 @@ class EntryStore {
             (expr: bestDateExpression, descDefault: true),
             (expr: 'e.id', descDefault: true),
           ],
-        SortFactor.chipName || SortFactor.count || SortFactor.random => null,
+        SortFactor.chipName || SortFactor.count => null,
+        // Random has no keyset-comparable column, but a seeded hash of the id is
+        // a stable total order: the same window order across pages, and a new
+        // order whenever the user re-randomises (`collectionSortRandomSeed`).
+        SortFactor.random => [
+            (expr: '((e.id * (${settings.collectionSortRandomSeed} * 2 + 1) * 1103515245) & 2147483647)', descDefault: false),
+            (expr: 'e.id', descDefault: false),
+          ],
       };
 
   /// Global index of the entry with [id] in the collection order of

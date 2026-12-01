@@ -169,6 +169,12 @@ class LegacyImport {
 
     // Reuse the existing sqflite upgrader to bring any older legacy file to v16
     // before copying, instead of re-implementing the v1->v16 history in Drift.
+    //
+    // Deliberately stop at v16: upstream's v17/v18 rewrites rebuild `entry` from
+    // `entry INNER JOIN metadata`, which drops entries without a metadata row,
+    // and move the mime/rotation into the entry. The importer does that merge
+    // itself (per chunk, without dropping rows) while copying into the Drift
+    // schema, so the legacy file is only ever read, never rewritten.
     final legacy = await sqflite.openDatabase(
       legacyPath,
       version: 16,
@@ -255,10 +261,13 @@ class LegacyImport {
       final textKeyColumn = _textKeyedTables[table];
       var cursor = tableIndex == state.tableIndex ? state.cursor : null;
       while (true) {
-        final rows = textKeyColumn != null
+        final rawRows = textKeyColumn != null
             ? await _queryTextChunk(legacy, table, textKeyColumn, cursor)
             : await _queryChunk(legacy, table, cursor);
-        if (rows.isEmpty) break;
+        if (rawRows.isEmpty) break;
+        // The legacy file is v16 while the Drift schema follows upstream's v18
+        // column names, so the entry chunk is mapped before it is inserted.
+        final rows = table == 'entry' ? await _normalizeEntryRows(legacy, rawRows) : rawRows;
         final lastKey = textKeyColumn != null ? rows.last[textKeyColumn] as String : '${rows.last['id'] as int}';
         await _commitChunk(
           owner: owner,
@@ -337,6 +346,44 @@ class LegacyImport {
       return legacy.rawQuery('SELECT * FROM $table ORDER BY $column LIMIT $chunkSize');
     }
     return legacy.rawQuery('SELECT * FROM $table WHERE $column > ? ORDER BY $column LIMIT $chunkSize', [cursor]);
+  }
+
+  /// Maps a v16 `entry` chunk onto the Drift (upstream v18) column names.
+  ///
+  /// The legacy file stays at v16 on purpose, so `sourceMimeType` and
+  /// `sourceRotationDegrees` are merged into `mimeType`/`rotationDegrees` here.
+  /// The metadata value wins, mirroring the `COALESCE` upstream's v17 rewrite
+  /// uses, but without its `INNER JOIN` that would drop entries lacking a
+  /// metadata row.
+  Future<List<Map<String, Object?>>> _normalizeEntryRows(sqflite.Database legacy, List<Map<String, Object?>> rows) async {
+    final columns = await _tableColumns(legacy, 'metadata');
+    final hasMime = columns.contains('mimeType');
+    final hasRotation = columns.contains('rotationDegrees');
+    final byId = <int, Map<String, Object?>>{};
+    if (hasMime || hasRotation) {
+      final ids = rows.map((row) => row['id']).whereType<int>().toList();
+      if (ids.isNotEmpty) {
+        final select = 'SELECT id${hasMime ? ', mimeType' : ''}${hasRotation ? ', rotationDegrees' : ''} FROM metadata WHERE id IN (${List.filled(ids.length, '?').join(',')})';
+        for (final row in await legacy.rawQuery(select, ids)) {
+          byId[row['id'] as int] = row;
+        }
+      }
+    }
+    return [
+      for (final row in rows)
+        {
+          ...row,
+          'mimeType': byId[row['id']]?['mimeType'] ?? row['mimeType'] ?? row['sourceMimeType'],
+          'rotationDegrees': byId[row['id']]?['rotationDegrees'] ?? row['rotationDegrees'] ?? row['sourceRotationDegrees'],
+        }
+          ..remove('sourceMimeType')
+          ..remove('sourceRotationDegrees'),
+    ];
+  }
+
+  Future<Set<String>> _tableColumns(sqflite.Database legacy, String table) async {
+    final rows = await legacy.rawQuery('PRAGMA table_info($table)');
+    return {for (final row in rows) row['name'] as String};
   }
 
   void Function(Batch batch, List<Map<String, Object?>> rows) _inserter(String table) {

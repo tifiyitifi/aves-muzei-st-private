@@ -141,6 +141,32 @@ void main() {
 
   Future<DriftLocalMediaDb> drift() async => getIt<LocalMediaDb>() as DriftLocalMediaDb;
 
+  test('random sort is a stable seeded order across windows', () async {
+    await driftDb.insertEntries({for (var id = 1; id <= 9; id++) entry(id, dateTaken: id)});
+    settings.collectionSortRandomSeed = 1234;
+    addTearDown(() => settings.collectionSortRandomSeed = 0);
+
+    Future<List<int>> window({int limit = 100, int offset = 0}) async {
+      final rows = await driftDb.loadEntryWindow(sort: SortFactor.random, reverse: false, limit: limit, offset: offset);
+      return rows.map((e) => e.id).toList();
+    }
+
+    final full = await window();
+    expect(full.toSet(), {for (var id = 1; id <= 9; id++) id});
+    // The same seed must not reorder rows between windows.
+    final paged = <int>[];
+    for (var offset = 0; offset < full.length; offset += 3) {
+      paged.addAll(await window(limit: 3, offset: offset));
+    }
+    expect(paged, full);
+
+    // Re-randomising changes the order for the same rows.
+    settings.collectionSortRandomSeed = 5678;
+    final reseeded = await window();
+    expect(reseeded.toSet(), full.toSet());
+    expect(reseeded, isNot(full));
+  });
+
   group('PagedCollectionLens', () {
     test('paints after the first import batch and settles ready when the rest lands', () async {
       // The import stream stays open so the two states can be observed: the

@@ -14,6 +14,7 @@ import 'package:aves/model/filters/coordinate.dart';
 import 'package:aves/model/filters/covered/location.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/covered/tag.dart';
+import 'package:aves/model/filters/credentials.dart';
 import 'package:aves/model/filters/date.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/filters/mime.dart';
@@ -29,6 +30,7 @@ import 'package:aves/model/metadata/catalog.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/model/metadata/trash.dart';
 import 'package:aves/services/common/services.dart';
+import 'package:aves/services/media/enums.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -564,6 +566,20 @@ void main() {
       }
       expect(await windowIds(predicate: predicateForFilters({paris})!), [1]);
       expect(await windowIds(predicate: predicateForFilters({wrapping})!), [4]);
+    });
+
+    test('content credentials filter agrees with the in-memory test', () async {
+      final entries = [entry(1), entry(2), entry(3), entry(4)];
+      await seed(entries, catalog: {
+        CatalogMetadata(id: 1, c2paValidity: C2paValidity.trusted),
+        CatalogMetadata(id: 2, c2paValidity: C2paValidity.valid),
+        CatalogMetadata(id: 3, c2paValidity: C2paValidity.invalid),
+        // id 4 has no metadata row: unknown.
+      });
+      for (final validity in C2paValidity.values) {
+        await expectMatchesInMemory({ContentCredentialsFilter(validity)}, entries);
+        await expectMatchesInMemory({ContentCredentialsFilter(validity, reversed: true)}, entries);
+      }
     });
   });
 

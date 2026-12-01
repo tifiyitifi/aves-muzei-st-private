@@ -10,6 +10,7 @@ import 'package:aves/model/filters/coordinate.dart';
 import 'package:aves/model/filters/covered/location.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/covered/tag.dart';
+import 'package:aves/model/filters/credentials.dart';
 import 'package:aves/model/filters/date.dart';
 import 'package:aves/model/filters/favourite.dart';
 import 'package:aves/model/filters/filters.dart';
@@ -23,6 +24,7 @@ import 'package:aves/model/filters/type.dart';
 import 'package:aves/model/filters/weekday.dart';
 import 'package:aves/ref/mime_types.dart';
 import 'package:aves/services/common/services.dart';
+import 'package:aves/services/media/enums.dart';
 import 'package:drift/drift.dart';
 
 /// Tables a window fragment reads besides `entry` (alias `e`).
@@ -126,6 +128,8 @@ WindowFragment? _positiveFragment(CollectionFilter filter) {
       return _queryFragment(filter) ?? _titleFragment(filter.title);
     case FavouriteFilter():
       return (sql: 'EXISTS (SELECT 1 FROM favourites f WHERE f.id = e.id)', variables: const [], requires: const {});
+    case ContentCredentialsFilter():
+      return _credentialsFragment(filter.validity);
     default:
       return null;
   }
@@ -375,6 +379,21 @@ WindowFragment _recentlyAddedFragment() => (
       variables: [Variable(RecentlyAddedFilter.nowSecs)],
       requires: const {},
     );
+
+/// `AvesEntry.c2paValidity` as the `metadata.flags` bits `CatalogMetadata`
+/// decodes it from, in the same priority order (trusted, then valid, then
+/// present, else unknown).
+WindowFragment _credentialsFragment(C2paValidity validity) {
+  const present = 1 << 8, valid = 1 << 9, trusted = 1 << 10;
+  const flags = 'COALESCE(m.flags, 0)';
+  final sql = switch (validity) {
+    C2paValidity.trusted => '($flags & $trusted) != 0',
+    C2paValidity.valid => '($flags & $valid) != 0 AND ($flags & $trusted) = 0',
+    C2paValidity.invalid => '($flags & $present) != 0 AND ($flags & $valid) = 0 AND ($flags & $trusted) = 0',
+    C2paValidity.unknown => '($flags & ${present | valid | trusted}) = 0',
+  };
+  return (sql: sql, variables: const [], requires: const {WindowTable.metadata});
+}
 
 /// `AvesEntry.displayAspectRatio`: width/height, swapped when rotated, and `1`
 /// when either side is unknown. `isRotated` is `degrees % 180 == 90`; Dart's `%`

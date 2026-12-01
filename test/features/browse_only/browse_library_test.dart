@@ -42,10 +42,10 @@ void main() {
       path: path ?? '$dir/$id.jpg',
       contentId: 100 + id,
       pageId: null,
-      sourceMimeType: mime,
+      mimeType: mime,
       width: 10,
       height: 20,
-      sourceRotationDegrees: 0,
+      rotationDegrees: 0,
       sizeBytes: 5,
       sourceTitle: 'title$id',
       dateAddedSecs: 1,
@@ -161,7 +161,7 @@ void main() {
     final first = library.entryAt(0);
     expect(first.uri, 'content://7');
     expect(first.sourceDateTakenMillis, millis(2024, 3));
-    expect(first.sourceMimeType, 'image/jpeg');
+    expect(first.mimeType, 'image/jpeg');
     // The same instance comes back: tiles and the viewer share it.
     expect(identical(first, library.entryAt(0)), isTrue);
   });

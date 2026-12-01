@@ -24,7 +24,7 @@ void main() {
     final db = AppDatabase(
       NativeDatabase.memory(
         setup: (raw) {
-          raw.execute('CREATE TABLE entry (id INTEGER NOT NULL PRIMARY KEY, contentId INTEGER, uri TEXT, path TEXT, sourceMimeType TEXT, width INTEGER, height INTEGER, sourceRotationDegrees INTEGER, sizeBytes INTEGER, title TEXT, dateAddedSecs INTEGER, dateModifiedMillis INTEGER, sourceDateTakenMillis INTEGER, durationMillis INTEGER, trashed INTEGER, origin INTEGER)');
+          raw.execute('CREATE TABLE entry (id INTEGER NOT NULL PRIMARY KEY, contentId INTEGER, uri TEXT, path TEXT, mimeType TEXT, width INTEGER, height INTEGER, rotationDegrees INTEGER, sizeBytes INTEGER, title TEXT, dateAddedSecs INTEGER, dateModifiedMillis INTEGER, sourceDateTakenMillis INTEGER, durationMillis INTEGER, trashed INTEGER, origin INTEGER)');
           raw.execute('CREATE TABLE dateTaken (id INTEGER NOT NULL PRIMARY KEY, dateMillis INTEGER)');
           raw.execute('CREATE TABLE metadata (id INTEGER NOT NULL PRIMARY KEY, mimeType TEXT, dateMillis INTEGER, flags INTEGER, rotationDegrees INTEGER, xmpSubjects TEXT, xmpTitle TEXT, latitude REAL, longitude REAL, rating INTEGER)');
           raw.execute("INSERT INTO entry (id, path) VALUES (1, '/a/1.jpg'), (2, '/a/b/2.jpg'), (3, NULL)");
@@ -40,7 +40,7 @@ void main() {
     // The chain is forward-only, so a v2 database lands on the current version;
     // what this test pins is that the v3 column/index work still happens.
     final version = (await db.customSelect('PRAGMA user_version').get()).single.data['user_version'];
-    expect(version, 4);
+    expect(version, 5);
 
     final rows = await db.customSelect('SELECT id, directory FROM entry ORDER BY id').get();
     expect(rows.map((r) => r.data['directory']).toList(), ['/a', '/a/b', null]);

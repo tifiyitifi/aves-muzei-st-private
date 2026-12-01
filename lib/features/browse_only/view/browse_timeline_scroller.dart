@@ -35,7 +35,6 @@ class BrowseTimelineScroller extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final pillColor = theme.colorScheme.primary;
     final onPillColor = theme.colorScheme.onPrimary;
 
     Widget pill(String text, TextStyle? style) => Padding(
@@ -51,11 +50,10 @@ class BrowseTimelineScroller extends StatelessWidget {
     String monthLabel(BrowseScrollMonth? month) => month == null ? '' : settings.avesLocale.yMMMM(DateTime(month.year, month.month));
 
     return DraggableScrollbar(
-      backgroundColor: pillColor,
       scrollThumbSize: AvesScrollThumb.thumbSize,
       scrollThumbBuilder: AvesScrollThumb.builder(
+        context: context,
         height: AvesScrollThumb.thumbHeight,
-        backgroundColor: pillColor,
       ),
       controller: controller,
       // A drag lands on a month: scrubbing a gallery is "go to March", not

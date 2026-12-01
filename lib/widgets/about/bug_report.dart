@@ -12,6 +12,7 @@ import 'package:aves/services/common/services.dart';
 import 'package:aves/services/device_service.dart';
 import 'package:aves/theme/colors.dart';
 import 'package:aves/theme/durations.dart';
+import 'package:aves/theme/format.dart';
 import 'package:aves/theme/styles.dart';
 import 'package:aves/utils/file_utils.dart';
 import 'package:aves/widgets/about/app_ref.dart';
@@ -23,11 +24,10 @@ import 'package:aves/widgets/common/identity/buttons/outlined_button.dart';
 import 'package:aves/widgets/settings/app_export/items.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 
 class const BugReport({super.key}) extends StatefulWidget {
@@ -71,9 +71,7 @@ class _BugReportState extends State<BugReport> {
   }
 }
 
-class BugReportContent extends StatefulWidget {
-  const new({super.key});
-
+class const BugReportContent({super.key}) extends StatefulWidget {
   @override
   State<BugReportContent> createState() => _BugReportContentState();
 }
@@ -85,7 +83,7 @@ class _BugReportContentState extends State<BugReportContent> with FeedbackMixin 
   @override
   void initState() {
     super.initState();
-    _infoLoader = _getInfo(context);
+    _infoLoader = _getEnvironmentInfo(context);
   }
 
   @override
@@ -136,17 +134,22 @@ class _BugReportContentState extends State<BugReportContent> with FeedbackMixin 
     );
   }
 
-  Future<String> _getInfo(BuildContext context) async {
+  static Future<String> _getEnvironmentInfo(BuildContext context) async {
     final flavor = context.read<AppFlavor>().toString().split('.')[1];
-    final packageInfo = await PackageInfo.fromPlatform();
-    final androidInfo = await DeviceInfoPlugin().androidInfo;
+    final packageInfo = await deviceService.getPackageInfo();
+    final androidInfo = await deviceService.getAndroidInfo();
     final mpc = await deviceService.getMediaPerformanceClass();
     final viewPhysicalSize = View.of(context).physicalSize;
+    final activeDisplayMode = await FlutterDisplayMode.active;
+    final supportedDisplayModes = await FlutterDisplayMode.supported;
 
     final ram = await deviceService.getRamSizes(<MemorySizeType>{.total});
     final heap = await deviceService.getHeapSizes(<MemorySizeType>{.max});
     final ramTotal = formatFileSize(AvesLocale.ascii, ram[MemorySizeType.total] ?? 0);
     final heapMax = formatFileSize(AvesLocale.ascii, heap[MemorySizeType.max] ?? 0);
+    final memoryClasses = await deviceService.getMemoryClasses();
+    final normalMemoryClass = memoryClasses['normal'];
+    final largeMemoryClass = memoryClasses['large'];
 
     final supportsHdr = await windowService.supportsHdr();
     final supportsWideGamut = await windowService.supportsWideGamut();
@@ -161,17 +164,21 @@ class _BugReportContentState extends State<BugReportContent> with FeedbackMixin 
     final albumCount = source.rawAlbums.length;
     final tagCount = source.sortedTags.length;
 
+    final nowLocal = DateTime.now();
     return [
       'Aves: ${device.packageVersion}-$flavor, build ${packageInfo.buildNumber}, package=${device.packageName}, installer=${packageInfo.installerStore}',
       'Flutter: ${FlutterVersion.channel} ${FlutterVersion.version}',
       'Android: ${androidInfo.version.release}, API ${androidInfo.version.sdkInt}, MPC $mpc, build: ${androidInfo.display}',
       'Device: ${androidInfo.manufacturer} ${androidInfo.model}',
-      'Memory: ram.total=$ramTotal, heap.max=$heapMax',
+      'CPU: processors=${device.availableProcessors}',
+      'Memory: ram.total=$ramTotal, heap.max=$heapMax, class.normal=$normalMemoryClass, class.large=$largeMemoryClass',
       'Screen: size.physical=${viewPhysicalSize.width.round()}x${viewPhysicalSize.height.round()}, HDR=$supportsHdr, wide gamut=$supportsWideGamut',
       'Graphics: size.logical=${MediaQuery.widthOf(context)}x${MediaQuery.heightOf(context)}, pixel ratio=${MediaQuery.devicePixelRatioOf(context)}, cross window blur=$crossWindowBlurEnabled',
+      'Display modes: active=$activeDisplayMode, supported=$supportedDisplayModes',
       'Mobile services: ${mobileServices.isServiceAvailable ? 'ready' : 'not available'}, geocoder=${device.hasGeocoder}',
       'Connectivity: ${connections.map((v) => v.name).join(', ')}',
       'System locales: ${WidgetsBinding.instance.platformDispatcher.locales.join(', ')}',
+      'Time zone: ${formatTimeZoneOffset(nowLocal.timeZoneOffset)} (${nowLocal.timeZoneName})',
       'Storage volumes: ${storageVolumes.map((v) => v.path).join(', ')}',
       'SAF grants: ${safGrants.join(', ')}',
       'Error reporting: ${settings.isErrorReportingAllowed}',

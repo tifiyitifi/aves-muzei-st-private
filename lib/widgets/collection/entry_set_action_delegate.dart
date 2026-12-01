@@ -118,9 +118,9 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
       case .map:
       case .slideshow:
       case .stats:
-        return isMain;
+        return isMain && !isTrash;
       case .rescan:
-        return isMain && isSelecting && !useTvLayout;
+        return isMain && isSelecting && !isTrash && !useTvLayout;
       // selecting
       case .share:
       case .toggleFavourite:
@@ -720,7 +720,7 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     }
 
     // wait for the dialog to hide
-    await Future.delayed(ADurations.dialogTransitionLoose * timeDilation);
+    await Future.pause(ADurations.dialogTransitionLoose * timeDilation);
     return supported;
   }
 
@@ -826,10 +826,10 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     await _edit(context, entries, (entry) => entry.editRating(rating));
   }
 
-  Future<void> quickTag(BuildContext context, CollectionFilter filter) => _runOverFeed(context, () => _applyTag(context, filter));
+  Future<void> quickTag(BuildContext context, Set<CollectionFilter> filters) => _runOverFeed(context, () => _applyTag(context, filters));
 
-  /// Adds one tag to every target; the run drives it batch by batch.
-  Future<void> _applyTag(BuildContext context, CollectionFilter filter) async {
+  /// Adds the given tags to every target; the run drives it batch by batch.
+  Future<void> _applyTag(BuildContext context, Set<CollectionFilter> filters) async {
     final entries = await _getEditableTargetItems(context, canEdit: (entry) => entry.canEditTags);
     if (entries == null || entries.isEmpty) return;
 
@@ -837,7 +837,7 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
     await Future.forEach(entries, (entry) async {
       newTagsByEntry[entry] = {
         ...entry.tags,
-        ...await getTagsFromFilters({filter}, entry),
+        ...await getTagsFromFilters(filters, entry),
       };
     });
 
@@ -931,6 +931,8 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
         settings: const RouteSettings(name: SlideshowPage.routeName),
         builder: (context) {
           return SlideshowPage(
+            source: slideshowCollection.source,
+            sortedEntries: const <AvesEntry>[],
             collection: slideshowCollection,
           );
         },

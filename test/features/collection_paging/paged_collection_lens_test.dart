@@ -62,7 +62,7 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     driftDb = DriftLocalMediaDb(database: db);
     await driftDb.init();
-    getIt.unregister<LocalMediaDb>();
+    await getIt.unregister<LocalMediaDb>();
     getIt.registerLazySingleton<LocalMediaDb>(() => driftDb);
   });
 
@@ -99,6 +99,7 @@ void main() {
     String dir = '/album',
     int dateTaken = 0,
     bool trashed = false,
+    String mimeType = 'image/jpeg',
   }) {
     return AvesEntry(
       id: id,
@@ -106,10 +107,10 @@ void main() {
       path: '$dir/$id.jpg',
       contentId: 100 + id,
       pageId: null,
-      sourceMimeType: 'image/jpeg',
+      mimeType: mimeType,
       width: 10,
       height: 20,
-      sourceRotationDegrees: 0,
+      rotationDegrees: 0,
       sizeBytes: 5,
       sourceTitle: 'title$id',
       dateAddedSecs: 1,
@@ -512,9 +513,9 @@ void main() {
 
     test('window rows carry the deep metadata an in-memory row carries', () async {
       final service = await drift();
-      await service.insertEntries({entry(1, dateTaken: millis(2024, 1)), entry(2, dateTaken: millis(2024, 2))});
+      await service.insertEntries({entry(1, mimeType: 'image/heic', dateTaken: millis(2024, 1)), entry(2, dateTaken: millis(2024, 2))});
       await service.saveCatalogMetadata({
-        CatalogMetadata(id: 1, rating: 4, xmpSubjects: 'red;blue', latitude: 48.8, longitude: 2.3, mimeType: 'image/heic'),
+        CatalogMetadata(id: 1, rating: 4, xmpSubjects: 'red;blue', latitude: 48.8, longitude: 2.3),
       });
       await service.saveAddresses({const AddressDetails(id: 1, countryCode: 'FR', countryName: 'France', adminArea: 'IDF', locality: 'Paris')});
       // The bootstrap wipes catalog metadata when the device timezone offset
@@ -755,10 +756,10 @@ void main() {
         path: null,
         contentId: 101,
         pageId: null,
-        sourceMimeType: 'image/jpeg',
+        mimeType: 'image/jpeg',
         width: 10,
         height: 20,
-        sourceRotationDegrees: 0,
+        rotationDegrees: 0,
         sizeBytes: 5,
         sourceTitle: 'title1',
         dateAddedSecs: 1,

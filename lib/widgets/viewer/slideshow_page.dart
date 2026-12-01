@@ -26,11 +26,19 @@ import 'package:provider/provider.dart';
 class SlideshowPage extends StatefulWidget {
   static const routeName = '/collection/slideshow';
 
-  final CollectionLens collection;
+  final CollectionSource source;
+  final List<AvesEntry> sortedEntries;
 
-  const new({
+  /// A windowed collection must not be materialized into a fixed selection:
+  /// the slideshow walks the whole thing through this lens instead.
+  final CollectionLens? collection;
+
+  // ignore: unnecessary_type_name_in_constructor
+  const SlideshowPage({
     super.key,
-    required this.collection,
+    required this.source,
+    required this.sortedEntries,
+    this.collection,
   });
 
   @override
@@ -44,7 +52,7 @@ class _SlideshowPageState extends State<SlideshowPage> {
   AvesEntry? _initialEntry;
   bool _opening = true;
 
-  CollectionSource get source => widget.collection.source;
+  CollectionSource get source => widget.source;
 
   @override
   void initState() {
@@ -144,7 +152,7 @@ class _SlideshowPageState extends State<SlideshowPage> {
 
     // a paged viewer copy cannot be materialized (every miss would kick a
     // window), so the slideshow loops the loaded neighbourhood instead
-    final pool = base is PagedViewerCopy ? base.loadedEntries : base.sortedEntries;
+    final pool = base is PagedViewerCopy ? base.loadedEntries : base?.sortedEntries ?? widget.sortedEntries;
     var entries = List.of(pool);
     if (skipVideos) {
       entries = entries.where((entry) => !MimeFilter.video.test(entry)).toList();
@@ -155,6 +163,8 @@ class _SlideshowPageState extends State<SlideshowPage> {
     _slideshowCollection = CollectionLens(
       source: source,
       listenToSource: false,
+      // do not stack, so that all entries are part of the slideshow
+      allowStacks: false,
       fixedSort: true,
       fixedSelection: entries,
     );
@@ -218,8 +228,4 @@ class _SlideshowPageState extends State<SlideshowPage> {
   }
 }
 
-class SlideshowActionNotification extends Notification {
-  final SlideshowAction action;
-
-  new(this.action);
-}
+class SlideshowActionNotification(final SlideshowAction action) extends Notification;

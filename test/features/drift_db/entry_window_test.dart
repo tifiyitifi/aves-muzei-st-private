@@ -85,10 +85,10 @@ void main() {
       path: pathLess ? null : (path ?? '$album/$id.jpg'),
       contentId: nullContentId ? null : 100 + id,
       pageId: null,
-      sourceMimeType: mime,
+      mimeType: mime,
       width: width,
       height: height,
-      sourceRotationDegrees: rotation,
+      rotationDegrees: rotation,
       sizeBytes: size,
       sourceTitle: 'title$id',
       dateAddedSecs: dateAdded,
@@ -178,7 +178,7 @@ void main() {
 
     test('prefers the catalogued date over source dates', () async {
       await service.insertEntries({entry(1, dateTaken: 100), entry(2, dateTaken: 10)});
-      await service.saveCatalogMetadata({CatalogMetadata(id: 2, dateMillis: 1000)});
+      await service.saveCatalogMetadata({CatalogMetadata(id: 2, dateMillis: 1000, timeZoneOffsetMinutes: 0)});
       final window = await service.loadEntryWindow(sort: SortFactor.date, reverse: false, limit: 10, offset: 0);
       expect(window.map((e) => e.id), [2, 1]);
       expect(window.firstWhere((e) => e.id == 2).bestDate?.millisecondsSinceEpoch, 1000);
@@ -357,7 +357,7 @@ void main() {
             CatalogMetadata(id: 2, rating: 2),
             CatalogMetadata(id: 3, rating: 2),
           });
-          final predicate = const CollectionWindowPredicate();
+          const predicate = CollectionWindowPredicate();
           final ordered = await windowIds(predicate: predicate, sort: sort, reverse: reverse);
 
           for (var index = 0; index < ordered.length; index++) {
@@ -485,8 +485,10 @@ void main() {
       final now = RecentlyAddedFilter.nowSecs;
       final entries = [
         entry(1, dateAdded: now - 1),
-        entry(2, dateAdded: now - 86399),
-        entry(3, dateAdded: now - 86400),
+        // Keep a few seconds of slack from the exact 24h boundary: `nowSecs`
+        // advances with the wall clock between the seed and the query.
+        entry(2, dateAdded: now - 86395),
+        entry(3, dateAdded: now - 86405),
         entry(4, dateAdded: now - 100000),
         entry(5, dateAdded: 0),
       ];
@@ -534,7 +536,7 @@ void main() {
       for (final filter in [
         AspectRatioFilter.landscape,
         AspectRatioFilter.portrait,
-        AspectRatioFilter(1, QueryFilter.opEqual),
+        const AspectRatioFilter(1, QueryFilter.opEqual),
         AspectRatioFilter.landscape.reverse(),
       ]) {
         await expectMatchesInMemory({filter}, entries);
@@ -554,9 +556,9 @@ void main() {
         CatalogMetadata(id: 4, latitude: 10, longitude: 179),
       });
 
-      final paris = CoordinateFilter(LatLng(48.0, 2.0), LatLng(49.0, 3.0));
+      const paris = CoordinateFilter(LatLng(48.0, 2.0), LatLng(49.0, 3.0));
       // The west edge is east of the east edge: the box wraps the antimeridian.
-      final wrapping = CoordinateFilter(LatLng(-90, 170), LatLng(90, -170));
+      const wrapping = CoordinateFilter(LatLng(-90, 170), LatLng(90, -170));
       for (final filter in [paris, wrapping, paris.reverse()]) {
         await expectMatchesInMemory({filter}, entries);
       }

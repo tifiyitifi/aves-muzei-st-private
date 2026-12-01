@@ -400,7 +400,6 @@
     "dateYesterday": "Včera",
     "exportEntryDialogQuality": "Kvalita",
     "locationPickerUseThisLocationButton": "Použiť túto polohu",
-    "aboutCreditsWorldAtlas2": "pod ISC licenciou.",
     "collectionPageTitle": "Kolekcie",
     "collectionActionMove": "Presunúť do albumu",
     "viewerActionLock": "Uzamknúť pohľad",
@@ -410,7 +409,14 @@
     "collectionActionRescan": "Opätovné skenovanie",
     "albumTierVaults": "Trezory",
     "vaultDialogLockTypeLabel": "Typ uzamknutia",
-    "aboutCreditsWorldAtlas1": "Táto aplikácia používa TopoJSON súbor od",
+    "aboutCreditsWorldAtlas": "Táto aplikácia používa TopoJSON súbor od [World Atlas]({link}) pod ISC licenciou.",
+    "@aboutCreditsWorldAtlas": {
+        "placeholders": {
+            "link": {
+                "type": "String"
+            }
+        }
+    },
     "collectionActionAddShortcut": "Pridať skratku",
     "collectionGroupAlbum": "Podľa albumu",
     "collectionGroupMonth": "Podľa mesiaca",
@@ -953,7 +959,6 @@
     "settingsEnabled": "Povolené",
     "settingsForced": "Vynútené",
     "settingsNavigationBottomActionEditorBanner": "Dotykom a podržaním môžete presúvať tlačidlá a vybrať, ktoré akcie sa majú zobrazovať v dolnej navigačnej lište.",
-    "showThumbnailSlowMotionVideoIcon": "Zobraziť ikonu spomaleného záberu",
     "settingsViewerShowZoomLevel": "Zobraziť úroveň priblíženia",
     "settingsAllowNotifications": "Povoliť oznámenia",
     "settingsPermissionsTile": "Povolenia",
@@ -984,5 +989,15 @@
     "videoThumbnailMethodFirstFrame": "Prvá snímka",
     "settingsVideoThumbnailMethods": "Predvolená miniatúra",
     "renameTagDialogLabelAlreadyExistsHelper": "Štítok už existuje",
-    "chipActionCopyCenterCoordinates": "Skopírovať súradnice stredu"
+    "chipActionCopyCenterCoordinates": "Skopírovať súradnice stredu",
+    "filterCredentialsValidityUnknownLabel": "Neznáme",
+    "filterCredentialsValidityInvalidLabel": "Neplatné",
+    "filterCredentialsValidityValidLabel": "Platné",
+    "filterCredentialsValidityTrustedLabel": "Dôveryhodné",
+    "searchCredentialsSectionTitle": "Overovacie údaje obsahu",
+    "settingsThumbnailShowCredentialValidity": "Zobraziť platnosť overovacích údajov",
+    "aboutCreditsStateFlags": "Vlajky štátov pochádzajú z Wikimedia Commons. Nachádzajú sa vo verejnej doméne, s výnimkou:",
+    "exportEntryDialogDimension": "Rozmer:",
+    "sortRandomly": "Náhodne",
+    "settingsThumbnailShowFormat": "Zobraziť formát"
 }

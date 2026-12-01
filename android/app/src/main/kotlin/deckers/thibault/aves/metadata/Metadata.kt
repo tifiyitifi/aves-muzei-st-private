@@ -3,15 +3,15 @@ package deckers.thibault.aves.metadata
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import deckers.thibault.aves.model.ContentAddress
 import deckers.thibault.aves.storage.StorageUtils
-import deckers.thibault.aves.utils.FileUtils.copyFrom
 import deckers.thibault.aves.utils.LogUtils
 import deckers.thibault.aves.utils.MimeTypes
+import deckers.thibault.aves.utils.TimeZones
 import java.io.File
 import java.io.InputStream
-import java.text.ParseException
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.TimeZone
 import java.util.regex.Pattern
@@ -32,16 +32,16 @@ object Metadata {
     private val VIDEO_TIME_ZONE_PATTERN = Pattern.compile("(Z|[+-]\\d{4})$")
 
     // directory names, as shown when listing all metadata
-    const val DIR_GPS = "GPS" // from metadata-extractor
-    const val DIR_XMP = "XMP" // from metadata-extractor
+    const val DIR_GPS = "GPS" // from `metadata-extractor`
+    const val DIR_XMP = "XMP" // from `metadata-extractor`
     const val DIR_MEDIA = "Media" // custom
     const val DIR_COVER_ART = "Cover" // custom
     const val DIR_DNG = "DNG" // custom
-    const val DIR_EXIF_GEOTIFF = "GeoTIFF" // custom
     const val DIR_PNG_TEXTUAL_DATA = "PNG Textual Data" // custom
     const val DIR_MP4_USER_DATA = "User Data" // custom
 
     // types of metadata
+    const val TYPE_C2PA = "c2pa"
     const val TYPE_COMMENT = "comment"
     const val TYPE_EXIF = "exif"
     const val TYPE_ICC_PROFILE = "icc_profile"
@@ -52,6 +52,11 @@ object Metadata {
     const val TYPE_MP4 = "mp4"
     const val TYPE_PHOTOSHOP_IRB = "photoshop_irb"
     const val TYPE_XMP = "xmp"
+
+    // fields to edit, possibly in multiple types
+    const val FIELD_GPS_COORDINATES = "gpsCoordinates"
+    const val FIELD_ROTATION_DEGREES = "rotationDegrees"
+    const val FIELD_XMP = "xmp"
 
     // interpret EXIF code to angle (0, 90, 180 or 270 degrees)
     fun getRotationDegreesForExifCode(exifOrientation: Int): Int = when (exifOrientation) {
@@ -93,8 +98,8 @@ object Metadata {
     // not sure which standards are used for the different video formats,
     // but looks like some form of ISO 8601 `basic format`:
     // yyyyMMddTHHmmss(.sss)?(Z|+/-hhmm)?
-    fun parseVideoMetadataDate(metadataDate: String?): Long {
-        var dateString = metadataDate ?: return 0
+    fun parseVideoMetadataDate(metadataDate: String?): Pair<Long, Int?> {
+        var dateString = metadataDate ?: return Pair(0, null)
 
         // optional sub-second
         var subSecond: String? = null
@@ -111,20 +116,30 @@ object Metadata {
             timeZone = TimeZone.getTimeZone("GMT${timeZoneMatcher.group().replace("Z", "")}")
             dateString = timeZoneMatcher.replaceAll("")
         }
+        timeZone = timeZone ?: TimeZones.UTC
 
-        val date: Date = try {
-            val parser = SimpleDateFormat("yyyyMMdd'T'HHmmss", Locale.ROOT)
-            parser.timeZone = timeZone ?: TimeZone.getTimeZone("GMT")
-            parser.parse(dateString)
-        } catch (_: ParseException) {
+        var epochTimeMillis: Long? = null
+        try {
+            val zoneId = timeZone.toZoneId()
+            val zonedFormatter = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.ROOT).withZone(zoneId)
+            val parsed = LocalDateTime.parse(dateString, zonedFormatter)
+            epochTimeMillis = parsed.atZone(zoneId).toEpochSecond() * 1000
+        } catch (_: Exception) {
             // ignore
-            null
-        } ?: return 0
+        }
+        epochTimeMillis ?: return Pair(0, null)
 
-        return date.time + parseSubSecond(subSecond)
+        epochTimeMillis += parseSubSecond(subSecond)
+
+        val localTimeZone = TimeZone.getDefault()
+        val localOffsetMinutes = TimeZones.getOffsetMinutes(localTimeZone, epochTimeMillis)
+        val offsetMinutes = TimeZones.getOffsetMinutes(timeZone, epochTimeMillis)
+        epochTimeMillis += (localOffsetMinutes - offsetMinutes) * 60000
+
+        return Pair(epochTimeMillis, localOffsetMinutes)
     }
 
-    // Opening some large files yields an OOM (both with `metadata-extractor` v2.15.0 and `ExifInterface` v1.3.1),
+    // Opening some large files yields an OOM (both with `metadata-extractor` v2.22.0 and `ExifInterface` v1.3.1),
     // so we define an arbitrary threshold to avoid a crash on launch.
     // It is not clear whether it is because of the file itself or its metadata.
     private const val FILE_SIZE_MAX = 100 * (1 shl 20) // MiB
@@ -137,13 +152,19 @@ object Metadata {
 
     private val previewFiles = HashMap<Uri, File>()
 
-    private fun getSafeUri(context: Context, uri: Uri, mimeType: String?, sizeBytes: Long?): Uri {
-        // formats known to yield OOM for large files
+    private fun getSafeUri(
+        context: Context,
+        mimeType: String?,
+        uri: Uri,
+        path: String?,
+        sizeBytes: Long?
+    ): Uri {
         return when (mimeType) {
             // formats known to yield OOM for large files
             MimeTypes.DNG,
             MimeTypes.DNG_ADOBE,
             MimeTypes.HEIC,
+            MimeTypes.HEIC_SEQUENCE,
             MimeTypes.HEIF,
             MimeTypes.MP4,
             MimeTypes.PSD_VND,
@@ -151,7 +172,7 @@ object Metadata {
             MimeTypes.TIFF,
             null ->
                 if (isDangerouslyLarge(sizeBytes)) {
-                    Log.d(LOG_TAG, "Dangerously large file with uri=$uri, mimeType=$mimeType, size=$sizeBytes")
+                    Log.d(LOG_TAG, "Dangerously large file with mimeType=$mimeType uri=$uri path=$path size=$sizeBytes")
                     // make a preview from the beginning of the file,
                     // hoping the metadata is accessible in the copied chunk
                     var previewFile = previewFiles[uri]
@@ -174,13 +195,29 @@ object Metadata {
     fun createPreviewFile(context: Context, uri: Uri): File {
         val size = PREVIEW_SIZE
         Log.d(LOG_TAG, "create preview of size=$size for uri=$uri")
-        return StorageUtils.createTempFile(context).apply {
-            copyFrom(StorageUtils.openInputStream(context, uri), size)
-        }
+        return StorageUtils.createTempFile(context, uri, size)
     }
 
-    fun openSafeInputStream(context: Context, uri: Uri, mimeType: String?, sizeBytes: Long?): InputStream? {
-        val safeUri = getSafeUri(context, uri, mimeType, sizeBytes)
+    fun openSafeInputStream(context: Context, contentAddress: ContentAddress, sizeBytes: Long?): InputStream? {
+        val safeUri = getSafeUri(
+            context = context,
+            mimeType = contentAddress.mimeType,
+            uri = contentAddress.uri,
+            path = contentAddress.path,
+            sizeBytes = sizeBytes,
+        )
+        return StorageUtils.openInputStream(context, safeUri)
+    }
+
+    // alternative signature to allow unknown MIME type
+    fun openSafeInputStream(context: Context, mimeType: String?, uri: Uri, path: String?, sizeBytes: Long?): InputStream? {
+        val safeUri = getSafeUri(
+            context = context,
+            mimeType = mimeType,
+            uri = uri,
+            path = path,
+            sizeBytes = sizeBytes,
+        )
         return StorageUtils.openInputStream(context, safeUri)
     }
 }

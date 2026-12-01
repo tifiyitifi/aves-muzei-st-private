@@ -26,7 +26,7 @@ void main() {
     int? sizeBytes = 5,
     int? durationMillis = 0,
     String path = '/album/1.jpg',
-    String sourceMimeType = 'image/jpeg',
+    String mimeType = 'image/jpeg',
     int? sourceDateTakenMillis,
   }) =>
       AvesEntry(
@@ -35,10 +35,10 @@ void main() {
         path: path,
         contentId: 100 + id,
         pageId: null,
-        sourceMimeType: sourceMimeType,
+        mimeType: mimeType,
         width: 10,
         height: 20,
-        sourceRotationDegrees: 0,
+        rotationDegrees: 0,
         sizeBytes: sizeBytes,
         sourceTitle: 'title$id',
         dateAddedSecs: 1,
@@ -51,7 +51,6 @@ void main() {
 
   CatalogMetadata metadata(
     int id, {
-    String? mimeType,
     String? xmpSubjects,
     int rating = 0,
     double? latitude,
@@ -60,7 +59,6 @@ void main() {
   }) =>
       CatalogMetadata(
         id: id,
-        mimeType: mimeType,
         dateMillis: dateMillis,
         xmpSubjects: xmpSubjects,
         rating: rating,
@@ -69,9 +67,9 @@ void main() {
       );
 
   test('the accumulator reads the catalogued face exactly like the entry', () {
-    final meta = metadata(1, mimeType: 'image/heic', xmpSubjects: 'sunset;beach;', rating: 4, latitude: 48.85, longitude: 2.35);
+    final meta = metadata(1, xmpSubjects: 'sunset;beach;', rating: 4, latitude: 48.85, longitude: 2.35);
     const address = AddressDetails(id: 1, countryName: 'France', countryCode: 'FR', adminArea: 'Ile-de-France', locality: 'Paris');
-    final item = entry(1)..catalogMetadata = meta..addressDetails = address;
+    final item = entry(1, mimeType: 'image/heic')..catalogMetadata = meta..addressDetails = address;
 
     final stats = (CollectionStatsAccumulator(ACalendar.gregorian)..add((entry: item, metadata: meta, address: address))).build();
 
@@ -101,7 +99,7 @@ void main() {
   });
 
   test('an uncatalogued entry counts as uncatalogued, unrated and untyped', () {
-    final item = entry(1, sourceMimeType: 'video/mp4', durationMillis: 3000);
+    final item = entry(1, mimeType: 'video/mp4', durationMillis: 3000);
 
     final stats = (CollectionStatsAccumulator(ACalendar.gregorian)..add((entry: item, metadata: null, address: null))).build();
 

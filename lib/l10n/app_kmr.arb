@@ -197,7 +197,7 @@
     "videoStreamSelectionDialogTrack": "Stran",
     "genericSuccessFeedback": "Qediya!",
     "genericFailureFeedback": "Têkçûyî",
-    "menuActionConfigureView": "Dîtin",
+    "menuActionConfigureView": "Şêwazê biguhêrîne",
     "menuActionSelect": "Hilbijêre",
     "menuActionMap": "Nexşe",
     "menuActionStats": "Amar",
@@ -605,8 +605,14 @@
     "aboutDataUsageMisc": "Misc",
     "aboutDataUsageClearCache": "Bîrdanka demkî pak bike",
     "aboutCreditsSectionTitle": "Kredî",
-    "aboutCreditsWorldAtlas1": "Ev sepan pelek TopoJSON bi kar tîne ji",
-    "aboutCreditsWorldAtlas2": "di bin lîsansa ISC de.",
+    "aboutCreditsWorldAtlas": "Ev sepan peleke TopoJSON bi kar tîne ji [World Atlas]({link}) di bin lîsansa ISC de.",
+    "@aboutCreditsWorldAtlas": {
+        "placeholders": {
+            "link": {
+                "type": "String"
+            }
+        }
+    },
     "aboutLicensesSectionTitle": "Lîsansên çavkaniya vekirî",
     "aboutLicensesBanner": "Ev sepan pakêt û pirtûkxaneyên jêrîn ên çavkaniya vekirî bi kar tîne.",
     "aboutLicensesAndroidLibrariesSectionTitle": "Pirtûkxaneyên Androidê",
@@ -811,7 +817,6 @@
     "settingsThumbnailShowMotionPhotoIcon": "Îkona wêneya tevgerî nîşan bide",
     "settingsThumbnailShowRating": "Nirxandinê nîşan bide",
     "settingsThumbnailShowRawIcon": "Îkona xav nîşan bide",
-    "showThumbnailSlowMotionVideoIcon": "Îkona vîdiyoya hêdî nîşan bide",
     "settingsThumbnailShowVideoDuration": "Dirêjahiya vîdiyoyê nîşan bide",
     "settingsCollectionQuickActionsTile": "Çalakiyên bilez",
     "settingsCollectionQuickActionEditorPageTitle": "Çalakiyên bilez",
@@ -986,8 +991,23 @@
     "calendarGregorian": "Zayînî",
     "calendarHijriTabular": "Hijri (Tabular)",
     "calendarHijriUmalqura": "Hijri (Umm al-Qura)",
-    "videoThumbnailMethodPreviewFrame": "Pêşdîtina frame",
-    "videoThumbnailMethodFirstFrame": "Frame ya yekem",
+    "videoThumbnailMethodPreviewFrame": "Çarçoveya pêşdîtinê",
+    "videoThumbnailMethodFirstFrame": "Çarçoveya yekem",
     "renameTagDialogLabelAlreadyExistsHelper": "Nêşank jixwe heye",
-    "tileLayoutCalendar": "Salname"
+    "tileLayoutCalendar": "Salname",
+    "collectionActionShowLayoutBar": "Bendê şewazê biguhêrîne",
+    "collectionActionHideLayoutBar": "Bendê şêwazê veşêre",
+    "settingsVideoThumbnailMethods": "Wêneyê biçûk ê bijarte",
+    "chipActionCopyCenterCoordinates": "Koordînatên navendê jê bigire",
+    "videoThumbnailMethodEmbeddedImage": "Wêneyê pêvekirî",
+    "filterCredentialsValidityUnknownLabel": "Nenas",
+    "filterCredentialsValidityInvalidLabel": "Nederbasdar",
+    "filterCredentialsValidityValidLabel": "Derbasdar",
+    "filterCredentialsValidityTrustedLabel": "Pêbawer",
+    "exportEntryDialogDimension": "Rehend:",
+    "aboutCreditsStateFlags": "Alên welatan ji Wikimedia Commonsê ne. Ew di navpara giştî de ne, ji bilî:",
+    "sortRandomly": "Rastehatî",
+    "searchCredentialsSectionTitle": "Nasnameyên naverokê",
+    "settingsThumbnailShowCredentialValidity": "Derbasdariya nasnameyê nîşan bide",
+    "settingsThumbnailShowFormat": "Formatê nîşan bide"
 }

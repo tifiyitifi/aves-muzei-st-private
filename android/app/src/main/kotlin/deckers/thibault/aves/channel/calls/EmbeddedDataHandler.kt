@@ -1,30 +1,29 @@
 package deckers.thibault.aves.channel.calls
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import androidx.core.content.FileProvider
-import androidx.core.net.toUri
 import androidx.exifinterface.media.ExifInterface
 import com.adobe.internal.xmp.XMPException
 import com.adobe.internal.xmp.XMPUtils
-import com.bumptech.glide.load.resource.bitmap.TransformationUtils
 import com.drew.metadata.xmp.XmpDirectory
 import deckers.thibault.aves.channel.calls.Coresult.Companion.safe
-import deckers.thibault.aves.channel.calls.Coresult.Companion.safeSuspend
 import deckers.thibault.aves.metadata.Metadata
 import deckers.thibault.aves.metadata.MultiPage
-import deckers.thibault.aves.metadata.metadataextractor.Helper
+import deckers.thibault.aves.metadata.c2pa.C2paReading
+import deckers.thibault.aves.metadata.metadataextractor.MetadataExtractorHelper
+import deckers.thibault.aves.metadata.metadataextractor.SafeXmpReader
 import deckers.thibault.aves.metadata.xmp.GoogleDeviceContainer
 import deckers.thibault.aves.metadata.xmp.GoogleXMP
 import deckers.thibault.aves.metadata.xmp.XMP.getSafeStructField
 import deckers.thibault.aves.metadata.xmp.XMPPropName
+import deckers.thibault.aves.model.ContentAddress
 import deckers.thibault.aves.model.EntryFields
 import deckers.thibault.aves.model.FieldMap
 import deckers.thibault.aves.model.provider.ImageProvider
 import deckers.thibault.aves.model.provider.ImageProviderFactory.getProvider
 import deckers.thibault.aves.storage.StorageUtils
-import deckers.thibault.aves.utils.BitmapUtils
-import deckers.thibault.aves.utils.FileUtils.copyFrom
 import deckers.thibault.aves.utils.LogUtils
 import deckers.thibault.aves.utils.MimeTypes
 import deckers.thibault.aves.utils.MimeTypes.canReadWithExifInterface
@@ -46,7 +45,8 @@ class EmbeddedDataHandler(private val context: Context) : MethodCallHandler {
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "getExifThumbnails" -> ioScope.launch { safeSuspend(call, result, ::getExifThumbnails) }
+            "extractC2paResource" -> ioScope.launch { safe(call, result, ::extractC2paResource) }
+            "extractExifThumbnail" -> ioScope.launch { safe(call, result, ::extractExifThumbnail) }
             "extractGoogleDeviceItem" -> ioScope.launch { safe(call, result, ::extractGoogleDeviceItem) }
             "extractJpegMpfItem" -> ioScope.launch { safe(call, result, ::extractJpegMpfItem) }
             "extractMotionPhotoImage" -> ioScope.launch { safe(call, result, ::extractMotionPhotoImage) }
@@ -57,60 +57,78 @@ class EmbeddedDataHandler(private val context: Context) : MethodCallHandler {
         }
     }
 
-    private suspend fun getExifThumbnails(call: MethodCall, result: MethodChannel.Result) {
-        val mimeType = call.argument<String>("mimeType")
-        val uri = call.argument<String>("uri")?.toUri()
-        val sizeBytes = call.argument<Number>("sizeBytes")?.toLong()
-        if (mimeType == null || uri == null) {
-            result.error("getExifThumbnails-args", "missing arguments", null)
+    private fun extractC2paResource(call: MethodCall, result: MethodChannel.Result) {
+        val contentAddress = ContentAddress.fromMethodCall(call)
+        val displayName = call.argument<String>("displayName")
+        val dataUri = call.argument<String>("dataUri")
+        if (contentAddress == null || dataUri == null) {
+            result.error("extractC2paResource-args", "missing arguments", null)
             return
         }
 
-        val thumbnails = ArrayList<ByteArray>()
-        if (canReadWithExifInterface(mimeType)) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            result.error("extractC2paResource-unsupported", "c2pa-android library is usable only from Android P (API 28)", null)
+            return
+        }
+
+        C2paReading.openResource(context, contentAddress, dataUri)?.let { bytes ->
+            copyEmbeddedBytes(result, displayName, bytes)
+            return
+        }
+
+        result.error("extractC2paResource-empty", "failed to extract resource from C2PA at $contentAddress dataUri=$dataUri", null)
+    }
+
+    private fun extractExifThumbnail(call: MethodCall, result: MethodChannel.Result) {
+        val contentAddress = ContentAddress.fromMethodCall(call)
+        val sizeBytes = call.argument<Number>("sizeBytes")?.toLong()
+        val displayName = call.argument<String>("displayName")
+        if (contentAddress == null) {
+            result.error("extractExifThumbnail-args", "missing arguments", null)
+            return
+        }
+
+        if (canReadWithExifInterface(contentAddress.mimeType)) {
             try {
-                Metadata.openSafeInputStream(context, uri, mimeType, sizeBytes)?.use { input ->
-                    val exif = ExifInterface(input)
-                    val orientation = exif.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-                    exif.thumbnailBitmap?.let { bitmap ->
-                        TransformationUtils.rotateImageExif(BitmapUtils.getBitmapPool(context), bitmap, orientation)?.let {
-                            // do not recycle bitmaps fetched from `ExifInterface` as their lifecycle is unknown
-                            BitmapUtils.getBytes(it, recycle = false, decoded = true, applyGainmap = false, mimeType = null)?.let { bytes -> thumbnails.add(bytes) }
-                        }
+                Metadata.openSafeInputStream(context, contentAddress, sizeBytes)?.use { input ->
+                    val exifInterface = ExifInterface(input)
+                    // do not process (e.g. rotate) the thumbnail as we want original bytes
+                    exifInterface.thumbnailBytes?.let { bytes ->
+                        copyEmbeddedBytes(result, displayName, bytes)
+                        return
                     }
                 }
             } catch (_: Exception) {
-                // ExifInterface initialization can fail with a RuntimeException
+                // `ExifInterface` initialization can fail with a RuntimeException
                 // caused by an internal MediaMetadataRetriever failure
             }
         }
-        result.success(thumbnails)
+        result.error("extractExifThumbnail-empty", "failed to extract Exif thumbnail for $contentAddress", null)
     }
 
     private fun extractGoogleDeviceItem(call: MethodCall, result: MethodChannel.Result) {
-        val mimeType = call.argument<String>("mimeType")
-        val uri = call.argument<String>("uri")?.toUri()
+        val contentAddress = ContentAddress.fromMethodCall(call)
         val sizeBytes = call.argument<Number>("sizeBytes")?.toLong()
         val displayName = call.argument<String>("displayName")
         val dataUri = call.argument<String>("dataUri")
-        if (mimeType == null || uri == null || sizeBytes == null || dataUri == null) {
+        if (contentAddress == null || sizeBytes == null || dataUri == null) {
             result.error("extractGoogleDeviceItem-args", "missing arguments", null)
             return
         }
 
         var container: GoogleDeviceContainer? = null
 
-        if (canReadWithMetadataExtractor(mimeType)) {
+        if (canReadWithMetadataExtractor(contentAddress.mimeType)) {
             try {
-                Metadata.openSafeInputStream(context, uri, mimeType, sizeBytes)?.use { input ->
-                    val metadata = Helper.safeRead(input, sizeBytes)
+                Metadata.openSafeInputStream(context, contentAddress, sizeBytes)?.use { input ->
+                    val metadata = MetadataExtractorHelper.safeRead(input, sizeBytes, contentAddress.path, SafeXmpReader.MINIMAL_PARSE_OPTIONS)
                     // data can be large and stored in "Extended XMP",
                     // which is returned as a second XMP directory
                     val xmpDirs = metadata.getDirectoriesOfType(XmpDirectory::class.java)
                     try {
                         container = xmpDirs.firstNotNullOfOrNull { GoogleXMP.getDeviceContainer(it.xmpMeta) }
                     } catch (e: XMPException) {
-                        result.error("extractGoogleDeviceItem-xmp", "failed to read XMP directory for uri=$uri dataUri=$dataUri", e.message)
+                        result.error("extractGoogleDeviceItem-xmp", "failed to read XMP directory for $contentAddress dataUri=$dataUri", e.message)
                         return
                     }
                 }
@@ -124,14 +142,14 @@ class EmbeddedDataHandler(private val context: Context) : MethodCallHandler {
         }
 
         container?.let {
-            it.findOffsets(context, uri, mimeType, sizeBytes)
+            it.findOffsets(context, contentAddress, sizeBytes)
 
             val index = it.itemIndex(dataUri)
             val itemStartOffset = it.itemStartOffset(index)
             val itemLength = it.itemLength(index)
             val itemMimeType = it.itemMimeType(index)
             if (itemStartOffset != null && itemLength != null && itemMimeType != null) {
-                StorageUtils.openInputStream(context, uri)?.let { input ->
+                StorageUtils.openInputStream(context, contentAddress.uri)?.let { input ->
                     input.skip(itemStartOffset)
                     copyEmbeddedBytes(result, itemMimeType, displayName, input, itemLength)
                     return
@@ -139,33 +157,32 @@ class EmbeddedDataHandler(private val context: Context) : MethodCallHandler {
             }
         }
 
-        result.error("extractGoogleDeviceItem-empty", "failed to extract item from Google Device XMP at uri=$uri dataUri=$dataUri", null)
+        result.error("extractGoogleDeviceItem-empty", "failed to extract item from Google Device XMP at $contentAddress dataUri=$dataUri", null)
     }
 
     private fun extractJpegMpfItem(call: MethodCall, result: MethodChannel.Result) {
-        val mimeType = call.argument<String>("mimeType")
-        val uri = call.argument<String>("uri")?.toUri()
+        val contentAddress = ContentAddress.fromMethodCall(call)
         val sizeBytes = call.argument<Number>("sizeBytes")?.toLong()
         val displayName = call.argument<String>("displayName")
         val id = call.argument<Int>("id")
-        if (mimeType == null || uri == null || sizeBytes == null || id == null) {
+        if (contentAddress == null || sizeBytes == null || id == null) {
             result.error("extractJpegMpfItem-args", "missing arguments", null)
             return
         }
 
         val pageIndex = id - 1
-        val mpEntries = MultiPage.getJpegMpfEntries(context, uri, sizeBytes)
+        val mpEntries = MultiPage.getJpegMpfEntries(context, contentAddress, sizeBytes)
         if (mpEntries != null && pageIndex < mpEntries.size) {
             val mpEntry = mpEntries[pageIndex]
             mpEntry.mimeType?.let { embedMimeType ->
                 var dataOffset = mpEntry.dataOffset
                 if (dataOffset > 0) {
-                    val baseOffset = MultiPage.getJpegMpfBaseOffset(context, uri, sizeBytes)
+                    val baseOffset = MultiPage.getJpegMpfBaseOffset(context, contentAddress, sizeBytes)
                     if (baseOffset != null) {
                         dataOffset += baseOffset
                     }
                 }
-                StorageUtils.openInputStream(context, uri)?.let { input ->
+                StorageUtils.openInputStream(context, contentAddress.uri)?.let { input ->
                     input.skip(dataOffset)
                     copyEmbeddedBytes(result, embedMimeType, displayName, input, mpEntry.size)
                 }
@@ -173,90 +190,81 @@ class EmbeddedDataHandler(private val context: Context) : MethodCallHandler {
             }
         }
 
-        result.error("extractJpegMpfItem-empty", "failed to extract file index=$id from MPF at uri=$uri", null)
+        result.error("extractJpegMpfItem-empty", "failed to extract file index=$id from MPF at $contentAddress", null)
     }
 
     private fun extractMotionPhotoImage(call: MethodCall, result: MethodChannel.Result) {
-        val mimeType = call.argument<String>("mimeType")
-        val uri = call.argument<String>("uri")?.toUri()
+        val contentAddress = ContentAddress.fromMethodCall(call)
         val sizeBytes = call.argument<Number>("sizeBytes")?.toLong()
         val displayName = call.argument<String>("displayName")
-        if (mimeType == null || uri == null || sizeBytes == null) {
+        if (contentAddress == null || sizeBytes == null) {
             result.error("extractMotionPhotoImage-args", "missing arguments", null)
             return
         }
 
-        MultiPage.getTrailerVideoSize(context, uri, mimeType, sizeBytes)?.let { videoSizeBytes ->
+        MultiPage.getTrailerVideoSize(context, contentAddress, sizeBytes)?.let { videoSizeBytes ->
             val imageSizeBytes = sizeBytes - videoSizeBytes
-            StorageUtils.openInputStream(context, uri)?.let { input ->
-                copyEmbeddedBytes(result, mimeType, displayName, input, imageSizeBytes)
+            StorageUtils.openInputStream(context, contentAddress.uri)?.let { input ->
+                copyEmbeddedBytes(result, contentAddress.mimeType, displayName, input, imageSizeBytes)
             }
             return
         }
 
-        result.error("extractMotionPhotoImage-empty", "failed to extract image from motion photo at uri=$uri", null)
+        result.error("extractMotionPhotoImage-empty", "failed to extract image from motion photo at $contentAddress", null)
     }
 
     private fun extractMotionPhotoVideo(call: MethodCall, result: MethodChannel.Result) {
-        val mimeType = call.argument<String>("mimeType")
-        val uri = call.argument<String>("uri")?.toUri()
+        val contentAddress = ContentAddress.fromMethodCall(call)
         val sizeBytes = call.argument<Number>("sizeBytes")?.toLong()
         val displayName = call.argument<String>("displayName")
-        if (mimeType == null || uri == null || sizeBytes == null) {
+        if (contentAddress == null || sizeBytes == null) {
             result.error("extractMotionPhotoVideo-args", "missing arguments", null)
             return
         }
 
-        MultiPage.getMotionPhotoVideoSizing(context, uri, mimeType, sizeBytes)?.let { (videoOffset, videoSize) ->
-            StorageUtils.openInputStream(context, uri)?.let { input ->
+        MultiPage.getMotionPhotoVideoSizing(context, contentAddress, sizeBytes)?.let { (videoOffset, videoSize) ->
+            StorageUtils.openInputStream(context, contentAddress.uri)?.let { input ->
                 input.skip(videoOffset)
                 copyEmbeddedBytes(result, MimeTypes.MP4, displayName, input, videoSize)
             }
             return
         }
 
-        result.error("extractMotionPhotoVideo-empty", "failed to extract video from motion photo at uri=$uri", null)
+        result.error("extractMotionPhotoVideo-empty", "failed to extract video from motion photo at $contentAddress", null)
     }
 
     private fun extractVideoEmbeddedPicture(call: MethodCall, result: MethodChannel.Result) {
-        val uri = call.argument<String>("uri")?.toUri()
+        val contentAddress = ContentAddress.fromMethodCall(call)
         val displayName = call.argument<String>("displayName")
-        if (uri == null) {
+        if (contentAddress == null) {
             result.error("extractVideoEmbeddedPicture-args", "missing arguments", null)
             return
         }
 
-        val retriever = StorageUtils.openMetadataRetriever(context, uri)
+        val retriever = StorageUtils.openMetadataRetriever(context, contentAddress)
         if (retriever != null) {
             try {
                 retriever.embeddedPicture?.let { bytes ->
-                    var embedMimeType: String? = null
-                    bytes.inputStream().use { input ->
-                        Helper.readMimeType(input)?.let { embedMimeType = it }
-                    }
-                    embedMimeType?.let { mime ->
-                        copyEmbeddedBytes(result, mime, displayName, bytes.inputStream(), bytes.size.toLong())
-                        return
-                    }
+                    copyEmbeddedBytes(result, displayName, bytes)
+                    return
                 }
             } catch (e: Exception) {
-                result.error("extractVideoEmbeddedPicture-fetch", "failed to fetch picture for uri=$uri", e.message)
+                result.error("extractVideoEmbeddedPicture-fetch", "failed to fetch picture for $contentAddress", e.message)
             } finally {
                 // cannot rely on `MediaMetadataRetriever` being `AutoCloseable` on older APIs
                 retriever.release()
             }
         }
-        result.error("extractVideoEmbeddedPicture-empty", "failed to extract picture for uri=$uri", null)
+        result.error("extractVideoEmbeddedPicture-empty", "failed to extract picture for $contentAddress", null)
     }
 
     private fun extractXmpDataProp(call: MethodCall, result: MethodChannel.Result) {
-        val mimeType = call.argument<String>("mimeType")
-        val uri = call.argument<String>("uri")?.toUri()
+        val contentAddress = ContentAddress.fromMethodCall(call)
         val sizeBytes = call.argument<Number>("sizeBytes")?.toLong()
         val displayName = call.argument<String>("displayName")
         val dataProp = call.argument<List<Any>>("propPath")
         val embedMimeType = call.argument<String>("propMimeType")
-        if (mimeType == null || uri == null || dataProp == null || embedMimeType == null) {
+        if (contentAddress == null || dataProp == null || embedMimeType == null) {
             result.error("extractXmpDataProp-args", "missing arguments", null)
             return
         }
@@ -269,10 +277,10 @@ class EmbeddedDataHandler(private val context: Context) : MethodCallHandler {
             }
         }
 
-        if (canReadWithMetadataExtractor(mimeType)) {
+        if (canReadWithMetadataExtractor(contentAddress.mimeType)) {
             try {
-                Metadata.openSafeInputStream(context, uri, mimeType, sizeBytes)?.use { input ->
-                    val metadata = Helper.safeRead(input, sizeBytes)
+                Metadata.openSafeInputStream(context, contentAddress, sizeBytes)?.use { input ->
+                    val metadata = MetadataExtractorHelper.safeRead(input, sizeBytes, contentAddress.path, SafeXmpReader.MINIMAL_PARSE_OPTIONS)
                     // data can be large and stored in "Extended XMP",
                     // which is returned as a second XMP directory
                     val xmpDirs = metadata.getDirectoriesOfType(XmpDirectory::class.java)
@@ -289,7 +297,7 @@ class EmbeddedDataHandler(private val context: Context) : MethodCallHandler {
                         copyEmbeddedBytes(result, embedMimeType, displayName, embedBytes.inputStream(), embedBytes.size.toLong())
                         return
                     } catch (e: XMPException) {
-                        result.error("extractXmpDataProp-xmp", "failed to read XMP directory for uri=$uri prop=$dataProp", e.message)
+                        result.error("extractXmpDataProp-xmp", "failed to read XMP directory for $contentAddress prop=$dataProp", e.message)
                         return
                     }
                 }
@@ -301,9 +309,18 @@ class EmbeddedDataHandler(private val context: Context) : MethodCallHandler {
                 Log.w(LOG_TAG, "failed to extract file from XMP", e)
             }
         }
-        result.error("extractXmpDataProp-empty", "failed to extract file from XMP uri=$uri prop=$dataProp", null)
+        result.error("extractXmpDataProp-empty", "failed to extract file from XMP $contentAddress prop=$dataProp", null)
     }
 
+    private fun copyEmbeddedBytes(result: MethodChannel.Result, displayName: String?, bytes: ByteArray) {
+        var embedMimeType: String? = null
+        bytes.inputStream().use { input ->
+            embedMimeType = MetadataExtractorHelper.readMimeType(input, path = null)
+        }
+        copyEmbeddedBytes(result, embedMimeType ?: MimeTypes.ANY_IMAGE, displayName, bytes.inputStream(), bytes.size.toLong())
+    }
+
+    // auto closes the provided input stream
     private fun copyEmbeddedBytes(
         result: MethodChannel.Result,
         mimeType: String,
@@ -312,9 +329,7 @@ class EmbeddedDataHandler(private val context: Context) : MethodCallHandler {
         embeddedByteLength: Long,
     ) {
         val extension = extensionFor(mimeType, defaultExtension = null)
-        val targetFile = StorageUtils.createTempFile(context, extension).apply {
-            copyFrom(embeddedByteStream, embeddedByteLength)
-        }
+        val targetFile = StorageUtils.createTempFile(context, embeddedByteStream, embeddedByteLength)
 
         val authority = "${context.applicationContext.packageName}.file_provider"
         val uri = if (displayName != null) {
@@ -340,14 +355,19 @@ class EmbeddedDataHandler(private val context: Context) : MethodCallHandler {
             }
 
             ioScope.launch {
-                provider.fetchSingle(context, uri, mimeType, false, object : ImageProvider.ImageOpCallback {
-                    override fun onSuccess(fields: FieldMap) {
-                        resultFields.putAll(fields)
-                        result.success(resultFields)
-                    }
+                provider.fetchSingle(
+                    context = context,
+                    mimeTypeHint = mimeType,
+                    uri = uri,
+                    allowUnsized = false,
+                    callback = object : ImageProvider.ImageOpCallback {
+                        override fun onSuccess(fields: FieldMap) {
+                            resultFields.putAll(fields)
+                            result.success(resultFields)
+                        }
 
-                    override fun onFailure(throwable: Throwable) = result.error("copyEmbeddedBytes-failure", "failed to get entry for uri=$uri mime=$mimeType", throwable.message)
-                })
+                        override fun onFailure(throwable: Throwable) = result.error("copyEmbeddedBytes-failure", "failed to get entry for mime=$mimeType uri=$uri", throwable.message)
+                    })
             }
         } else {
             result.success(resultFields)

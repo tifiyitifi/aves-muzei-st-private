@@ -81,7 +81,7 @@ void main() {
     test('a mime filter reads metadata', () {
       final predicate = predicateForFilters({MimeFilter.video})!;
       expect(predicate.requires, contains(WindowTable.metadata));
-      expect(predicate.conjunction.single.sql, contains('LOWER(COALESCE(m.mimeType, e.sourceMimeType))'));
+      expect(predicate.conjunction.single.sql, contains('LOWER(COALESCE(m.mimeType, e.mimeType))'));
     });
 
     test('a rating filter reads metadata', () {

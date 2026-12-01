@@ -59,7 +59,7 @@ class MigrationV4 {
             db.entriesTable,
             EntriesTableCompanion(
               baseName: Value(baseName),
-              stackKey: Value(StackGrouping.stackKeyOf(directory: directory, baseName: baseName, patterns: store.burstPatterns)),
+              stackKey: Value(StackGrouping.stackKeyOf(directory: directory, baseName: baseName, patterns: store.burstPatterns.toList())),
             ),
             where: (t) => t.id.equals(row.data['id'] as int),
           );

@@ -319,7 +319,10 @@ class PagedCollectionLens extends CollectionLens {
     List<WindowFragment> extraFragments = const [],
     this.inFlightLoadTimeout = defaultInFlightLoadTimeout,
   })  : _catalogWorkerFactory = catalogWorkerFactory ?? PagedCatalogWorker.new,
+        // Named parameters cannot be initializing formals for a private field.
+        // ignore: prefer_initializing_formals
         _stackEntries = stackEntries,
+        // ignore: prefer_initializing_formals
         _extraFragments = extraFragments,
         super(listenToSource: false) {
     _pagedSubs.addAll([
@@ -2167,6 +2170,7 @@ class PagedCollectionLens extends CollectionLens {
       case SortFactor.size:
       case SortFactor.duration:
         return SectionGrouping.single;
+      case SortFactor.random:
       case SortFactor.chipName:
       case SortFactor.count:
         return null;

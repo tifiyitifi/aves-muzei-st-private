@@ -47,8 +47,8 @@ class _GridItemTrackerState<T> extends State<GridItemTracker<T>> with WidgetsBin
   final Set<StreamSubscription> _subscriptions = {};
 
   // grid section metrics before the app is laid out with the new orientation
-  late SectionedListLayout<T> _lastSectionedListLayout;
-  late Size _lastScrollableSize;
+  SectionedListLayout<T>? _lastSectionedListLayout;
+  Size? _lastScrollableSize;
   Orientation _lastOrientation = .portrait;
 
   @override
@@ -120,7 +120,7 @@ class _GridItemTrackerState<T> extends State<GridItemTracker<T>> with WidgetsBin
         );
       } else {
         scrollController.jumpTo(scrollOffset);
-        await Future.delayed(ADurations.highlightJumpDelay);
+        await Future.pause(ADurations.highlightJumpDelay);
       }
     }
 
@@ -134,7 +134,7 @@ class _GridItemTrackerState<T> extends State<GridItemTracker<T>> with WidgetsBin
     // use a delay to obtain current layout metrics
     // so that we can handle window orientation change with the previous metrics,
     // regardless of the `View`/`WidgetsBindingObserver` order uncertainty
-    await Future.delayed(const Duration(milliseconds: 500));
+    await Future.pause(const Duration(milliseconds: 500));
     if (!mounted) return;
     _lastSectionedListLayout = context.read<SectionedListLayout<T>>();
     _lastScrollableSize = scrollableSize;
@@ -147,7 +147,10 @@ class _GridItemTrackerState<T> extends State<GridItemTracker<T>> with WidgetsBin
     if (scrollController.offset == 0) return;
 
     final layout = _lastSectionedListLayout;
-    final halfSize = _lastScrollableSize / 2;
+    final scrollableSize = _lastScrollableSize;
+    if (layout == null || scrollableSize == null) return;
+
+    final halfSize = scrollableSize / 2;
     final center = Offset(
       halfSize.width,
       halfSize.height + scrollController.offset - appBarHeightNotifier.value,

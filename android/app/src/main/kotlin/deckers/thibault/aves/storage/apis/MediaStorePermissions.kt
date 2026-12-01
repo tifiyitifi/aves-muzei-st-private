@@ -12,7 +12,9 @@ import android.os.TransactionTooLargeException
 import android.provider.MediaStore
 import android.util.Log
 import androidx.annotation.RequiresApi
+import androidx.core.net.toUri
 import deckers.thibault.aves.MainActivity
+import deckers.thibault.aves.model.ContentAddress
 import deckers.thibault.aves.model.provider.ImageProvider.Companion.contentExists
 import deckers.thibault.aves.storage.PathSegments
 import deckers.thibault.aves.storage.PermissionManager
@@ -24,6 +26,7 @@ import java.util.concurrent.CompletableFuture
 
 object MediaStorePermissions : StoragePermissions {
     private val LOG_TAG = LogUtils.createTag<MediaStorePermissions>()
+    private const val INVALID_URI_EXCEPTION_MESSAGE_PREFIX = "Invalid Uri: "
     private val INSERTION_PRIMARY_DIRS_LOWER = listOf(
         Environment.DIRECTORY_DCIM,
         Environment.DIRECTORY_DOWNLOADS,
@@ -50,18 +53,19 @@ object MediaStorePermissions : StoragePermissions {
     }
 
     fun isMediaManagementGranted(context: Context): Boolean {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) MediaStore.canManageMedia(context) else false
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MediaStore.canManageMedia(context)
     }
 
     @RequiresApi(Build.VERSION_CODES.R)
-    fun requestFileAccess(activity: Activity, uris: List<Uri>, mimeTypes: List<String>): Boolean {
-        val safeUris = uris.mapIndexed { index, uri -> StorageUtils.getMediaStoreScopedStorageSafeUri(uri, mimeTypes[index]) }
+    fun requestWriteAccess(activity: Activity, contentAddresses: List<ContentAddress>): Boolean {
+        val safeUris = contentAddresses.map { StorageUtils.getSafeOutputUri(activity, it) }
 
         val todoUris = ArrayList<Uri>()
         val pid = Binder.getCallingPid()
         val uid = Binder.getCallingUid()
         val flags = Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // checking permissions with too many URIs will trigger a "large outgoing transaction"
             activity.checkUriPermissions(safeUris, pid, uid, flags)
         } else {
             safeUris.map { activity.checkUriPermission(it, pid, uid, flags) }.toIntArray()
@@ -80,17 +84,28 @@ object MediaStorePermissions : StoragePermissions {
 
         if (todoUris.isEmpty()) return true
 
-        Log.i(LOG_TAG, "request write access to ${todoUris.size} uris=$todoUris")
+        Log.i(LOG_TAG, "request write access to ${todoUris.size} uris")
         try {
+            // creating a request with too many URIs will trigger a "large outgoing transaction"
             val intentSender = MediaStore.createWriteRequest(activity.contentResolver, safeUris).intentSender
             MainActivity.pendingPermissionCompleter = CompletableFuture<Boolean>()
             activity.startIntentSenderForResult(intentSender, MainActivity.SCOPED_STORAGE_PERMISSION_REQUEST, null, 0, 0, 0, null)
-        } catch (e: IllegalArgumentException) {
+        } catch (ex: IllegalArgumentException) {
             // hard-coded limit in Android source code
-            if (e.message == "URI list restricted to 2000 per request") {
-                throw TransactionTooLargeException(e.message)
+            val message = ex.message
+            if (message == "URI list restricted to 2000 per request") {
+                throw TransactionTooLargeException(message)
+            } else if (message != null && message.startsWith(INVALID_URI_EXCEPTION_MESSAGE_PREFIX)) {
+                val invalidUri = message.substring(INVALID_URI_EXCEPTION_MESSAGE_PREFIX.length).toUri()
+                val invalidAddress = contentAddresses.firstOrNull { it.uri == invalidUri }
+                if (contentAddresses.contains(invalidAddress)) {
+                    val retryAddresses = contentAddresses as? ArrayList ?: arrayListOf<ContentAddress>().apply { addAll(contentAddresses) }
+                    retryAddresses.remove(invalidAddress)
+                    Log.w(LOG_TAG, "retry request without invalid URI=$invalidUri")
+                    requestWriteAccess(activity, retryAddresses)
+                }
             }
-            throw e
+            throw ex
         }
 
         val granted = MainActivity.pendingPermissionCompleter!!.join()
@@ -99,9 +114,9 @@ object MediaStorePermissions : StoragePermissions {
         return granted
     }
 
-    fun canEdit(context: Context, uri: Uri, mimeType: String): Boolean {
+    fun canEdit(context: Context, contentAddress: ContentAddress): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val safeUri = StorageUtils.getMediaStoreScopedStorageSafeUri(uri, mimeType)
+            val safeUri = StorageUtils.getSafeOutputUri(context, contentAddress)
 
             val pid = Binder.getCallingPid()
             val uid = Binder.getCallingUid()

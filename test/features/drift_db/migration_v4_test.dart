@@ -15,7 +15,7 @@ void main() {
   setUpAll(() async {
     ensureSqlite3Loaded();
     await setUpAllServices();
-    settings.collectionBurstPatterns = [BurstPatterns.samsung];
+    settings.collectionBurstPatterns = {BurstPatterns.samsung};
   });
 
   tearDownAll(getIt.reset);
@@ -27,19 +27,19 @@ void main() {
       NativeDatabase.memory(
         setup: (raw) {
           raw.execute(
-            'CREATE TABLE entry (id INTEGER NOT NULL PRIMARY KEY, contentId INTEGER, uri TEXT, path TEXT, sourceMimeType TEXT, width INTEGER, height INTEGER, sourceRotationDegrees INTEGER, sizeBytes INTEGER, title TEXT, dateAddedSecs INTEGER, dateModifiedMillis INTEGER, sourceDateTakenMillis INTEGER, durationMillis INTEGER, trashed INTEGER, origin INTEGER, directory TEXT)',
+            'CREATE TABLE entry (id INTEGER NOT NULL PRIMARY KEY, contentId INTEGER, uri TEXT, path TEXT, mimeType TEXT, width INTEGER, height INTEGER, rotationDegrees INTEGER, sizeBytes INTEGER, title TEXT, dateAddedSecs INTEGER, dateModifiedMillis INTEGER, sourceDateTakenMillis INTEGER, durationMillis INTEGER, trashed INTEGER, origin INTEGER, directory TEXT)',
           );
           raw.execute('CREATE TABLE dateTaken (id INTEGER NOT NULL PRIMARY KEY, dateMillis INTEGER)');
           raw.execute('CREATE TABLE metadata (id INTEGER NOT NULL PRIMARY KEY, mimeType TEXT, dateMillis INTEGER, flags INTEGER, rotationDegrees INTEGER, xmpSubjects TEXT, xmpTitle TEXT, latitude REAL, longitude REAL, rating INTEGER)');
           // A burst group (the samsung pattern keys it by `yyyyMMdd_HHmmss`), a
           // developed-raw pair, and a path-less row.
           raw.execute(
-            "INSERT INTO entry (id, path, directory, sourceMimeType) VALUES "
+            'INSERT INTO entry (id, path, directory, mimeType) VALUES '
             "(1, '/cam/20151021_072800_001.jpg', '/cam', 'image/jpeg'), "
             "(2, '/cam/20151021_072800_002.jpg', '/cam', 'image/jpeg'), "
             "(3, '/cam/IMG_1.jpg', '/cam', 'image/jpeg'), "
             "(4, '/cam/IMG_1.dng', '/cam', '${MimeTypes.dng}'), "
-            "(5, NULL, NULL, NULL)",
+            '(5, NULL, NULL, NULL)',
           );
           raw.execute('PRAGMA user_version = 3');
         },
@@ -51,7 +51,7 @@ void main() {
     await db.customSelect('SELECT 1').get();
 
     final version = (await db.customSelect('PRAGMA user_version').get()).single.data['user_version'];
-    expect(version, 4);
+    expect(version, 5);
 
     final rows = await db.customSelect('SELECT id, baseName, stackKey, stackTileId FROM entry ORDER BY id').get();
     final byId = {for (final row in rows) row.data['id'] as int: row.data};

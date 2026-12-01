@@ -116,9 +116,13 @@ class VideoMetadataFormatter {
 
     // exclude date if it is suspiciously close to epoch
     if (dateMillis != null) {
-      final date = DateTime.fromMillisecondsSinceEpoch(dateMillis);
+      final date = DateTime.fromMillisecondsSinceEpoch(dateMillis, isUtc: false);
       if (!GregorianCalendarOps.instance.isSameYearMonthDay(date, epoch)) {
-        catalogMetadata = catalogMetadata.copyWith(dateMillis: dateMillis);
+        catalogMetadata = catalogMetadata.copyWith(
+          dateMillis: dateMillis,
+          // TODO TLAD [timezone] get time zone matching the date
+          timeZoneOffsetMinutes: catalogMetadata.timeZoneOffsetMinutes,
+        );
       }
     }
 

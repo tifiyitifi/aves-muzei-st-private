@@ -47,12 +47,12 @@ class $EntriesTableTable extends EntriesTable
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _sourceMimeTypeMeta = const VerificationMeta(
-    'sourceMimeType',
+  static const VerificationMeta _mimeTypeMeta = const VerificationMeta(
+    'mimeType',
   );
   @override
-  late final GeneratedColumn<String> sourceMimeType = GeneratedColumn<String>(
-    'sourceMimeType',
+  late final GeneratedColumn<String> mimeType = GeneratedColumn<String>(
+    'mimeType',
     aliasedName,
     true,
     type: DriftSqlType.string,
@@ -76,11 +76,12 @@ class $EntriesTableTable extends EntriesTable
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
-  static const VerificationMeta _sourceRotationDegreesMeta =
-      const VerificationMeta('sourceRotationDegrees');
+  static const VerificationMeta _rotationDegreesMeta = const VerificationMeta(
+    'rotationDegrees',
+  );
   @override
-  late final GeneratedColumn<int> sourceRotationDegrees = GeneratedColumn<int>(
-    'sourceRotationDegrees',
+  late final GeneratedColumn<int> rotationDegrees = GeneratedColumn<int>(
+    'rotationDegrees',
     aliasedName,
     true,
     type: DriftSqlType.int,
@@ -218,10 +219,10 @@ class $EntriesTableTable extends EntriesTable
     contentId,
     uri,
     path,
-    sourceMimeType,
+    mimeType,
     width,
     height,
-    sourceRotationDegrees,
+    rotationDegrees,
     sizeBytes,
     title,
     dateAddedSecs,
@@ -268,13 +269,10 @@ class $EntriesTableTable extends EntriesTable
         path.isAcceptableOrUnknown(data['path']!, _pathMeta),
       );
     }
-    if (data.containsKey('sourceMimeType')) {
+    if (data.containsKey('mimeType')) {
       context.handle(
-        _sourceMimeTypeMeta,
-        sourceMimeType.isAcceptableOrUnknown(
-          data['sourceMimeType']!,
-          _sourceMimeTypeMeta,
-        ),
+        _mimeTypeMeta,
+        mimeType.isAcceptableOrUnknown(data['mimeType']!, _mimeTypeMeta),
       );
     }
     if (data.containsKey('width')) {
@@ -289,12 +287,12 @@ class $EntriesTableTable extends EntriesTable
         height.isAcceptableOrUnknown(data['height']!, _heightMeta),
       );
     }
-    if (data.containsKey('sourceRotationDegrees')) {
+    if (data.containsKey('rotationDegrees')) {
       context.handle(
-        _sourceRotationDegreesMeta,
-        sourceRotationDegrees.isAcceptableOrUnknown(
-          data['sourceRotationDegrees']!,
-          _sourceRotationDegreesMeta,
+        _rotationDegreesMeta,
+        rotationDegrees.isAcceptableOrUnknown(
+          data['rotationDegrees']!,
+          _rotationDegreesMeta,
         ),
       );
     }
@@ -410,9 +408,9 @@ class $EntriesTableTable extends EntriesTable
         DriftSqlType.string,
         data['${effectivePrefix}path'],
       ),
-      sourceMimeType: attachedDatabase.typeMapping.read(
+      mimeType: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}sourceMimeType'],
+        data['${effectivePrefix}mimeType'],
       ),
       width: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -422,9 +420,9 @@ class $EntriesTableTable extends EntriesTable
         DriftSqlType.int,
         data['${effectivePrefix}height'],
       ),
-      sourceRotationDegrees: attachedDatabase.typeMapping.read(
+      rotationDegrees: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
-        data['${effectivePrefix}sourceRotationDegrees'],
+        data['${effectivePrefix}rotationDegrees'],
       ),
       sizeBytes: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
@@ -489,10 +487,10 @@ class EntriesTableData extends DataClass
   final int? contentId;
   final String? uri;
   final String? path;
-  final String? sourceMimeType;
+  final String? mimeType;
   final int? width;
   final int? height;
-  final int? sourceRotationDegrees;
+  final int? rotationDegrees;
   final int? sizeBytes;
   final String? title;
   final int? dateAddedSecs;
@@ -535,10 +533,10 @@ class EntriesTableData extends DataClass
     this.contentId,
     this.uri,
     this.path,
-    this.sourceMimeType,
+    this.mimeType,
     this.width,
     this.height,
-    this.sourceRotationDegrees,
+    this.rotationDegrees,
     this.sizeBytes,
     this.title,
     this.dateAddedSecs,
@@ -565,8 +563,8 @@ class EntriesTableData extends DataClass
     if (!nullToAbsent || path != null) {
       map['path'] = Variable<String>(path);
     }
-    if (!nullToAbsent || sourceMimeType != null) {
-      map['sourceMimeType'] = Variable<String>(sourceMimeType);
+    if (!nullToAbsent || mimeType != null) {
+      map['mimeType'] = Variable<String>(mimeType);
     }
     if (!nullToAbsent || width != null) {
       map['width'] = Variable<int>(width);
@@ -574,8 +572,8 @@ class EntriesTableData extends DataClass
     if (!nullToAbsent || height != null) {
       map['height'] = Variable<int>(height);
     }
-    if (!nullToAbsent || sourceRotationDegrees != null) {
-      map['sourceRotationDegrees'] = Variable<int>(sourceRotationDegrees);
+    if (!nullToAbsent || rotationDegrees != null) {
+      map['rotationDegrees'] = Variable<int>(rotationDegrees);
     }
     if (!nullToAbsent || sizeBytes != null) {
       map['sizeBytes'] = Variable<int>(sizeBytes);
@@ -624,18 +622,18 @@ class EntriesTableData extends DataClass
           : Value(contentId),
       uri: uri == null && nullToAbsent ? const Value.absent() : Value(uri),
       path: path == null && nullToAbsent ? const Value.absent() : Value(path),
-      sourceMimeType: sourceMimeType == null && nullToAbsent
+      mimeType: mimeType == null && nullToAbsent
           ? const Value.absent()
-          : Value(sourceMimeType),
+          : Value(mimeType),
       width: width == null && nullToAbsent
           ? const Value.absent()
           : Value(width),
       height: height == null && nullToAbsent
           ? const Value.absent()
           : Value(height),
-      sourceRotationDegrees: sourceRotationDegrees == null && nullToAbsent
+      rotationDegrees: rotationDegrees == null && nullToAbsent
           ? const Value.absent()
-          : Value(sourceRotationDegrees),
+          : Value(rotationDegrees),
       sizeBytes: sizeBytes == null && nullToAbsent
           ? const Value.absent()
           : Value(sizeBytes),
@@ -685,12 +683,10 @@ class EntriesTableData extends DataClass
       contentId: serializer.fromJson<int?>(json['contentId']),
       uri: serializer.fromJson<String?>(json['uri']),
       path: serializer.fromJson<String?>(json['path']),
-      sourceMimeType: serializer.fromJson<String?>(json['sourceMimeType']),
+      mimeType: serializer.fromJson<String?>(json['mimeType']),
       width: serializer.fromJson<int?>(json['width']),
       height: serializer.fromJson<int?>(json['height']),
-      sourceRotationDegrees: serializer.fromJson<int?>(
-        json['sourceRotationDegrees'],
-      ),
+      rotationDegrees: serializer.fromJson<int?>(json['rotationDegrees']),
       sizeBytes: serializer.fromJson<int?>(json['sizeBytes']),
       title: serializer.fromJson<String?>(json['title']),
       dateAddedSecs: serializer.fromJson<int?>(json['dateAddedSecs']),
@@ -715,10 +711,10 @@ class EntriesTableData extends DataClass
       'contentId': serializer.toJson<int?>(contentId),
       'uri': serializer.toJson<String?>(uri),
       'path': serializer.toJson<String?>(path),
-      'sourceMimeType': serializer.toJson<String?>(sourceMimeType),
+      'mimeType': serializer.toJson<String?>(mimeType),
       'width': serializer.toJson<int?>(width),
       'height': serializer.toJson<int?>(height),
-      'sourceRotationDegrees': serializer.toJson<int?>(sourceRotationDegrees),
+      'rotationDegrees': serializer.toJson<int?>(rotationDegrees),
       'sizeBytes': serializer.toJson<int?>(sizeBytes),
       'title': serializer.toJson<String?>(title),
       'dateAddedSecs': serializer.toJson<int?>(dateAddedSecs),
@@ -739,10 +735,10 @@ class EntriesTableData extends DataClass
     Value<int?> contentId = const Value.absent(),
     Value<String?> uri = const Value.absent(),
     Value<String?> path = const Value.absent(),
-    Value<String?> sourceMimeType = const Value.absent(),
+    Value<String?> mimeType = const Value.absent(),
     Value<int?> width = const Value.absent(),
     Value<int?> height = const Value.absent(),
-    Value<int?> sourceRotationDegrees = const Value.absent(),
+    Value<int?> rotationDegrees = const Value.absent(),
     Value<int?> sizeBytes = const Value.absent(),
     Value<String?> title = const Value.absent(),
     Value<int?> dateAddedSecs = const Value.absent(),
@@ -760,14 +756,12 @@ class EntriesTableData extends DataClass
     contentId: contentId.present ? contentId.value : this.contentId,
     uri: uri.present ? uri.value : this.uri,
     path: path.present ? path.value : this.path,
-    sourceMimeType: sourceMimeType.present
-        ? sourceMimeType.value
-        : this.sourceMimeType,
+    mimeType: mimeType.present ? mimeType.value : this.mimeType,
     width: width.present ? width.value : this.width,
     height: height.present ? height.value : this.height,
-    sourceRotationDegrees: sourceRotationDegrees.present
-        ? sourceRotationDegrees.value
-        : this.sourceRotationDegrees,
+    rotationDegrees: rotationDegrees.present
+        ? rotationDegrees.value
+        : this.rotationDegrees,
     sizeBytes: sizeBytes.present ? sizeBytes.value : this.sizeBytes,
     title: title.present ? title.value : this.title,
     dateAddedSecs: dateAddedSecs.present
@@ -795,14 +789,12 @@ class EntriesTableData extends DataClass
       contentId: data.contentId.present ? data.contentId.value : this.contentId,
       uri: data.uri.present ? data.uri.value : this.uri,
       path: data.path.present ? data.path.value : this.path,
-      sourceMimeType: data.sourceMimeType.present
-          ? data.sourceMimeType.value
-          : this.sourceMimeType,
+      mimeType: data.mimeType.present ? data.mimeType.value : this.mimeType,
       width: data.width.present ? data.width.value : this.width,
       height: data.height.present ? data.height.value : this.height,
-      sourceRotationDegrees: data.sourceRotationDegrees.present
-          ? data.sourceRotationDegrees.value
-          : this.sourceRotationDegrees,
+      rotationDegrees: data.rotationDegrees.present
+          ? data.rotationDegrees.value
+          : this.rotationDegrees,
       sizeBytes: data.sizeBytes.present ? data.sizeBytes.value : this.sizeBytes,
       title: data.title.present ? data.title.value : this.title,
       dateAddedSecs: data.dateAddedSecs.present
@@ -835,10 +827,10 @@ class EntriesTableData extends DataClass
           ..write('contentId: $contentId, ')
           ..write('uri: $uri, ')
           ..write('path: $path, ')
-          ..write('sourceMimeType: $sourceMimeType, ')
+          ..write('mimeType: $mimeType, ')
           ..write('width: $width, ')
           ..write('height: $height, ')
-          ..write('sourceRotationDegrees: $sourceRotationDegrees, ')
+          ..write('rotationDegrees: $rotationDegrees, ')
           ..write('sizeBytes: $sizeBytes, ')
           ..write('title: $title, ')
           ..write('dateAddedSecs: $dateAddedSecs, ')
@@ -861,10 +853,10 @@ class EntriesTableData extends DataClass
     contentId,
     uri,
     path,
-    sourceMimeType,
+    mimeType,
     width,
     height,
-    sourceRotationDegrees,
+    rotationDegrees,
     sizeBytes,
     title,
     dateAddedSecs,
@@ -886,10 +878,10 @@ class EntriesTableData extends DataClass
           other.contentId == this.contentId &&
           other.uri == this.uri &&
           other.path == this.path &&
-          other.sourceMimeType == this.sourceMimeType &&
+          other.mimeType == this.mimeType &&
           other.width == this.width &&
           other.height == this.height &&
-          other.sourceRotationDegrees == this.sourceRotationDegrees &&
+          other.rotationDegrees == this.rotationDegrees &&
           other.sizeBytes == this.sizeBytes &&
           other.title == this.title &&
           other.dateAddedSecs == this.dateAddedSecs &&
@@ -909,10 +901,10 @@ class EntriesTableCompanion extends UpdateCompanion<EntriesTableData> {
   final Value<int?> contentId;
   final Value<String?> uri;
   final Value<String?> path;
-  final Value<String?> sourceMimeType;
+  final Value<String?> mimeType;
   final Value<int?> width;
   final Value<int?> height;
-  final Value<int?> sourceRotationDegrees;
+  final Value<int?> rotationDegrees;
   final Value<int?> sizeBytes;
   final Value<String?> title;
   final Value<int?> dateAddedSecs;
@@ -930,10 +922,10 @@ class EntriesTableCompanion extends UpdateCompanion<EntriesTableData> {
     this.contentId = const Value.absent(),
     this.uri = const Value.absent(),
     this.path = const Value.absent(),
-    this.sourceMimeType = const Value.absent(),
+    this.mimeType = const Value.absent(),
     this.width = const Value.absent(),
     this.height = const Value.absent(),
-    this.sourceRotationDegrees = const Value.absent(),
+    this.rotationDegrees = const Value.absent(),
     this.sizeBytes = const Value.absent(),
     this.title = const Value.absent(),
     this.dateAddedSecs = const Value.absent(),
@@ -952,10 +944,10 @@ class EntriesTableCompanion extends UpdateCompanion<EntriesTableData> {
     this.contentId = const Value.absent(),
     this.uri = const Value.absent(),
     this.path = const Value.absent(),
-    this.sourceMimeType = const Value.absent(),
+    this.mimeType = const Value.absent(),
     this.width = const Value.absent(),
     this.height = const Value.absent(),
-    this.sourceRotationDegrees = const Value.absent(),
+    this.rotationDegrees = const Value.absent(),
     this.sizeBytes = const Value.absent(),
     this.title = const Value.absent(),
     this.dateAddedSecs = const Value.absent(),
@@ -974,10 +966,10 @@ class EntriesTableCompanion extends UpdateCompanion<EntriesTableData> {
     Expression<int>? contentId,
     Expression<String>? uri,
     Expression<String>? path,
-    Expression<String>? sourceMimeType,
+    Expression<String>? mimeType,
     Expression<int>? width,
     Expression<int>? height,
-    Expression<int>? sourceRotationDegrees,
+    Expression<int>? rotationDegrees,
     Expression<int>? sizeBytes,
     Expression<String>? title,
     Expression<int>? dateAddedSecs,
@@ -996,11 +988,10 @@ class EntriesTableCompanion extends UpdateCompanion<EntriesTableData> {
       if (contentId != null) 'contentId': contentId,
       if (uri != null) 'uri': uri,
       if (path != null) 'path': path,
-      if (sourceMimeType != null) 'sourceMimeType': sourceMimeType,
+      if (mimeType != null) 'mimeType': mimeType,
       if (width != null) 'width': width,
       if (height != null) 'height': height,
-      if (sourceRotationDegrees != null)
-        'sourceRotationDegrees': sourceRotationDegrees,
+      if (rotationDegrees != null) 'rotationDegrees': rotationDegrees,
       if (sizeBytes != null) 'sizeBytes': sizeBytes,
       if (title != null) 'title': title,
       if (dateAddedSecs != null) 'dateAddedSecs': dateAddedSecs,
@@ -1022,10 +1013,10 @@ class EntriesTableCompanion extends UpdateCompanion<EntriesTableData> {
     Value<int?>? contentId,
     Value<String?>? uri,
     Value<String?>? path,
-    Value<String?>? sourceMimeType,
+    Value<String?>? mimeType,
     Value<int?>? width,
     Value<int?>? height,
-    Value<int?>? sourceRotationDegrees,
+    Value<int?>? rotationDegrees,
     Value<int?>? sizeBytes,
     Value<String?>? title,
     Value<int?>? dateAddedSecs,
@@ -1044,11 +1035,10 @@ class EntriesTableCompanion extends UpdateCompanion<EntriesTableData> {
       contentId: contentId ?? this.contentId,
       uri: uri ?? this.uri,
       path: path ?? this.path,
-      sourceMimeType: sourceMimeType ?? this.sourceMimeType,
+      mimeType: mimeType ?? this.mimeType,
       width: width ?? this.width,
       height: height ?? this.height,
-      sourceRotationDegrees:
-          sourceRotationDegrees ?? this.sourceRotationDegrees,
+      rotationDegrees: rotationDegrees ?? this.rotationDegrees,
       sizeBytes: sizeBytes ?? this.sizeBytes,
       title: title ?? this.title,
       dateAddedSecs: dateAddedSecs ?? this.dateAddedSecs,
@@ -1080,8 +1070,8 @@ class EntriesTableCompanion extends UpdateCompanion<EntriesTableData> {
     if (path.present) {
       map['path'] = Variable<String>(path.value);
     }
-    if (sourceMimeType.present) {
-      map['sourceMimeType'] = Variable<String>(sourceMimeType.value);
+    if (mimeType.present) {
+      map['mimeType'] = Variable<String>(mimeType.value);
     }
     if (width.present) {
       map['width'] = Variable<int>(width.value);
@@ -1089,8 +1079,8 @@ class EntriesTableCompanion extends UpdateCompanion<EntriesTableData> {
     if (height.present) {
       map['height'] = Variable<int>(height.value);
     }
-    if (sourceRotationDegrees.present) {
-      map['sourceRotationDegrees'] = Variable<int>(sourceRotationDegrees.value);
+    if (rotationDegrees.present) {
+      map['rotationDegrees'] = Variable<int>(rotationDegrees.value);
     }
     if (sizeBytes.present) {
       map['sizeBytes'] = Variable<int>(sizeBytes.value);
@@ -1138,10 +1128,10 @@ class EntriesTableCompanion extends UpdateCompanion<EntriesTableData> {
           ..write('contentId: $contentId, ')
           ..write('uri: $uri, ')
           ..write('path: $path, ')
-          ..write('sourceMimeType: $sourceMimeType, ')
+          ..write('mimeType: $mimeType, ')
           ..write('width: $width, ')
           ..write('height: $height, ')
-          ..write('sourceRotationDegrees: $sourceRotationDegrees, ')
+          ..write('rotationDegrees: $rotationDegrees, ')
           ..write('sizeBytes: $sizeBytes, ')
           ..write('title: $title, ')
           ..write('dateAddedSecs: $dateAddedSecs, ')
@@ -1185,8 +1175,18 @@ class $DateTakenTableTable extends DateTakenTable
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _timeZoneOffsetMinutesMeta =
+      const VerificationMeta('timeZoneOffsetMinutes');
   @override
-  List<GeneratedColumn> get $columns => [id, dateMillis];
+  late final GeneratedColumn<int> timeZoneOffsetMinutes = GeneratedColumn<int>(
+    'timeZoneOffsetMinutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, dateMillis, timeZoneOffsetMinutes];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1208,6 +1208,15 @@ class $DateTakenTableTable extends DateTakenTable
         dateMillis.isAcceptableOrUnknown(data['dateMillis']!, _dateMillisMeta),
       );
     }
+    if (data.containsKey('timeZoneOffsetMinutes')) {
+      context.handle(
+        _timeZoneOffsetMinutesMeta,
+        timeZoneOffsetMinutes.isAcceptableOrUnknown(
+          data['timeZoneOffsetMinutes']!,
+          _timeZoneOffsetMinutesMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1225,6 +1234,10 @@ class $DateTakenTableTable extends DateTakenTable
         DriftSqlType.int,
         data['${effectivePrefix}dateMillis'],
       ),
+      timeZoneOffsetMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}timeZoneOffsetMinutes'],
+      ),
     );
   }
 
@@ -1238,13 +1251,21 @@ class DateTakenTableData extends DataClass
     implements Insertable<DateTakenTableData> {
   final int id;
   final int? dateMillis;
-  const DateTakenTableData({required this.id, this.dateMillis});
+  final int? timeZoneOffsetMinutes;
+  const DateTakenTableData({
+    required this.id,
+    this.dateMillis,
+    this.timeZoneOffsetMinutes,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     if (!nullToAbsent || dateMillis != null) {
       map['dateMillis'] = Variable<int>(dateMillis);
+    }
+    if (!nullToAbsent || timeZoneOffsetMinutes != null) {
+      map['timeZoneOffsetMinutes'] = Variable<int>(timeZoneOffsetMinutes);
     }
     return map;
   }
@@ -1255,6 +1276,9 @@ class DateTakenTableData extends DataClass
       dateMillis: dateMillis == null && nullToAbsent
           ? const Value.absent()
           : Value(dateMillis),
+      timeZoneOffsetMinutes: timeZoneOffsetMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeZoneOffsetMinutes),
     );
   }
 
@@ -1266,6 +1290,9 @@ class DateTakenTableData extends DataClass
     return DateTakenTableData(
       id: serializer.fromJson<int>(json['id']),
       dateMillis: serializer.fromJson<int?>(json['dateMillis']),
+      timeZoneOffsetMinutes: serializer.fromJson<int?>(
+        json['timeZoneOffsetMinutes'],
+      ),
     );
   }
   @override
@@ -1274,15 +1301,20 @@ class DateTakenTableData extends DataClass
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'dateMillis': serializer.toJson<int?>(dateMillis),
+      'timeZoneOffsetMinutes': serializer.toJson<int?>(timeZoneOffsetMinutes),
     };
   }
 
   DateTakenTableData copyWith({
     int? id,
     Value<int?> dateMillis = const Value.absent(),
+    Value<int?> timeZoneOffsetMinutes = const Value.absent(),
   }) => DateTakenTableData(
     id: id ?? this.id,
     dateMillis: dateMillis.present ? dateMillis.value : this.dateMillis,
+    timeZoneOffsetMinutes: timeZoneOffsetMinutes.present
+        ? timeZoneOffsetMinutes.value
+        : this.timeZoneOffsetMinutes,
   );
   DateTakenTableData copyWithCompanion(DateTakenTableCompanion data) {
     return DateTakenTableData(
@@ -1290,6 +1322,9 @@ class DateTakenTableData extends DataClass
       dateMillis: data.dateMillis.present
           ? data.dateMillis.value
           : this.dateMillis,
+      timeZoneOffsetMinutes: data.timeZoneOffsetMinutes.present
+          ? data.timeZoneOffsetMinutes.value
+          : this.timeZoneOffsetMinutes,
     );
   }
 
@@ -1297,46 +1332,60 @@ class DateTakenTableData extends DataClass
   String toString() {
     return (StringBuffer('DateTakenTableData(')
           ..write('id: $id, ')
-          ..write('dateMillis: $dateMillis')
+          ..write('dateMillis: $dateMillis, ')
+          ..write('timeZoneOffsetMinutes: $timeZoneOffsetMinutes')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, dateMillis);
+  int get hashCode => Object.hash(id, dateMillis, timeZoneOffsetMinutes);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is DateTakenTableData &&
           other.id == this.id &&
-          other.dateMillis == this.dateMillis);
+          other.dateMillis == this.dateMillis &&
+          other.timeZoneOffsetMinutes == this.timeZoneOffsetMinutes);
 }
 
 class DateTakenTableCompanion extends UpdateCompanion<DateTakenTableData> {
   final Value<int> id;
   final Value<int?> dateMillis;
+  final Value<int?> timeZoneOffsetMinutes;
   const DateTakenTableCompanion({
     this.id = const Value.absent(),
     this.dateMillis = const Value.absent(),
+    this.timeZoneOffsetMinutes = const Value.absent(),
   });
   DateTakenTableCompanion.insert({
     this.id = const Value.absent(),
     this.dateMillis = const Value.absent(),
+    this.timeZoneOffsetMinutes = const Value.absent(),
   });
   static Insertable<DateTakenTableData> custom({
     Expression<int>? id,
     Expression<int>? dateMillis,
+    Expression<int>? timeZoneOffsetMinutes,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (dateMillis != null) 'dateMillis': dateMillis,
+      if (timeZoneOffsetMinutes != null)
+        'timeZoneOffsetMinutes': timeZoneOffsetMinutes,
     });
   }
 
-  DateTakenTableCompanion copyWith({Value<int>? id, Value<int?>? dateMillis}) {
+  DateTakenTableCompanion copyWith({
+    Value<int>? id,
+    Value<int?>? dateMillis,
+    Value<int?>? timeZoneOffsetMinutes,
+  }) {
     return DateTakenTableCompanion(
       id: id ?? this.id,
       dateMillis: dateMillis ?? this.dateMillis,
+      timeZoneOffsetMinutes:
+          timeZoneOffsetMinutes ?? this.timeZoneOffsetMinutes,
     );
   }
 
@@ -1349,6 +1398,9 @@ class DateTakenTableCompanion extends UpdateCompanion<DateTakenTableData> {
     if (dateMillis.present) {
       map['dateMillis'] = Variable<int>(dateMillis.value);
     }
+    if (timeZoneOffsetMinutes.present) {
+      map['timeZoneOffsetMinutes'] = Variable<int>(timeZoneOffsetMinutes.value);
+    }
     return map;
   }
 
@@ -1356,7 +1408,8 @@ class DateTakenTableCompanion extends UpdateCompanion<DateTakenTableData> {
   String toString() {
     return (StringBuffer('DateTakenTableCompanion(')
           ..write('id: $id, ')
-          ..write('dateMillis: $dateMillis')
+          ..write('dateMillis: $dateMillis, ')
+          ..write('timeZoneOffsetMinutes: $timeZoneOffsetMinutes')
           ..write(')'))
         .toString();
   }
@@ -1394,6 +1447,16 @@ class $MetadataTableTable extends MetadataTable
   @override
   late final GeneratedColumn<int> dateMillis = GeneratedColumn<int>(
     'dateMillis',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _timeZoneOffsetMinutesMeta =
+      const VerificationMeta('timeZoneOffsetMinutes');
+  @override
+  late final GeneratedColumn<int> timeZoneOffsetMinutes = GeneratedColumn<int>(
+    'timeZoneOffsetMinutes',
     aliasedName,
     true,
     type: DriftSqlType.int,
@@ -1477,6 +1540,7 @@ class $MetadataTableTable extends MetadataTable
     id,
     mimeType,
     dateMillis,
+    timeZoneOffsetMinutes,
     flags,
     rotationDegrees,
     xmpSubjects,
@@ -1510,6 +1574,15 @@ class $MetadataTableTable extends MetadataTable
       context.handle(
         _dateMillisMeta,
         dateMillis.isAcceptableOrUnknown(data['dateMillis']!, _dateMillisMeta),
+      );
+    }
+    if (data.containsKey('timeZoneOffsetMinutes')) {
+      context.handle(
+        _timeZoneOffsetMinutesMeta,
+        timeZoneOffsetMinutes.isAcceptableOrUnknown(
+          data['timeZoneOffsetMinutes']!,
+          _timeZoneOffsetMinutesMeta,
+        ),
       );
     }
     if (data.containsKey('flags')) {
@@ -1581,6 +1654,10 @@ class $MetadataTableTable extends MetadataTable
         DriftSqlType.int,
         data['${effectivePrefix}dateMillis'],
       ),
+      timeZoneOffsetMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}timeZoneOffsetMinutes'],
+      ),
       flags: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}flags'],
@@ -1623,6 +1700,7 @@ class MetadataTableData extends DataClass
   final int id;
   final String? mimeType;
   final int? dateMillis;
+  final int? timeZoneOffsetMinutes;
   final int? flags;
   final int? rotationDegrees;
   final String? xmpSubjects;
@@ -1634,6 +1712,7 @@ class MetadataTableData extends DataClass
     required this.id,
     this.mimeType,
     this.dateMillis,
+    this.timeZoneOffsetMinutes,
     this.flags,
     this.rotationDegrees,
     this.xmpSubjects,
@@ -1651,6 +1730,9 @@ class MetadataTableData extends DataClass
     }
     if (!nullToAbsent || dateMillis != null) {
       map['dateMillis'] = Variable<int>(dateMillis);
+    }
+    if (!nullToAbsent || timeZoneOffsetMinutes != null) {
+      map['timeZoneOffsetMinutes'] = Variable<int>(timeZoneOffsetMinutes);
     }
     if (!nullToAbsent || flags != null) {
       map['flags'] = Variable<int>(flags);
@@ -1685,6 +1767,9 @@ class MetadataTableData extends DataClass
       dateMillis: dateMillis == null && nullToAbsent
           ? const Value.absent()
           : Value(dateMillis),
+      timeZoneOffsetMinutes: timeZoneOffsetMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(timeZoneOffsetMinutes),
       flags: flags == null && nullToAbsent
           ? const Value.absent()
           : Value(flags),
@@ -1718,6 +1803,9 @@ class MetadataTableData extends DataClass
       id: serializer.fromJson<int>(json['id']),
       mimeType: serializer.fromJson<String?>(json['mimeType']),
       dateMillis: serializer.fromJson<int?>(json['dateMillis']),
+      timeZoneOffsetMinutes: serializer.fromJson<int?>(
+        json['timeZoneOffsetMinutes'],
+      ),
       flags: serializer.fromJson<int?>(json['flags']),
       rotationDegrees: serializer.fromJson<int?>(json['rotationDegrees']),
       xmpSubjects: serializer.fromJson<String?>(json['xmpSubjects']),
@@ -1734,6 +1822,7 @@ class MetadataTableData extends DataClass
       'id': serializer.toJson<int>(id),
       'mimeType': serializer.toJson<String?>(mimeType),
       'dateMillis': serializer.toJson<int?>(dateMillis),
+      'timeZoneOffsetMinutes': serializer.toJson<int?>(timeZoneOffsetMinutes),
       'flags': serializer.toJson<int?>(flags),
       'rotationDegrees': serializer.toJson<int?>(rotationDegrees),
       'xmpSubjects': serializer.toJson<String?>(xmpSubjects),
@@ -1748,6 +1837,7 @@ class MetadataTableData extends DataClass
     int? id,
     Value<String?> mimeType = const Value.absent(),
     Value<int?> dateMillis = const Value.absent(),
+    Value<int?> timeZoneOffsetMinutes = const Value.absent(),
     Value<int?> flags = const Value.absent(),
     Value<int?> rotationDegrees = const Value.absent(),
     Value<String?> xmpSubjects = const Value.absent(),
@@ -1759,6 +1849,9 @@ class MetadataTableData extends DataClass
     id: id ?? this.id,
     mimeType: mimeType.present ? mimeType.value : this.mimeType,
     dateMillis: dateMillis.present ? dateMillis.value : this.dateMillis,
+    timeZoneOffsetMinutes: timeZoneOffsetMinutes.present
+        ? timeZoneOffsetMinutes.value
+        : this.timeZoneOffsetMinutes,
     flags: flags.present ? flags.value : this.flags,
     rotationDegrees: rotationDegrees.present
         ? rotationDegrees.value
@@ -1776,6 +1869,9 @@ class MetadataTableData extends DataClass
       dateMillis: data.dateMillis.present
           ? data.dateMillis.value
           : this.dateMillis,
+      timeZoneOffsetMinutes: data.timeZoneOffsetMinutes.present
+          ? data.timeZoneOffsetMinutes.value
+          : this.timeZoneOffsetMinutes,
       flags: data.flags.present ? data.flags.value : this.flags,
       rotationDegrees: data.rotationDegrees.present
           ? data.rotationDegrees.value
@@ -1796,6 +1892,7 @@ class MetadataTableData extends DataClass
           ..write('id: $id, ')
           ..write('mimeType: $mimeType, ')
           ..write('dateMillis: $dateMillis, ')
+          ..write('timeZoneOffsetMinutes: $timeZoneOffsetMinutes, ')
           ..write('flags: $flags, ')
           ..write('rotationDegrees: $rotationDegrees, ')
           ..write('xmpSubjects: $xmpSubjects, ')
@@ -1812,6 +1909,7 @@ class MetadataTableData extends DataClass
     id,
     mimeType,
     dateMillis,
+    timeZoneOffsetMinutes,
     flags,
     rotationDegrees,
     xmpSubjects,
@@ -1827,6 +1925,7 @@ class MetadataTableData extends DataClass
           other.id == this.id &&
           other.mimeType == this.mimeType &&
           other.dateMillis == this.dateMillis &&
+          other.timeZoneOffsetMinutes == this.timeZoneOffsetMinutes &&
           other.flags == this.flags &&
           other.rotationDegrees == this.rotationDegrees &&
           other.xmpSubjects == this.xmpSubjects &&
@@ -1840,6 +1939,7 @@ class MetadataTableCompanion extends UpdateCompanion<MetadataTableData> {
   final Value<int> id;
   final Value<String?> mimeType;
   final Value<int?> dateMillis;
+  final Value<int?> timeZoneOffsetMinutes;
   final Value<int?> flags;
   final Value<int?> rotationDegrees;
   final Value<String?> xmpSubjects;
@@ -1851,6 +1951,7 @@ class MetadataTableCompanion extends UpdateCompanion<MetadataTableData> {
     this.id = const Value.absent(),
     this.mimeType = const Value.absent(),
     this.dateMillis = const Value.absent(),
+    this.timeZoneOffsetMinutes = const Value.absent(),
     this.flags = const Value.absent(),
     this.rotationDegrees = const Value.absent(),
     this.xmpSubjects = const Value.absent(),
@@ -1863,6 +1964,7 @@ class MetadataTableCompanion extends UpdateCompanion<MetadataTableData> {
     this.id = const Value.absent(),
     this.mimeType = const Value.absent(),
     this.dateMillis = const Value.absent(),
+    this.timeZoneOffsetMinutes = const Value.absent(),
     this.flags = const Value.absent(),
     this.rotationDegrees = const Value.absent(),
     this.xmpSubjects = const Value.absent(),
@@ -1875,6 +1977,7 @@ class MetadataTableCompanion extends UpdateCompanion<MetadataTableData> {
     Expression<int>? id,
     Expression<String>? mimeType,
     Expression<int>? dateMillis,
+    Expression<int>? timeZoneOffsetMinutes,
     Expression<int>? flags,
     Expression<int>? rotationDegrees,
     Expression<String>? xmpSubjects,
@@ -1887,6 +1990,8 @@ class MetadataTableCompanion extends UpdateCompanion<MetadataTableData> {
       if (id != null) 'id': id,
       if (mimeType != null) 'mimeType': mimeType,
       if (dateMillis != null) 'dateMillis': dateMillis,
+      if (timeZoneOffsetMinutes != null)
+        'timeZoneOffsetMinutes': timeZoneOffsetMinutes,
       if (flags != null) 'flags': flags,
       if (rotationDegrees != null) 'rotationDegrees': rotationDegrees,
       if (xmpSubjects != null) 'xmpSubjects': xmpSubjects,
@@ -1901,6 +2006,7 @@ class MetadataTableCompanion extends UpdateCompanion<MetadataTableData> {
     Value<int>? id,
     Value<String?>? mimeType,
     Value<int?>? dateMillis,
+    Value<int?>? timeZoneOffsetMinutes,
     Value<int?>? flags,
     Value<int?>? rotationDegrees,
     Value<String?>? xmpSubjects,
@@ -1913,6 +2019,8 @@ class MetadataTableCompanion extends UpdateCompanion<MetadataTableData> {
       id: id ?? this.id,
       mimeType: mimeType ?? this.mimeType,
       dateMillis: dateMillis ?? this.dateMillis,
+      timeZoneOffsetMinutes:
+          timeZoneOffsetMinutes ?? this.timeZoneOffsetMinutes,
       flags: flags ?? this.flags,
       rotationDegrees: rotationDegrees ?? this.rotationDegrees,
       xmpSubjects: xmpSubjects ?? this.xmpSubjects,
@@ -1934,6 +2042,9 @@ class MetadataTableCompanion extends UpdateCompanion<MetadataTableData> {
     }
     if (dateMillis.present) {
       map['dateMillis'] = Variable<int>(dateMillis.value);
+    }
+    if (timeZoneOffsetMinutes.present) {
+      map['timeZoneOffsetMinutes'] = Variable<int>(timeZoneOffsetMinutes.value);
     }
     if (flags.present) {
       map['flags'] = Variable<int>(flags.value);
@@ -1965,6 +2076,7 @@ class MetadataTableCompanion extends UpdateCompanion<MetadataTableData> {
           ..write('id: $id, ')
           ..write('mimeType: $mimeType, ')
           ..write('dateMillis: $dateMillis, ')
+          ..write('timeZoneOffsetMinutes: $timeZoneOffsetMinutes, ')
           ..write('flags: $flags, ')
           ..write('rotationDegrees: $rotationDegrees, ')
           ..write('xmpSubjects: $xmpSubjects, ')
@@ -4633,10 +4745,10 @@ typedef $$EntriesTableTableCreateCompanionBuilder =
       Value<int?> contentId,
       Value<String?> uri,
       Value<String?> path,
-      Value<String?> sourceMimeType,
+      Value<String?> mimeType,
       Value<int?> width,
       Value<int?> height,
-      Value<int?> sourceRotationDegrees,
+      Value<int?> rotationDegrees,
       Value<int?> sizeBytes,
       Value<String?> title,
       Value<int?> dateAddedSecs,
@@ -4656,10 +4768,10 @@ typedef $$EntriesTableTableUpdateCompanionBuilder =
       Value<int?> contentId,
       Value<String?> uri,
       Value<String?> path,
-      Value<String?> sourceMimeType,
+      Value<String?> mimeType,
       Value<int?> width,
       Value<int?> height,
-      Value<int?> sourceRotationDegrees,
+      Value<int?> rotationDegrees,
       Value<int?> sizeBytes,
       Value<String?> title,
       Value<int?> dateAddedSecs,
@@ -4703,8 +4815,8 @@ class $$EntriesTableTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get sourceMimeType => $composableBuilder(
-    column: $table.sourceMimeType,
+  ColumnFilters<String> get mimeType => $composableBuilder(
+    column: $table.mimeType,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4718,8 +4830,8 @@ class $$EntriesTableTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get sourceRotationDegrees => $composableBuilder(
-    column: $table.sourceRotationDegrees,
+  ColumnFilters<int> get rotationDegrees => $composableBuilder(
+    column: $table.rotationDegrees,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4813,8 +4925,8 @@ class $$EntriesTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get sourceMimeType => $composableBuilder(
-    column: $table.sourceMimeType,
+  ColumnOrderings<String> get mimeType => $composableBuilder(
+    column: $table.mimeType,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -4828,8 +4940,8 @@ class $$EntriesTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get sourceRotationDegrees => $composableBuilder(
-    column: $table.sourceRotationDegrees,
+  ColumnOrderings<int> get rotationDegrees => $composableBuilder(
+    column: $table.rotationDegrees,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -4915,10 +5027,8 @@ class $$EntriesTableTableAnnotationComposer
   GeneratedColumn<String> get path =>
       $composableBuilder(column: $table.path, builder: (column) => column);
 
-  GeneratedColumn<String> get sourceMimeType => $composableBuilder(
-    column: $table.sourceMimeType,
-    builder: (column) => column,
-  );
+  GeneratedColumn<String> get mimeType =>
+      $composableBuilder(column: $table.mimeType, builder: (column) => column);
 
   GeneratedColumn<int> get width =>
       $composableBuilder(column: $table.width, builder: (column) => column);
@@ -4926,8 +5036,8 @@ class $$EntriesTableTableAnnotationComposer
   GeneratedColumn<int> get height =>
       $composableBuilder(column: $table.height, builder: (column) => column);
 
-  GeneratedColumn<int> get sourceRotationDegrees => $composableBuilder(
-    column: $table.sourceRotationDegrees,
+  GeneratedColumn<int> get rotationDegrees => $composableBuilder(
+    column: $table.rotationDegrees,
     builder: (column) => column,
   );
 
@@ -5013,10 +5123,10 @@ class $$EntriesTableTableTableManager
                 Value<int?> contentId = const Value.absent(),
                 Value<String?> uri = const Value.absent(),
                 Value<String?> path = const Value.absent(),
-                Value<String?> sourceMimeType = const Value.absent(),
+                Value<String?> mimeType = const Value.absent(),
                 Value<int?> width = const Value.absent(),
                 Value<int?> height = const Value.absent(),
-                Value<int?> sourceRotationDegrees = const Value.absent(),
+                Value<int?> rotationDegrees = const Value.absent(),
                 Value<int?> sizeBytes = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 Value<int?> dateAddedSecs = const Value.absent(),
@@ -5034,10 +5144,10 @@ class $$EntriesTableTableTableManager
                 contentId: contentId,
                 uri: uri,
                 path: path,
-                sourceMimeType: sourceMimeType,
+                mimeType: mimeType,
                 width: width,
                 height: height,
-                sourceRotationDegrees: sourceRotationDegrees,
+                rotationDegrees: rotationDegrees,
                 sizeBytes: sizeBytes,
                 title: title,
                 dateAddedSecs: dateAddedSecs,
@@ -5057,10 +5167,10 @@ class $$EntriesTableTableTableManager
                 Value<int?> contentId = const Value.absent(),
                 Value<String?> uri = const Value.absent(),
                 Value<String?> path = const Value.absent(),
-                Value<String?> sourceMimeType = const Value.absent(),
+                Value<String?> mimeType = const Value.absent(),
                 Value<int?> width = const Value.absent(),
                 Value<int?> height = const Value.absent(),
-                Value<int?> sourceRotationDegrees = const Value.absent(),
+                Value<int?> rotationDegrees = const Value.absent(),
                 Value<int?> sizeBytes = const Value.absent(),
                 Value<String?> title = const Value.absent(),
                 Value<int?> dateAddedSecs = const Value.absent(),
@@ -5078,10 +5188,10 @@ class $$EntriesTableTableTableManager
                 contentId: contentId,
                 uri: uri,
                 path: path,
-                sourceMimeType: sourceMimeType,
+                mimeType: mimeType,
                 width: width,
                 height: height,
-                sourceRotationDegrees: sourceRotationDegrees,
+                rotationDegrees: rotationDegrees,
                 sizeBytes: sizeBytes,
                 title: title,
                 dateAddedSecs: dateAddedSecs,
@@ -5096,7 +5206,16 @@ class $$EntriesTableTableTableManager
                 stackTileId: stackTileId,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$EntriesTableTable, EntriesTableData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $EntriesTableTable,
+                    EntriesTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -5121,9 +5240,17 @@ typedef $$EntriesTableTableProcessedTableManager =
       PrefetchHooks Function()
     >;
 typedef $$DateTakenTableTableCreateCompanionBuilder =
-    DateTakenTableCompanion Function({Value<int> id, Value<int?> dateMillis});
+    DateTakenTableCompanion Function({
+      Value<int> id,
+      Value<int?> dateMillis,
+      Value<int?> timeZoneOffsetMinutes,
+    });
 typedef $$DateTakenTableTableUpdateCompanionBuilder =
-    DateTakenTableCompanion Function({Value<int> id, Value<int?> dateMillis});
+    DateTakenTableCompanion Function({
+      Value<int> id,
+      Value<int?> dateMillis,
+      Value<int?> timeZoneOffsetMinutes,
+    });
 
 class $$DateTakenTableTableFilterComposer
     extends Composer<_$AppDatabase, $DateTakenTableTable> {
@@ -5141,6 +5268,11 @@ class $$DateTakenTableTableFilterComposer
 
   ColumnFilters<int> get dateMillis => $composableBuilder(
     column: $table.dateMillis,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timeZoneOffsetMinutes => $composableBuilder(
+    column: $table.timeZoneOffsetMinutes,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5163,6 +5295,11 @@ class $$DateTakenTableTableOrderingComposer
     column: $table.dateMillis,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get timeZoneOffsetMinutes => $composableBuilder(
+    column: $table.timeZoneOffsetMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$DateTakenTableTableAnnotationComposer
@@ -5179,6 +5316,11 @@ class $$DateTakenTableTableAnnotationComposer
 
   GeneratedColumn<int> get dateMillis => $composableBuilder(
     column: $table.dateMillis,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get timeZoneOffsetMinutes => $composableBuilder(
+    column: $table.timeZoneOffsetMinutes,
     builder: (column) => column,
   );
 }
@@ -5222,17 +5364,33 @@ class $$DateTakenTableTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<int?> dateMillis = const Value.absent(),
-              }) => DateTakenTableCompanion(id: id, dateMillis: dateMillis),
+                Value<int?> timeZoneOffsetMinutes = const Value.absent(),
+              }) => DateTakenTableCompanion(
+                id: id,
+                dateMillis: dateMillis,
+                timeZoneOffsetMinutes: timeZoneOffsetMinutes,
+              ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
                 Value<int?> dateMillis = const Value.absent(),
+                Value<int?> timeZoneOffsetMinutes = const Value.absent(),
               }) => DateTakenTableCompanion.insert(
                 id: id,
                 dateMillis: dateMillis,
+                timeZoneOffsetMinutes: timeZoneOffsetMinutes,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$DateTakenTableTable, DateTakenTableData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $DateTakenTableTable,
+                    DateTakenTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -5261,6 +5419,7 @@ typedef $$MetadataTableTableCreateCompanionBuilder =
       Value<int> id,
       Value<String?> mimeType,
       Value<int?> dateMillis,
+      Value<int?> timeZoneOffsetMinutes,
       Value<int?> flags,
       Value<int?> rotationDegrees,
       Value<String?> xmpSubjects,
@@ -5274,6 +5433,7 @@ typedef $$MetadataTableTableUpdateCompanionBuilder =
       Value<int> id,
       Value<String?> mimeType,
       Value<int?> dateMillis,
+      Value<int?> timeZoneOffsetMinutes,
       Value<int?> flags,
       Value<int?> rotationDegrees,
       Value<String?> xmpSubjects,
@@ -5304,6 +5464,11 @@ class $$MetadataTableTableFilterComposer
 
   ColumnFilters<int> get dateMillis => $composableBuilder(
     column: $table.dateMillis,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get timeZoneOffsetMinutes => $composableBuilder(
+    column: $table.timeZoneOffsetMinutes,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5367,6 +5532,11 @@ class $$MetadataTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get timeZoneOffsetMinutes => $composableBuilder(
+    column: $table.timeZoneOffsetMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get flags => $composableBuilder(
     column: $table.flags,
     builder: (column) => ColumnOrderings(column),
@@ -5420,6 +5590,11 @@ class $$MetadataTableTableAnnotationComposer
 
   GeneratedColumn<int> get dateMillis => $composableBuilder(
     column: $table.dateMillis,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get timeZoneOffsetMinutes => $composableBuilder(
+    column: $table.timeZoneOffsetMinutes,
     builder: (column) => column,
   );
 
@@ -5487,6 +5662,7 @@ class $$MetadataTableTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String?> mimeType = const Value.absent(),
                 Value<int?> dateMillis = const Value.absent(),
+                Value<int?> timeZoneOffsetMinutes = const Value.absent(),
                 Value<int?> flags = const Value.absent(),
                 Value<int?> rotationDegrees = const Value.absent(),
                 Value<String?> xmpSubjects = const Value.absent(),
@@ -5498,6 +5674,7 @@ class $$MetadataTableTableTableManager
                 id: id,
                 mimeType: mimeType,
                 dateMillis: dateMillis,
+                timeZoneOffsetMinutes: timeZoneOffsetMinutes,
                 flags: flags,
                 rotationDegrees: rotationDegrees,
                 xmpSubjects: xmpSubjects,
@@ -5511,6 +5688,7 @@ class $$MetadataTableTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<String?> mimeType = const Value.absent(),
                 Value<int?> dateMillis = const Value.absent(),
+                Value<int?> timeZoneOffsetMinutes = const Value.absent(),
                 Value<int?> flags = const Value.absent(),
                 Value<int?> rotationDegrees = const Value.absent(),
                 Value<String?> xmpSubjects = const Value.absent(),
@@ -5522,6 +5700,7 @@ class $$MetadataTableTableTableManager
                 id: id,
                 mimeType: mimeType,
                 dateMillis: dateMillis,
+                timeZoneOffsetMinutes: timeZoneOffsetMinutes,
                 flags: flags,
                 rotationDegrees: rotationDegrees,
                 xmpSubjects: xmpSubjects,
@@ -5531,7 +5710,16 @@ class $$MetadataTableTableTableManager
                 rating: rating,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$MetadataTableTable, MetadataTableData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $MetadataTableTable,
+                    MetadataTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -5756,7 +5944,16 @@ class $$AddressesTableTableTableManager
                 locality: locality,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$AddressesTableTable, AddressesTableData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AddressesTableTable,
+                    AddressesTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -5868,7 +6065,18 @@ class $$FavouritesTableTableTableManager
           createCompanionCallback: ({Value<int> id = const Value.absent()}) =>
               FavouritesTableCompanion.insert(id: id),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$FavouritesTableTable, FavouritesTableData>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $FavouritesTableTable,
+                    FavouritesTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -6055,7 +6263,16 @@ class $$CoversTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$CoversTableTable, CoversTableData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $CoversTableTable,
+                    CoversTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -6207,7 +6424,18 @@ class $$DynamicAlbumsTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$DynamicAlbumsTableTable, DynamicAlbumsTableData>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $DynamicAlbumsTableTable,
+                    DynamicAlbumsTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -6392,7 +6620,16 @@ class $$VaultsTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$VaultsTableTable, VaultsTableData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $VaultsTableTable,
+                    VaultsTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -6416,18 +6653,16 @@ typedef $$VaultsTableTableProcessedTableManager =
       VaultsTableData,
       PrefetchHooks Function()
     >;
-typedef $$TrashTableTableCreateCompanionBuilder =
-    TrashTableCompanion Function({
-      Value<int> id,
-      Value<String?> path,
-      Value<int?> dateMillis,
-    });
-typedef $$TrashTableTableUpdateCompanionBuilder =
-    TrashTableCompanion Function({
-      Value<int> id,
-      Value<String?> path,
-      Value<int?> dateMillis,
-    });
+typedef $$TrashTableTableCreateCompanionBuilder = TrashTableCompanion Function({
+  Value<int> id,
+  Value<String?> path,
+  Value<int?> dateMillis,
+});
+typedef $$TrashTableTableUpdateCompanionBuilder = TrashTableCompanion Function({
+  Value<int> id,
+  Value<String?> path,
+  Value<int?> dateMillis,
+});
 
 class $$TrashTableTableFilterComposer
     extends Composer<_$AppDatabase, $TrashTableTable> {
@@ -6529,16 +6764,11 @@ class $$TrashTableTableTableManager
               $$TrashTableTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$TrashTableTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                Value<String?> path = const Value.absent(),
-                Value<int?> dateMillis = const Value.absent(),
-              }) => TrashTableCompanion(
-                id: id,
-                path: path,
-                dateMillis: dateMillis,
-              ),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String?> path = const Value.absent(),
+            Value<int?> dateMillis = const Value.absent(),
+          }) => TrashTableCompanion(id: id, path: path, dateMillis: dateMillis),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
@@ -6550,7 +6780,16 @@ class $$TrashTableTableTableManager
                 dateMillis: dateMillis,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$TrashTableTable, TrashTableData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $TrashTableTable,
+                    TrashTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -6698,7 +6937,18 @@ class $$VideoPlaybackTableTableTableManager
                 resumeTimeMillis: resumeTimeMillis,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$VideoPlaybackTableTable, VideoPlaybackTableData>(
+                    table,
+                  ),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $VideoPlaybackTableTable,
+                    VideoPlaybackTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -6726,10 +6976,14 @@ typedef $$VideoPlaybackTableTableProcessedTableManager =
       VideoPlaybackTableData,
       PrefetchHooks Function()
     >;
-typedef $$DebugTableTableCreateCompanionBuilder =
-    DebugTableCompanion Function({Value<int> id, Value<String?> message});
-typedef $$DebugTableTableUpdateCompanionBuilder =
-    DebugTableCompanion Function({Value<int> id, Value<String?> message});
+typedef $$DebugTableTableCreateCompanionBuilder = DebugTableCompanion Function({
+  Value<int> id,
+  Value<String?> message,
+});
+typedef $$DebugTableTableUpdateCompanionBuilder = DebugTableCompanion Function({
+  Value<int> id,
+  Value<String?> message,
+});
 
 class $$DebugTableTableFilterComposer
     extends Composer<_$AppDatabase, $DebugTableTable> {
@@ -6816,18 +7070,25 @@ class $$DebugTableTableTableManager
               $$DebugTableTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$DebugTableTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                Value<String?> message = const Value.absent(),
-              }) => DebugTableCompanion(id: id, message: message),
-          createCompanionCallback:
-              ({
-                Value<int> id = const Value.absent(),
-                Value<String?> message = const Value.absent(),
-              }) => DebugTableCompanion.insert(id: id, message: message),
+          updateCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String?> message = const Value.absent(),
+          }) => DebugTableCompanion(id: id, message: message),
+          createCompanionCallback: ({
+            Value<int> id = const Value.absent(),
+            Value<String?> message = const Value.absent(),
+          }) => DebugTableCompanion.insert(id: id, message: message),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$DebugTableTable, DebugTableData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $DebugTableTable,
+                    DebugTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -6949,12 +7210,11 @@ class $$AppMetaTableTableTableManager
               $$AppMetaTableTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
               $$AppMetaTableTableAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<String> key = const Value.absent(),
-                Value<String?> value = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => AppMetaTableCompanion(key: key, value: value, rowid: rowid),
+          updateCompanionCallback: ({
+            Value<String> key = const Value.absent(),
+            Value<String?> value = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => AppMetaTableCompanion(key: key, value: value, rowid: rowid),
           createCompanionCallback:
               ({
                 required String key,
@@ -6966,7 +7226,16 @@ class $$AppMetaTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<$AppMetaTableTable, AppMetaTableData>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AppMetaTableTable,
+                    AppMetaTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),
@@ -7159,7 +7428,19 @@ class $$SettingsValuesTableTableTableManager
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable<
+                    $SettingsValuesTableTable,
+                    SettingsValuesTableData
+                  >(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $SettingsValuesTableTable,
+                    SettingsValuesTableData
+                  >(db, table, e),
+                ),
+              )
               .toList(),
           prefetchHooksCallback: null,
         ),

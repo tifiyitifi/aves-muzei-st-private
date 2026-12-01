@@ -36,7 +36,7 @@ import 'package:aves/widgets/common/behaviour/routes.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/search/page.dart';
 import 'package:aves/widgets/editor/entry_editor_page.dart';
-import 'package:aves/widgets/explorer/explorer_page.dart';
+import 'package:aves/widgets/explorer/page.dart';
 import 'package:aves/widgets/filter_grids/albums_page.dart';
 import 'package:aves/widgets/filter_grids/tags_page.dart';
 import 'package:aves/widgets/home/home_error.dart';
@@ -88,9 +88,14 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
   @override
   void initState() {
     super.initState();
-    _setup();
     imageCache.maximumSize = 1000;
     imageCache.maximumSizeBytes = 100 * (1 << 20); // MiB
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _setup(context);
   }
 
   @override
@@ -103,7 +108,7 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
         : const LegacyImportIndicator(),
   );
 
-  Future<void> _setup() async {
+  Future<void> _setup(BuildContext context) async {
     try {
       final stopwatch = Stopwatch()..start();
       if (await windowService.isActivity()) {
@@ -127,20 +132,21 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
 
         final date = DateFormat('yyyyMMdd_HHmmss', IntlUtils.rootLocaleName).format(DateTime.now());
         final success = await storageService.createFile(
-          basename: 'aves_debug_logs-$date}',
+          basename: 'aves_debug_logs-$date',
           mimeType: MimeTypes.plainText,
           bytes: Uint8List.fromList(utf8.encode(logs.join('\n'))),
         );
         if (success != null) {
+          final l10n = context.l10n;
           if (success) {
-            showFeedback(context, FeedbackType.info, context.l10n.genericSuccessFeedback);
+            showFeedback(context, FeedbackType.info, l10n.genericSuccessFeedback);
           } else {
-            showFeedback(context, FeedbackType.warn, context.l10n.genericFailureFeedback);
+            showFeedback(context, FeedbackType.warn, l10n.genericFailureFeedback);
           }
         }
         unawaited(
           Navigator.maybeOf(context)?.pushAndRemoveUntil(
-            await _getRedirectRoute(appMode),
+            await _getRedirectRoute(context, appMode),
             (route) => false,
           ),
         );
@@ -330,7 +336,7 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
       // e.g. when opening the viewer in `view` mode should replace a viewer in `main` mode
       unawaited(
         Navigator.maybeOf(context)?.pushAndRemoveUntil(
-          await _getRedirectRoute(appMode),
+          await _getRedirectRoute(context, appMode),
           (route) => false,
         ),
       );
@@ -374,8 +380,7 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
       source: source,
       filters: filters,
       listenToSource: true,
-      stackBursts: false,
-      stackDevelopedRaws: false,
+      allowStacks: false,
     );
     // useful when opening transient images from camera apps
     await source.checkForChanges();
@@ -396,12 +401,12 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
     final entry = await mediaFetchService.getEntry(uri, mimeType);
     if (entry != null) {
       // cataloguing is essential for coordinates and video rotation
-      await entry.catalog(background: false, force: false, persist: false);
+      await entry.catalog(background: false, force: false, persistSourceFields: false);
     }
     return entry;
   }
 
-  Future<Route> _getRedirectRoute(AppMode appMode) async {
+  Future<Route> _getRedirectRoute(BuildContext context, AppMode appMode) async {
     String routeName;
     Set<CollectionFilter?>? filters;
     switch (appMode) {

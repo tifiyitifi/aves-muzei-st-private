@@ -73,7 +73,7 @@ class PagedDiscoverer {
   /// of waiting for the background worker. Failures leave the row
   /// uncatalogued for the worker; never fail the sync.
   static Future<void> _defaultCatalogEntry(LocalMediaDb database, AvesEntry entry) async {
-    await entry.catalog(background: true, force: false, persist: true);
+    await entry.catalog(background: true, force: false, persistSourceFields: true);
     await database.updateCatalogMetadata(entry.id, entry.catalogMetadata);
   }
 

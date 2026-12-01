@@ -223,7 +223,7 @@ class PagedFilterSummaries implements FilterSummaryProvider {
     for (final slice in keysById.keys.slices(500)) {
       final entries = await database.loadEntriesById(slice.toSet());
       for (final entry in entries) {
-        entry.catalogDateMillis = dates[entry.id];
+        entry.setCatalogDate(dates[entry.id]?.$1, dates[entry.id]?.$2);
         for (final key in keysById[entry.id] ?? const <String>[]) {
           final current = _recentByFilterKey[key];
           if (current == null || entry.id == pinnedByKey[key]) {

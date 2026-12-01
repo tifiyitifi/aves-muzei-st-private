@@ -14,10 +14,10 @@ class EntriesTable extends Table {
   IntColumn get contentId => integer().named('contentId').nullable()();
   TextColumn get uri => text().nullable()();
   TextColumn get path => text().nullable()();
-  TextColumn get sourceMimeType => text().named('sourceMimeType').nullable()();
+  TextColumn get mimeType => text().named('mimeType').nullable()();
   IntColumn get width => integer().nullable()();
   IntColumn get height => integer().nullable()();
-  IntColumn get sourceRotationDegrees => integer().named('sourceRotationDegrees').nullable()();
+  IntColumn get rotationDegrees => integer().named('rotationDegrees').nullable()();
   IntColumn get sizeBytes => integer().named('sizeBytes').nullable()();
   TextColumn get title => text().nullable()();
   IntColumn get dateAddedSecs => integer().named('dateAddedSecs').nullable()();

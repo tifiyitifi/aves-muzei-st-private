@@ -1,4 +1,5 @@
 class MimeTypes {
+  static const any = '*/*';
   static const anyImage = 'image/*';
 
   // supported
@@ -7,19 +8,23 @@ class MimeTypes {
   static const bmpX = 'image/x-ms-bmp';
   static const gif = 'image/gif';
   static const heic = 'image/heic';
+  static const heicSequence = 'image/heic-sequence';
   static const heif = 'image/heif';
   static const ico = 'image/ico';
   static const icoX = 'image/x-icon';
   static const jpeg = 'image/jpeg';
   static const png = 'image/png';
   static const svg = 'image/svg+xml';
-  static const tiff = 'image/tiff';
+  static const tif = 'image/tif'; // non-standard, but present in the wild
+  static const tiff = 'image/tiff'; // https://en.wikipedia.org/wiki/TIFF
+  static const tiffFx = 'image/tiff-fx'; // https://en.wikipedia.org/wiki/TIFF
   static const webp = 'image/webp';
   static const wbmp = 'image/vnd.wap.wbmp';
 
   // unsupported
   static const aces = 'image/aces'; // https://en.wikipedia.org/wiki/Academy_Color_Encoding_System
   static const art = 'image/x-jg';
+  static const base64 = 'image/octet-stream';
   static const cdr = 'image/x-coreldraw';
   static const cdrt = 'image/x-coreldrawtemplate';
   static const cpt = 'image/x-corelphotopaint';
@@ -28,6 +33,7 @@ class MimeTypes {
   static const dxf = 'image/vnd.dxf';
   static const emf = 'image/emf'; // https://en.wikipedia.org/wiki/Windows_Metafile
   static const fits = 'image/fits'; // https://en.wikipedia.org/wiki/FITS
+  static const fst = 'image/vnd.fst'; // https://en.wikipedia.org/wiki/Microsoft_Development_Center_Norway
   static const jng = 'image/x-jng';
   static const jpeg2000 = 'image/jp2';
   static const jpx = 'image/jpx';
@@ -46,9 +52,12 @@ class MimeTypes {
   static const rgbe = 'image/vnd.radiance';
   static const sgif = 'image/vnd.sealedmedia.softseal.gif';
   static const tap = 'image/vnd.tencent.tap';
+  static const tga = 'image/tga'; // https://en.wikipedia.org/wiki/Truevision_TGA
+  static const tgaX = 'image/x-tga'; // https://en.wikipedia.org/wiki/Truevision_TGA
   static const vtf = 'image/vnd.valve.source.texture';
   static const wmf = 'image/wmf'; // https://en.wikipedia.org/wiki/Windows_Metafile
   static const xbm = 'image/x-xbitmap'; // https://en.wikipedia.org/wiki/X_BitMap
+  static const xcf = 'image/x-xcf'; // https://en.wikipedia.org/wiki/XCF_(file_format)
   static const xpm = 'image/x-xpixmap'; // https://en.wikipedia.org/wiki/X_PixMap
   static const xwd = 'image/x-xwindowdump'; // https://en.wikipedia.org/wiki/Xwd
 
@@ -94,8 +103,9 @@ class MimeTypes {
   static const gl = 'video/gl';
   static const lsf = 'video/x-la-asf';
   static const m4s = 'video/iso.segment';
+  static const matroska = 'video/matroska';
+  static const matroskaX = 'video/x-matroska';
   static const mkv = 'video/mkv';
-  static const mkvX = 'video/x-matroska';
   static const mov = 'video/quicktime';
   static const movX = 'video/x-quicktime';
   static const mp2p = 'video/mp2p';
@@ -120,12 +130,15 @@ class MimeTypes {
 
   // groups
 
+  // assume that `HEIF` is a `HEIC` (using the default `HEVC` codec)
+  static const heicTypes = {heic, heicSequence, heif};
+
   // formats that support transparency
-  static const Set<String> alphaImages = {avif, bmp, bmpX, gif, heic, heif, ico, icoX, png, svg, tiff, webp};
+  static const alphaImages = {avif, bmp, bmpX, gif, ...heicTypes, ico, icoX, png, svg, tiff, webp};
 
-  static const Set<String> rawImages = {arw, cr2, crw, dcr, dcraw, dng, dngX, erf, k25, kdc, mrw, nef, nrw, orf, pef, raf, raw, rw2, sr2, srf, srw, x3f};
+  static const rawImages = {arw, cr2, crw, dcr, dcraw, dng, dngX, erf, k25, kdc, mrw, nef, nrw, orf, pef, raf, raw, rw2, sr2, srf, srw, x3f};
 
-  static const Set<String> developedRawImages = {jpeg, heic, heif};
+  static const developedRawImages = {jpeg, heic, heif};
 
   static bool canHaveAlpha(String mimeType) => MimeTypes.alphaImages.contains(mimeType);
 
@@ -137,7 +150,15 @@ class MimeTypes {
 
   static bool isVisual(String mimeType) => isImage(mimeType) || isVideo(mimeType);
 
+  static bool isHeic(String? mimeType) => heicTypes.contains(mimeType);
+
   static String normalize(String mimeType) {
+    mimeType = mimeType.toLowerCase();
+
+    if (isHeic(mimeType)) {
+      return heic;
+    }
+
     switch (mimeType) {
       case avi:
       case aviMSVideo:
@@ -150,15 +171,16 @@ class MimeTypes {
       case flv:
       case flvX:
         return flv;
-      case heic:
-      case heif:
-        return heic;
       case mov:
       case movX:
         return mov;
       case psdVnd:
       case psdX:
         return psdVnd;
+      case tif:
+      case tiff:
+      case tiffFx:
+        return tiff;
       default:
         return mimeType;
     }

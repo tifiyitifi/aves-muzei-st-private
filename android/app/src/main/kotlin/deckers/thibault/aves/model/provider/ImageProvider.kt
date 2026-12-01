@@ -5,9 +5,11 @@ import android.app.RecoverableSecurityException
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.provider.BaseColumns
+import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.net.toUri
 import com.bumptech.glide.Glide
@@ -18,6 +20,7 @@ import deckers.thibault.aves.MainActivity.Companion.SCOPED_STORAGE_PERMISSION_RE
 import deckers.thibault.aves.glide.AvesAppGlideModule
 import deckers.thibault.aves.metadata.ExifInterfaceHelper
 import deckers.thibault.aves.metadata.ExifInterfaceHelper.getSafeDateMillis
+import deckers.thibault.aves.metadata.MediaMetadataRetrieverHelper.getSafeInt
 import deckers.thibault.aves.metadata.Metadata
 import deckers.thibault.aves.metadata.Metadata.TYPE_EXIF
 import deckers.thibault.aves.metadata.Metadata.TYPE_IPTC
@@ -31,26 +34,34 @@ import deckers.thibault.aves.metadata.MultiPage
 import deckers.thibault.aves.metadata.PixyMetaHelper
 import deckers.thibault.aves.metadata.PixyMetaHelper.extendedXmpDocString
 import deckers.thibault.aves.metadata.PixyMetaHelper.xmpDocString
-import deckers.thibault.aves.metadata.metadataextractor.Helper
+import deckers.thibault.aves.metadata.c2pa.C2paReading
+import deckers.thibault.aves.metadata.c2pa.C2paSigning
+import deckers.thibault.aves.metadata.c2pa.C2paValidity
+import deckers.thibault.aves.metadata.metadataextractor.MetadataExtractorHelper
+import deckers.thibault.aves.metadata.metadataextractor.SafeXmpReader
 import deckers.thibault.aves.metadata.xmp.GoogleXMP
 import deckers.thibault.aves.model.AvesEntry
+import deckers.thibault.aves.model.ContentAddress
+import deckers.thibault.aves.model.ContentProviderCrash
 import deckers.thibault.aves.model.EntryFields
 import deckers.thibault.aves.model.ExifInterfaceException
 import deckers.thibault.aves.model.ExifOrientationOp
 import deckers.thibault.aves.model.FieldMap
+import deckers.thibault.aves.model.FileDescriptorException
 import deckers.thibault.aves.model.NameConflictResolution
 import deckers.thibault.aves.model.NameConflictStrategy
 import deckers.thibault.aves.model.SourceEntry
+import deckers.thibault.aves.model.UndecodableContentException
+import deckers.thibault.aves.model.UndecodableCopyException
+import deckers.thibault.aves.storage.MediaStoreUriHelper
 import deckers.thibault.aves.storage.PermissionManager
 import deckers.thibault.aves.storage.StorageUtils
 import deckers.thibault.aves.storage.StorageUtils.ensureTrailingSeparator
 import deckers.thibault.aves.storage.StorageUtils.getVolumePath
 import deckers.thibault.aves.storage.apis.MediaStorePermissions
 import deckers.thibault.aves.storage.apis.StorageApi
-import deckers.thibault.aves.utils.BitmapUtils
-import deckers.thibault.aves.utils.BmpWriter
+import deckers.thibault.aves.utils.ContextUtils.queryContentPropValue
 import deckers.thibault.aves.utils.FileUtils
-import deckers.thibault.aves.utils.FileUtils.copyFrom
 import deckers.thibault.aves.utils.FileUtils.copyTo
 import deckers.thibault.aves.utils.FileUtils.getFileSize
 import deckers.thibault.aves.utils.LogUtils
@@ -59,14 +70,18 @@ import deckers.thibault.aves.utils.MimeTypes.canEditExif
 import deckers.thibault.aves.utils.MimeTypes.canEditIptc
 import deckers.thibault.aves.utils.MimeTypes.canEditXmp
 import deckers.thibault.aves.utils.MimeTypes.canReadWithExifInterface
+import deckers.thibault.aves.utils.MimeTypes.canReadWithMetadataExtractor
 import deckers.thibault.aves.utils.MimeTypes.canRemoveMetadata
 import deckers.thibault.aves.utils.MimeTypes.extensionFor
 import deckers.thibault.aves.utils.MimeTypes.isVideo
+import deckers.thibault.aves.utils.TimeZones
 import deckers.thibault.aves.utils.UriUtils.isContentScheme
 import deckers.thibault.aves.utils.UriUtils.isFileScheme
+import deckers.thibault.aves.utils.image.BitmapUtils
+import deckers.thibault.aves.utils.image.BmpWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -76,11 +91,18 @@ import java.nio.channels.Channels
 import java.util.Date
 import java.util.TimeZone
 import java.util.concurrent.CompletableFuture
-import kotlin.math.absoluteValue
+import kotlin.math.roundToInt
+import kotlin.time.Clock
 import androidx.exifinterface.media.ExifInterfaceFork as ExifInterface
 
 abstract class ImageProvider {
-    open fun fetchSingle(context: Context, uri: Uri, sourceMimeType: String?, allowUnsized: Boolean, callback: ImageOpCallback) {
+    open fun fetchSingle(
+        context: Context,
+        mimeTypeHint: String?,
+        uri: Uri,
+        allowUnsized: Boolean,
+        callback: ImageOpCallback,
+    ) {
         callback.onFailure(UnsupportedOperationException("`fetchSingle` is not supported by this image provider"))
     }
 
@@ -96,6 +118,10 @@ abstract class ImageProvider {
         } else {
             MediaStoreImageProvider.scanNewPathByMediaStore(context, path, mimeType)
         }
+    }
+
+    open fun scanPostMetadataEdit(context: Context, contentAddress: ContentAddress, newFields: FieldMap, callback: ImageOpCallback) {
+        throw UnsupportedOperationException("`scanPostMetadataEdit` is not supported by this image provider")
     }
 
     fun createSingle(
@@ -201,13 +227,12 @@ abstract class ImageProvider {
         if (StorageUtils.isInVault(context, path)) {
             FileImageProvider().apply {
                 val uri = Uri.fromFile(File(path))
-                deleteSingle(context, uri, path, mimeType)
+                deleteSingle(context, ContentAddress(mimeType = mimeType, uri = uri, path = path, pageId = null))
             }
         } else {
             MediaStoreImageProvider().apply {
-                val uri = getContentUriForPath(context, path)
-                uri ?: throw Exception("failed to find content URI for path=$path")
-                deleteSingle(context, uri, path, mimeType)
+                val uri = getContentUriForPath(context, path) ?: throw Exception("failed to find content URI for path=$path")
+                deleteSingle(context, ContentAddress(mimeType = mimeType, uri = uri, path = path, pageId = null))
             }
         }
     }
@@ -216,10 +241,12 @@ abstract class ImageProvider {
     // - there is a content row in the Media Store and there is a file on storage
     // - there is a content row in the Media Store, but there is no longer a file on storage
     // - there is no content row in the Media Store, but there is a file on storage
-    fun deleteSingle(context: Context, uri: Uri, filePath: String?, mimeType: String) {
-        filePath ?: throw Exception("failed to delete file because path is null")
+    fun deleteSingle(context: Context, contentAddress: ContentAddress) {
+        val mimeType = contentAddress.mimeType
+        val uri = contentAddress.uri
+        val path = contentAddress.path ?: throw Exception("failed to delete file because path is null")
 
-        val file = File(filePath)
+        val file = File(path)
 
         val initialContentExists = contentExists(context, uri)
         val initialFileExists = file.exists()
@@ -229,15 +256,16 @@ abstract class ImageProvider {
             // the delete request may yield a `RecoverableSecurityException` when using scoped storage,
             // even if we have permissions on the tree document via SAF
             val scopedStorage = Build.VERSION.SDK_INT > Build.VERSION_CODES.Q
-            if (MediaStorePermissions.canEdit(context, uri, mimeType) || !scopedStorage) {
-                Log.d(LOG_TAG, "delete via content resolver at uri=$uri")
+            if (MediaStorePermissions.canEdit(context, contentAddress) || !scopedStorage) {
+                val safeUri = StorageUtils.getSafeOutputUri(context, contentAddress)
+                Log.d(LOG_TAG, "delete via content resolver at safeUri=$safeUri")
                 try {
-                    val rowDeleted = context.contentResolver.delete(uri, null, null) > 0
-                    if (!rowDeleted && contentExists(context, uri)) {
+                    val rowDeleted = context.contentResolver.delete(safeUri, null, null) > 0
+                    if (!rowDeleted && contentExists(context, safeUri)) {
                         throw Exception("failed to delete row from content resolver")
                     }
                 } catch (ex: SecurityException) {
-                    Log.w(LOG_TAG, "caught a security exception when attempting to delete content at uri=$uri ex=${ex.message}")
+                    Log.w(LOG_TAG, "caught a security exception when attempting to delete content at safeUri=$safeUri for $contentAddress", ex)
                     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || context !is Activity) {
                         throw ex
                     }
@@ -258,7 +286,7 @@ abstract class ImageProvider {
                         throw Exception("failed to get permission from recoverable security exception", ex)
                     }
 
-                    return deleteSingle(context, uri, filePath, mimeType)
+                    return deleteSingle(context, contentAddress)
                 }
             }
         }
@@ -271,21 +299,21 @@ abstract class ImageProvider {
         } else if (uri.isFileScheme) {
             val uriFilePath = File(uri.path!!).path
             // URI and path both point to the same non-existent path
-            if (uriFilePath == filePath) return
+            if (uriFilePath == path) return
         }
 
         if (file.exists()) {
-            Log.d(LOG_TAG, "delete document at path=$filePath")
-            val df = StorageUtils.getDocumentFileForExistingFile(context, filePath = filePath, mediaUri = uri)
+            Log.d(LOG_TAG, "delete document at path=$path")
+            val df = StorageUtils.getDocumentFileForExistingFile(context, filePath = path, mediaUri = uri)
             if (df == null || !df.delete()) {
                 throw Exception("failed to delete document with df=$df")
             }
         }
 
-        if (contentExists(context, uri) && StorageUtils.isMediaStoreContentUri(uri)) {
+        if (contentExists(context, uri) && MediaStoreUriHelper.isMediaStoreContentUri(uri)) {
             // in theory, scanning an obsolete path should remove the entry from the Media Store
             // in practice, the entry may still be there afterward
-            MediaStoreImageProvider.scanObsoletePath(context, uri, filePath, mimeType)
+            MediaStoreImageProvider.scanObsoletePath(context, uri, path, mimeType)
         }
     }
 
@@ -326,7 +354,7 @@ abstract class ImageProvider {
 
                         val sourceFile = if (sourcePath != null) File(sourcePath) else null
                         if (sourceFile != null && !sourceFile.exists() && toBin) {
-                            deleteSingle(context, sourceUri, sourcePath, mimeType = mimeType)
+                            deleteSingle(context, ContentAddress(mimeType = mimeType, uri = sourceUri, path = sourcePath, pageId = null))
                             deletedFieldMap
                         } else {
                             var effectiveTargetDirPath = targetDir
@@ -512,7 +540,7 @@ abstract class ImageProvider {
                 if (!copy) {
                     // delete original entry
                     try {
-                        deleteSingle(context, sourceUri, sourcePath, mimeType)
+                        deleteSingle(context, ContentAddress(mimeType = mimeType, uri = sourceUri, path = sourcePath, pageId = null))
                     } catch (ex: Exception) {
                         Log.w(LOG_TAG, "failed to delete entry with path=$sourcePath", ex)
                     }
@@ -613,29 +641,27 @@ abstract class ImageProvider {
         throw UnsupportedOperationException("`renameSingle` is not supported by this image provider")
     }
 
-    open fun scanPostMetadataEdit(context: Context, path: String, uri: Uri, mimeType: String, newFields: FieldMap, callback: ImageOpCallback) {
-        throw UnsupportedOperationException("`scanPostMetadataEdit` is not supported by this image provider")
-    }
-
     suspend fun convertMultiple(
         context: Context,
-        imageExportMimeType: String,
+        exportMimeType: String,
         targetDir: String,
         entries: List<AvesEntry>,
-        quality: Int,
+        targetDimension: String,
         lengthUnit: String,
-        width: Int,
-        height: Int,
+        width: Int?,
+        height: Int?,
+        quality: Int,
         writeMetadata: Boolean,
         nameConflictStrategy: NameConflictStrategy,
         callback: ImageOpCallback,
     ) {
-        if (!supportedExportMimeTypes.contains(imageExportMimeType)) {
-            callback.onFailure(Exception("unsupported export MIME type=$imageExportMimeType"))
+        if (!supportedExportMimeTypes.contains(exportMimeType)) {
+            callback.onFailure(Exception("unsupported export MIME type=$exportMimeType"))
             return
         }
 
         for (entry in entries) {
+            val sourceMimeType = entry.mimeType
             val sourceUri = entry.uri
             val sourcePath = entry.path
             val pageId = entry.pageId
@@ -646,8 +672,25 @@ abstract class ImageProvider {
                 "success" to false,
             )
 
-            val sourceMimeType = entry.mimeType
-            val exportMimeType = if (isVideo(sourceMimeType)) sourceMimeType else imageExportMimeType
+            val targetWidth: Int
+            val targetHeight: Int
+            when (targetDimension) {
+                "width" -> {
+                    targetWidth = width!!
+                    targetHeight = (targetWidth / entry.displayAspectRatio).roundToInt()
+                }
+
+                "height" -> {
+                    targetHeight = height!!
+                    targetWidth = (targetHeight * entry.displayAspectRatio).roundToInt()
+                }
+
+                else -> {
+                    targetWidth = width!!
+                    targetHeight = height!!
+                }
+            }
+
             try {
                 val newFields = convertSingle(
                     context = context,
@@ -655,11 +698,11 @@ abstract class ImageProvider {
                     targetDir = targetDir,
                     quality = quality,
                     lengthUnit = lengthUnit,
-                    width = width,
-                    height = height,
+                    width = targetWidth,
+                    height = targetHeight,
                     writeMetadata = writeMetadata,
                     nameConflictStrategy = nameConflictStrategy,
-                    exportMimeType = exportMimeType,
+                    exportMimeType = if (isVideo(sourceMimeType)) sourceMimeType else exportMimeType,
                 )
                 result["newFields"] = newFields
                 result["success"] = true
@@ -684,10 +727,11 @@ abstract class ImageProvider {
     ): FieldMap {
         val sourceMimeType = sourceEntry.mimeType
         var sourceUri = sourceEntry.uri
+        val sourcePath = sourceEntry.path
         val pageId = sourceEntry.pageId
 
-        var desiredNameWithoutExtension = if (sourceEntry.path != null) {
-            val sourceFileName = File(sourceEntry.path).name
+        var desiredNameWithoutExtension = if (sourcePath != null) {
+            val sourceFileName = File(sourcePath).name
             sourceFileName.substringBeforeLast(".")
         } else {
             sourceUri.lastPathSegment!!
@@ -710,7 +754,8 @@ abstract class ImageProvider {
             conflictStrategy = nameConflictStrategy,
         )
         val targetNameWithoutExtension = resolution.nameWithoutExtension ?: return skippedFieldMap
-        resolution.replacementFile?.let { file ->
+        resolution.replacedFileCopy?.let { file ->
+            // TODO TLAD only do this when the source is the file being replaced
             sourceUri = Uri.fromFile(file)
         }
 
@@ -746,17 +791,19 @@ abstract class ImageProvider {
                     targetWidthPx = targetHeightPx.also { targetHeightPx = targetWidthPx }
                 }
 
+                val contentAddress = ContentAddress(mimeType = sourceMimeType, uri = sourceUri, path = sourcePath, pageId = pageId)
+
                 target = Glide.with(context.applicationContext)
                     .asBitmap()
                     .apply(AvesAppGlideModule.uncachedFullImageOptions)
-                    .load(AvesAppGlideModule.getModel(context, sourceUri, sourceMimeType, pageId, sourceEntry.sizeBytes))
+                    .load(AvesAppGlideModule.getModel(context, contentAddress, sourceEntry.sizeBytes))
                     .submit(targetWidthPx, targetHeightPx)
 
                 var bitmap = withContext(Dispatchers.IO) { target.get() }
                 if (needRotationAfterGlide) {
                     bitmap = BitmapUtils.applyExifOrientation(context, bitmap, rotationDegrees, sourceEntry.isFlipped)
                 }
-                bitmap ?: throw Exception("failed to get image for mimeType=$sourceMimeType uri=$sourceUri page=$pageId")
+                bitmap ?: throw Exception("failed to get image for $contentAddress")
 
                 targetMimeType = exportMimeType
                 write = { output ->
@@ -800,9 +847,12 @@ abstract class ImageProvider {
                     context = context,
                     sourceMimeType = sourceMimeType,
                     sourceUri = sourceUri,
-                    targetMimeType = targetMimeType,
-                    targetUri = targetUri,
-                    targetPath = targetPath,
+                    targetContentAddress = ContentAddress(
+                        mimeType = targetMimeType,
+                        uri = targetUri,
+                        path = targetPath,
+                        pageId = null,
+                    ),
                 )
             }
 
@@ -811,7 +861,7 @@ abstract class ImageProvider {
             // clearing Glide target should happen after effectively writing the bitmap
             Glide.with(context.applicationContext).clear(target)
 
-            resolution.replacementFile?.delete()
+            resolution.replacedFileCopy?.delete()
         }
     }
 
@@ -819,20 +869,19 @@ abstract class ImageProvider {
         context: Context,
         sourceMimeType: String,
         sourceUri: Uri,
-        targetMimeType: String,
-        targetUri: Uri,
-        targetPath: String,
+        targetContentAddress: ContentAddress,
     ) {
-        val editableFile = StorageUtils.createTempFile(context).apply {
-            // copy original file to a temporary file for editing
-            copyFrom(StorageUtils.openInputStream(context, targetUri), getFileSize(targetPath))
-        }
+        val targetMimeType = targetContentAddress.mimeType
+        val targetUri = targetContentAddress.uri
+        val targetPath = targetContentAddress.path ?: throw IllegalArgumentException("null path for $targetContentAddress")
+
+        // copy original file to a temporary file for editing
+        val editableFile = StorageUtils.createTempFile(context, targetUri, getFileSize(targetPath))
 
         // copy IPTC / XMP via PixyMeta
         PixyMetaHelper.copyIptcXmp(context, sourceMimeType, sourceUri, targetMimeType, targetUri, editableFile)
 
-        // copy Exif via ExifInterface
-
+        // copy Exif via `ExifInterface`
         val exifData = HashMap<String, String?>()
         val skippedTags = listOf(
             ExifInterface.TAG_IMAGE_LENGTH,
@@ -868,7 +917,7 @@ abstract class ImageProvider {
         }
 
         // copy the edited temporary file back to the original
-        editableFile.copyTo(outputStream(context, targetMimeType, targetUri, targetPath))
+        editableFile.copyTo(outputStream(context, targetContentAddress))
         editableFile.delete()
     }
 
@@ -912,17 +961,15 @@ abstract class ImageProvider {
             if (exifFields.isEmpty()) {
                 output.write(bytes)
             } else {
-                val editableFile = StorageUtils.createTempFile(context).apply {
-                    copyFrom(ByteArrayInputStream(bytes), bytes.size.toLong())
-                }
+                val editableFile = StorageUtils.createTempFile(context, bytes)
 
                 val exifInterface = ExifInterface(editableFile)
 
-                val rotationDegrees = exifFields["rotationDegrees"] as Int?
+                val rotationDegrees = exifFields[Metadata.FIELD_ROTATION_DEGREES] as Int?
                 if (rotationDegrees != null) {
                     // when the orientation is not defined, it returns `undefined (0)` instead of the orientation default value `normal (1)`
                     // in that case we explicitly set it to `normal` first
-                    // because ExifInterface fails to rotate an image with undefined orientation
+                    // because `ExifInterface` fails to rotate an image with undefined orientation
                     // as of androidx.exifinterface:exifinterface:1.3.0
                     val currentOrientation = exifInterface.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
                     if (currentOrientation == ExifInterface.ORIENTATION_UNDEFINED) {
@@ -931,17 +978,22 @@ abstract class ImageProvider {
                     exifInterface.rotate(rotationDegrees)
                 }
 
-                val dateTimeMillis = (exifFields["dateTimeMillis"] as Number?)?.toLong()
-                if (dateTimeMillis != null) {
-                    val dateString = ExifInterfaceHelper.DATETIME_FORMAT.format(Date(dateTimeMillis))
+                val dateMillis = (exifFields["dateTimeMillis"] as Number?)?.toLong()
+                val timeZoneOffsetMinutes = exifFields["timeZoneOffsetMinutes"] as Int?
+                if (dateMillis != null) {
+                    val dateString = ExifInterfaceHelper.formatDateTime(dateMillis, isUtc = timeZoneOffsetMinutes != null)
                     exifInterface.setAttribute(ExifInterface.TAG_DATETIME, dateString)
                     exifInterface.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, dateString)
 
-                    val timeZoneString = getTimeZoneString(TimeZone.getDefault(), dateTimeMillis)
+                    val timeZoneString = if (timeZoneOffsetMinutes != null) {
+                        TimeZones.format(timeZoneOffsetMinutes)
+                    } else {
+                        TimeZones.format(TimeZone.getDefault(), dateMillis)
+                    }
                     exifInterface.setAttribute(ExifInterface.TAG_OFFSET_TIME, timeZoneString)
                     exifInterface.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, timeZoneString)
 
-                    val sub = dateTimeMillis % 1000
+                    val sub = dateMillis % 1000
                     if (sub > 0) {
                         val subString = sub.toString()
                         exifInterface.setAttribute(ExifInterface.TAG_SUBSEC_TIME, subString)
@@ -1008,7 +1060,7 @@ abstract class ImageProvider {
     ): NameConflictResolution {
         val sanitizedNameWithoutExtension = sanitizeDesiredFileName(desiredNameWithoutExtension)
         var resolvedName: String? = sanitizedNameWithoutExtension
-        var replacementFile: File? = null
+        var replacedFileCopy: File? = null
 
         val extension = extensionFor(mimeType, defaultExtension)
         val targetFile = File(dir, "$sanitizedNameWithoutExtension$extension")
@@ -1027,7 +1079,7 @@ abstract class ImageProvider {
                 if (targetFile.exists()) {
                     // move replaced file to temp storage
                     // so that it can be used as a source for conversion or metadata copy
-                    replacementFile = StorageUtils.createTempFile(context).apply {
+                    replacedFileCopy = StorageUtils.createTempFile(context).apply {
                         targetFile.copyTo(outputStream())
                     }
                     deletePath(context, targetFile.path, mimeType)
@@ -1041,26 +1093,7 @@ abstract class ImageProvider {
             }
         }
 
-        return NameConflictResolution(resolvedName, replacementFile)
-    }
-
-    // cf `MetadataFetchHandler.getCatalogMetadataByMetadataExtractor()` for a more thorough check
-    fun detectMimeType(context: Context, uri: Uri, mimeType: String?, sizeBytes: Long?): String? {
-        var detectedMimeType: String? = null
-        if (MimeTypes.canReadWithMetadataExtractor(mimeType)) {
-            try {
-                Metadata.openSafeInputStream(context, uri, mimeType, sizeBytes)?.use { input ->
-                    detectedMimeType = Helper.readMimeType(input)
-                }
-            } catch (ex: Exception) {
-                Log.w(LOG_TAG, "failed to read metadata by metadata-extractor for mimeType=$mimeType uri=$uri", ex)
-            } catch (ex: NoClassDefFoundError) {
-                Log.w(LOG_TAG, "failed to read metadata by metadata-extractor for mimeType=$mimeType uri=$uri", ex)
-            } catch (ex: AssertionError) {
-                Log.w(LOG_TAG, "failed to read metadata by metadata-extractor for mimeType=$mimeType uri=$uri", ex)
-            }
-        }
-        return detectedMimeType
+        return NameConflictResolution(resolvedName, replacedFileCopy)
     }
 
     // editing may corrupt the file for various reasons,
@@ -1087,15 +1120,17 @@ abstract class ImageProvider {
 
     private fun editExif(
         context: Context,
-        path: String,
-        uri: Uri,
-        mimeType: String,
+        contentAddress: ContentAddress,
         sizeBytes: Long,
         callback: ImageOpCallback,
         autoCorrectTrailerOffset: Boolean = true,
         trailerDiff: Int = 0,
-        edit: (exif: ExifInterface) -> Unit,
+        editImage: (exifInterface: ExifInterface) -> Unit,
+        editTrailerVideo: (trailerVideoBytes: ByteArray?) -> ByteArray?,
     ): Boolean {
+        val mimeType = contentAddress.mimeType
+        val uri = contentAddress.uri
+
         if (!canEditExif(mimeType)) {
             callback.onFailure(UnsupportedOperationException("unsupported mimeType=$mimeType"))
             return false
@@ -1104,8 +1139,9 @@ abstract class ImageProvider {
         try {
             // ensure content is decodable before editing
             ensureDecodable(mimeType, context, uri)
-        } catch (ex: IOException) {
-            callback.onFailure(Exception("failed to decode content (exists=${contentExists(context, uri)}) before editing", ex))
+        } catch (ex: Exception) {
+            val fileExists = contentAddress.path?.let { File(it).exists() } ?: false
+            callback.onFailure(UndecodableContentException("failed to decode content before editing (exists at uri=${contentExists(context, uri)}, at path=$fileExists)", ex))
             return false
         }
 
@@ -1113,78 +1149,85 @@ abstract class ImageProvider {
         // may be temporary incorrect and not match results from `MediaScannerConnection`
         val originalFileSize = sizeBytes
 
-        var trailerVideoSize: Long
-        var isTrailerVideoValid: Boolean
+        val trailerVideoSize: Long = MultiPage.getTrailerVideoSize(context, contentAddress, originalFileSize)?.let { it + trailerDiff } ?: 0
+        val isTrailerVideoValid = trailerVideoSize > 0 && MultiPage.getTrailerVideoInfo(context, contentAddress, originalFileSize, trailerVideoSize) != null
         var trailerVideoBytes: ByteArray? = null
-        val editableFile = StorageUtils.createTempFile(context).apply {
-            trailerVideoSize = MultiPage.getTrailerVideoSize(context, uri, mimeType, originalFileSize)?.let { it + trailerDiff } ?: 0
-            isTrailerVideoValid = trailerVideoSize > 0 && MultiPage.getTrailerVideoInfo(context, uri, originalFileSize, trailerVideoSize) != null
-            try {
-                if (isTrailerVideoValid) {
-                    // handle motion photo and embedded video separately
-                    val imageSize = (originalFileSize - trailerVideoSize).toInt()
-                    val videoByteSize = trailerVideoSize.toInt()
-                    trailerVideoBytes = ByteArray(videoByteSize)
+        val editableFile = try {
+            if (isTrailerVideoValid) {
+                // handle motion photo and embedded video separately
+                val imageSize = (originalFileSize - trailerVideoSize).toInt()
+                val videoByteSize = trailerVideoSize.toInt()
+                trailerVideoBytes = ByteArray(videoByteSize)
 
-                    StorageUtils.openInputStream(context, uri)?.let { input ->
-                        val imageBytes = ByteArray(imageSize)
-                        input.read(imageBytes, 0, imageSize)
-                        input.read(trailerVideoBytes, 0, videoByteSize)
+                val input = StorageUtils.openInputStream(context, uri)
+                input ?: throw Exception("failed to open input stream from $contentAddress")
 
-                        // copy only the image to a temporary file for editing
-                        // video will be appended after metadata modification
-                        copyFrom(ByteArrayInputStream(imageBytes), imageBytes.size.toLong())
-                    }
-                } else {
-                    // copy original file to a temporary file for editing
-                    copyFrom(StorageUtils.openInputStream(context, uri), originalFileSize)
-                }
-            } catch (ex: Exception) {
-                callback.onFailure(ex)
-                return false
+                val imageBytes = ByteArray(imageSize)
+                input.read(imageBytes, 0, imageSize)
+                input.read(trailerVideoBytes, 0, videoByteSize)
+
+                // copy only the image to a temporary file for editing
+                // video will be appended after metadata modification
+                StorageUtils.createTempFile(context, imageBytes)
+            } else {
+                // copy original file to a temporary file for editing
+                StorageUtils.createTempFile(context, uri, originalFileSize)
             }
+        } catch (ex: Exception) {
+            callback.onFailure(ex)
+            return false
         }
 
         try {
             // ensure file is decodable before editing
             ensureDecodable(mimeType, editableFile)
-        } catch (ex: IOException) {
-            callback.onFailure(Exception("failed to decode editable file before editing, with trailer video size=$trailerVideoSize valid=$isTrailerVideoValid", ex))
+        } catch (ex: Exception) {
+            val sourceContentSize = context.queryContentPropValue(contentAddress.uri, contentAddress.mimeType, OpenableColumns.SIZE)
+            val sourceFileSize = contentAddress.path?.let { File(it) }?.let { if (it.exists()) it.length() else null }
+            val editableFileSize = editableFile.let { if (it.exists()) it.length() else null }
+            callback.onFailure(UndecodableCopyException("failed to decode editable file before editing (sourceContentSize=$sourceContentSize, sourceFileSize=$sourceFileSize, editableFileSize=$editableFileSize)", ex))
             return false
         }
 
         try {
-            edit(ExifInterface(editableFile))
+            editImage(ExifInterface(editableFile))
 
-            val editableFileSizeBytes = getFileSize(editableFile.path)
+            val editableFilePath = editableFile.path
+            val editableFileSizeBytes = getFileSize(editableFilePath)
             if (editableFileSizeBytes == 0L) {
                 callback.onFailure(Exception("editing Exif yielded an empty file"))
                 return false
             }
 
-            val editedMimeType = detectMimeType(context, Uri.fromFile(editableFile), mimeType, editableFileSizeBytes)
+            val editedMimeType = MetadataExtractorHelper.readMimeType(
+                context = context,
+                mimeType = mimeType,
+                uri = Uri.fromFile(editableFile),
+                path = editableFilePath,
+                sizeBytes = editableFileSizeBytes,
+            )
             if (editedMimeType != mimeType) {
-                throw Exception("editing Exif changes mimeType=$mimeType -> $editedMimeType for uri=$uri path=$path")
+                throw Exception("editing Exif changes mimeType=$mimeType -> $editedMimeType for $contentAddress")
             }
 
             // ensure file is decodable after editing
             ensureDecodable(mimeType, editableFile)
 
+            trailerVideoBytes = editTrailerVideo(trailerVideoBytes)
             if (trailerVideoBytes != null) {
                 // append trailer video, if any
                 editableFile.appendBytes(trailerVideoBytes)
             }
 
             // copy the edited temporary file back to the original
-            editableFile.copyTo(outputStream(context, mimeType, uri, path))
+            editableFile.copyTo(outputStream(context, contentAddress))
 
             if (autoCorrectTrailerOffset && !checkTrailerOffset(
                     context = context,
-                    path = path,
-                    uri = uri,
-                    mimeType = mimeType,
+                    contentAddress = contentAddress,
                     sizeBytes = sizeBytes,
-                    trailerOffset = trailerVideoBytes?.size,
+                    originalTrailerOffset = trailerVideoSize,
+                    editedTrailerOffset = trailerVideoBytes?.size?.toLong(),
                     editedFile = editableFile,
                     callback = callback,
                 )
@@ -1192,7 +1235,7 @@ abstract class ImageProvider {
                 return false
             }
             editableFile.delete()
-        } catch (ex: IOException) {
+        } catch (ex: Exception) {
             callback.onFailure(ex)
             return false
         }
@@ -1202,15 +1245,16 @@ abstract class ImageProvider {
 
     private fun editIptc(
         context: Context,
-        path: String,
-        uri: Uri,
-        mimeType: String,
+        contentAddress: ContentAddress,
         sizeBytes: Long,
         callback: ImageOpCallback,
         autoCorrectTrailerOffset: Boolean = true,
         trailerDiff: Int = 0,
         iptc: List<FieldMap>?,
     ): Boolean {
+        val mimeType = contentAddress.mimeType
+        val uri = contentAddress.uri
+
         if (!canEditIptc(mimeType)) {
             callback.onFailure(UnsupportedOperationException("unsupported mimeType=$mimeType"))
             return false
@@ -1220,34 +1264,33 @@ abstract class ImageProvider {
         // may be temporary incorrect and not match results from `MediaScannerConnection`
         val originalFileSize = sizeBytes
 
+        val trailerVideoSize: Long = MultiPage.getTrailerVideoSize(context, contentAddress, originalFileSize)?.let { it + trailerDiff } ?: 0
+        val isTrailerVideoValid = trailerVideoSize > 0 && MultiPage.getTrailerVideoInfo(context, contentAddress, originalFileSize, trailerVideoSize) != null
         var trailerVideoBytes: ByteArray? = null
-        val editableFile = StorageUtils.createTempFile(context).apply {
-            val trailerVideoSize = MultiPage.getTrailerVideoSize(context, uri, mimeType, originalFileSize)?.let { it + trailerDiff }
-            val isTrailerVideoValid = trailerVideoSize != null && MultiPage.getTrailerVideoInfo(context, uri, originalFileSize, trailerVideoSize) != null
-            try {
-                if (trailerVideoSize != null && isTrailerVideoValid) {
-                    // handle motion photo and embedded video separately
-                    val imageSize = (originalFileSize - trailerVideoSize).toInt()
-                    val videoByteSize = trailerVideoSize.toInt()
-                    trailerVideoBytes = ByteArray(videoByteSize)
+        val editableFile = try {
+            if (isTrailerVideoValid) {
+                // handle motion photo and embedded video separately
+                val imageSize = (originalFileSize - trailerVideoSize).toInt()
+                val videoByteSize = trailerVideoSize.toInt()
+                trailerVideoBytes = ByteArray(videoByteSize)
 
-                    StorageUtils.openInputStream(context, uri)?.let { input ->
-                        val imageBytes = ByteArray(imageSize)
-                        input.read(imageBytes, 0, imageSize)
-                        input.read(trailerVideoBytes, 0, videoByteSize)
+                val input = StorageUtils.openInputStream(context, uri)
+                input ?: throw Exception("failed to open input stream from $contentAddress")
 
-                        // copy only the image to a temporary file for editing
-                        // video will be appended after metadata modification
-                        copyFrom(ByteArrayInputStream(imageBytes), imageBytes.size.toLong())
-                    }
-                } else {
-                    // copy original file to a temporary file for editing
-                    copyFrom(StorageUtils.openInputStream(context, uri), originalFileSize)
-                }
-            } catch (ex: Exception) {
-                callback.onFailure(ex)
-                return false
+                val imageBytes = ByteArray(imageSize)
+                input.read(imageBytes, 0, imageSize)
+                input.read(trailerVideoBytes, 0, videoByteSize)
+
+                // copy only the image to a temporary file for editing
+                // video will be appended after metadata modification
+                StorageUtils.createTempFile(context, imageBytes)
+            } else {
+                // copy original file to a temporary file for editing
+                StorageUtils.createTempFile(context, uri, originalFileSize)
             }
+        } catch (ex: Exception) {
+            callback.onFailure(ex)
+            return false
         }
 
         try {
@@ -1280,15 +1323,14 @@ abstract class ImageProvider {
             }
 
             // copy the edited temporary file back to the original
-            editableFile.copyTo(outputStream(context, mimeType, uri, path))
+            editableFile.copyTo(outputStream(context, contentAddress))
 
             if (autoCorrectTrailerOffset && !checkTrailerOffset(
                     context = context,
-                    path = path,
-                    uri = uri,
-                    mimeType = mimeType,
+                    contentAddress = contentAddress,
                     sizeBytes = sizeBytes,
-                    trailerOffset = trailerVideoBytes?.size,
+                    originalTrailerOffset = trailerVideoSize,
+                    editedTrailerOffset = trailerVideoBytes?.size?.toLong(),
                     editedFile = editableFile,
                     callback = callback,
                 )
@@ -1296,7 +1338,7 @@ abstract class ImageProvider {
                 return false
             }
             editableFile.delete()
-        } catch (ex: IOException) {
+        } catch (ex: Exception) {
             callback.onFailure(ex)
             return false
         }
@@ -1306,13 +1348,14 @@ abstract class ImageProvider {
 
     private fun editMp4Metadata(
         context: Context,
-        path: String,
-        uri: Uri,
-        mimeType: String,
+        contentAddress: ContentAddress,
         callback: ImageOpCallback,
-        fieldsToEdit: Map<*, *>,
-        newFields: FieldMap? = null,
+        fieldsToEdit: Map<String, String?>,
+        newFields: FieldMap,
     ): Boolean {
+        val mimeType = contentAddress.mimeType
+        val uri = contentAddress.uri
+
         if (mimeType != MimeTypes.MP4) {
             callback.onFailure(UnsupportedOperationException("unsupported mimeType=$mimeType"))
             return false
@@ -1321,32 +1364,30 @@ abstract class ImageProvider {
         try {
             val edits = Mp4ParserHelper.computeEdits(context, uri) { isoFile ->
                 fieldsToEdit.forEach { kv ->
-                    val tag = kv.key as String
-                    val value = kv.value as String?
+                    val tag = kv.key
+                    val value = kv.value
                     when (tag) {
-                        "gpsCoordinates" -> isoFile.updateLocation(value)
-                        "rotationDegrees" -> {
+                        Metadata.FIELD_GPS_COORDINATES -> isoFile.updateLocation(value)
+                        Metadata.FIELD_ROTATION_DEGREES -> {
                             val degrees = value?.toIntOrNull() ?: throw Exception("failed because of invalid rotation=$value")
-                            if (isoFile.updateRotation(degrees) && newFields != null) {
+                            if (isoFile.updateRotation(degrees)) {
                                 newFields["rotationDegrees"] = degrees
                             }
                         }
 
-                        "xmp" -> isoFile.updateXmp(value)
+                        Metadata.FIELD_XMP -> isoFile.updateXmp(value)
                     }
                 }
             }
 
             val pfd = StorageUtils.openOutputFileDescriptor(
                 context = context,
-                mimeType = mimeType,
-                uri = uri,
-                filePath = path,
+                contentAddress = contentAddress,
                 // do not truncate with "t"
                 // "w" is enough on API 29+, but it will yield an empty file on API <29
                 // so "r" is necessary for backward compatibility
                 mode = "rw",
-            ) ?: throw Exception("failed to open file descriptor for uri=$uri path=$path")
+            ) ?: throw FileDescriptorException("failed to open output file descriptor for $contentAddress")
             pfd.use {
                 FileOutputStream(it.fileDescriptor).use { outputStream ->
                     outputStream.channel.use { outputChannel ->
@@ -1375,17 +1416,17 @@ abstract class ImageProvider {
     // or provide `coreXmp` and `extendedXmp` to set them
     private fun editXmp(
         context: Context,
-        path: String,
-        uri: Uri,
-        mimeType: String,
+        contentAddress: ContentAddress,
         sizeBytes: Long,
         callback: ImageOpCallback,
         autoCorrectTrailerOffset: Boolean = true,
-        trailerDiff: Int = 0,
+        trailerDiff: Long = 0L,
         coreXmp: String? = null,
         extendedXmp: String? = null,
         editCoreXmp: ((xmp: String) -> String)? = null,
     ): Boolean {
+        val mimeType = contentAddress.mimeType
+
         if (!canEditXmp(mimeType)) {
             callback.onFailure(UnsupportedOperationException("unsupported mimeType=$mimeType"))
             return false
@@ -1394,11 +1435,10 @@ abstract class ImageProvider {
         if (mimeType == MimeTypes.MP4) {
             return editMp4Metadata(
                 context = context,
-                path = path,
-                uri = uri,
-                mimeType = mimeType,
+                contentAddress = contentAddress,
                 callback = callback,
-                fieldsToEdit = mapOf("xmp" to coreXmp),
+                fieldsToEdit = mapOf(Metadata.FIELD_XMP to coreXmp),
+                newFields = hashMapOf(),
             )
         }
 
@@ -1406,13 +1446,12 @@ abstract class ImageProvider {
         // may be temporary incorrect and not match results from `MediaScannerConnection`
         val originalFileSize = sizeBytes
 
-        val trailerVideoSize = MultiPage.getTrailerVideoSize(context, uri, mimeType, originalFileSize)?.let { it.toInt() + trailerDiff }
+        val trailerVideoSize = MultiPage.getTrailerVideoSize(context, contentAddress, originalFileSize)?.let { it.toInt() + trailerDiff } ?: 0
         val editableFile = StorageUtils.createTempFile(context).apply {
             try {
                 editXmpWithPixy(
                     context = context,
-                    uri = uri,
-                    mimeType = mimeType,
+                    contentAddress = contentAddress,
                     coreXmp = coreXmp,
                     extendedXmp = extendedXmp,
                     editCoreXmp = editCoreXmp,
@@ -1423,23 +1462,31 @@ abstract class ImageProvider {
                 return false
             }
         }
+        val editedContentAddress = ContentAddress(mimeType = mimeType, uri = Uri.fromFile(editableFile), path = editableFile.path, pageId = null)
 
-        if (getFileSize(editableFile.path) == 0L) {
+        val editedFileSize = getFileSize(editableFile.path)
+        if (editedFileSize == 0L) {
             callback.onFailure(Exception("editing XMP yielded an empty file"))
+            return false
+        }
+
+        val sourceMetadataErrors = getMetadataErrors(context, contentAddress, sizeBytes = editedFileSize)
+        val editedMetadataErrors = getMetadataErrors(context, editedContentAddress, sizeBytes = editedFileSize)
+        if (editedMetadataErrors.subtract(sourceMetadataErrors).isNotEmpty()) {
+            callback.onFailure(Exception("editing XMP yielded new metadata errors"))
             return false
         }
 
         try {
             // copy the edited temporary file back to the original
-            editableFile.copyTo(outputStream(context, mimeType, uri, path))
+            editableFile.copyTo(outputStream(context, contentAddress))
 
             if (autoCorrectTrailerOffset && !checkTrailerOffset(
                     context = context,
-                    path = path,
-                    uri = uri,
-                    mimeType = mimeType,
+                    contentAddress = contentAddress,
                     sizeBytes = sizeBytes,
-                    trailerOffset = trailerVideoSize,
+                    originalTrailerOffset = trailerVideoSize,
+                    editedTrailerOffset = trailerVideoSize,
                     editedFile = editableFile,
                     callback = callback,
                 )
@@ -1447,7 +1494,7 @@ abstract class ImageProvider {
                 return false
             }
             editableFile.delete()
-        } catch (ex: IOException) {
+        } catch (ex: Exception) {
             callback.onFailure(ex)
             return false
         }
@@ -1457,13 +1504,15 @@ abstract class ImageProvider {
 
     private fun editXmpWithPixy(
         context: Context,
-        uri: Uri,
-        mimeType: String,
+        contentAddress: ContentAddress,
         coreXmp: String?,
         extendedXmp: String?,
         editCoreXmp: ((xmp: String) -> String)?,
         editableFile: File
     ) {
+        val mimeType = contentAddress.mimeType
+        val uri = contentAddress.uri
+
         var editedXmpString = coreXmp
         var editedExtendedXmp = extendedXmp
         if (editCoreXmp != null) {
@@ -1496,119 +1545,277 @@ abstract class ImageProvider {
         }
     }
 
+    fun getMetadataErrors(context: Context, contentAddress: ContentAddress, sizeBytes: Long): Set<String> {
+        if (canReadWithMetadataExtractor(contentAddress.mimeType)) {
+            try {
+                Metadata.openSafeInputStream(context, contentAddress, sizeBytes)?.use { input ->
+                    val metadata = MetadataExtractorHelper.safeRead(input, sizeBytes, contentAddress.path, SafeXmpReader.MINIMAL_PARSE_OPTIONS)
+                    return metadata.directories.filter { it.hasErrors() }.map { "${it.name}-${it.errors}" }.toSet()
+                }
+            } catch (ex: Exception) {
+                Log.w(LOG_TAG, "failed to check whether metadata has errors", ex)
+            } catch (ex: NoClassDefFoundError) {
+                Log.w(LOG_TAG, "failed to check whether metadata has errors", ex)
+            } catch (ex: AssertionError) {
+                Log.w(LOG_TAG, "failed to check whether metadata has errors", ex)
+            }
+        }
+        return HashSet()
+    }
+
     // A few bytes are sometimes appended when writing to a document output stream.
     // In that case, we need to adjust the trailer video offset accordingly and rewrite the file.
     // returns whether the file at `path` is fine
     private fun checkTrailerOffset(
         context: Context,
-        path: String,
-        uri: Uri,
-        mimeType: String,
+        contentAddress: ContentAddress,
         sizeBytes: Long,
-        trailerOffset: Number?,
+        originalTrailerOffset: Long,
+        editedTrailerOffset: Long?,
         editedFile: File,
         callback: ImageOpCallback,
     ): Boolean {
-        if (trailerOffset == null) return true
+        if (originalTrailerOffset == 0L) return true
+
+        val path = contentAddress.path ?: throw IllegalArgumentException("null path for $contentAddress")
 
         val expectedLength = getFileSize(editedFile.path)
         val actualLength = getFileSize(path)
-        val diff = (actualLength - expectedLength).toInt()
-        if (diff == 0) return true
+        val fileSizeDiff = (actualLength - expectedLength).toInt()
+        if (fileSizeDiff != 0) {
+            Log.w(
+                LOG_TAG, "Edited file length=$expectedLength does not match final document file length=$actualLength. " +
+                        "We need to edit XMP to adjust trailer video offset by $fileSizeDiff bytes."
+            )
+        }
 
-        Log.w(
-            LOG_TAG, "Edited file length=$expectedLength does not match final document file length=$actualLength. " +
-                    "We need to edit XMP to adjust trailer video offset by $diff bytes."
-        )
-        val newTrailerOffset = trailerOffset.toLong() + diff
+        val trailerOffset = editedTrailerOffset ?: originalTrailerOffset
+        val trailerSizeDiff = trailerOffset - originalTrailerOffset
+        if (trailerSizeDiff != 0L) {
+            Log.w(
+                LOG_TAG, "Edited trailer size changed from=$originalTrailerOffset to=$editedTrailerOffset " +
+                        "We need to edit XMP to adjust trailer video offset by $trailerSizeDiff bytes."
+            )
+        }
+
+        val diff = fileSizeDiff + trailerSizeDiff
+        if (diff == 0L) return true
+
+        val newTrailerOffset = trailerOffset + fileSizeDiff
         return editXmp(
             context = context,
-            path = path,
-            uri = uri,
-            mimeType = mimeType,
+            contentAddress = contentAddress,
             sizeBytes = sizeBytes,
             callback = callback,
             trailerDiff = diff,
             editCoreXmp = { xmp ->
-                GoogleXMP.updateTrailingVideoOffset(xmp, trailerOffset, newTrailerOffset)
+                GoogleXMP.updateTrailingVideoOffset(xmp, originalTrailerOffset, newTrailerOffset)
             },
         )
     }
 
+    fun editTrailerVideo(
+        context: Context,
+        trailerVideoBytes: ByteArray,
+        edit: (contentAddress: ContentAddress, callback: ImageOpCallback) -> Unit,
+    ): ByteArray? {
+        val editableFile = try {
+            StorageUtils.createTempFile(context, trailerVideoBytes)
+        } catch (ex: Exception) {
+            Log.d(LOG_TAG, "failed to copy trailer video", ex)
+            // skip
+            return trailerVideoBytes
+        }
+
+        val trailerContentAddress = ContentAddress(mimeType = MimeTypes.MP4, uri = Uri.fromFile(editableFile), path = editableFile.path, pageId = null)
+        val completer = CompletableFuture<FieldMap>()
+        val trailerCallback = object : ImageOpCallback {
+            override fun onSuccess(fields: FieldMap) {
+                completer.complete(fields)
+            }
+
+            override fun onFailure(throwable: Throwable) {
+                completer.completeExceptionally(throwable)
+            }
+        }
+        try {
+            edit(trailerContentAddress, trailerCallback)
+            completer.join()
+        } catch (ex: Exception) {
+            Log.d(LOG_TAG, "failed to edit trailer video", ex)
+            // skip
+            return trailerVideoBytes
+        }
+
+        val baos = ByteArrayOutputStream()
+        editableFile.copyTo(baos)
+        return baos.toByteArray()
+    }
+
+    private fun addC2paManifest(
+        context: Context,
+        contentAddress: ContentAddress,
+        c2paActions: List<String>,
+    ) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return
+        if (c2paActions.isEmpty()) return
+        val path = contentAddress.path ?: return
+
+        val signedFile: File?
+        try {
+            signedFile = C2paSigning.sign(
+                context = context,
+                contentAddress = contentAddress,
+                title = File(path).name,
+                actions = c2paActions
+            )
+        } catch (ex: Exception) {
+            Log.w(LOG_TAG, "failed to sign $contentAddress", ex)
+            return
+        }
+
+        if (signedFile == null) {
+            Log.w(LOG_TAG, "failed to sign $contentAddress")
+            return
+        }
+
+        val signedContentAddress = ContentAddress(mimeType = contentAddress.mimeType, uri = Uri.fromFile(signedFile), path = signedFile.path, pageId = null)
+        val signedValidity = C2paReading.getValidity(context, signedContentAddress)
+        // would be useless to add an invalid manifest
+        if (!listOf(C2paValidity.VALID, C2paValidity.TRUSTED).contains(signedValidity)) return
+
+        // copy the edited temporary file back to the original
+        signedFile.copyTo(outputStream(context, contentAddress))
+        signedFile.delete()
+    }
+
     fun editOrientation(
         context: Context,
-        path: String,
-        uri: Uri,
-        mimeType: String,
+        contentAddress: ContentAddress,
         sizeBytes: Long,
+        c2paActions: List<String>,
         op: ExifOrientationOp,
         callback: ImageOpCallback,
     ) {
         val newFields: FieldMap = hashMapOf()
 
-        val success = editExif(context, path, uri, mimeType, sizeBytes, callback) { exifInterface ->
-            // when the orientation is not defined, it returns `undefined (0)` instead of the orientation default value `normal (1)`
-            // in that case we explicitly set it to `normal` first
-            // because ExifInterface fails to rotate an image with undefined orientation
-            // as of androidx.exifinterface:exifinterface:1.3.0
-            val currentOrientation = exifInterface.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
-            if (currentOrientation == ExifInterface.ORIENTATION_UNDEFINED) {
-                exifInterface.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
-            }
-            when (op) {
-                ExifOrientationOp.ROTATE_CW -> exifInterface.rotate(90)
-                ExifOrientationOp.ROTATE_CCW -> exifInterface.rotate(-90)
-                ExifOrientationOp.FLIP -> exifInterface.flipHorizontally()
-            }
+        val success = if (contentAddress.mimeType == MimeTypes.MP4) {
+            // a motion photo image part and video part may have different orientations,
+            // so we should not get it from the entry, but fetch it from the part instead
+            val retriever = StorageUtils.openMetadataRetriever(context, contentAddress) ?: return
 
+            var currentRotationDegrees: Int? = null
             try {
-                exifInterface.saveAttributes()
-            } catch (ex: IOException) {
-                throw ExifInterfaceException(ex)
+                retriever.getSafeInt(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION) { currentRotationDegrees = it }
+            } catch (ex: Exception) {
+                Log.w(LOG_TAG, "failed to get video rotation by MediaMetadataRetriever for $contentAddress", ex)
+            } finally {
+                // cannot rely on `MediaMetadataRetriever` being `AutoCloseable` on older APIs
+                retriever.release()
+            }
+            currentRotationDegrees ?: return
+
+            val rotationDegrees = (currentRotationDegrees + when (op) {
+                ExifOrientationOp.ROTATE_CW -> 90
+                ExifOrientationOp.ROTATE_CCW -> -90
+                ExifOrientationOp.FLIP -> throw IllegalArgumentException()
+            } + 360) % 360
+            val fieldsToEdit = mapOf(
+                Metadata.FIELD_ROTATION_DEGREES to rotationDegrees.toString(),
+            )
+            editMp4Metadata(context, contentAddress, callback, fieldsToEdit, newFields)
+        } else {
+            fun editImage(exifInterface: ExifInterface) {
+                // when the orientation is not defined, it returns `undefined (0)` instead of the orientation default value `normal (1)`
+                // in that case we explicitly set it to `normal` first
+                // because `ExifInterface` fails to rotate an image with undefined orientation
+                // as of androidx.exifinterface:exifinterface:1.3.0
+                val currentOrientation = exifInterface.getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+                if (currentOrientation == ExifInterface.ORIENTATION_UNDEFINED) {
+                    exifInterface.setAttribute(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL.toString())
+                }
+                when (op) {
+                    ExifOrientationOp.ROTATE_CW -> exifInterface.rotate(90)
+                    ExifOrientationOp.ROTATE_CCW -> exifInterface.rotate(-90)
+                    ExifOrientationOp.FLIP -> exifInterface.flipHorizontally()
+                }
+
+                try {
+                    exifInterface.saveAttributes()
+                } catch (ex: IOException) {
+                    throw ExifInterfaceException(ex)
+                }
+
+                newFields["rotationDegrees"] = exifInterface.rotationDegrees
+                newFields["isFlipped"] = exifInterface.isFlipped
             }
 
-            newFields["rotationDegrees"] = exifInterface.rotationDegrees
-            newFields["isFlipped"] = exifInterface.isFlipped
+            fun editTrailerVideo(trailerVideoBytes: ByteArray?): ByteArray? {
+                if (trailerVideoBytes == null) return null
+
+                return editTrailerVideo(context, trailerVideoBytes) { contentAddress, callback ->
+                    val sizeBytes = trailerVideoBytes.size.toLong()
+                    editOrientation(
+                        context = context,
+                        contentAddress = contentAddress,
+                        sizeBytes = sizeBytes,
+                        c2paActions = c2paActions,
+                        op = op,
+                        callback = callback,
+                    )
+                }
+            }
+
+            editExif(context, contentAddress, sizeBytes, callback, editImage = ::editImage, editTrailerVideo = ::editTrailerVideo)
         }
 
         if (success) {
-            scanPostMetadataEdit(context, path, uri, mimeType, newFields, callback)
+            addC2paManifest(context, contentAddress, c2paActions)
+            scanPostMetadataEdit(context, contentAddress, newFields, callback)
         }
     }
 
     fun editExifDate(
         context: Context,
-        path: String,
-        uri: Uri,
-        mimeType: String,
+        contentAddress: ContentAddress,
         sizeBytes: Long,
+        c2paActions: List<String>,
         dateMillis: Long?,
+        timeZoneOffsetMinutes: Int?,
         shiftSeconds: Long?,
         fields: List<String>,
         callback: ImageOpCallback,
     ) {
-        val success = editExif(context, path, uri, mimeType, sizeBytes, callback) { exifInterface ->
+        fun editImage(exifInterface: ExifInterface) {
             when {
                 dateMillis != null -> {
                     // set
-                    val date = Date(dateMillis)
-                    val dateString = ExifInterfaceHelper.DATETIME_FORMAT.format(date)
+                    val dateString = ExifInterfaceHelper.formatDateTime(dateMillis, isUtc = timeZoneOffsetMinutes != null)
                     val subSec = dateMillis % 1000
                     val subSecString = if (subSec > 0) subSec.toString().padStart(3, '0') else null
+                    val timeZoneString = if (timeZoneOffsetMinutes != null) {
+                        TimeZones.format(timeZoneOffsetMinutes)
+                    } else {
+                        TimeZones.format(TimeZone.getDefault(), dateMillis)
+                    }
 
                     if (fields.contains(ExifInterface.TAG_DATETIME)) {
                         exifInterface.setAttribute(ExifInterface.TAG_DATETIME, dateString)
                         exifInterface.setAttribute(ExifInterface.TAG_SUBSEC_TIME, subSecString)
+                        exifInterface.setAttribute(ExifInterface.TAG_OFFSET_TIME, timeZoneString)
                     }
                     if (fields.contains(ExifInterface.TAG_DATETIME_ORIGINAL)) {
                         exifInterface.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, dateString)
                         exifInterface.setAttribute(ExifInterface.TAG_SUBSEC_TIME_ORIGINAL, subSecString)
+                        exifInterface.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, timeZoneString)
                     }
                     if (fields.contains(ExifInterface.TAG_DATETIME_DIGITIZED)) {
                         exifInterface.setAttribute(ExifInterface.TAG_DATETIME_DIGITIZED, dateString)
                         exifInterface.setAttribute(ExifInterface.TAG_SUBSEC_TIME_DIGITIZED, subSecString)
+                        exifInterface.setAttribute(ExifInterface.TAG_OFFSET_TIME_DIGITIZED, timeZoneString)
                     }
                     if (fields.contains(ExifInterface.TAG_GPS_DATESTAMP)) {
+                        val date = Date(dateMillis)
                         exifInterface.setAttribute(ExifInterface.TAG_GPS_DATESTAMP, ExifInterfaceHelper.GPS_DATE_FORMAT.format(date))
                         exifInterface.setAttribute(ExifInterface.TAG_GPS_TIMESTAMP, ExifInterfaceHelper.GPS_TIME_FORMAT.format(date))
                     }
@@ -1629,8 +1836,14 @@ abstract class ImageProvider {
                                 ExifInterface.TAG_DATETIME_ORIGINAL -> ExifInterface.TAG_SUBSEC_TIME_ORIGINAL
                                 else -> null
                             }
-                            exifInterface.getSafeDateMillis(field, subSecTag) { date ->
-                                exifInterface.setAttribute(field, ExifInterfaceHelper.DATETIME_FORMAT.format(date + shiftMillis))
+                            val timeZoneTag = when (field) {
+                                ExifInterface.TAG_DATETIME -> ExifInterface.TAG_OFFSET_TIME
+                                ExifInterface.TAG_DATETIME_DIGITIZED -> ExifInterface.TAG_OFFSET_TIME_DIGITIZED
+                                ExifInterface.TAG_DATETIME_ORIGINAL -> ExifInterface.TAG_OFFSET_TIME_ORIGINAL
+                                else -> null
+                            }
+                            exifInterface.getSafeDateMillis(field, subSecTag, timeZoneTag) { date, offset ->
+                                exifInterface.setAttribute(field, ExifInterfaceHelper.formatDateTime(date + shiftMillis, isUtc = offset != null))
                             }
                         }
                     }
@@ -1674,17 +1887,24 @@ abstract class ImageProvider {
             }
         }
 
+        fun editTrailerVideo(trailerVideoBytes: ByteArray?): ByteArray? {
+            // do not edit trailer video
+            return trailerVideoBytes
+        }
+
+        val success = editExif(context, contentAddress, sizeBytes, callback, editImage = ::editImage, editTrailerVideo = ::editTrailerVideo)
+
         if (success) {
-            scanPostMetadataEdit(context, path, uri, mimeType, HashMap(), callback)
+            addC2paManifest(context, contentAddress, c2paActions)
+            scanPostMetadataEdit(context, contentAddress, HashMap(), callback)
         }
     }
 
     fun editMetadata(
         context: Context,
-        path: String,
-        uri: Uri,
-        mimeType: String,
+        contentAddress: ContentAddress,
         sizeBytes: Long,
+        c2paActions: List<String>,
         modifier: FieldMap,
         autoCorrectTrailerOffset: Boolean,
         callback: ImageOpCallback,
@@ -1701,65 +1921,74 @@ abstract class ImageProvider {
             if (fieldsToEdit.isNotEmpty()) {
                 val modifiedDateTag = ExifInterface.TAG_DATETIME
                 if (!fieldsToEdit.containsKey(modifiedDateTag)) {
-                    fieldsToEdit[modifiedDateTag] = ExifInterfaceHelper.DATETIME_FORMAT.format(Date())
+                    val nowMillis = Clock.System.now().toEpochMilliseconds()
+                    fieldsToEdit[modifiedDateTag] = ExifInterfaceHelper.formatDateTime(nowMillis, isUtc = true)
+                    fieldsToEdit[ExifInterface.TAG_OFFSET_TIME] = TimeZones.format(TimeZones.currentOffsetMinutes)
                 }
-                if (!editExif(
-                        context = context,
-                        path = path,
-                        uri = uri,
-                        mimeType = mimeType,
-                        sizeBytes = sizeBytes,
-                        callback = callback,
-                        autoCorrectTrailerOffset = autoCorrectTrailerOffset,
-                    ) { exifInterface ->
-                        var setLocation = false
-                        fieldsToEdit.forEach { kv ->
-                            val tag = kv.key as String?
-                            if (tag != null) {
-                                val value = kv.value
-                                if (value == null) {
-                                    // remove attribute
-                                    exifInterface.setAttribute(tag, null)
-                                } else {
-                                    when (tag) {
-                                        ExifInterface.TAG_GPS_LATITUDE,
-                                        ExifInterface.TAG_GPS_LATITUDE_REF,
-                                        ExifInterface.TAG_GPS_LONGITUDE,
-                                        ExifInterface.TAG_GPS_LONGITUDE_REF -> {
-                                            setLocation = true
-                                        }
+                fun editImage(exifInterface: ExifInterface) {
+                    var setLocation = false
+                    fieldsToEdit.forEach { kv ->
+                        val tag = kv.key as String?
+                        if (tag != null) {
+                            val value = kv.value
+                            if (value == null) {
+                                // remove attribute
+                                exifInterface.setAttribute(tag, null)
+                            } else {
+                                when (tag) {
+                                    ExifInterface.TAG_GPS_LATITUDE,
+                                    ExifInterface.TAG_GPS_LATITUDE_REF,
+                                    ExifInterface.TAG_GPS_LONGITUDE,
+                                    ExifInterface.TAG_GPS_LONGITUDE_REF -> {
+                                        setLocation = true
+                                    }
 
-                                        else -> {
-                                            if (value is String) {
-                                                exifInterface.setAttribute(tag, value)
-                                            } else {
-                                                Log.w(LOG_TAG, "failed to set Exif attribute $tag because value=$value is not a string")
-                                            }
+                                    else -> {
+                                        if (value is String) {
+                                            exifInterface.setAttribute(tag, value)
+                                        } else {
+                                            Log.w(LOG_TAG, "failed to set Exif attribute $tag because value=$value is not a string")
                                         }
                                     }
                                 }
                             }
                         }
-                        if (setLocation) {
-                            val latAbs = (fieldsToEdit[ExifInterface.TAG_GPS_LATITUDE] as Number?)?.toDouble()
-                            val latRef = fieldsToEdit[ExifInterface.TAG_GPS_LATITUDE_REF] as String?
-                            val lngAbs = (fieldsToEdit[ExifInterface.TAG_GPS_LONGITUDE] as Number?)?.toDouble()
-                            val lngRef = fieldsToEdit[ExifInterface.TAG_GPS_LONGITUDE_REF] as String?
-                            if (latAbs != null && latRef != null && lngAbs != null && lngRef != null) {
-                                val latitude = if (latRef == ExifInterface.LATITUDE_SOUTH) -latAbs else latAbs
-                                val longitude = if (lngRef == ExifInterface.LONGITUDE_WEST) -lngAbs else lngAbs
-                                exifInterface.setLatLong(latitude, longitude)
-                            } else {
-                                Log.w(LOG_TAG, "failed to set Exif location with latAbs=$latAbs, latRef=$latRef, lngAbs=$lngAbs, lngRef=$lngRef")
-                            }
-                        }
-
-                        try {
-                            exifInterface.saveAttributes()
-                        } catch (ex: IOException) {
-                            throw ExifInterfaceException(ex)
+                    }
+                    if (setLocation) {
+                        val latAbs = (fieldsToEdit[ExifInterface.TAG_GPS_LATITUDE] as Number?)?.toDouble()
+                        val latRef = fieldsToEdit[ExifInterface.TAG_GPS_LATITUDE_REF] as String?
+                        val lngAbs = (fieldsToEdit[ExifInterface.TAG_GPS_LONGITUDE] as Number?)?.toDouble()
+                        val lngRef = fieldsToEdit[ExifInterface.TAG_GPS_LONGITUDE_REF] as String?
+                        if (latAbs != null && latRef != null && lngAbs != null && lngRef != null) {
+                            val latitude = if (latRef == ExifInterface.LATITUDE_SOUTH) -latAbs else latAbs
+                            val longitude = if (lngRef == ExifInterface.LONGITUDE_WEST) -lngAbs else lngAbs
+                            exifInterface.setLatLong(latitude, longitude)
+                        } else {
+                            Log.w(LOG_TAG, "failed to set Exif location with latAbs=$latAbs, latRef=$latRef, lngAbs=$lngAbs, lngRef=$lngRef")
                         }
                     }
+
+                    try {
+                        exifInterface.saveAttributes()
+                    } catch (ex: IOException) {
+                        throw ExifInterfaceException(ex)
+                    }
+                }
+
+                fun editTrailerVideo(trailerVideoBytes: ByteArray?): ByteArray? {
+                    // do not edit trailer video
+                    return trailerVideoBytes
+                }
+
+                if (!editExif(
+                        context = context,
+                        contentAddress = contentAddress,
+                        sizeBytes = sizeBytes,
+                        callback = callback,
+                        autoCorrectTrailerOffset = autoCorrectTrailerOffset,
+                        editImage = ::editImage,
+                        editTrailerVideo = ::editTrailerVideo
+                    )
                 ) return
             }
         }
@@ -1768,9 +1997,7 @@ abstract class ImageProvider {
             val iptc = (modifier[TYPE_IPTC] as List<*>?)?.filterIsInstance<FieldMap>()
             if (!editIptc(
                     context = context,
-                    path = path,
-                    uri = uri,
-                    mimeType = mimeType,
+                    contentAddress = contentAddress,
                     sizeBytes = sizeBytes,
                     callback = callback,
                     autoCorrectTrailerOffset = autoCorrectTrailerOffset,
@@ -1780,13 +2007,12 @@ abstract class ImageProvider {
         }
 
         if (modifier.containsKey(TYPE_MP4)) {
-            val fieldsToEdit = modifier[TYPE_MP4] as Map<*, *>?
+            @Suppress("unchecked_cast")
+            val fieldsToEdit = modifier[TYPE_MP4] as Map<String, String?>?
             if (!fieldsToEdit.isNullOrEmpty()) {
                 if (!editMp4Metadata(
                         context = context,
-                        path = path,
-                        uri = uri,
-                        mimeType = mimeType,
+                        contentAddress = contentAddress,
                         callback = callback,
                         fieldsToEdit = fieldsToEdit,
                         newFields = newFields,
@@ -1796,15 +2022,14 @@ abstract class ImageProvider {
         }
 
         if (modifier.containsKey(TYPE_XMP)) {
-            val xmp = modifier[TYPE_XMP] as Map<*, *>?
+            @Suppress("unchecked_cast")
+            val xmp = modifier[TYPE_XMP] as Map<String, String?>?
             if (xmp != null) {
-                val coreXmp = xmp["xmp"] as String?
-                val extendedXmp = xmp["extendedXmp"] as String?
+                val coreXmp = xmp["xmp"]
+                val extendedXmp = xmp["extendedXmp"]
                 if (!editXmp(
                         context = context,
-                        path = path,
-                        uri = uri,
-                        mimeType = mimeType,
+                        contentAddress = contentAddress,
                         sizeBytes = sizeBytes,
                         callback = callback,
                         autoCorrectTrailerOffset = autoCorrectTrailerOffset,
@@ -1815,66 +2040,68 @@ abstract class ImageProvider {
             }
         }
 
-        scanPostMetadataEdit(context, path, uri, mimeType, newFields, callback)
+        addC2paManifest(context, contentAddress, c2paActions)
+        scanPostMetadataEdit(context, contentAddress, newFields, callback)
     }
 
     fun removeTrailerVideo(
         context: Context,
-        path: String,
-        uri: Uri,
-        mimeType: String,
+        contentAddress: ContentAddress,
         sizeBytes: Long,
+        c2paActions: List<String>,
         callback: ImageOpCallback,
     ) {
+        val uri = contentAddress.uri
+
         // prefer provided `sizeBytes` over file attribute, because the file size
         // may be temporary incorrect and not match results from `MediaScannerConnection`
         val originalFileSize = sizeBytes
 
-        val trailerVideoSize = MultiPage.getTrailerVideoSize(context, uri, mimeType, originalFileSize)
+        val trailerVideoSize = MultiPage.getTrailerVideoSize(context, contentAddress, originalFileSize)
         if (trailerVideoSize == null) {
             callback.onFailure(Exception("failed to get trailer video size"))
             return
         }
 
-        val isTrailerVideoValid = MultiPage.getTrailerVideoInfo(context, uri, fileSize = originalFileSize, videoSize = trailerVideoSize) != null
+        val isTrailerVideoValid = MultiPage.getTrailerVideoInfo(context, contentAddress, fileSize = originalFileSize, videoSize = trailerVideoSize) != null
         if (!isTrailerVideoValid) {
             callback.onFailure(Exception("failed to open trailer video with size=$trailerVideoSize"))
             return
         }
 
-        val editableFile = StorageUtils.createTempFile(context).apply {
-            try {
-                // partial copy
-                copyFrom(StorageUtils.openInputStream(context, uri), originalFileSize - trailerVideoSize)
-            } catch (ex: Exception) {
-                Log.d(LOG_TAG, "failed to remove trailer video", ex)
-                callback.onFailure(ex)
-                return
-            }
-        }
-
-        try {
-            // copy the edited temporary file back to the original
-            editableFile.copyTo(outputStream(context, mimeType, uri, path))
-            editableFile.delete()
-        } catch (ex: IOException) {
+        val editableFile = try {
+            // partial copy
+            StorageUtils.createTempFile(context, uri, originalFileSize - trailerVideoSize)
+        } catch (ex: Exception) {
+            Log.d(LOG_TAG, "failed to remove trailer video", ex)
             callback.onFailure(ex)
             return
         }
 
-        val newFields: FieldMap = hashMapOf()
-        scanPostMetadataEdit(context, path, uri, mimeType, newFields, callback)
+        try {
+            // copy the edited temporary file back to the original
+            editableFile.copyTo(outputStream(context, contentAddress))
+            editableFile.delete()
+        } catch (ex: Exception) {
+            callback.onFailure(ex)
+            return
+        }
+
+        addC2paManifest(context, contentAddress, c2paActions)
+        scanPostMetadataEdit(context, contentAddress, HashMap(), callback)
     }
 
     fun removeMetadataTypes(
         context: Context,
-        path: String,
-        uri: Uri,
-        mimeType: String,
+        contentAddress: ContentAddress,
         sizeBytes: Long,
+        c2paActions: List<String>,
         types: Set<String>,
         callback: ImageOpCallback,
     ) {
+        val mimeType = contentAddress.mimeType
+        val uri = contentAddress.uri
+
         if (!canRemoveMetadata(mimeType)) {
             callback.onFailure(UnsupportedOperationException("unsupported mimeType=$mimeType"))
             return
@@ -1884,8 +2111,8 @@ abstract class ImageProvider {
         // may be temporary incorrect and not match results from `MediaScannerConnection`
         val originalFileSize = sizeBytes
 
-        val trailerVideoSize = MultiPage.getTrailerVideoSize(context, uri, mimeType, originalFileSize)
-        val isTrailerVideoValid = trailerVideoSize != null && MultiPage.getTrailerVideoInfo(context, uri, originalFileSize, trailerVideoSize) != null
+        val trailerVideoSize = MultiPage.getTrailerVideoSize(context, contentAddress, originalFileSize) ?: 0
+        val isTrailerVideoValid = trailerVideoSize > 0 && MultiPage.getTrailerVideoInfo(context, contentAddress, originalFileSize, trailerVideoSize) != null
         val editableFile = StorageUtils.createTempFile(context).apply {
             try {
                 outputStream().use { output ->
@@ -1908,15 +2135,14 @@ abstract class ImageProvider {
 
         try {
             // copy the edited temporary file back to the original
-            editableFile.copyTo(outputStream(context, mimeType, uri, path))
+            editableFile.copyTo(outputStream(context, contentAddress))
 
             if (!types.contains(TYPE_XMP) && isTrailerVideoValid && !checkTrailerOffset(
                     context = context,
-                    path = path,
-                    uri = uri,
-                    mimeType = mimeType,
+                    contentAddress = contentAddress,
                     sizeBytes = sizeBytes,
-                    trailerOffset = trailerVideoSize,
+                    originalTrailerOffset = trailerVideoSize,
+                    editedTrailerOffset = trailerVideoSize,
                     editedFile = editableFile,
                     callback = callback,
                 )
@@ -1924,28 +2150,31 @@ abstract class ImageProvider {
                 return
             }
             editableFile.delete()
-        } catch (ex: IOException) {
+        } catch (ex: Exception) {
             callback.onFailure(ex)
             return
         }
 
-        val newFields: FieldMap = hashMapOf()
-        scanPostMetadataEdit(context, path, uri, mimeType, newFields, callback)
+        addC2paManifest(context, contentAddress, c2paActions)
+        scanPostMetadataEdit(context, contentAddress, HashMap(), callback)
     }
 
-    private fun outputStream(
-        context: Context,
-        mimeType: String,
-        uri: Uri,
-        filePath: String
-    ): OutputStream {
+    private fun outputStream(context: Context, contentAddress: ContentAddress): OutputStream {
         // truncate is necessary when overwriting a longer file
         val mode = "wt"
-        return if (MediaStorePermissions.canEdit(context, uri, mimeType)) {
-            StorageUtils.openOutputStream(context, mimeType, uri, mode) ?: throw Exception("failed to open output stream for uri=$uri")
+        return if (MediaStorePermissions.canEdit(context, contentAddress)) {
+            StorageUtils.openOutputStream(context, contentAddress, mode)
         } else {
-            val documentUri = StorageUtils.getDocumentFileForExistingFile(context, filePath = filePath, mediaUri = uri)?.uri ?: throw Exception("failed to get document file for path=$filePath, uri=$uri")
-            context.contentResolver.openOutputStream(documentUri, mode) ?: throw Exception("failed to open output stream from documentUri=$documentUri for path=$filePath, uri=$uri")
+            val path = contentAddress.path ?: throw IllegalArgumentException("null path for $contentAddress")
+
+            val df = StorageUtils.getDocumentFileForExistingFile(context, filePath = path, mediaUri = contentAddress.uri)
+            df ?: throw Exception("failed to get document file for $contentAddress")
+
+            val documentUri = df.uri
+            context.contentResolver.openOutputStream(documentUri, mode) ?: throw ContentProviderCrash(
+                "failed to open output stream because provider recently crashed" +
+                        ", from mode=$mode documentUri=$documentUri for $contentAddress"
+            )
         }
     }
 
@@ -1982,15 +2211,6 @@ abstract class ImageProvider {
                 Log.e(LOG_TAG, "failed to query content at uri=$uri", ex)
             }
             return found
-        }
-
-        fun getTimeZoneString(timeZone: TimeZone, dateTimeMillis: Long): String {
-            val offset = timeZone.getOffset(dateTimeMillis)
-            val offsetInMinutes = offset.absoluteValue / 60000
-            val offsetSign = if (offset < 0) "-" else "+"
-            val offsetHours = "${offsetInMinutes / 60}".padStart(2, '0')
-            val offsetMinutes = "${offsetInMinutes % 60}".padStart(2, '0')
-            return "$offsetSign$offsetHours:$offsetMinutes"
         }
     }
 }

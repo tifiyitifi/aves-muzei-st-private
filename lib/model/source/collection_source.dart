@@ -18,6 +18,7 @@ import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/filters/trash.dart';
 import 'package:aves/model/grouping/common.dart';
 import 'package:aves/model/grouping/convert.dart';
+import 'package:aves/model/metadata/catalog.dart';
 import 'package:aves/model/metadata/trash.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/model/source/album.dart';
@@ -158,7 +159,7 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
   }
 
   // known date by entry ID
-  late Map<int?, int?> _savedDates;
+  late Map<int, DateAndZone> _savedDates;
 
   bool _datesLoaded = false;
 
@@ -213,13 +214,14 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
     // it is possible for entries hidden by a filter type, to have an impact on other types
     // e.g. given a sole entry for country C and tag T, hiding T should make C disappear too
     updateDirectories();
-    updateLocations();
-    updateTags();
+    invalidateLocations();
+    invalidateTags();
   }
 
   void _disposeEntries(bool Function(int id, AvesEntry entry) test) {
     final todoEntries = _entriesById.entries.where((kv) => test(kv.key, kv.value)).toSet();
     todoEntries.forEach((kv) => _entriesById.remove(kv.key)?.dispose());
+    eventBus.fire(EntryDisposedEvent(todoEntries.map((kv) => kv.value).toSet()));
   }
 
   void _disposeAllEntries() => _disposeEntries((_, _) => true);
@@ -227,8 +229,14 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
   void addEntries(Set<AvesEntry> entries, {bool notify = true}) {
     if (entries.isEmpty) return;
 
-    entries.where((entry) => entry.catalogDateMillis == null).forEach((entry) {
-      entry.catalogDateMillis = _savedDates[entry.id];
+    entries.where((entry) => !entry.isDated).forEach((entry) {
+      int? dateMillis;
+      int? timeZoneOffsetMinutes;
+      final v = _savedDates[entry.id];
+      if (v != null) {
+        (dateMillis, timeZoneOffsetMinutes) = v;
+      }
+      entry.setCatalogDate(dateMillis, timeZoneOffsetMinutes);
     });
 
     final newEntriesById = Map.fromEntries(entries.map((entry) => MapEntry(entry.id, entry)));
@@ -524,7 +532,7 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
       // explicit GC before cataloguing multiple items
       await deviceService.requestGarbageCollection();
       await Future.forEach(entries, (entry) async {
-        await entry.catalog(background: background, force: true, persist: persist);
+        await entry.catalog(background: background, force: true, persistSourceFields: persist);
         await localMediaDb.updateCatalogMetadata(entry.id, entry.catalogMetadata);
       });
       onCatalogMetadataChanged();
@@ -580,10 +588,12 @@ abstract class CollectionSource with SourceBase, AlbumMixin, CountryMixin, Place
       } else {
         // explicit GC before cataloguing multiple items
         await deviceService.requestGarbageCollection();
-        await catalogEntries(_analysisController, todoEntries);
-        updateDerivedFilters(todoEntries);
-        await locateEntries(_analysisController, todoEntries);
-        updateDerivedFilters(todoEntries);
+        if (await catalogEntries(_analysisController, todoEntries)) {
+          updateDerivedFilters(todoEntries);
+        }
+        if (await locateEntries(_analysisController, todoEntries)) {
+          updateDerivedFilters(todoEntries);
+        }
       }
     }
     defaultAnalysisController.dispose();

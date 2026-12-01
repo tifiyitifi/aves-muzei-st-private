@@ -49,6 +49,7 @@ void main() {
     bool trashed = false,
     int sourceDateTaken = 0,
     int modified = 2,
+    String mimeType = 'image/jpeg',
   }) {
     final album = dir ?? '/album';
     return AvesEntry(
@@ -57,10 +58,10 @@ void main() {
       path: '$album/$id.jpg',
       contentId: 100 + id,
       pageId: null,
-      sourceMimeType: 'image/jpeg',
+      mimeType: mimeType,
       width: 10,
       height: 20,
-      sourceRotationDegrees: 0,
+      rotationDegrees: 0,
       sizeBytes: size,
       sourceTitle: 'title$id',
       dateAddedSecs: 1,
@@ -78,7 +79,6 @@ void main() {
     int dateMillis = 0,
     double? latitude,
     double? longitude,
-    String? mimeType,
   }) =>
       CatalogMetadata(
         id: id,
@@ -86,7 +86,6 @@ void main() {
         xmpSubjects: subjects,
         latitude: latitude,
         longitude: longitude,
-        mimeType: mimeType,
       );
 
   AddressDetails address(
@@ -152,14 +151,7 @@ void main() {
     });
 
     test('reports the media kinds an album holds', () async {
-      await service.insertEntries({entry(1, dir: '/images'), entry(2, dir: '/videos'), entry(3, dir: '/both'), entry(4, dir: '/both')});
-      // The source mime is a jpeg; the catalogued one replaces it.
-      await service.saveCatalogMetadata({
-        CatalogMetadata(id: 2, mimeType: 'video/mp4'),
-        CatalogMetadata(id: 3, mimeType: 'image/heic'),
-        CatalogMetadata(id: 4, mimeType: 'video/mp4'),
-      });
-
+      await service.insertEntries({entry(1, dir: '/images'), entry(2, dir: '/videos', mimeType: 'video/mp4'), entry(3, dir: '/both', mimeType: 'image/heic'), entry(4, dir: '/both', mimeType: 'video/mp4')});
       // The albums grid groups by media kind from here on a windowed source.
       final kinds = {for (final row in await store.albumRows(noExclusion())) row.directory: (row.hasImage, row.hasVideo)};
       expect(kinds['/images'], (true, false));
@@ -180,8 +172,8 @@ void main() {
     });
 
     test('counts an animated AVIF as a video, like the in-memory row', () async {
-      await service.insertEntries({entry(1, dir: '/avif')});
-      await service.saveCatalogMetadata({CatalogMetadata(id: 1, mimeType: 'image/avif', isAnimated: true)});
+      await service.insertEntries({entry(1, dir: '/avif', mimeType: 'image/avif')});
+      await service.saveCatalogMetadata({CatalogMetadata(id: 1, isAnimated: true)});
 
       final row = (await store.albumRows(noExclusion())).single;
       expect((row.hasImage, row.hasVideo), (true, true));
@@ -288,12 +280,10 @@ void main() {
 
   group('mimeTypes', () {
     test('lists distinct mimes, catalogued mime winning over the source one', () async {
-      await service.insertEntries({entry(1), entry(2), entry(3)});
-      // Entry 2 was catalogued as HEIC; 3 has a metadata row without a mime.
-      await service.saveCatalogMetadata({metadata(2, mimeType: 'image/heic'), metadata(3)});
+      await service.insertEntries({entry(1), entry(2, mimeType: 'image/heic'), entry(3)});
 
       // The search page's format filters come from here, so the list must
-      // mirror `AvesEntry.mimeType`: catalogued mime first, source mime else.
+      // mirror `AvesEntry.mimeType`: the entry's own mime, catalogued or not.
       expect(await store.mimeTypes(noExclusion()), ['image/heic', 'image/jpeg']);
     });
 

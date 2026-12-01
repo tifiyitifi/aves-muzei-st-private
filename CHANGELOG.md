@@ -6,10 +6,119 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
+- Viewer/Info: show invisible characters in title and path
+
+## <a id="v1.15.13"></a>[v1.15.13] - 2026-11-28
+
+### Fixed
+
+- crash when scanning large RAW/TIFF
+- crash when scanning items with heavy XMP
+- moving files to SD card
+
+## <a id="v1.15.12"></a>[v1.15.12] - 2026-11-24
+
+### Added
+
+- Metadata: add C2PA manifest (self-signed, remote TSA) when editing items with Content Credentials
+- Collection: format overlay option
+- Countries: show states for Germany (Bundesländer)
+
+### Changed
+
+- upgraded Flutter to stable v3.50.1
+
+### Fixed
+
+- large padding due to incorrect system gesture insets
+- item dimensions and size when source reported incorrect values
+- editing IPTC/XMP for items with existing metadata errors
+- time zone offset lost on custom date editing
+- item shortcut loading
+
+## <a id="v1.15.11"></a>[v1.15.11] - 2026-11-23 [YANKED]
+
+Aves v1.15.11 is not upgradable because of an issue with its version codes. Cf [issue #2418](https://github.com/deckerst/aves/issues/2418) for more details.
+
+## <a id="v1.15.10"></a>[v1.15.10] - 2026-11-10
+
+### Added
+
+- Info: credential section
+
+### Fixed
+
+- crash when moving many items
+
+## <a id="v1.15.9"></a>[v1.15.9] - 2026-11-05
+
+### Added
+
+- Collection: C2PA content credentials validity overlay icons
+- Collection: sort randomly
+- Collection: long press and release on tag quick action to add multiple tags
+- Cataloguing: detect/filter C2PA content credentials validity
+- Info: show C2PA content credentials
+- Info: remove JUMBF (C2PA) metadata from JPEG
+- Countries: show states for Canada (provinces and territories)
+- States: flag icons
+- Export: conversion of mixed aspect ratios with a single target dimension
+
+### Changed
+
+- Info: do not merge `Exif SubIFD` sections
+- upgraded Flutter to stable v3.47.8
+
+### Removed
+
+- Export: conversion to BMP
+
+### Fixed
+
+- rendering of some malformed SVG
+- view state when relaunching the app from launcher
+- Accessibility: truncated headers with large font sizes
+
+## <a id="v1.15.8"></a>[v1.15.8] - 2026-10-21
+
+### Changed
+
+- when rotating motion photo, try to rotate video part too
+
+### Fixed
+
+- sorting by date items with and without metadata dates
+
+## <a id="v1.15.7"></a>[v1.15.7] - 2026-10-19
+
+### Changed
+
+- enable large heap
+
+### Fixed
+
+- concurrent date fetch
+- processing invalid URIs via MediaStore API
+- processing many URIs via MediaStore API
+
+## <a id="v1.15.6"></a>[v1.15.6] - 2026-10-15
+
+### Added
+
 - Collection: support for Realme burst pattern
 - Tags: direct renaming of tags and tag groups
 - Map: action to copy center to clipboard from coordinate filter
 - Urdu translation (thanks Bouzid Zeroug, Feliks-WR)
+
+### Changed
+
+- device time zone change will only trigger a rescan of items without a zoned date
+- upgraded Flutter to stable v3.47.7
+
+### Fixed
+
+- widget rendering failing for some videos
+- variable framerate video playback
 
 ## <a id="v1.15.5"></a>[v1.15.5] - 2026-10-02
 

@@ -595,7 +595,7 @@ class _FilterSectionedContentState<T extends CollectionFilter> extends State<_Fi
     final item = visibleSections.values.expand((list) => list).firstWhereOrNull((gridItem) => gridItem.filter == filter);
     if (item == null) return;
 
-    await Future.delayed(ADurations.highlightScrollInitDelay);
+    await Future.pause(ADurations.highlightScrollInitDelay);
 
     final animate = context.read<Settings>().animate;
     highlightInfo.trackItem(item, animate: animate, highlightItem: filter);
@@ -704,11 +704,10 @@ class _FilterScrollView<T extends CollectionFilter> extends StatelessWidget {
                 final canNavigate = context.select<ValueNotifier<AppMode>, bool>((v) => v.value.canNavigate);
                 final showBottomNavBar = canNavigate && enableBottomNavBar;
                 return DraggableScrollbar(
-                  backgroundColor: Colors.white,
                   scrollThumbSize: AvesScrollThumb.thumbSize,
                   scrollThumbBuilder: AvesScrollThumb.builder(
+                    context: context,
                     height: AvesScrollThumb.thumbHeight,
-                    backgroundColor: Colors.white,
                   ),
                   controller: scrollController,
                   padding: EdgeInsets.only(

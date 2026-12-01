@@ -319,12 +319,18 @@ class DriftLocalMediaDb implements LocalMediaDb {
   Future<void> clearDates() => _catalog.clearDates();
 
   @override
-  Future<Map<int?, int?>> loadDates() => _catalog.loadDates();
+  Future<void> clearDatesWithoutTimeZone() => _catalog.clearDatesWithoutTimeZone();
+
+  @override
+  Future<Map<int, DateAndZone>> loadDates() => _catalog.loadDates();
 
   // catalog metadata
 
   @override
   Future<void> clearCatalogMetadata() => _catalog.clearMetadata();
+
+  @override
+  Future<void> clearCatalogMetadataWithoutTimeZone() => _catalog.clearMetadataWithoutTimeZone();
 
   @override
   Future<Set<CatalogMetadata>> loadCatalogMetadata() => _catalog.loadAll();

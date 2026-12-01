@@ -56,7 +56,6 @@ import 'package:aves/widgets/navigation/nav_bar/nav_bar.dart';
 import 'package:aves/widgets/viewer/entry_viewer_page.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -328,7 +327,7 @@ class _CollectionGridContentState extends State<_CollectionGridContent> {
     final animate = context.read<Settings>().animate;
     if (animate) {
       // TODO TLAD fix timing when transition is incomplete, e.g. when going back while going to the viewer
-      await Future.delayed(ADurations.pageTransitionExact * timeDilation);
+      await Future.pause(ADurations.pageTransitionExact * timeDilation);
     }
     viewerEntryNotifier.value = null;
   }
@@ -556,11 +555,10 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
                     final scrollController = widget.scrollController;
                     final offsetIncrementSnapThreshold = context.select<TileExtentController, double>((v) => (v.extentNotifier.value + v.spacing) / 4);
                     return DraggableScrollbar(
-                      backgroundColor: Colors.white,
                       scrollThumbSize: AvesScrollThumb.thumbSize,
                       scrollThumbBuilder: AvesScrollThumb.builder(
+                        context: context,
                         height: AvesScrollThumb.thumbHeight,
-                        backgroundColor: Colors.white,
                       ),
                       controller: scrollController,
                       dragOffsetSnapper: (scrollOffset, offsetIncrement) {
@@ -815,6 +813,7 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
       case .rating:
       case .size:
       case .duration:
+      case .random:
         break;
       case .chipName:
       case .count:

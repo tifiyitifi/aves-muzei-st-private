@@ -17,6 +17,8 @@ enum DateFieldSource {
 
 enum EntryConvertAction { convert, convertMotionPhotoToStillImage }
 
+enum ConvertDimension { width, height, both }
+
 enum LengthUnit { px, percent }
 
 enum LocationEditAction {
@@ -28,6 +30,8 @@ enum LocationEditAction {
 }
 
 enum MetadataType {
+  // JPEG APP11 / JUMBF
+  c2pa,
   // JPEG COM marker or GIF comment
   comment,
   // Exif: https://en.wikipedia.org/wiki/Exif
@@ -54,6 +58,7 @@ enum MetadataType {
 
 class MetadataTypes {
   static const main = <MetadataType>{
+    .c2pa,
     .exif,
     .xmp,
   };
@@ -68,6 +73,7 @@ class MetadataTypes {
   };
 
   static const jpeg = <MetadataType>{
+    .c2pa,
     .jfif,
     .jpegAdobe,
     .jpegDucky,

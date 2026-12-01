@@ -1,10 +1,10 @@
 import 'package:aves/convert/convert.dart';
 import 'package:aves/model/entry/entry.dart';
+import 'package:aves/model/entry/extensions/keys.dart';
 import 'package:aves/model/entry/extensions/multipage.dart';
 import 'package:aves/model/entry/extensions/props.dart';
 import 'package:aves/model/media/geotiff.dart';
 import 'package:aves/model/media/panorama.dart';
-import 'package:aves/model/metadata/catalog.dart';
 import 'package:aves/model/metadata/overlay.dart';
 import 'package:aves/model/multipage.dart';
 import 'package:aves/services/common/channel.dart';
@@ -17,10 +17,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 abstract class MetadataFetchService {
+  Future<Map> getContentCredentials(AvesEntry entry);
+
   // returns Map<Map<Key, Value>> (map of directories, each directory being a map of metadata label and value description)
   Future<Map> getAllMetadata(AvesEntry entry);
 
-  Future<CatalogMetadata?> getCatalogMetadata(AvesEntry entry, {bool background = false});
+  Future<Map?> getCatalogMetadata(AvesEntry entry, {bool background = false});
 
   Future<OverlayMetadata> getOverlayMetadata(AvesEntry entry, Set<MetadataSyntheticField> fields);
 
@@ -38,7 +40,7 @@ abstract class MetadataFetchService {
 
   Future<String?> getContentResolverProp(AvesEntry entry, String prop);
 
-  Future<DateTime?> getDate(AvesEntry entry, MetadataField field);
+  Future<(DateTime?, int?)> getDate(AvesEntry entry, MetadataField field);
 
   Future<Map<String, Object?>> getFields(AvesEntry entry, Set<MetadataField> fields);
 }
@@ -47,14 +49,10 @@ class PlatformMetadataFetchService implements MetadataFetchService {
   static const _channel = AvesMethodChannel(AvesChannels.metadataFetch);
 
   @override
-  Future<Map> getAllMetadata(AvesEntry entry) async {
-    if (entry.isSvg) return {};
-
+  Future<Map> getContentCredentials(AvesEntry entry) async {
     try {
-      final result = await _channel.invokeMethod('getAllMetadata', <String, Object?>{
-        'mimeType': entry.mimeType,
-        'uri': entry.uri,
-        'sizeBytes': entry.sizeBytes,
+      final result = await _channel.invokeMethod('getContentCredentials', <String, Object?>{
+        ...entry.toPlatformContentAddress(),
       });
       if (result != null) return result as Map;
     } on PlatformException catch (e, stack) {
@@ -64,36 +62,57 @@ class PlatformMetadataFetchService implements MetadataFetchService {
   }
 
   @override
-  Future<CatalogMetadata?> getCatalogMetadata(AvesEntry entry, {bool background = false}) async {
+  Future<Map> getAllMetadata(AvesEntry entry) async {
+    if (entry.isSvg) return {};
+
+    try {
+      final result = await _channel.invokeMethod('getAllMetadata', <String, Object?>{
+        ...entry.toPlatformContentAddress(),
+      });
+      if (result != null) return result as Map;
+    } on PlatformException catch (e, stack) {
+      await _processPlatformException(entry, e, stack);
+    }
+    return {};
+  }
+
+  @override
+  Future<Map?> getCatalogMetadata(AvesEntry entry, {bool background = false}) async {
     if (entry.isSvg) return null;
 
     if (!kReleaseMode) {
       // useful to track a specific file triggering a crash
-      await localMediaDb.addDebugLog('${DateTime.now().toIso8601String()} getCatalogMetadata ${entry.path ?? entry.uri}');
+      await localMediaDb.addDebugLog('${DateTime.now().toIso8601String()} getCatalogMetadata mimeType=${entry.mimeType} size=${entry.sizeBytes} path=${entry.storagePath ?? entry.uri}');
     }
 
-    Future<CatalogMetadata?> call() async {
+    Future<Map?> call() async {
       try {
         // returns map with:
         // 'mimeType': MIME type as reported by metadata extractors, not Media Store (string)
         // 'dateMillis': date taken in milliseconds since Epoch (long)
-        // 'isAnimated': animated gif/webp (bool)
-        // 'isFlipped': flipped according to EXIF orientation (bool)
-        // 'rating': rating in [-1,5] (int)
-        // 'rotationDegrees': rotation degrees according to EXIF orientation or other metadata (int)
+        // 'timeZoneOffsetMinutes': offset in minutes of the time zone used for the date returned in `dateMillis` (int)
+        // 'flags':
+        // \ 'isAnimated': animated avif/gif/png/webp
+        // \ 'isFlipped': flipped according to EXIF orientation
+        // \ 'isGeotiff': TIFF with GeoTIFF metadata
+        // \ 'is360': image/video
+        // \ 'isMultiPage': contains multiple images/videos
+        // \ 'isMotionPhoto': jpeg/heic with trailing video
+        // \ 'isHdr': image/video
+        // \ 'isSlowMotion': video with different capture/playback rates
+        // \ 'c2paValidity': present/valid/trusted states of embedded C2PA credentials
         // 'latitude': latitude (double)
         // 'longitude': longitude (double)
+        // 'rating': rating in [-1,5] (int)
+        // 'rotationDegrees': rotation degrees according to EXIF orientation or other metadata (int)
         // 'xmpSubjects': ';' separated XMP subjects (string)
         // 'xmpTitle': XMP title (string)
         final result = await _channel.invokeMethod('getCatalogMetadata', <String, Object?>{
-          'mimeType': entry.mimeType,
-          'uri': entry.uri,
-          'path': entry.path,
-          'sizeBytes': entry.sizeBytes,
+          ...entry.toPlatformContentAddress(),
         }) as Map;
-        result['id'] = entry.id;
+        result[EntryFields.id] = entry.id;
         AvesEntry.normalizeMimeTypeFields(result);
-        return CatalogMetadata.fromMap(result);
+        return result;
       } on PlatformException catch (e, stack) {
         await _processPlatformException(entry, e, stack);
       }
@@ -101,7 +120,7 @@ class PlatformMetadataFetchService implements MetadataFetchService {
     }
 
     return background
-        ? servicePolicy.call(
+        ? platformServicePolicy.call(
             call,
             priority: ServiceCallPriority.getMetadata,
           )
@@ -119,9 +138,7 @@ class PlatformMetadataFetchService implements MetadataFetchService {
         // 'focalLength' (double),
         // 'iso' (int),
         final result = await _channel.invokeMethod('getOverlayMetadata', <String, Object?>{
-          'mimeType': entry.mimeType,
-          'uri': entry.uri,
-          'sizeBytes': entry.sizeBytes,
+          ...entry.toPlatformContentAddress(),
           'fields': fields.map((v) => v.toPlatform).toList(),
         }) as Map;
         return OverlayMetadata.fromMap(result);
@@ -136,9 +153,7 @@ class PlatformMetadataFetchService implements MetadataFetchService {
   Future<GeoTiffInfo?> getGeoTiffInfo(AvesEntry entry) async {
     try {
       final result = await _channel.invokeMethod('getGeoTiffInfo', <String, Object?>{
-        'mimeType': entry.mimeType,
-        'uri': entry.uri,
-        'sizeBytes': entry.sizeBytes,
+        ...entry.toPlatformContentAddress(),
       }) as Map;
       return GeoTiffInfo.fromMap(result);
     } on PlatformException catch (e, stack) {
@@ -151,17 +166,15 @@ class PlatformMetadataFetchService implements MetadataFetchService {
   Future<MultiPageInfo?> getMultiPageInfo(AvesEntry entry) async {
     try {
       final result = await _channel.invokeMethod('getMultiPageInfo', <String, Object?>{
-        'mimeType': entry.mimeType,
-        'uri': entry.uri,
-        'sizeBytes': entry.sizeBytes,
+        ...entry.toPlatformContentAddress(),
         'isMotionPhoto': entry.isMotionPhoto,
       });
       final pageMaps = ((result as List?) ?? []).cast<Map>();
       if (entry.isMotionPhoto && pageMaps.isNotEmpty) {
         final imagePage = pageMaps[0];
-        imagePage['width'] = entry.width;
-        imagePage['height'] = entry.height;
-        imagePage['rotationDegrees'] = entry.rotationDegrees;
+        imagePage[EntryFields.width] = entry.width;
+        imagePage[EntryFields.height] = entry.height;
+        imagePage[EntryFields.rotationDegrees] = entry.rotationDegrees;
       }
       pageMaps.forEach(AvesEntry.normalizeMimeTypeFields);
       return MultiPageInfo.fromPageMaps(entry, pageMaps);
@@ -180,9 +193,7 @@ class PlatformMetadataFetchService implements MetadataFetchService {
       // 'croppedAreaLeft' (int), 'croppedAreaTop' (int), 'croppedAreaWidth' (int), 'croppedAreaHeight' (int),
       // 'fullPanoWidth' (int), 'fullPanoHeight' (int)
       final result = await _channel.invokeMethod('getPanoramaInfo', <String, Object?>{
-        'mimeType': entry.mimeType,
-        'uri': entry.uri,
-        'sizeBytes': entry.sizeBytes,
+        ...entry.toPlatformContentAddress(),
       }) as Map;
       return PanoramaInfo.fromMap(result);
     } on PlatformException catch (e, stack) {
@@ -195,8 +206,7 @@ class PlatformMetadataFetchService implements MetadataFetchService {
   Future<List<Map<String, dynamic>>?> getIptc(AvesEntry entry) async {
     try {
       final result = await _channel.invokeMethod('getIptc', <String, Object?>{
-        'mimeType': entry.mimeType,
-        'uri': entry.uri,
+        ...entry.toPlatformContentAddress(),
       });
       if (result != null) return (result as List).cast<Map>().map((fields) => fields.cast<String, dynamic>()).toList();
     } on PlatformException catch (e) {
@@ -210,9 +220,7 @@ class PlatformMetadataFetchService implements MetadataFetchService {
   Future<AvesXmp?> getXmp(AvesEntry entry) async {
     try {
       final result = await _channel.invokeMethod('getXmp', <String, Object?>{
-        'mimeType': entry.mimeType,
-        'uri': entry.uri,
-        'sizeBytes': entry.sizeBytes,
+        ...entry.toPlatformContentAddress(),
       });
       if (result != null) return AvesXmp.fromList((result as List).cast<String>());
     } on PlatformException catch (e, stack) {
@@ -244,8 +252,7 @@ class PlatformMetadataFetchService implements MetadataFetchService {
   Future<String?> getContentResolverProp(AvesEntry entry, String prop) async {
     try {
       final result = await _channel.invokeMethod('getContentResolverProp', <String, Object?>{
-        'mimeType': entry.mimeType,
-        'uri': entry.uri,
+        ...entry.toPlatformContentAddress(),
         'prop': prop,
       });
       if (result != null) return result as String;
@@ -256,21 +263,24 @@ class PlatformMetadataFetchService implements MetadataFetchService {
   }
 
   @override
-  Future<DateTime?> getDate(AvesEntry entry, MetadataField field) async {
+  Future<(DateTime?, int?)> getDate(AvesEntry entry, MetadataField field) async {
     try {
       final result = await _channel.invokeMethod('getDate', <String, Object?>{
-        'mimeType': entry.mimeType,
-        'uri': entry.uri,
-        'sizeBytes': entry.sizeBytes,
+        ...entry.toPlatformContentAddress(),
         'field': field.toPlatform,
       });
-      if (result is int) {
-        return dateTimeFromMillis(result, isUtc: false);
+      if (result is Map) {
+        final fields = result.cast<String, Object?>();
+        final dateMillis = fields[EntryFields.dateMillis] as int?;
+        final offsetMinutes = fields[EntryFields.timeZoneOffsetMinutes] as int?;
+        if (dateMillis != null) {
+          return (dateTimeFromMillis(dateMillis, isUtc: false), offsetMinutes);
+        }
       }
     } on PlatformException catch (e, stack) {
       await _processPlatformException(entry, e, stack);
     }
-    return null;
+    return (null, null);
   }
 
   @override
@@ -278,9 +288,7 @@ class PlatformMetadataFetchService implements MetadataFetchService {
     if (fields.isNotEmpty && !entry.isSvg) {
       try {
         final result = await _channel.invokeMethod('getFields', <String, Object?>{
-          'mimeType': entry.mimeType,
-          'uri': entry.uri,
-          'sizeBytes': entry.sizeBytes,
+          ...entry.toPlatformContentAddress(),
           'fields': fields.map((v) => v.toPlatform).toList(),
         });
         if (result is Map) return result.cast<String, Object?>();

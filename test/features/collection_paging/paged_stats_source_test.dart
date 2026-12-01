@@ -40,7 +40,7 @@ void main() {
     db = AppDatabase(NativeDatabase.memory());
     driftDb = DriftLocalMediaDb(database: db);
     await driftDb.init();
-    getIt.unregister<LocalMediaDb>();
+    await getIt.unregister<LocalMediaDb>();
     getIt.registerLazySingleton<LocalMediaDb>(() => driftDb);
   });
 
@@ -63,16 +63,16 @@ void main() {
     await setUpServices();
   });
 
-  AvesEntry entry(int id, {String dir = '/album', int sizeBytes = 5}) => AvesEntry(
+  AvesEntry entry(int id, {String dir = '/album', int sizeBytes = 5, String mimeType = 'image/jpeg'}) => AvesEntry(
         id: id,
         uri: 'content://$id',
         path: '$dir/$id.jpg',
         contentId: 100 + id,
         pageId: null,
-        sourceMimeType: 'image/jpeg',
+        mimeType: mimeType,
         width: 10,
         height: 20,
-        sourceRotationDegrees: 0,
+        rotationDegrees: 0,
         sizeBytes: sizeBytes,
         sourceTitle: 'title$id',
         dateAddedSecs: 1,
@@ -86,9 +86,9 @@ void main() {
   /// Three rows: a catalogued one with tags, rating, GPS and an address, a
   /// catalogued one without any of those, and an uncatalogued one.
   Future<void> seed() async {
-    await driftDb.insertEntries({for (var i = 1; i <= 3; i++) entry(i)});
-    await driftDb.updateCatalogMetadata(1, CatalogMetadata(id: 1, mimeType: 'image/heic', xmpSubjects: 'sunset;beach;', rating: 4, latitude: 48.85, longitude: 2.35, dateMillis: DateTime(2024, 1, 1).millisecondsSinceEpoch));
-    await driftDb.updateCatalogMetadata(2, CatalogMetadata(id: 2, mimeType: 'image/png', rating: 0, dateMillis: DateTime(2024, 1, 2).millisecondsSinceEpoch));
+    await driftDb.insertEntries({entry(1, mimeType: 'image/heic'), entry(2, mimeType: 'image/png'), entry(3)});
+    await driftDb.updateCatalogMetadata(1, CatalogMetadata(id: 1, xmpSubjects: 'sunset;beach;', rating: 4, latitude: 48.85, longitude: 2.35, dateMillis: DateTime(2024, 1, 1).millisecondsSinceEpoch));
+    await driftDb.updateCatalogMetadata(2, CatalogMetadata(id: 2, rating: 0, dateMillis: DateTime(2024, 1, 2).millisecondsSinceEpoch));
     await driftDb.saveAddresses({const AddressDetails(id: 1, countryName: 'France', countryCode: 'FR', adminArea: 'Ile-de-France', locality: 'Paris')});
   }
 
@@ -107,7 +107,7 @@ void main() {
       final meta = (await driftDb.loadCatalogMetadataById({item.id})).firstOrNull;
       final address = (await driftDb.loadAddressesById({item.id})).firstOrNull;
       // What the source seeds from `dateTaken`, the walk reads from the row.
-      item.catalogDateMillis = meta?.dateMillis;
+      item.setCatalogDate(meta?.dateMillis, meta?.timeZoneOffsetMinutes);
       item.catalogMetadata = meta;
       item.addressDetails = address;
       accumulator.add((entry: item, metadata: meta, address: address));

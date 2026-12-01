@@ -2,8 +2,6 @@ package deckers.thibault.aves.channel.streams.darttoplatform
 
 import android.content.Context
 import android.graphics.Rect
-import android.net.Uri
-import androidx.core.net.toUri
 import com.bumptech.glide.Glide
 import deckers.thibault.aves.channel.streams.BaseStreamHandler
 import deckers.thibault.aves.decoding.RegionFetcher
@@ -11,16 +9,17 @@ import deckers.thibault.aves.decoding.SvgRegionFetcher
 import deckers.thibault.aves.decoding.ThumbnailFetcher
 import deckers.thibault.aves.decoding.TiffRegionFetcher
 import deckers.thibault.aves.glide.AvesAppGlideModule
+import deckers.thibault.aves.model.ContentAddress
 import deckers.thibault.aves.model.EntryFields
 import deckers.thibault.aves.model.VideoThumbnailMethod
 import deckers.thibault.aves.storage.StorageUtils
-import deckers.thibault.aves.utils.BitmapUtils
-import deckers.thibault.aves.utils.BitmapUtils.applyExifOrientation
 import deckers.thibault.aves.utils.LogUtils
 import deckers.thibault.aves.utils.MimeTypes
 import deckers.thibault.aves.utils.MimeTypes.handleEncodedBytesInFlutter
 import deckers.thibault.aves.utils.MimeTypes.isVideo
 import deckers.thibault.aves.utils.MimeTypes.needRotationAfterGlide
+import deckers.thibault.aves.utils.image.BitmapUtils
+import deckers.thibault.aves.utils.image.BitmapUtils.applyExifOrientation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,28 +61,28 @@ class ImageByteStreamHandler(private val context: Context, private val arguments
             return
         }
 
-        val uri = (arguments["uri"] as String?)?.toUri()
-        val pageId = arguments["pageId"] as Int?
-        val mimeType = arguments["mimeType"] as String?
+        val contentAddress = ContentAddress.fromMap(arguments)
         val sizeBytes = (arguments["sizeBytes"] as Number?)?.toLong()
         val rotationDegrees = arguments["rotationDegrees"] as Int
         val isFlipped = arguments["isFlipped"] as Boolean
+        val videoMethods = (arguments["videoMethods"] as List<*>?)?.filterIsInstance<String>()?.mapNotNull { VideoThumbnailMethod.fromKey(it) }
 
-        if (mimeType == null || uri == null) {
+        if (contentAddress == null) {
             error("streamImage-args", "missing arguments", null)
             return
         }
 
+        val mimeType = contentAddress.mimeType
         if (!decoded && handleEncodedBytesInFlutter(mimeType)) {
             // the image can be decoded by Flutter codecs,
             // and there is no need for processing on the platform side
             // so we stream it without decoding it
-            streamOriginalBytesWithTrailer(uri, mimeType)
+            streamOriginalBytesWithTrailer(contentAddress)
         } else if (isVideo(mimeType)) {
             streamVideoByGlide(
-                uri = uri,
-                mimeType = mimeType,
+                contentAddress = contentAddress,
                 sizeBytes = sizeBytes,
+                videoMethods = videoMethods,
                 decoded = decoded,
             )
         } else {
@@ -91,9 +90,7 @@ class ImageByteStreamHandler(private val context: Context, private val arguments
             // it needs to be processed on the platform side
             // so we decode, process, optionally reencode, then stream it
             streamImageByGlide(
-                uri = uri,
-                pageId = pageId,
-                mimeType = mimeType,
+                contentAddress = contentAddress,
                 sizeBytes = sizeBytes,
                 rotationDegrees = rotationDegrees,
                 isFlipped = isFlipped,
@@ -103,31 +100,32 @@ class ImageByteStreamHandler(private val context: Context, private val arguments
         }
     }
 
-    private fun streamOriginalBytesWithTrailer(uri: Uri, mimeType: String) {
+    private fun streamOriginalBytesWithTrailer(contentAddress: ContentAddress) {
         try {
-            val sent = StorageUtils.openInputStream(context, uri)?.use(::streamBytes)
+            val sent = StorageUtils.openInputStream(context, contentAddress.uri)?.use(::streamBytes)
             if (sent ?: false) {
                 success(BitmapUtils.FORMAT_BYTE_ENCODED_AS_BYTES)
             }
         } catch (e: Exception) {
-            error("streamImage-image-read-exception", "failed to get image for mimeType=$mimeType uri=$uri", e.stackTraceToString())
+            error("streamImage-image-read-exception", "failed to get image for $contentAddress", e.stackTraceToString())
         }
     }
 
     private suspend fun streamImageByGlide(
-        uri: Uri,
-        pageId: Int?,
-        mimeType: String,
+        contentAddress: ContentAddress,
         sizeBytes: Long?,
         rotationDegrees: Int,
         isFlipped: Boolean,
         decoded: Boolean,
         applyGainmap: Boolean
     ) {
+        val mimeType = contentAddress.mimeType
+        val pageId = contentAddress.pageId
+
         val target = Glide.with(context)
             .asBitmap()
             .apply(AvesAppGlideModule.uncachedFullImageOptions)
-            .load(AvesAppGlideModule.getModel(context, uri, mimeType, pageId, sizeBytes))
+            .load(AvesAppGlideModule.getModel(context, contentAddress, sizeBytes))
             .submit()
         try {
             var bitmap = withContext(Dispatchers.IO) { target.get() }
@@ -139,20 +137,26 @@ class ImageByteStreamHandler(private val context: Context, private val arguments
                 val bytes = BitmapUtils.getBytes(bitmap, recycle = false, decoded = decoded, applyGainmap = applyGainmap, mimeType = mimeType)
                 streamBytes(ByteArrayInputStream(bytes))
             } else {
-                error("streamImage-image-decode-null", "failed to get image for mimeType=$mimeType uri=$uri", null)
+                error("streamImage-image-decode-null", "failed to get image for $contentAddress", null)
             }
         } catch (e: Exception) {
-            error("streamImage-image-decode-exception", "failed to get image for mimeType=$mimeType uri=$uri", e.stackTraceToString())
+            error("streamImage-image-decode-exception", "failed to get image for $contentAddress", e.stackTraceToString())
         } finally {
             Glide.with(context).clear(target)
         }
     }
 
-    private suspend fun streamVideoByGlide(uri: Uri, mimeType: String, sizeBytes: Long?, decoded: Boolean) {
+    private suspend fun streamVideoByGlide(
+        contentAddress: ContentAddress,
+        sizeBytes: Long?,
+        videoMethods: List<VideoThumbnailMethod>?,
+        decoded: Boolean,
+    ) {
+        val mimeType = contentAddress.mimeType
         val target = Glide.with(context)
             .asBitmap()
             .apply(AvesAppGlideModule.uncachedFullImageOptions)
-            .load(AvesAppGlideModule.getModel(context, uri, mimeType, null, sizeBytes))
+            .load(AvesAppGlideModule.getModel(context, contentAddress, sizeBytes, videoMethods = videoMethods))
             .submit()
         try {
             val bitmap = withContext(Dispatchers.IO) { target.get() }
@@ -161,10 +165,10 @@ class ImageByteStreamHandler(private val context: Context, private val arguments
                 val bytes = BitmapUtils.getBytes(bitmap, recycle = false, decoded = decoded, applyGainmap = false, mimeType = mimeType)
                 streamBytes(ByteArrayInputStream(bytes))
             } else {
-                error("streamImage-video-null", "failed to get image for mimeType=$mimeType uri=$uri", null)
+                error("streamImage-video-null", "failed to get image for $contentAddress", null)
             }
         } catch (e: Exception) {
-            error("streamImage-video-exception", "failed to get image for mimeType=$mimeType uri=$uri", e.stackTraceToString())
+            error("streamImage-video-exception", "failed to get image for $contentAddress", e.stackTraceToString())
         } finally {
             Glide.with(context).clear(target)
         }
@@ -175,9 +179,7 @@ class ImageByteStreamHandler(private val context: Context, private val arguments
             return
         }
 
-        val uri = (arguments["uri"] as String?)?.toUri()
-        val pageId = arguments["pageId"] as Int?
-        val mimeType = arguments["mimeType"] as String?
+        val contentAddress = ContentAddress.fromMap(arguments)
         val sizeBytes = (arguments["sizeBytes"] as Number?)?.toLong()
         val sampleSize = arguments["sampleSize"] as Int?
         val x = arguments["regionX"] as Int?
@@ -187,15 +189,15 @@ class ImageByteStreamHandler(private val context: Context, private val arguments
         val imageWidth = arguments["imageWidth"] as Int?
         val imageHeight = arguments["imageHeight"] as Int?
 
-        if (uri == null || mimeType == null || sampleSize == null || x == null || y == null || width == null || height == null || imageWidth == null || imageHeight == null) {
+        if (contentAddress == null || sampleSize == null || x == null || y == null || width == null || height == null || imageWidth == null || imageHeight == null) {
             error("getRegion-args", "missing arguments", null)
             return
         }
 
         val regionRect = Rect(x, y, x + width, y + height)
-        when (mimeType) {
+        when (contentAddress.mimeType) {
             MimeTypes.SVG -> SvgRegionFetcher(context).fetch(
-                uri = uri,
+                uri = contentAddress.uri,
                 decoded = decoded,
                 sizeBytes = sizeBytes,
                 scale = sampleSize,
@@ -206,8 +208,8 @@ class ImageByteStreamHandler(private val context: Context, private val arguments
             )
 
             MimeTypes.TIFF -> TiffRegionFetcher(context).fetch(
-                uri = uri,
-                page = pageId ?: 0,
+                uri = contentAddress.uri,
+                page = contentAddress.pageId ?: 0,
                 decoded = decoded,
                 sampleSize = sampleSize,
                 regionRect = regionRect,
@@ -215,11 +217,9 @@ class ImageByteStreamHandler(private val context: Context, private val arguments
             )
 
             else -> regionFetcher.fetch(
-                uri = uri,
-                pageId = pageId,
+                contentAddress = contentAddress,
                 decoded = decoded,
                 applyGainmap = applyGainmap,
-                mimeType = mimeType,
                 sampleSize = sampleSize,
                 regionRect = regionRect,
                 imageWidth = imageWidth,
@@ -234,9 +234,7 @@ class ImageByteStreamHandler(private val context: Context, private val arguments
             return
         }
 
-        val uri = (arguments[EntryFields.URI] as String?)?.toUri()
-        val pageId = arguments["pageId"] as Int?
-        val mimeType = arguments[EntryFields.MIME_TYPE] as String?
+        val contentAddress = ContentAddress.fromMap(arguments)
         val dateModifiedMillis = (arguments[EntryFields.DATE_MODIFIED_MILLIS] as Number?)?.toLong()
         val rotationDegrees = arguments[EntryFields.ROTATION_DEGREES] as Int?
         val isFlipped = arguments[EntryFields.IS_FLIPPED] as Boolean?
@@ -244,7 +242,7 @@ class ImageByteStreamHandler(private val context: Context, private val arguments
         val heightDip = (arguments["heightDip"] as Number?)?.toDouble()
         val videoMethods = (arguments["videoMethods"] as List<*>?)?.filterIsInstance<String>()?.mapNotNull { VideoThumbnailMethod.fromKey(it) }
 
-        if (uri == null || mimeType == null || rotationDegrees == null || isFlipped == null || widthDip == null || heightDip == null) {
+        if (contentAddress == null || rotationDegrees == null || isFlipped == null || widthDip == null || heightDip == null) {
             error("getThumbnail-args", "missing arguments", null)
             return
         }
@@ -252,10 +250,8 @@ class ImageByteStreamHandler(private val context: Context, private val arguments
         // convert DIP to physical pixels here, instead of using `devicePixelRatio` in Flutter
         ThumbnailFetcher(
             context = context,
-            uri = uri,
-            pageId = pageId,
+            contentAddress = contentAddress,
             decoded = decoded,
-            mimeType = mimeType,
             dateModifiedMillis = dateModifiedMillis ?: (Date().time),
             rotationDegrees = rotationDegrees,
             isFlipped = isFlipped,

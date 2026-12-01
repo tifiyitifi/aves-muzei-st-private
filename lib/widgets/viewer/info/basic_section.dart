@@ -38,24 +38,15 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-class BasicSection extends StatefulWidget {
-  final AvesEntry entry;
-  final CollectionLens? collection;
-  final EntryInfoActionDelegate actionDelegate;
-  final ValueNotifier<bool> isScrollingNotifier;
-  final ValueNotifier<EntryAction?> isEditingMetadataNotifier;
-  final AFilterCallback onFilterSelection;
-
-  const new({
-    super.key,
-    required this.entry,
-    this.collection,
-    required this.actionDelegate,
-    required this.isScrollingNotifier,
-    required this.isEditingMetadataNotifier,
-    required this.onFilterSelection,
-  });
-
+class const BasicSection({
+  super.key,
+  required final AvesEntry entry,
+  final CollectionLens? collection,
+  required final EntryInfoActionDelegate actionDelegate,
+  required final ValueNotifier<bool> isScrollingNotifier,
+  required final ValueNotifier<EntryAction?> isEditingMetadataNotifier,
+  required final AFilterCallback onFilterSelection,
+}) extends StatefulWidget {
   @override
   State<BasicSection> createState() => _BasicSectionState();
 }
@@ -127,7 +118,7 @@ class _BasicSectionState extends State<BasicSection> with AutomaticKeepAliveClie
     final tags = entry.tags.toList()..sort(compareAsciiUpperCaseNatural);
 
     final filters = {
-      MimeFilter(entry.mimeType),
+      if (entry.mimeType != MimeTypes.any) MimeFilter(entry.mimeType),
       if (entry.isAnimated) TypeFilter.animated,
       if (entry.isGeotiff) TypeFilter.geotiff,
       if (entry.isHdr) TypeFilter.hdr,
@@ -218,13 +209,13 @@ class _BasicSectionState extends State<BasicSection> with AutomaticKeepAliveClie
           case .editRating:
             button = RateButton(
               blurred: false,
-              onChooserValue: (rating) => actionDelegate.quickRate(context, entry, rating),
+              onChooserValues: (v) => actionDelegate.quickRate(context, entry, v.first),
               onPressed: onPressed,
             );
           case .editTags:
             button = TagButton(
               blurred: false,
-              onChooserValue: (filter) => actionDelegate.quickTag(context, entry, filter),
+              onChooserValues: (v) => actionDelegate.quickTag(context, entry, v),
               onPressed: onPressed,
             );
           default:
@@ -281,13 +272,9 @@ class _BasicSectionState extends State<BasicSection> with AutomaticKeepAliveClie
   bool get wantKeepAlive => true;
 }
 
-class _BasicInfo extends StatefulWidget {
-  final AvesEntry entry;
-
-  const new({
-    required this.entry,
-  });
-
+class const _BasicInfo({
+  required final AvesEntry entry,
+}) extends StatefulWidget {
   @override
   State<_BasicInfo> createState() => _BasicInfoState();
 }
@@ -350,6 +337,8 @@ class _BasicInfoState extends State<_BasicInfo> {
                 l10n.viewerInfoLabelOwner: ?ownerPackage,
               },
               spanBuilders: {
+                l10n.viewerInfoLabelTitle: _pathHandler(),
+                l10n.viewerInfoLabelPath: _pathHandler(),
                 l10n.viewerInfoLabelOwner: _ownerHandler(ownerPackage),
               },
             );
@@ -363,6 +352,14 @@ class _BasicInfoState extends State<_BasicInfo> {
     return {
       context.l10n.viewerInfoLabelDuration: entry.durationText,
     };
+  }
+
+  InfoValueSpanBuilder _pathHandler() {
+    return (context, key, value) => AText.buildInvisibleCodeAwareTextSpans(
+      context: context,
+      text: value,
+      style: InfoRowGroup.valueStyle,
+    );
   }
 
   InfoValueSpanBuilder _ownerHandler(String? ownerPackage) {
@@ -401,7 +398,13 @@ class _BasicInfoState extends State<_BasicInfo> {
     var s = entry.getResolutionText(locale);
 
     // guess whether this is a photo, according to file type
-    final isPhoto = [MimeTypes.heic, MimeTypes.heif, MimeTypes.jpeg, MimeTypes.tiff].contains(entry.mimeType) || entry.isRaw;
+    final isPhoto =
+        [
+          ...MimeTypes.heicTypes,
+          MimeTypes.jpeg,
+          MimeTypes.tiff,
+        ].contains(entry.mimeType) ||
+        entry.isRaw;
     if (isPhoto) {
       final megaPixels = (entry.width * entry.height / 1000000).round();
       if (megaPixels > 0) {

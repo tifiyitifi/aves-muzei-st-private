@@ -68,9 +68,13 @@ class MediaStoreHandler(private val context: Context) : MethodCallHandler {
             MediaStore.getExternalVolumeNames(context).associateWith { volumeName ->
                 try {
                     MediaStore.getGeneration(context, volumeName)
-                } catch (ex: IllegalArgumentException) {
-                    Log.w(LOG_TAG, "failed to get generation for volume=$volumeName", ex)
-                    null
+                } catch (ex: Exception) {
+                    if (ex is IllegalArgumentException || ex is IllegalStateException) {
+                        Log.w(LOG_TAG, "failed to get generation for volume=$volumeName", ex)
+                        null
+                    } else {
+                        throw ex
+                    }
                 }
             }
         } else {
@@ -110,8 +114,8 @@ class MediaStoreHandler(private val context: Context) : MethodCallHandler {
     }
 
     private fun scanFile(call: MethodCall, result: MethodChannel.Result) {
-        val path = call.argument<String>("path")
         val mimeType = call.argument<String>("mimeType")
+        val path = call.argument<String>("path")
         MediaScannerConnection.scanFile(context, arrayOf(path), arrayOf(mimeType)) { _, uri: Uri? -> result.success(uri?.toString()) }
     }
 

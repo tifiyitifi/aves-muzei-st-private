@@ -79,7 +79,7 @@ class PagedCatalogWorker {
         locatePlaces = locatePlaces ?? _defaultLocatePlaces,
         canLocate = canLocate ?? _defaultCanLocate;
 
-  static Future<void> _defaultCatalogEntry(AvesEntry entry) => entry.catalog(background: true, force: false, persist: true);
+  static Future<void> _defaultCatalogEntry(AvesEntry entry) => entry.catalog(background: true, force: false, persistSourceFields: true);
 
   static Future<AddressDetails?> _defaultLocateCountry(AvesEntry entry) async {
     if (!entry.hasGps || entry.hasAddress) return null;

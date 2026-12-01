@@ -213,7 +213,7 @@ WindowFragment? _mimeFragment(String mime) {
   const requires = {WindowTable.metadata};
   // `AvesEntry.mimeType = catalogued mimeType ?? sourceMimeType`, lowercased
   // comparison mirrors `MimeFilter`'s `lowMime`.
-  const expr = 'LOWER(COALESCE(m.mimeType, e.sourceMimeType))';
+  const expr = 'LOWER(COALESCE(m.mimeType, e.mimeType))';
   final low = mime.toLowerCase();
   if (low.endsWith('/*')) {
     final prefix = low.substring(0, low.length - 2);
@@ -260,7 +260,7 @@ WindowFragment _flagFragment(int mask) => (
 ///
 /// Case-sensitive on purpose: the `MimeTypes` prefix tests are `startsWith`,
 /// which SQLite's `LIKE` would make case-insensitive.
-String _mimeStartsWith(String prefix) => "substr(COALESCE(m.mimeType, e.sourceMimeType), 1, ${prefix.length}) = '$prefix'";
+String _mimeStartsWith(String prefix) => "substr(COALESCE(m.mimeType, e.mimeType), 1, ${prefix.length}) = '$prefix'";
 
 WindowFragment? _typeFragment(TypeFilter filter) {
   // The persisted `itemType` values are private to `TypeFilter`; compare against
@@ -277,7 +277,7 @@ WindowFragment? _typeFragment(TypeFilter filter) {
     // `MimeTypes.rawImages.contains(mimeType)`, exact case.
     final placeholders = MimeTypes.rawImages.map((_) => '?').join(',');
     return (
-      sql: 'COALESCE(m.mimeType, e.sourceMimeType) IN ($placeholders)',
+      sql: 'COALESCE(m.mimeType, e.mimeType) IN ($placeholders)',
       variables: [for (final mime in MimeTypes.rawImages) Variable(mime)],
       requires: const {WindowTable.metadata},
     );
@@ -384,7 +384,7 @@ WindowFragment _recentlyAddedFragment() => (
 /// Shared by the aspect-ratio filter and the mosaic layout's ratio channel, so
 /// the two can never disagree about what a tile looks like.
 const String displayAspectRatioExpression = 'CASE WHEN COALESCE(e.width, 0) = 0 OR COALESCE(e.height, 0) = 0 THEN 1.0 '
-    'WHEN ((COALESCE(m.rotationDegrees, e.sourceRotationDegrees, 0) % 180) + 180) % 180 = 90 THEN CAST(COALESCE(e.height, 0) AS REAL) / COALESCE(e.width, 0) '
+    'WHEN ((COALESCE(m.rotationDegrees, e.rotationDegrees, 0) % 180) + 180) % 180 = 90 THEN CAST(COALESCE(e.height, 0) AS REAL) / COALESCE(e.width, 0) '
     'ELSE CAST(COALESCE(e.width, 0) AS REAL) / COALESCE(e.height, 0) END';
 
 WindowFragment? _aspectRatioFragment(double threshold, String op) {
@@ -483,7 +483,7 @@ WindowFragment? _queryFragment(QueryFilter filter) {
 
 /// `AvesEntry.displaySize`: the two sides swap when the entry is rotated.
 WindowFragment _displayedSizeFragment({required bool isWidth, required String comparison, required int value}) {
-  const rotation = 'COALESCE(m.rotationDegrees, e.sourceRotationDegrees, 0)';
+  const rotation = 'COALESCE(m.rotationDegrees, e.rotationDegrees, 0)';
   const width = 'COALESCE(e.width, 0)';
   const height = 'COALESCE(e.height, 0)';
   final unrotated = isWidth ? width : height;
@@ -508,7 +508,7 @@ WindowFragment? _extensionFragment(String? text) {
   // of exactly `.ext` has no extension in Dart) and that name is not a
   // separator — the same `pContext.separator` `_pathFragment` compares against.
   return (
-    sql: "(LENGTH(e.path) > ${length + 1} AND SUBSTR(LOWER(e.path), -${length + 1}) = ? AND SUBSTR(LOWER(e.path), -${length + 2}, 1) != ?)",
+    sql: '(LENGTH(e.path) > ${length + 1} AND SUBSTR(LOWER(e.path), -${length + 1}) = ? AND SUBSTR(LOWER(e.path), -${length + 2}, 1) != ?)',
     variables: [Variable('.${extension.toLowerCase()}'), Variable(pContext.separator)],
     requires: const {},
   );

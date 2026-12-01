@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.util.Log
 import android.webkit.MimeTypeMap
+import deckers.thibault.aves.metadata.metadataextractor.MetadataExtractorHelper
+import deckers.thibault.aves.model.ContentAddress
 import deckers.thibault.aves.model.EntryFields
 import deckers.thibault.aves.model.FieldMap
 import deckers.thibault.aves.model.SourceEntry
@@ -15,8 +17,14 @@ import java.io.FileOutputStream
 import java.io.OutputStream
 
 internal class FileImageProvider : ImageProvider() {
-    override fun fetchSingle(context: Context, uri: Uri, sourceMimeType: String?, allowUnsized: Boolean, callback: ImageOpCallback) {
-        var mimeType = sourceMimeType
+    override fun fetchSingle(
+        context: Context,
+        mimeTypeHint: String?,
+        uri: Uri,
+        allowUnsized: Boolean,
+        callback: ImageOpCallback,
+    ) {
+        var mimeType = mimeTypeHint
         val path = uri.path
 
         if (mimeType == null) {
@@ -42,7 +50,13 @@ internal class FileImageProvider : ImageProvider() {
                 callback.onFailure(e)
                 return
             }
-            mimeType = detectMimeType(context, uri, mimeType = null, sizeBytes)
+            mimeType = MetadataExtractorHelper.readMimeType(
+                context = context,
+                mimeType = null,
+                uri = uri,
+                path = path,
+                sizeBytes = sizeBytes
+            )
         }
 
         if (mimeType == null) {
@@ -70,10 +84,11 @@ internal class FileImageProvider : ImageProvider() {
         }
         entry.fillPreCatalogMetadata(context)
 
+        val fields = entry.toMap()
         if (allowUnsized || entry.isSized || entry.isSvg || entry.isVideo) {
-            callback.onSuccess(entry.toMap())
+            callback.onSuccess(fields)
         } else {
-            callback.onFailure(Exception("entry has no size"))
+            callback.onFailure(Exception("entry is not sized, for fields=$fields"))
         }
     }
 
@@ -97,7 +112,9 @@ internal class FileImageProvider : ImageProvider() {
         )
     }
 
-    override fun scanPostMetadataEdit(context: Context, path: String, uri: Uri, mimeType: String, newFields: FieldMap, callback: ImageOpCallback) {
+    override fun scanPostMetadataEdit(context: Context, contentAddress: ContentAddress, newFields: FieldMap, callback: ImageOpCallback) {
+        val path = contentAddress.path ?: throw IllegalArgumentException("null path for $contentAddress")
+
         try {
             val file = File(path)
             if (file.exists()) {

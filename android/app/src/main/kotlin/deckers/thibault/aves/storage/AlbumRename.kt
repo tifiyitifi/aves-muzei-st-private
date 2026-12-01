@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import com.commonsware.cwac.document.DocumentFileCompat
+import deckers.thibault.aves.storage.MediaStoreUriHelper
 import deckers.thibault.aves.storage.apis.MediaStorePermissions
 import deckers.thibault.aves.storage.apis.SafPermissions
 import deckers.thibault.aves.utils.LogUtils
@@ -177,7 +178,7 @@ object AlbumRename {
         if (File(newFile.path).exists()) return failure(REASON_DESTINATION_EXISTS)
 
         val volumeName = try {
-            StorageUtils.getMediaStoreVolumeName(context, oldFile.path)
+            MediaStoreUriHelper.getMediaStoreVolumeName(context, oldFile.path)
         } catch (e: Exception) {
             Log.w(LOG_TAG, "failed to resolve media store volume for path=${oldFile.path}", e)
             return null

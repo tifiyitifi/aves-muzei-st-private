@@ -27,7 +27,8 @@ import android.util.Log
 import androidx.core.net.toUri
 import com.bumptech.glide.Glide
 import deckers.thibault.aves.glide.AvesAppGlideModule
-import deckers.thibault.aves.utils.BitmapUtils.applyExifOrientation
+import deckers.thibault.aves.model.ContentAddress
+import deckers.thibault.aves.utils.image.BitmapUtils.applyExifOrientation
 import deckers.thibault.aves.utils.MimeTypes.needRotationAfterGlide
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -109,7 +110,7 @@ object GroupedFrameWriter {
             .asBitmap()
             .apply(AvesAppGlideModule.uncachedFullImageOptions)
             .override(decodeWidth, decodeHeight)
-            .load(AvesAppGlideModule.getModel(context, request.uri.toUri(), request.mimeType, request.pageId, request.sizeBytes))
+            .load(AvesAppGlideModule.getModel(context, ContentAddress(request.mimeType, request.uri.toUri(), null, request.pageId), sizeBytes = request.sizeBytes))
             .submit()
         try {
             val decoded = target.get()

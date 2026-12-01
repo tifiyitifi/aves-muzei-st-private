@@ -12,7 +12,7 @@ import androidx.core.graphics.drawable.IconCompat
 import deckers.thibault.aves.MainActivity
 import deckers.thibault.aves.R
 import deckers.thibault.aves.RouteNames
-import deckers.thibault.aves.utils.BitmapUtils
+import deckers.thibault.aves.utils.image.BitmapUtils
 import deckers.thibault.aves.utils.LogUtils
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel

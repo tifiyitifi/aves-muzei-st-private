@@ -8,6 +8,7 @@ import android.os.Build
 import android.provider.MediaStore
 import android.util.Log
 import deckers.thibault.aves.model.AvesEntry
+import deckers.thibault.aves.model.ContentAddress
 import deckers.thibault.aves.model.EntryFields
 import deckers.thibault.aves.model.FieldMap
 import deckers.thibault.aves.model.NameConflictStrategy
@@ -16,6 +17,7 @@ import deckers.thibault.aves.model.provider.FileImageProvider
 import deckers.thibault.aves.model.provider.ImageProvider
 import deckers.thibault.aves.model.provider.ImageProvider.ImageOpCallback
 import deckers.thibault.aves.model.provider.MediaStoreImageProvider
+import deckers.thibault.aves.storage.MediaStoreUriHelper
 import deckers.thibault.aves.storage.PathSegments
 import deckers.thibault.aves.storage.PermissionManager
 import deckers.thibault.aves.storage.StorageUtils
@@ -27,7 +29,6 @@ import deckers.thibault.aves.storage.apis.StorageApi
 import deckers.thibault.aves.utils.LogUtils
 import deckers.thibault.aves.utils.MimeTypes
 import deckers.thibault.aves.utils.UriUtils.isContentScheme
-import deckers.thibault.aves.utils.UriUtils.tryParseId
 import java.io.File
 
 /**
@@ -191,7 +192,7 @@ class MediaOpV2(
         val sourceFile = sourcePath?.let { File(it) }
         if (sourceFile != null && !sourceFile.exists() && toBin) {
             // trashed entry whose file is already gone: drop the orphaned row
-            provider.deleteSingle(context, sourceUri, sourcePath, mimeType)
+            provider.deleteSingle(context, ContentAddress(mimeType, sourceUri, sourcePath, null))
             return ImageProvider.deletedFieldMap
         }
 
@@ -234,7 +235,7 @@ class MediaOpV2(
         val moveApi = MediaOpPlan.selectMoveApi(
             sourceApi = sourceApi,
             targetApi = targetApi,
-            sourceInMediaStore = StorageUtils.isMediaStoreContentUri(sourceUri),
+            sourceInMediaStore = MediaStoreUriHelper.isMediaStoreContentUri(sourceUri),
             sameVolume = getVolumePath(context, sourceFile.path) == getVolumePath(context, targetFile.path),
             canMoveToPath = MediaStorePermissions.canMoveToPath(context, mimeType, effectiveTargetDir),
             copy = copy,
@@ -290,7 +291,7 @@ class MediaOpV2(
         }
         if (!copy) {
             try {
-                provider.deleteSingle(context, sourceUri, sourcePath, mimeType)
+                provider.deleteSingle(context, ContentAddress(mimeType, sourceUri, sourcePath, null))
             } catch (ex: Exception) {
                 Log.w(LOG_TAG, "failed to delete source entry with path=$sourcePath", ex)
             }
@@ -421,9 +422,9 @@ class MediaOpV2(
      * so this never raises.
      */
     private fun releaseSourceRow(sourceUri: Uri, sourcePath: String, mimeType: String) {
-        if (!StorageUtils.isMediaStoreContentUri(sourceUri)) return
+        if (!MediaStoreUriHelper.isMediaStoreContentUri(sourceUri)) return
         try {
-            if (context.contentResolver.delete(StorageUtils.getMediaStoreScopedStorageSafeUri(sourceUri, mimeType), null, null) > 0) return
+            if (context.contentResolver.delete(MediaStoreUriHelper.getMediaUri(sourceUri, mimeType) ?: sourceUri, null, null) > 0) return
         } catch (ex: Exception) {
             Log.w(LOG_TAG, "failed to clear the stale row for uri=$sourceUri", ex)
         }
@@ -457,7 +458,7 @@ class MediaOpV2(
     /** Moves a row within the Media Store, which also moves the file and needs no scan. */
     private fun updateMediaStorePath(sourceUri: Uri, mimeType: String, targetFile: File, remaining: List<AvesEntry>): UpdateResult {
         if (!sourceUri.isContentScheme) return UpdateResult.UNSUPPORTED
-        val safeUri = StorageUtils.getMediaStoreScopedStorageSafeUri(sourceUri, mimeType)
+        val safeUri = MediaStoreUriHelper.getMediaUri(sourceUri, mimeType) ?: sourceUri
         val targetSegments = PathSegments(context, targetFile.path)
         val queryUri = mediaUriOnVolume(safeUri, mimeType, targetSegments.volumePath) ?: safeUri
         val values = ContentValues().apply {
@@ -470,7 +471,7 @@ class MediaOpV2(
     /** Renames a row in place, keeping its URI and needing no scan. */
     private fun updateMediaStoreName(sourceUri: Uri, mimeType: String, newFile: File, remaining: List<AvesEntry>): UpdateResult {
         if (!sourceUri.isContentScheme) return UpdateResult.UNSUPPORTED
-        val safeUri = StorageUtils.getMediaStoreScopedStorageSafeUri(sourceUri, mimeType)
+        val safeUri = MediaStoreUriHelper.getMediaUri(sourceUri, mimeType) ?: sourceUri
         val queryUri = mediaUriOnVolume(safeUri, mimeType, getVolumePath(context, newFile.path)) ?: safeUri
 
         // `IS_PENDING` is required for `TITLE`, not for `DISPLAY_NAME`
@@ -530,8 +531,8 @@ class MediaOpV2(
 
     private fun mediaUriOnVolume(uri: Uri, mimeType: String, volumePath: String?): Uri? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || volumePath == null) return null
-        val rootContentUri = StorageUtils.getMediaStoreRootContentUri(context, mimeType, volumePath) ?: return null
-        val contentId = uri.tryParseId() ?: return null
+        val rootContentUri = MediaStoreUriHelper.getOutputRootContentUriOnVolume(context, mimeType = mimeType, anyPath = volumePath) ?: return null
+        val contentId = MediaStoreUriHelper.tryParseId(uri) ?: return null
         return ContentUris.withAppendedId(rootContentUri, contentId)
     }
 

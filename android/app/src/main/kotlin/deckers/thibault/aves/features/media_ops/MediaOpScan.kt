@@ -8,9 +8,9 @@ import android.util.Log
 import deckers.thibault.aves.model.EntryFields
 import deckers.thibault.aves.model.FieldMap
 import deckers.thibault.aves.model.SourceEntry
+import deckers.thibault.aves.storage.MediaStoreUriHelper
 import deckers.thibault.aves.storage.StorageUtils
 import deckers.thibault.aves.utils.LogUtils
-import deckers.thibault.aves.utils.UriUtils.tryParseId
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
@@ -83,7 +83,7 @@ object MediaOpScan {
         val fields: FieldMap = hashMapOf(
             EntryFields.ORIGIN to SourceEntry.ORIGIN_MEDIA_STORE_CONTENT,
             EntryFields.URI to uri.toString(),
-            EntryFields.CONTENT_ID to uri.tryParseId(),
+            EntryFields.CONTENT_ID to MediaStoreUriHelper.tryParseId(uri),
             EntryFields.PATH to path,
         )
         try {

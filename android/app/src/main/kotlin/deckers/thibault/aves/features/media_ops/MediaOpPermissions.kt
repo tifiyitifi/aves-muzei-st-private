@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import deckers.thibault.aves.model.ContentAddress
 import deckers.thibault.aves.storage.apis.MediaStorePermissions
 import deckers.thibault.aves.utils.LogUtils
 
@@ -63,7 +64,8 @@ class MediaOpPermissions(
         }
 
         outcome = try {
-            if (MediaStorePermissions.requestFileAccess(activity!!, requestUris, requestMimeTypes)) {
+            val contentAddresses = requestUris.mapIndexed { index, uri -> ContentAddress(requestMimeTypes.getOrElse(index) { "*/*" }, uri, null, null) }
+            if (MediaStorePermissions.requestWriteAccess(activity!!, contentAddresses)) {
                 Outcome.GRANTED
             } else {
                 Outcome.DENIED

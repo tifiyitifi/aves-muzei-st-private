@@ -69,8 +69,9 @@ is the shared inverse record.
 a write. An exception is caught per item and reported as `itemFailed`. This is
 what makes "partial completion" true rather than aspirational.
 
-A conditional tool can also decide an image needs nothing: removing a footer
-answers "no band" for a photo that has none. That is neither a success (it would
+A conditional tool can also decide an image needs nothing: removing a filename
+band answers "no band" for a photo that has none. That is neither a success (it
+would
 write an unchanged copy) nor a failure (a mixed batch would look broken), so it
 is `itemSkipped`, counted separately and never recorded.
 
@@ -78,16 +79,36 @@ is `itemSkipped`, counted separately and never recorded.
 
 `file.copyName` does not touch pixels: the executor formats the source name of
 every item it finished and reports it with `itemDone`. The controller collects
-those names and writes one newline-separated list through the app service once
-the Dart stage of the whole run has settled, so a multi-item run leaves one list
-instead of overwriting the clipboard per item and an item whose placement or
-metadata write failed contributes nothing. A chain with no Dart stage writes at
-`jobDone`; a mixed chain appends the write to the record queue, so it runs after
-the failure set is final. The completion page therefore reports the names that
-really reached the clipboard; a clipboard failure is logged and never turns a
-written file into a failed item. A cancelled run still copies the names of the items it finished. A
-chain with no pixel work still writes a result copy: a batch action always
-produces one, and the clipboard is attached to that run rather than replacing it.
+those names and writes one list through the app service once the Dart stage of
+the whole run has settled, so a multi-item run leaves one list instead of
+overwriting the clipboard per item and an item whose placement or metadata write
+failed contributes nothing. Names are separated by one blank line by default
+(`blankLineBetween`); the setting can pack them one per line. A chain with no
+Dart stage writes at `jobDone`; a mixed chain appends the write to the record
+queue, so it runs after the failure set is final. The completion page therefore
+reports the names that really reached the clipboard; a clipboard failure is
+logged and never turns a written file into a failed item. A cancelled run still
+copies the names of the items it finished. A chain with no pixel work still
+writes a result copy: a batch action always produces one, and the clipboard is
+attached to that run rather than replacing it.
+
+### The completion page is the run's report
+
+`itemFailed` and `itemSkipped` carry a stable reason code, not display text:
+`no-footer-band`, `decode-failed`, `process-failed`, `write-failed`, `error`
+from native, and `no-destination`, `move`, `metadata`, `trash`, `bin-disabled`,
+`result-unavailable` from the Dart stage. The controller keeps one `BatchIssue`
+per affected item, in run order, with the file name and the code. A skipped item
+still writes no result row; the report is in memory because the row does not
+exist.
+
+The completion page lists each issue with its localized reason. It shows the
+failed count even when the item scan ended normally. Auto-close applies only to a
+clean run: a run with a failure or a skip keeps the page open. The controller
+exposes `chainSettled` after the record queue and the clipboard write are done,
+so a late placement or metadata failure is part of the report rather than hidden
+by a dialog that closed at `jobDone`.
+
 
 ## 3. Data model
 
@@ -146,7 +167,7 @@ deliberate (the user deleted it), so it is never re-migrated.
 The action list order is the native chain order. A long press reorders a row and
 the new order is written to `batch.actionOrder`; a saved preset keeps its own
 order in `actionsJson`. The default catalog starts with refresh time and the two
-footer tools.
+filename-band tools.
 
 ### Run history
 
@@ -253,32 +274,48 @@ profile and a one-line selected value; the share panel's Preset row shows both.
 The triage slot subtitle prefers the stored description and falls back to the
 action summary.
 
-### Footers and their removal
+### Filename bands and their removal
 
-`decorate.footer` appends a solid band carrying the result file name (or a custom
-label). The automatic label drops a known image extension unless
+`decorate.footer` adds a solid band carrying the result file name (or a custom
+label) at one of four edges. Top/bottom use a horizontal label; left/right rotate
+the label 90 degrees, counterclockwise on the left and clockwise on the right by
+default. The automatic label drops a known image extension unless
 `includeExtension` is set, so `IMG_1234.jpg` reads as `IMG_1234` while
 `2024.05.vacation` is left alone. The clipboard tool uses the same `BatchNames`
 rule, so both surfaces show or copy the same stem.
 
-`decorate.footer.trim` reverses it. A fixed height uses the same percentage
-meaning as the footer's band height, so 8% in both directions returns the
-original size. Automatic mode measures every image on its own: it reads the band
-colour from the outermost rows and walks inward in blank and ink runs. Blank
-rows belong to the band and close a label line; an ink run no taller than
-`maxLabelLinePercent` of the height is a line of the label, and several lines
-separated by blank rows are unioned into one label. A taller run, or a row over
-60% ink, is the picture and ends the band at its first row. The label must start
-after a blank margin, be centred, narrower than 96% of the row, at least two rows
-tall, and be followed by a blank row inside the band: a scan that was cut through
-its own label is reported as "no band" instead of cropping half of it. A single
-contiguous ink run wider than 30% of the row is a solid block, not text, and is
-skipped the same way. `maxLabelLinePercent` is an action setting, defaults to 10%
-and is bounded to 5%..40%. A plain white border, a letterbox
-or a white wall has no such signature and is skipped. The tolerance absorbs the
-softened edges of a footer that was uploaded and saved again. Detection is capped
-at 40% of the height, and the crop happens right after decode (orientation
-already normal) and before the adjustment replay.
+The band thickness is relative to the body along the edge normal: height for
+top/bottom, width for left/right. The label can use the full edge length (94% of
+the width for top/bottom, of the height for left/right) and shrinks to fit.
+
+`decorate.footer.trim` reverses the tool. A fixed thickness uses the same
+percentage meaning, so 8% in both directions returns the original size on either
+axis. Automatic mode measures every image and every selected edge on its own: it
+reads the band colour from the outermost lines and walks inward in blank and ink
+runs. Top/bottom scan rows; left/right scan columns, so a rotated side label is
+the same signature transposed. Blank lines belong to the band and close a label
+line; an ink run no thicker than `maxLabelLinePercent` of the inward dimension is
+a line of the label, and several lines separated by blank rows are unioned into
+one label. A thicker run, or a line over 60% ink, is the picture and ends the band
+at its first line. The label must be centred, narrower than 96% of the line,
+at least two lines thick, and be followed by a blank line inside the band: a scan
+that was cut through its own label is reported as "no band" instead of cropping
+half of it. A single contiguous ink run wider than 30% of the line is a solid
+block, not text, and is skipped the same way.
+
+The outer padding is optional. A label that starts at the image edge is still
+accepted when it carries glyph gaps; a solid block flush with the edge is not.
+This is what lets a band be removed after an earlier crop consumed its outer
+margin. The rule is the text signature, not the margin.
+
+`maxLabelLinePercent` is an action setting, defaults to 10% and is bounded to
+5%..40%. A plain white border, a letterbox or a white wall has no such signature
+and is skipped. The tolerance absorbs the softened edges of a band that was
+uploaded and saved again. Detection is capped at 40% of the inward dimension.
+Every selected edge is measured on the original bitmap and the result is cropped
+once, so a corner is not measured twice; the crop happens right after decode
+(orientation already normal) and before the adjustment replay.
+
 
 ### A chain with no pixel work
 
@@ -432,7 +469,7 @@ drive them against an in-memory database instead of the app's singletons.
 - The banner's "not now" now collapses the card instead of removing it; the
   collapse is per widget instance, not persisted. The rows stay pending, which is
   the part that matters, and the reminder is one tap away.
-- A photo whose footer band is not detected is reported as skipped: the native
+- A photo whose filename band is not detected is reported as skipped: the native
   side emits `itemSkipped`, the controller counts it, and no row is written.
 - `pruneSupersededFiles` only finds parked files the app's table already knows.
   A parked file the scanner never imported survives until the scanner sees it.

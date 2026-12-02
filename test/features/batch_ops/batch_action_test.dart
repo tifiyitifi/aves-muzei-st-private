@@ -39,8 +39,23 @@ void main() {
       final action = BatchActions.footer();
       expect(action.kind, BatchToolKind.footer);
       expect(action.settings.containsKey('text'), isFalse);
-      expect(action.settings['bandHeightPercent'], 8);
-      expect(action.settings['atTop'], isFalse);
+      expect(action.settings['bandPercent'], 8);
+      expect(action.settings['edge'], 'bottom');
+      expect(action.settings['rotation'], 'clockwise');
+    });
+
+    test('a side band defaults to the matching rotation', () {
+      expect(BatchActions.footer(edge: BandEdge.left).settings['rotation'], 'counterclockwise');
+      expect(BatchActions.footer(edge: BandEdge.right).settings['rotation'], 'clockwise');
+      expect(BatchActions.footer(edge: BandEdge.left, rotation: BandRotation.clockwise).settings['rotation'], 'clockwise');
+    });
+
+    test('old edge and atTop settings still parse', () {
+      expect(BandEdge.parse(null, atTop: true), BandEdge.top);
+      expect(BandEdge.parse(null), BandEdge.bottom);
+      expect(BandEdge.parseEdges('both'), {BandEdge.top, BandEdge.bottom});
+      expect(BandEdge.parseEdges(['left', 'right']), {BandEdge.left, BandEdge.right});
+      expect(BandEdge.parseEdges(<String>[]), isEmpty);
     });
 
     test('footer drops the extension unless it is asked for', () {
@@ -54,7 +69,7 @@ void main() {
     test('footer trim defaults to per-image detection', () {
       final action = BatchActions.footerTrim();
       expect(action.kind, BatchToolKind.footerTrim);
-      expect(action.settings['edge'], 'bottom');
+      expect(action.settings['edges'], ['bottom']);
       expect(action.settings['autoDetect'], isTrue);
       expect(action.settings['tolerancePercent'], 8);
       expect(action.settings['maxLabelLinePercent'], 10);
@@ -100,6 +115,7 @@ void main() {
       final action = BatchActions.copyName();
       expect(action.kind, BatchToolKind.copyName);
       expect(action.settings['includeExtension'], isFalse);
+      expect(action.settings['blankLineBetween'], isTrue);
       expect(action.toToolSpec()['id'], 'file.copyName');
 
       final restored = BatchAction.tryFromJson(BatchActions.copyName(includeExtension: true).toJson());

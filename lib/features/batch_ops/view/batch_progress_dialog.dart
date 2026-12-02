@@ -1,4 +1,6 @@
+import 'package:aves/features/batch_ops/model/batch_issue.dart';
 import 'package:aves/features/batch_ops/services/batch_run_controller.dart';
+import 'package:aves/features/batch_ops/view/batch_issue_text.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,8 +13,9 @@ import 'package:material_ui/material_ui.dart';
 /// results it could no longer record.
 ///
 /// A successful run keeps its completion page unless the user opted into
-/// auto-closing it: the page is where the result summary, the "names copied"
-/// line and the opt-out checkbox live. Cancelled and failed runs still close
+/// auto-closing a clean one: the page is where the result summary, the "names
+/// copied" line, the failed/skipped report and the opt-out checkbox live. A run
+/// with an issue always keeps its report. Cancelled and failed runs still close
 /// themselves, and Cancel stays reachable only while the job runs.
 class BatchProgressDialog extends StatefulWidget {
   final BatchRunController controller;
@@ -64,12 +67,21 @@ class _BatchProgressDialogState extends State<BatchProgressDialog> {
   }
 
   void _maybeClose() {
-    if (_terminalHandled || _closing || !mounted || widget.controller.isRunning) return;
+    if (_closing || !mounted || widget.controller.isRunning) return;
+    if (widget.controller.state != BatchRunState.done) {
+      _close();
+      return;
+    }
+    if (!widget.controller.chainSettled || _terminalHandled) return;
     _terminalHandled = true;
-    // A successful run keeps the completion page unless auto-close was already
-    // chosen. The checkbox below can turn it on, but only for later runs.
-    if (widget.controller.state == BatchRunState.done && !_autoCloseAtStart) return;
+    // A late placement or metadata failure is part of this run; the report stays
+    // even when the user opted into closing a clean one.
+    final hasIssues = widget.controller.failed > 0 || widget.controller.skipped > 0;
+    if (!_autoCloseAtStart || hasIssues) return;
+    _close();
+  }
 
+  void _close() {
     _closing = true;
     // The listener can fire from inside a build or a notification, where a pop
     // would tear the navigator down under the frame that is still painting.
@@ -104,9 +116,19 @@ class _BatchProgressDialogState extends State<BatchProgressDialog> {
                     _ => l10n.batchProgressSummary(controller.done, controller.total, controller.failed),
                   },
                 ),
+                if (controller.failed > 0) ...[
+                  const SizedBox(height: 4),
+                  Text(l10n.batchFailedSummary(controller.failed)),
+                ],
                 if (controller.skipped > 0) ...[
                   const SizedBox(height: 4),
                   Text(l10n.batchSkippedSummary(controller.skipped)),
+                ],
+                if (controller.issues.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text(l10n.batchIssuesTitle, style: Theme.of(context).textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  for (final issue in controller.issues) _BatchIssueRow(issue: issue),
                 ],
                 if (done && controller.copiedNames > 0) ...[
                   const SizedBox(height: 4),
@@ -142,6 +164,25 @@ class _BatchProgressDialogState extends State<BatchProgressDialog> {
           ],
         );
       },
+    );
+  }
+}
+
+class _BatchIssueRow extends StatelessWidget {
+  final BatchIssue issue;
+
+  const new({required this.issue});
+
+  @override
+  Widget build(BuildContext context) {
+    final failed = issue.kind == BatchIssueKind.failed;
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(failed ? Icons.error_outline : Icons.skip_next, size: 20),
+      title: Text(issue.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Text(batchIssueReasonText(context, issue.reason)),
+      trailing: Text(batchIssueKindText(context, issue.kind)),
     );
   }
 }

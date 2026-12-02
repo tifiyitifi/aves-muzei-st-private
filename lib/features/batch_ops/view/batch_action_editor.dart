@@ -459,11 +459,13 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
   }
 
   Widget _buildFooter(AppLocalizations l10n) {
-    final bandHeight = (_action.settings['bandHeightPercent'] as num?)?.toInt() ?? 8;
-    final textSize = (_action.settings['textSizePercent'] as num?)?.toInt() ?? 55;
-    final atTop = _action.settings['atTop'] == true;
-    final text = _action.settings['text'] as String? ?? '';
-    final includeExtension = _action.settings['includeExtension'] == true;
+    final settings = _action.settings;
+    final edge = BandEdge.parse(settings['edge'] as String?, atTop: settings['atTop'] == true);
+    final rotation = BandRotation.parse(settings['rotation'] as String?, edge);
+    final band = ((settings['bandPercent'] ?? settings['bandHeightPercent']) as num?)?.toInt() ?? 8;
+    final textSize = (settings['textSizePercent'] as num?)?.toInt() ?? 55;
+    final text = settings['text'] as String? ?? '';
+    final includeExtension = settings['includeExtension'] == true;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -475,23 +477,52 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
             hintText: l10n.batchEditorFooterTextHint,
           ),
           onChanged: (value) {
-            final settings = {..._action.settings};
+            final next = {...settings};
             if (value.isEmpty) {
-              settings.remove('text');
+              next.remove('text');
             } else {
-              settings['text'] = value;
+              next['text'] = value;
             }
-            _update(settings);
+            _update(next);
           },
         ),
         const SizedBox(height: 12),
-        Text(l10n.batchEditorPercent(l10n.batchEditorFooterBandHeight, bandHeight)),
+        Text(l10n.batchEditorFooterEdge),
+        DropdownButton<BandEdge>(
+          isExpanded: true,
+          value: edge,
+          items: [for (final value in BandEdge.values) DropdownMenuItem(value: value, child: Text(_edgeLabel(l10n, value)))],
+          onChanged: (value) {
+            if (value == null) return;
+            // Follow the new side's default only while the user has not flipped
+            // the current one; an explicit choice survives an edge change.
+            final currentRotation = BandRotation.parse(settings['rotation'] as String?, edge);
+            final nextRotation = currentRotation == BandRotation.defaultFor(edge) ? BandRotation.defaultFor(value) : currentRotation;
+            final next = {...settings, 'edge': value.name, 'rotation': nextRotation.name}..remove('atTop');
+            _update(next);
+          },
+        ),
+        if (edge.isVertical) ...[
+          const SizedBox(height: 12),
+          Text(l10n.batchEditorFooterRotation),
+          const SizedBox(height: 4),
+          SegmentedButton<BandRotation>(
+            segments: [
+              ButtonSegment(value: BandRotation.clockwise, label: Text(l10n.batchEditorFooterRotationClockwise)),
+              ButtonSegment(value: BandRotation.counterclockwise, label: Text(l10n.batchEditorFooterRotationCounterclockwise)),
+            ],
+            selected: {rotation},
+            onSelectionChanged: (values) => _update({...settings, 'rotation': values.first.name}),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Text(l10n.batchEditorPercent(edge.isVertical ? l10n.batchEditorFooterBandWidth : l10n.batchEditorFooterBandHeight, band)),
         Slider(
-          value: bandHeight.clamp(2, 20).toDouble(),
+          value: band.clamp(2, 20).toDouble(),
           min: 2,
           max: 20,
           divisions: 18,
-          onChanged: (value) => _update({..._action.settings, 'bandHeightPercent': value.round()}),
+          onChanged: (value) => _update({...settings, 'bandPercent': value.round()}..remove('bandHeightPercent')),
         ),
         Text(l10n.batchEditorPercent(l10n.batchEditorFooterTextSize, textSize)),
         Slider(
@@ -499,13 +530,7 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
           min: 20,
           max: 90,
           divisions: 14,
-          onChanged: (value) => _update({..._action.settings, 'textSizePercent': value.round()}),
-        ),
-        SwitchListTile(
-          contentPadding: EdgeInsets.zero,
-          title: Text(l10n.batchEditorFooterAtTop),
-          value: atTop,
-          onChanged: (value) => _update({..._action.settings, 'atTop': value}),
+          onChanged: (value) => _update({...settings, 'textSizePercent': value.round()}),
         ),
         // An explicit label has no file extension to include, so the switch only
         // applies to the automatic file-name mode.
@@ -515,14 +540,22 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
             title: Text(l10n.batchEditorFooterIncludeExtension),
             subtitle: Text(l10n.batchEditorFooterIncludeExtensionDescription),
             value: includeExtension,
-            onChanged: (value) => _update({..._action.settings, 'includeExtension': value}),
+            onChanged: (value) => _update({...settings, 'includeExtension': value}),
           ),
       ],
     );
   }
 
+  String _edgeLabel(AppLocalizations l10n, BandEdge edge) => switch (edge) {
+    BandEdge.top => l10n.batchEditorFooterEdgeTop,
+    BandEdge.bottom => l10n.batchEditorFooterEdgeBottom,
+    BandEdge.left => l10n.batchEditorFooterEdgeLeft,
+    BandEdge.right => l10n.batchEditorFooterEdgeRight,
+  };
+
   Widget _buildCopyName(AppLocalizations l10n) {
     final includeExtension = _action.settings['includeExtension'] == true;
+    final blankLineBetween = _action.settings['blankLineBetween'] != false;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -534,45 +567,58 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
           value: includeExtension,
           onChanged: (value) => _update({..._action.settings, 'includeExtension': value}),
         ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.batchEditorCopyNameBlankLine),
+          subtitle: Text(l10n.batchEditorCopyNameBlankLineDescription),
+          value: blankLineBetween,
+          onChanged: (value) => _update({..._action.settings, 'blankLineBetween': value}),
+        ),
       ],
     );
   }
 
   Widget _buildFooterTrim(AppLocalizations l10n) {
-    final edge = FooterTrimEdge.parse(_action.settings['edge'] as String?);
-    final autoDetect = _action.settings['autoDetect'] != false;
-    final height = (_action.settings['heightPercent'] as num?)?.toInt() ?? 8;
-    final tolerance = (_action.settings['tolerancePercent'] as num?)?.toInt() ?? 8;
-    final maxLabelLine = ((_action.settings['maxLabelLinePercent'] as num?)?.toInt() ?? 10).clamp(5, 40).toInt();
+    final settings = _action.settings;
+    final edges = BandEdge.parseEdges(settings['edges'] ?? settings['edge']);
+    final autoDetect = settings['autoDetect'] != false;
+    final height = (settings['heightPercent'] as num?)?.toInt() ?? 8;
+    final tolerance = (settings['tolerancePercent'] as num?)?.toInt() ?? 8;
+    final maxLabelLine = ((settings['maxLabelLinePercent'] as num?)?.toInt() ?? 10).clamp(5, 40).toInt();
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DropdownButton<FooterTrimEdge>(
-          isExpanded: true,
-          value: edge,
-          items: [
-            for (final value in FooterTrimEdge.values)
-              DropdownMenuItem(
-                value: value,
-                child: Text(switch (value) {
-                  FooterTrimEdge.bottom => l10n.batchEditorFooterTrimBottom,
-                  FooterTrimEdge.top => l10n.batchEditorFooterTrimTop,
-                  FooterTrimEdge.both => l10n.batchEditorFooterTrimBoth,
-                }),
-              ),
-          ],
-          onChanged: (value) {
-            if (value != null) _update({..._action.settings, 'edge': value.name});
-          },
-        ),
+        Text(l10n.batchEditorFooterTrimEdges),
+        for (final edge in BandEdge.values)
+          CheckboxListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(_edgeLabel(l10n, edge)),
+            value: edges.contains(edge),
+            onChanged: (value) {
+              final next = {...edges};
+              if (value == true) {
+                next.add(edge);
+              } else {
+                next.remove(edge);
+              }
+              final nextSettings = {
+                ...settings,
+                'edges': [for (final item in BandEdge.values) if (next.contains(item)) item.name],
+              }..remove('edge');
+              _update(nextSettings);
+            },
+          ),
+        Text(l10n.batchEditorFooterTrimEdgesDescription, style: Theme.of(context).textTheme.bodySmall),
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(l10n.batchEditorFooterTrimAuto),
           subtitle: Text(l10n.batchEditorFooterTrimAutoDescription),
           value: autoDetect,
-          onChanged: (value) => _update({..._action.settings, 'autoDetect': value}),
+          onChanged: (value) => _update({...settings, 'autoDetect': value}),
         ),
         if (autoDetect) ...[
           Text(l10n.batchEditorPercent(l10n.batchEditorFooterTrimMaxLabelLine, maxLabelLine)),
@@ -581,7 +627,7 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
             min: 5,
             max: 40,
             divisions: 35,
-            onChanged: (value) => _update({..._action.settings, 'maxLabelLinePercent': value.round()}),
+            onChanged: (value) => _update({...settings, 'maxLabelLinePercent': value.round()}),
           ),
           Text(l10n.batchEditorFooterTrimMaxLabelLineDescription, style: Theme.of(context).textTheme.bodySmall),
         ],
@@ -592,7 +638,7 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
             min: 2,
             max: 30,
             divisions: 28,
-            onChanged: (value) => _update({..._action.settings, 'heightPercent': value.round()}),
+            onChanged: (value) => _update({...settings, 'heightPercent': value.round()}),
           ),
         ],
         Text(l10n.batchEditorPercent(l10n.batchEditorFooterTrimTolerance, tolerance)),
@@ -601,7 +647,7 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
           min: 0,
           max: 30,
           divisions: 30,
-          onChanged: (value) => _update({..._action.settings, 'tolerancePercent': value.round()}),
+          onChanged: (value) => _update({...settings, 'tolerancePercent': value.round()}),
         ),
         Text(l10n.batchEditorFooterTrimToleranceDescription, style: Theme.of(context).textTheme.bodySmall),
       ],

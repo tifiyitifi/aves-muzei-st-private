@@ -57,8 +57,9 @@ places: the Dart enum, the native registry, and the view catalog.
 | `refra.crop` | `rect`: `[left, top, right, bottom]`, normalised 0..1 |
 | `image.resize` | `maxLongEdge` (px) or `percent` (1..100) |
 | `image.convert` | `format`, `quality` |
-| `decorate.footer` | `text`, `bandHeightPercent`, `textSizePercent`, `atTop`, `includeExtension`; native also reads `background`, `foreground` |
-| `decorate.footer.trim` | `edge` (`bottom`/`top`/`both`), `autoDetect`, `heightPercent` (manual), `tolerancePercent` |
+| `decorate.footer` | `text`, `bandPercent` (legacy `bandHeightPercent`), `textSizePercent`, `edge` (`top`/`bottom`/`left`/`right`; legacy `atTop`), `rotation` (`clockwise`/`counterclockwise`), `includeExtension`; native also reads `background`, `foreground` |
+| `decorate.footer.trim` | `edges` (list of `top`/`bottom`/`left`/`right`; legacy `edge` `bottom`/`top`/`both`), `autoDetect`, `heightPercent` (manual thickness), `tolerancePercent`, `maxLabelLinePercent` |
+| `file.copyName` | `includeExtension`, `blankLineBetween` (defaults true; native only formats the per-item name) |
 | `file.time` | `enabled` (defaults true) |
 
 Unknown settings keys are ignored. Unknown tool ids are skipped (`RUN-6`).
@@ -100,9 +101,15 @@ needs no run kind: the relative path names the destination.
 | `itemStarted` | `index`, `entryId` | an item is about to be processed |
 | `itemProgress` | — | reserved; the executor does not emit it |
 | `itemDone` | `index`, `entryId`, `uri`, `path`, `name`, `size`, `mimeType` | the result was written |
-| `itemSkipped` | `index`, `entryId`, `message` | the tool decided the item needs no output (a footer removal with no band) |
+| `itemSkipped` | `index`, `entryId`, `message` | the tool decided the item needs no output (a band removal with no band) |
 | `itemFailed` | `index`, `entryId`, `message` | the item did not produce a file |
 | `jobDone` | `jobId`, `done`, `failed`, `skipped`, `cancelled` | terminal event |
+
+`itemSkipped.message` and `itemFailed.message` are stable reason codes, not
+display text: `no-footer-band`, `decode-failed`, `process-failed`,
+`write-failed`, `error`. The Dart stage adds `no-destination`, `move`,
+`metadata`, `trash`, `bin-disabled` and `result-unavailable`. The view localizes
+them; an unknown code falls back to one generic line.
 
 `itemDone` carries the facts read back from the MediaStore row the job just
 wrote, not the requested name. The recorder stores them as-is (`REC-3`).

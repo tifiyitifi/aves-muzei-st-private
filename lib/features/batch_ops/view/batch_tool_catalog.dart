@@ -25,9 +25,10 @@ class BatchToolInfo {
   });
 }
 
-/// The default order puts the timestamp and the two footer tools first: a fresh
-/// install most often wants "copy with a new date" or a filename band. The user
-/// can long-press any row to reorder the chain, and that order is remembered.
+/// The default order puts the timestamp and the two filename-band tools first:
+/// a fresh install most often wants "copy with a new date" or a filename band.
+/// The user can long-press any row to reorder the chain, and that order is
+/// remembered.
 final List<BatchToolInfo> batchToolCatalog = [
   BatchToolInfo(
     kind: BatchToolKind.refreshTime,

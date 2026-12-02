@@ -71,6 +71,21 @@ sealed interface BatchItemOutcome {
     data class Failed(val reason: String) : BatchItemOutcome
 }
 
+/**
+ * Stable reasons a batch item can carry.
+ *
+ * They cross the channel as-is and the Dart view localizes them; an English
+ * sentence here would leak into a log and into a user-facing report that cannot
+ * be translated. Unknown native failures use [ERROR].
+ */
+object BatchIssueReason {
+    const val NO_FOOTER_BAND = "no-footer-band"
+    const val DECODE_FAILED = "decode-failed"
+    const val PROCESS_FAILED = "process-failed"
+    const val WRITE_FAILED = "write-failed"
+    const val ERROR = "error"
+}
+
 object BatchJobParser {
     const val DEFAULT_RELATIVE_PATH = "Pictures/aves_batch_results"
 

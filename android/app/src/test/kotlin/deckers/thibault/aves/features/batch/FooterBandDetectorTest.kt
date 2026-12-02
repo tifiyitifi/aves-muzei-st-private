@@ -21,10 +21,13 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
 /**
- * The decisions a footer removal makes without the user: what counts as the
- * band, when a plain edge is not one, and how the manual percentage inverts the
- * footer tool. A wrong answer crops real pixels, so every case is a plain row
- * buffer here rather than a device-only check.
+ * The decisions a band removal makes without the user: what counts as the band,
+ * when a plain edge is not one, and how the manual percentage inverts the band
+ * tool. A wrong answer crops real pixels, so every case is a plain line buffer
+ * here rather than a device-only check.
+ *
+ * The same detector serves rows (top/bottom) and columns (left/right); the
+ * `detectColumns` helper covers the rotated side bands the band tool can add.
  */
 class FooterBandDetectorTest {
     private val white = 0xFFFFFFFF.toInt()
@@ -33,6 +36,12 @@ class FooterBandDetectorTest {
 
     private class Rows(val width: Int, val height: Int, val pixels: IntArray) {
         fun read(y: Int, out: IntArray) = pixels.copyInto(out, 0, y * width, (y + 1) * width)
+
+        fun readColumn(x: Int, out: IntArray) {
+            for (y in 0 until height) {
+                out[y] = pixels[y * width + x]
+            }
+        }
     }
 
     private fun image(width: Int, height: Int, pixel: (x: Int, y: Int) -> Int) = Rows(
@@ -41,11 +50,20 @@ class FooterBandDetectorTest {
         pixels = IntArray(width * height) { index -> pixel(index % width, index / width) },
     )
 
-    private fun detect(rows: Rows, atTop: Boolean = false, tolerance: Int = 8, maxLabelLinePercent: Int = FooterBandDetector.DEFAULT_LABEL_LINE_PERCENT): Int? = FooterBandDetector.detect(
-        width = rows.width,
-        height = rows.height,
-        readRow = rows::read,
-        atTop = atTop,
+    private fun detect(rows: Rows, atFarEdge: Boolean = false, tolerance: Int = 8, maxLabelLinePercent: Int = FooterBandDetector.DEFAULT_LABEL_LINE_PERCENT): Int? = FooterBandDetector.detect(
+        lineCount = rows.height,
+        lineLength = rows.width,
+        readLine = rows::read,
+        atFarEdge = atFarEdge,
+        tolerancePercent = tolerance,
+        maxLabelLinePercent = maxLabelLinePercent,
+    )
+
+    private fun detectColumns(rows: Rows, atFarEdge: Boolean = false, tolerance: Int = 8, maxLabelLinePercent: Int = FooterBandDetector.DEFAULT_LABEL_LINE_PERCENT): Int? = FooterBandDetector.detect(
+        lineCount = rows.width,
+        lineLength = rows.height,
+        readLine = rows::readColumn,
+        atFarEdge = atFarEdge,
         tolerancePercent = tolerance,
         maxLabelLinePercent = maxLabelLinePercent,
     )
@@ -64,6 +82,23 @@ class FooterBandDetectorTest {
         }
     }
 
+    /**
+     * A rotated label on a side band: a vertical bar at the band centre. A
+     * side band reads columns, so this is the shape a 90-degree label makes.
+     */
+    private fun labelledSideBand(width: Int, height: Int, atLeft: Boolean, band: Int = 40, bandColor: Int = white): Rows {
+        val bandStart = if (atLeft) 0 else width - band
+        val bandEnd = if (atLeft) band else width
+        val textCenter = bandStart + band / 2
+        return image(width, height) { x, y ->
+            when {
+                x < bandStart || x >= bandEnd -> photo
+                y in (height / 2 - 50) until (height / 2 + 50) && x in (textCenter - 3)..(textCenter + 3) -> black
+                else -> bandColor
+            }
+        }
+    }
+
     @Test
     fun `a bottom band with a centred label is detected`() {
         assertEquals(40, detect(labelledBand(400, 500, atTop = false)))
@@ -71,7 +106,17 @@ class FooterBandDetectorTest {
 
     @Test
     fun `a top band with a centred label is detected`() {
-        assertEquals(40, detect(labelledBand(400, 500, atTop = true), atTop = true))
+        assertEquals(40, detect(labelledBand(400, 500, atTop = true), atFarEdge = true))
+    }
+
+    @Test
+    fun `a left band with a rotated label is detected`() {
+        assertEquals(40, detectColumns(labelledSideBand(400, 500, atLeft = true), atFarEdge = true))
+    }
+
+    @Test
+    fun `a right band with a rotated label is detected`() {
+        assertEquals(40, detectColumns(labelledSideBand(400, 500, atLeft = false), atFarEdge = false))
     }
 
     @Test
@@ -138,9 +183,25 @@ class FooterBandDetectorTest {
     }
 
     @Test
-    fun `a label flush with the edge is not a footer`() {
-        // The tool draws the label inside a blank margin; a centred block
-        // touching the edge is picture content.
+    fun `a text block flush with the edge is a footer`() {
+        // An earlier crop can consume the outer padding and leave the text on
+        // the edge. The block still reads as text: many glyph runs, centred, and
+        // a blank line between it and the picture.
+        val rows = image(400, 500) { x, y ->
+            when {
+                y < 476 -> photo
+                y in 489..499 && x in 10..389 && x % 3 == 0 -> black
+                else -> white
+            }
+        }
+        assertEquals(24, detect(rows))
+    }
+
+    @Test
+    fun `a solid block flush with the edge is not a footer`() {
+        // Same geometry as the old "label flush with the edge" case: a centred
+        // solid bar. It has one ink run per line, not glyph gaps, so it stays
+        // picture content.
         val rows = image(400, 500) { x, y ->
             when {
                 y < 460 -> photo
@@ -246,9 +307,9 @@ class FooterBandDetectorTest {
     }
 
     @Test
-    fun `an eight percent band is the inverse of the footer tool`() {
-        // The footer adds round(body * 8 / 100) rows; removing it from the
-        // resulting height must take the same pixels back.
+    fun `an eight percent band is the inverse of the band tool`() {
+        // The band adds round(body * 8 / 100) pixels; removing it from the
+        // resulting dimension must take the same pixels back, for either axis.
         assertEquals(80, FooterBandDetector.fixedBand(1080, 8))
     }
 

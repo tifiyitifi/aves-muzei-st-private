@@ -2,6 +2,10 @@
 
 Status: accepted
 
+Superseded by: `0037` on the outer blank margin; the label may start at the image
+edge when it carries glyph gaps. The inner blank line and the label-line rules
+still apply.
+
 ## Context
 
 `0015` detects a footer band from the edge and requires a centred text

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
+import 'package:aves/features/batch_ops/model/batch_issue.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
 import 'package:aves/features/batch_ops/services/batch_entry_actions.dart';
 import 'package:aves/features/batch_ops/services/batch_result_recorder.dart';
@@ -44,7 +45,10 @@ class BatchRunController extends ChangeNotifier {
   bool _cancelRequested = false;
   int _copiedNames = 0;
   final Map<int, String> _clipboardNames = {};
+  final List<BatchIssue> _issues = [];
   bool _hasDartStage = false;
+  bool _chainSettled = false;
+  bool _disposed = false;
   String? _lastOutputUri;
   String? _error;
 
@@ -67,6 +71,22 @@ class BatchRunController extends ChangeNotifier {
   /// How many source names the run put on the clipboard, if the chain asked
   /// for them.
   int get copiedNames => _copiedNames;
+
+  /// The items the run failed or skipped, in run order.
+  ///
+  /// Only the report reads this: a skipped item records no result (RUN-17), and
+  /// a failed item never wrote a file. Keeping the reason in memory is what
+  /// lets the completion page name the file and say why, without a schema
+  /// change for rows that do not exist.
+  List<BatchIssue> get issues => List.unmodifiable(_issues);
+
+  /// Whether the native job and the Dart stage that follows it have settled.
+  ///
+  /// A late placement or metadata failure changes [failed] after `jobDone`; the
+  /// completion page waits for this flag before deciding whether it may
+  /// auto-close, so the failure is not hidden by a dialog that vanished first.
+  bool get chainSettled => _chainSettled;
+
   String? get lastOutputUri => _lastOutputUri;
   String? get error => _error;
   bool get isRunning => _state == BatchRunState.running;
@@ -120,7 +140,9 @@ class BatchRunController extends ChangeNotifier {
     _cancelRequested = false;
     _copiedNames = 0;
     _clipboardNames.clear();
+    _issues.clear();
     _hasDartStage = actions.any((action) => action.enabled && action.runsInDart);
+    _chainSettled = false;
     _lastOutputUri = null;
     _error = null;
     _state = BatchRunState.running;
@@ -163,7 +185,8 @@ class BatchRunController extends ChangeNotifier {
   /// itself: the progress dialog and the caller await [settled].
   Future<void> _runDartOnly(List<AvesEntry> images, List<BatchAction> actions) async {
     try {
-      for (final entry in images) {
+      for (var index = 0; index < images.length; index++) {
+        final entry = images[index];
         if (_cancelRequested) break;
         final result = await entryActions.apply(entry: entry, actions: actions);
         if (_cancelRequested) break;
@@ -172,9 +195,11 @@ class BatchRunController extends ChangeNotifier {
           _lastOutputUri = result.entry?.uri ?? entry.uri;
         } else {
           _failed++;
+          _addIssue(index, BatchIssueKind.failed, result.message);
         }
         notifyListeners();
       }
+      _chainSettled = true;
       _finish(_cancelRequested ? BatchRunState.cancelled : BatchRunState.done);
     } catch (error, stack) {
       batchLog.e('dart-only batch run failed', error, stack);
@@ -207,9 +232,11 @@ class BatchRunController extends ChangeNotifier {
         _enqueueRecord(event);
       case BatchEventType.itemFailed:
         _failed++;
+        _addEventIssue(event, BatchIssueKind.failed);
         batchLog.w('batch item ${event.index} failed: ${event.message}');
       case BatchEventType.itemSkipped:
         _skipped++;
+        _addEventIssue(event, BatchIssueKind.skipped);
         batchLog.i('batch item ${event.index} skipped: ${event.message}');
       case BatchEventType.jobDone:
         _done = event.done ?? _done;
@@ -220,6 +247,14 @@ class BatchRunController extends ChangeNotifier {
         // last item may still be queued. The clipboard write goes last so a
         // metadata or placement failure can drop its name.
         _enqueueClipboardWrite();
+        if (_hasDartStage) {
+          unawaited(_settleChain());
+        } else {
+          // No later stage can change the failure set, so the completion page
+          // may decide right away without waiting for the record queue.
+          _chainSettled = true;
+          notifyListeners();
+        }
         return;
     }
     notifyListeners();
@@ -255,6 +290,7 @@ class BatchRunController extends ChangeNotifier {
       if (target == null) {
         _dartFailed++;
         _dartFailedIndices.add(index);
+        _addIssue(index, BatchIssueKind.failed, 'result-unavailable');
         notifyListeners();
         return;
       }
@@ -262,6 +298,7 @@ class BatchRunController extends ChangeNotifier {
       if (!outcome.success) {
         _dartFailed++;
         _dartFailedIndices.add(index);
+        _addIssue(index, BatchIssueKind.failed, outcome.message);
         notifyListeners();
         return;
       }
@@ -325,8 +362,13 @@ class BatchRunController extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    // The separator is an action setting, so a profile saved before the setting
+    // existed (no key) keeps the readable default rather than reverting to a
+    // dense list.
+    final copyName = _enabledCopyNameAction();
+    final separator = copyName?.settings['blankLineBetween'] != false ? '\n\n' : '\n';
     try {
-      final copied = await appService.copyToClipboard(text: names.join('\n'));
+      final copied = await appService.copyToClipboard(text: names.join(separator));
       if (copied) _copiedNames = names.length;
     } catch (error, stack) {
       // The files are already written; a clipboard surface that refuses the
@@ -336,11 +378,47 @@ class BatchRunController extends ChangeNotifier {
     notifyListeners();
   }
 
+  BatchAction? _enabledCopyNameAction() {
+    for (final action in _actions) {
+      if (action.enabled && action.kind == BatchToolKind.copyName) return action;
+    }
+    return null;
+  }
+
   void _finish(BatchRunState state) {
     if (_state != BatchRunState.running) return;
     _state = state;
     _completeSettled();
     notifyListeners();
+  }
+
+  /// Marks the whole chain settled once the record queue and the clipboard
+  /// write are done; the completion page listens for the notification.
+  Future<void> _settleChain() async {
+    await _recordQueue;
+    if (_chainSettled || _disposed) return;
+    _chainSettled = true;
+    notifyListeners();
+  }
+
+  void _addEventIssue(BatchEvent event, BatchIssueKind kind) {
+    final index = event.index;
+    if (index == null) return;
+    _addIssue(index, kind, event.message);
+  }
+
+  void _addIssue(int index, BatchIssueKind kind, String? reason) {
+    if (index < 0 || index >= _items.length) return;
+    final item = _items[index];
+    _issues.add(
+      BatchIssue(
+        index: index,
+        entryId: item.entryId,
+        name: item.displayName,
+        kind: kind,
+        reason: (reason == null || reason.trim().isEmpty) ? null : reason,
+      ),
+    );
   }
 
   void _completeSettled() {
@@ -351,6 +429,7 @@ class BatchRunController extends ChangeNotifier {
   void dispose() {
     // A disposed controller still has to release an awaiting caller: the job may
     // have been abandoned rather than finished.
+    _disposed = true;
     _completeSettled();
     unawaited(_subscription?.cancel());
     super.dispose();

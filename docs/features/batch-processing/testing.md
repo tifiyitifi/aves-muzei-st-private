@@ -41,11 +41,11 @@ Which file holds which rule family:
 
 | File | Rule families |
 | --- | --- |
-| `test/features/batch_ops/batch_action_test.dart` | `RUN-1`, `RUN-3`, `RUN-7`, `RUN-8`, `RUN-13`, `RUN-20`, `PRF-6`, `PRF-7` |
+| `test/features/batch_ops/batch_action_test.dart` | `RUN-1`, `RUN-3`, `RUN-7`, `RUN-8`, `RUN-13`, `RUN-20`, `RUN-24`, `RUN-25`, `PRF-6`, `PRF-7` |
 | `test/features/batch_ops/batch_presets_test.dart` | `PRF-8`, `PRF-9`, `PRF-19` |
 | `test/features/batch_ops/batch_paths_test.dart` | `CLS-1` … `CLS-4`, `SHR-1` … `SHR-5` |
 | `test/features/batch_ops/batch_view_scope_test.dart` | `CLS-5` |
-| `test/features/batch_ops/batch_run_controller_test.dart` | `RUN-2`, `RUN-17`, `RUN-20`, `REC-1`, `REC-2`, `REC-6` |
+| `test/features/batch_ops/batch_run_controller_test.dart` | `RUN-2`, `RUN-17`, `RUN-20`, `RUN-22`, `REC-1`, `REC-2`, `REC-6` |
 | `test/features/batch_ops/batch_result_store_test.dart` | `REC-7` … `REC-9`, `REP-4`, `PRF-1` … `PRF-4`, `PRF-21` … `PRF-23`, `ACT-6`, `SHR-17` |
 | `test/features/batch_ops/batch_results_service_test.dart` | `REC-3` … `REC-5`, `REP-1`, `REP-2`, `REP-3`, `APP-1`, `APP-2`, `APP-4`, `APP-5`, `HOU-1` … `HOU-3`, `SHR-6` |
 | `test/features/batch_ops/batch_settings_test.dart` | `SHR-15`, `SHR-16`, `SHR-18`, `UI-10`, `HIS-2`, `PRF-23` |
@@ -54,7 +54,8 @@ Which file holds which rule family:
 | `test/features/batch_ops/batch_share_service_test.dart` | `SHR-9` … `SHR-14` |
 | `test/features/batch_ops/view/batch_results_view_test.dart` | `UI-1`, `UI-2`, `UI-5`, `UI-7` |
 | `test/features/batch_ops/view/batch_run_sheet_test.dart` | `PRF-5`, `PRF-8`, `PRF-21`, `HIS-3`, `HIS-4` |
-| `test/features/batch_ops/view/batch_progress_dialog_test.dart` | `RUN-18`, `UI-10` |
+| `test/features/batch_ops/view/batch_progress_dialog_test.dart` | `RUN-18`, `RUN-22`, `RUN-23`, `UI-10` |
+| `test/features/batch_ops/view/batch_action_editor_test.dart` | `RUN-24`, `RUN-26` |
 | `test/features/batch_ops/view/batch_share_intro_dialog_test.dart` | `SHR-20` |
 | `test/features/batch_ops/view/batch_share_done_snack_bar_test.dart` | `SHR-19` |
 | `test/features/batch_ops/view/batch_share_settings_page_test.dart` | `SHR-15`, `SHR-16`, `SHR-17`, `PRF-22` |
@@ -64,7 +65,7 @@ Which file holds which rule family:
 | `test/features/drift_db/migration_v22_test.dart` | `SCH-3` |
 | `test/features/drift_db/migration_v23_test.dart` | `SCH-4` |
 | `test/utils/android_file_utils_test.dart` | `SHR-7` |
-| `android/app/src/test/kotlin/.../features/batch/FooterBandDetectorTest.kt` | `RUN-14`, `RUN-15`, `RUN-21` |
+| `android/app/src/test/kotlin/.../features/batch/FooterBandDetectorTest.kt` | `RUN-14`, `RUN-15`, `RUN-21`, `RUN-26` |
 | `android/app/src/test/kotlin/.../features/batch/BatchNamesTest.kt` | `RUN-20` |
 
 Database tests need a full native sqlite3 on a Windows host; see `AGENTS.md`
@@ -153,12 +154,16 @@ file name.
     (`UI-4`)
 17. Pick each built-in preset: the sheet shows exactly its rows, and picking a
     second preset clears the first. (`PRF-8`, `PRF-9`)
-18. Add the filename footer with a custom text and again without one: the band
-    shows the text, or the file name without its extension; the extension only
-    appears when the switch is on. (`RUN-13`)
-19. Run the footer preset on a mixed album (some photos with a footer, some
-    without, both edges). Expect the bands cropped, and the untouched photos
-    reported as skipped rather than as failures. (`RUN-14` … `RUN-17`)
+18. Add the filename band at top, bottom, left and right: the band appears on the
+    chosen edge; a side band rotates the label, counterclockwise on the left and
+    clockwise on the right by default; the label shrinks to fit the edge. Check a
+    custom text and an automatic name, with and without the extension. (`RUN-13`,
+    `RUN-24`)
+19. Run the removal tool on a mixed album (some photos with a band, some
+    without, any edge). Expect the bands cropped, and the untouched photos
+    reported as skipped rather than as failures. Include a photo whose outer
+    padding was already cropped: its text flush with the edge is still removed.
+    (`RUN-14` … `RUN-17`, `RUN-26`)
 20. Run "Copy with fresh dates" on an old photo, then open a wallpaper or chat
     picker: the copy is on its first page, and its capture date is unchanged.
     (`RUN-16`)
@@ -190,13 +195,17 @@ file name.
 28. Long-press an action row in the run sheet and move it; run and confirm the
     native chain follows the new order. Reopen the sheet: the order is kept.
     Repeat in the preset editor. (`RUN-19`)
-29. Let a run finish: the completion page stays with its summary. Check
-    "Auto-close the progress dialog when done", close it, run again: the dialog
-    closes itself this time. Cancel mid-run still closes it. (`UI-10`)
-30. Enable Copy file names: the clipboard holds one source name per line after a
-    multi-select run, without an extension; turn the tool's switch on and run
-    again: the extension is kept. Cancel after one item: the finished names are
-    still copied. (`RUN-20`)
+29. Let a clean run finish: the completion page stays with its summary. Check
+    "Auto-close the progress dialog when done", close it, run a clean chain
+    again: the dialog closes itself this time. Run a mixed batch with a skipped
+    or failed photo: the page stays open and lists each file with its reason,
+    even with auto-close on. Cancel mid-run still closes it. (`RUN-22`,
+    `RUN-23`, `UI-10`)
+30. Enable Copy file names: the clipboard holds one source name per line with a
+    blank line between names after a multi-select run, without an extension; turn
+    the separator switch off and run again: the names are packed one per line.
+    Turn the extension switch on and run again: the extension is kept. Cancel
+    after one item: the finished names are still copied. (`RUN-20`)
 31. Start a normal batch from a temporary chain and cancel it. Open the run
     sheet's history: the configuration is there, labelled with the time and the
     selected count; tap it and the same chain and target return. (`HIS-1`,

@@ -132,15 +132,33 @@ private object FooterLabelTool : BatchTool {
     override val id = "decorate.footer"
 
     override fun apply(pipeline: BatchPipeline, settings: Map<String, Any?>) {
+        val edge = when ((settings["edge"] as? String)?.lowercase()) {
+            "top" -> FooterEdge.TOP
+            "left" -> FooterEdge.LEFT
+            "right" -> FooterEdge.RIGHT
+            "bottom" -> FooterEdge.BOTTOM
+            else -> if (settings["atTop"] == true) FooterEdge.TOP else FooterEdge.BOTTOM
+        }
+        val rotation = when ((settings["rotation"] as? String)?.lowercase()) {
+            "counterclockwise" -> FooterRotation.COUNTERCLOCKWISE
+            "clockwise" -> FooterRotation.CLOCKWISE
+            else -> defaultRotation(edge)
+        }
         pipeline.footer = FooterSpec(
             text = (settings["text"] as? String)?.takeIf { it.isNotBlank() },
-            bandHeightPercent = ((settings["bandHeightPercent"] as? Number)?.toInt() ?: 8).coerceIn(1, 40),
+            bandPercent = ((settings["bandPercent"] ?: settings["bandHeightPercent"]) as? Number)?.toInt()?.let { it.coerceIn(1, 40) } ?: 8,
             textSizePercent = ((settings["textSizePercent"] as? Number)?.toInt() ?: 55).coerceIn(10, 90),
             background = (settings["background"] as? Number)?.toInt() ?: Color.WHITE,
             foreground = (settings["foreground"] as? Number)?.toInt() ?: Color.BLACK,
-            atTop = settings["atTop"] == true,
+            edge = edge,
+            rotation = rotation,
             includeExtension = settings["includeExtension"] == true,
         )
+    }
+
+    private fun defaultRotation(edge: FooterEdge): FooterRotation = when (edge) {
+        FooterEdge.LEFT -> FooterRotation.COUNTERCLOCKWISE
+        else -> FooterRotation.CLOCKWISE
     }
 }
 
@@ -148,18 +166,43 @@ private object FooterTrimTool : BatchTool {
     override val id = "decorate.footer.trim"
 
     override fun apply(pipeline: BatchPipeline, settings: Map<String, Any?>) {
-        val edge = when ((settings["edge"] as? String)?.lowercase()) {
-            "top" -> FooterTrimEdge.TOP
-            "both" -> FooterTrimEdge.BOTH
-            else -> FooterTrimEdge.BOTTOM
-        }
         pipeline.footerTrim = FooterTrimSpec(
-            edge = edge,
+            edges = parseEdges(settings["edges"] ?: settings["edge"]),
             autoDetect = settings["autoDetect"] != false,
             heightPercent = ((settings["heightPercent"] as? Number)?.toInt() ?: 8).coerceIn(1, 40),
             tolerancePercent = ((settings["tolerancePercent"] as? Number)?.toInt() ?: 8).coerceIn(0, 50),
             maxLabelLinePercent = ((settings["maxLabelLinePercent"] as? Number)?.toInt() ?: FooterBandDetector.DEFAULT_LABEL_LINE_PERCENT),
         )
+    }
+
+    /**
+     * Reads the current `edges` list and the older single `edge` value.
+     *
+     * `both` was the only multi-edge value before the four-edge selector, so it
+     * maps to top+bottom. An empty selection is a disabled tool on the Dart
+     * side; defaulting to bottom here keeps a malformed job harmless.
+     */
+    private fun parseEdges(value: Any?): Set<FooterEdge> {
+        val raw = when (value) {
+            is List<*> -> value.mapNotNull { (it as? String)?.lowercase() }
+            is String -> listOf(value.lowercase())
+            else -> emptyList()
+        }
+        val edges = raw.mapNotNull { name ->
+            when (name) {
+                "top" -> FooterEdge.TOP
+                "bottom" -> FooterEdge.BOTTOM
+                "left" -> FooterEdge.LEFT
+                "right" -> FooterEdge.RIGHT
+                "both" -> null
+                else -> null
+            }
+        }.toMutableSet()
+        if (raw.any { it == "both" }) {
+            edges += FooterEdge.TOP
+            edges += FooterEdge.BOTTOM
+        }
+        return edges.ifEmpty { setOf(FooterEdge.BOTTOM) }
     }
 }
 

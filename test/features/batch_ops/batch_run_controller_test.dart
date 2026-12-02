@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:aves/features/batch_ops/model/batch_action.dart';
+import 'package:aves/features/batch_ops/model/batch_issue.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
 import 'package:aves/features/batch_ops/model/batch_paths.dart';
 import 'package:aves/features/batch_ops/services/batch_entry_actions.dart';
@@ -133,8 +134,75 @@ void main() {
     await controller.recordsSettled;
     await pumpEventQueue();
 
-    expect((appService as FakeAppService).lastCopiedText, 'IMG_0001\nIMG_0002');
+    expect((appService as FakeAppService).lastCopiedText, 'IMG_0001\n\nIMG_0002');
     expect(controller.copiedNames, 2);
+  });
+
+  test('copy-name can pack the names one per line', () async {
+    await controller.run(entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')}, actions: [BatchActions.copyName(blankLineBetween: false)]);
+
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', clipboardName: 'IMG_0001'))
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 1, entryId: 2, uri: 'content://media/20', clipboardName: 'IMG_0002'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 2));
+
+    await controller.recordsSettled;
+    await pumpEventQueue();
+
+    expect((appService as FakeAppService).lastCopiedText, 'IMG_0001\nIMG_0002');
+  });
+
+  test('a skipped item keeps its reason for the report', () async {
+    await controller.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: [BatchActions.footerTrim()]);
+
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemSkipped, index: 0, entryId: 1, message: 'no-footer-band'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 0, skipped: 1));
+
+    await controller.settled;
+
+    expect(controller.issues, hasLength(1));
+    final issue = controller.issues.single;
+    expect(issue.index, 0);
+    expect(issue.name, 'IMG_0001.jpg');
+    expect(issue.kind, BatchIssueKind.skipped);
+    expect(issue.reason, 'no-footer-band');
+  });
+
+  test('a failed item keeps its reason for the report', () async {
+    await controller.run(entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')}, actions: [BatchActions.rotate()]);
+
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemFailed, index: 0, entryId: 1, message: 'decode-failed'))
+      ..emit(const BatchEvent(type: BatchEventType.itemSkipped, index: 1, entryId: 2, message: 'no-footer-band'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 0, failed: 1, skipped: 1));
+
+    await controller.settled;
+
+    expect(controller.issues.map((issue) => issue.kind), [BatchIssueKind.failed, BatchIssueKind.skipped]);
+    expect(controller.issues.first.reason, 'decode-failed');
+  });
+
+  test('a Dart-stage failure reports its own reason', () async {
+    final actions = _FakeEntryActions()..failures = {'content://media/2'};
+    final mixed = BatchRunController(service: service, recorder: recorder, entryActions: actions);
+    await mixed.run(
+      entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')},
+      actions: [BatchActions.copyName(), BatchActions.addTag('keep')],
+    );
+
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', clipboardName: 'IMG_0001'))
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 1, entryId: 2, uri: 'content://media/20', clipboardName: 'IMG_0002'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 2));
+    await mixed.recordsSettled;
+    mixed.dispose();
+
+    expect(mixed.issues, hasLength(1));
+    final issue = mixed.issues.single;
+    expect(issue.kind, BatchIssueKind.failed);
+    expect(issue.name, 'IMG_0002.jpg');
+    expect(issue.reason, 'metadata');
   });
 
   test('a Dart-stage failure keeps its name off the clipboard', () async {
@@ -330,7 +398,7 @@ class _FakeEntryActions extends Fake implements BatchEntryActionsService {
   }) async {
     entries.add(entry);
     sources.add(source);
-    if (failures.contains(entry.uri)) return const BatchEntryActionResult.failure(message: 'tag write failed');
+    if (failures.contains(entry.uri)) return const BatchEntryActionResult.failure(message: 'metadata');
     return BatchEntryActionResult(success: true, changed: true, entry: entry);
   }
 }

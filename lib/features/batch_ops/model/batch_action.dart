@@ -104,6 +104,7 @@ class BatchAction {
   bool get isConfigured => switch (kind) {
     .fileMove || .fileCopy => (settings['relativePath'] as String? ?? '').trim().isNotEmpty,
     .tagAdd || .tagRemove => (settings['tag'] as String? ?? '').trim().isNotEmpty,
+    .footerTrim => BandEdge.parseEdges(settings['edges'] ?? settings['edge']).isNotEmpty,
     _ => true,
   };
 
@@ -139,19 +140,65 @@ void reorderBatchItems<T>(List<T> items, int oldIndex, int newIndex) {
   items.insert(newIndex, item);
 }
 
-/// Which edge a footer removal scans.
+/// Which edge a filename band is added to or removed from.
 ///
-/// The value is stored by name, so a profile stays readable across builds.
-enum FooterTrimEdge {
-  bottom,
+/// The value is stored by name, so a profile stays readable across builds. The
+/// old single `edge` value (`bottom`/`top`/`both`) and the older `atTop` boolean
+/// are still parsed by [parse] and [parseEdges].
+enum BandEdge {
   top,
-  both;
+  bottom,
+  left,
+  right;
 
-  static FooterTrimEdge parse(String? value) {
+  bool get isVertical => this == left || this == right;
+
+  static BandEdge? tryParse(String? value) {
     for (final edge in values) {
       if (edge.name == value) return edge;
     }
-    return bottom;
+    return null;
+  }
+
+  static BandEdge parse(String? value, {bool atTop = false}) => tryParse(value) ?? (atTop ? top : bottom);
+
+  /// Reads the current `edges` list and the older single `edge` value.
+  ///
+  /// `both` was the only multi-edge value before the four-edge selector, so it
+  /// maps to top+bottom. An explicit empty list stays empty: the editor uses
+  /// that to leave the action disabled instead of silently cropping the bottom.
+  static Set<BandEdge> parseEdges(Object? value) {
+    if (value == null) return {bottom};
+    if (value is List) {
+      final edges = <BandEdge>{};
+      for (final item in value) {
+        final edge = tryParse(item?.toString());
+        if (edge != null) edges.add(edge);
+      }
+      return edges;
+    }
+    final raw = value.toString().toLowerCase();
+    if (raw == 'both') return {top, bottom};
+    final edge = tryParse(raw);
+    return edge == null ? {bottom} : {edge};
+  }
+}
+
+/// How a side band rotates its label. Top/bottom ignore it.
+///
+/// The defaults are left counterclockwise (reads bottom to top) and right
+/// clockwise (reads top to bottom); the editor lets either side flip.
+enum BandRotation {
+  clockwise,
+  counterclockwise;
+
+  static BandRotation defaultFor(BandEdge edge) => edge == BandEdge.left ? counterclockwise : clockwise;
+
+  static BandRotation parse(String? value, BandEdge edge) {
+    for (final rotation in values) {
+      if (rotation.name == value) return rotation;
+    }
+    return defaultFor(edge);
   }
 }
 
@@ -181,33 +228,45 @@ abstract final class BatchActions {
 
   static BatchAction convert({String format = 'keep', int quality = 100}) => BatchAction(kind: BatchToolKind.convert, settings: {'format': format, 'quality': quality});
 
-  /// Adds the filename footer.
+  /// Adds the filename band at [edge].
   ///
   /// [includeExtension] is off by default: the band shows the file's stem, so
   /// `IMG_1234.jpg` reads as `IMG_1234`. Only a known image extension is
   /// dropped, so a name like `2024.05.vacation` stays intact.
-  static BatchAction footer({String? text, int bandHeightPercent = 8, int textSizePercent = 55, bool atTop = false, bool includeExtension = false}) => BatchAction(
+  ///
+  /// [rotation] only matters for left/right, where the label is rotated 90°.
+  /// When omitted, the side defaults are left counterclockwise and right
+  /// clockwise.
+  static BatchAction footer({
+    String? text,
+    int bandPercent = 8,
+    int textSizePercent = 55,
+    BandEdge edge = BandEdge.bottom,
+    BandRotation? rotation,
+    bool includeExtension = false,
+  }) => BatchAction(
     kind: BatchToolKind.footer,
     settings: {
       if (text != null && text.isNotEmpty) 'text': text,
-      'bandHeightPercent': bandHeightPercent,
+      'bandPercent': bandPercent,
       'textSizePercent': textSizePercent,
-      'atTop': atTop,
+      'edge': edge.name,
+      'rotation': (rotation ?? BandRotation.defaultFor(edge)).name,
       'includeExtension': includeExtension,
     },
   );
 
-  /// Crops the solid band a filename footer left.
+  /// Crops the solid bands a filename band left.
   ///
   /// Detection is per image by default, because a batch mixes bands of different
-  /// colours and heights. [heightPercent] only applies when [autoDetect] is off,
-  /// and has the same meaning as [footer]'s band height so the two are inverses.
-  /// [tolerancePercent] absorbs the softening of a footer that was uploaded and
-  /// saved again. [maxLabelLinePercent] is the tallest a single line of the
-  /// label may be: several lines up to that height are one label, while a taller
-  /// block is read as the picture that ends the band.
+  /// colours, heights and edges. [heightPercent] only applies when [autoDetect]
+  /// is off, and has the same meaning as [footer]'s band thickness so the two
+  /// are inverses. [tolerancePercent] absorbs the softening of a band that was
+  /// uploaded and saved again. [maxLabelLinePercent] is the tallest a single
+  /// line of the label may be: several lines up to that height are one label,
+  /// while a taller block is read as the picture that ends the band.
   static BatchAction footerTrim({
-    FooterTrimEdge edge = FooterTrimEdge.bottom,
+    Set<BandEdge> edges = const {BandEdge.bottom},
     bool autoDetect = true,
     int heightPercent = 8,
     int tolerancePercent = 8,
@@ -215,7 +274,7 @@ abstract final class BatchActions {
   }) => BatchAction(
     kind: BatchToolKind.footerTrim,
     settings: {
-      'edge': edge.name,
+      'edges': [for (final edge in BandEdge.values) if (edges.contains(edge)) edge.name],
       'autoDetect': autoDetect,
       'heightPercent': heightPercent,
       'tolerancePercent': tolerancePercent,
@@ -230,9 +289,16 @@ abstract final class BatchActions {
   /// [includeExtension] is off by default: the copied name is the stem, so
   /// `IMG_1234.jpg` is copied as `IMG_1234`, while `2024.05.vacation` is left
   /// alone because only a known image extension counts.
-  static BatchAction copyName({bool includeExtension = false}) => BatchAction(
+  ///
+  /// [blankLineBetween] is on by default: a multi-item list reads as one block
+  /// per name instead of a dense column. It only separates names; a single name
+  /// has no trailing blank line.
+  static BatchAction copyName({bool includeExtension = false, bool blankLineBetween = true}) => BatchAction(
     kind: BatchToolKind.copyName,
-    settings: {'includeExtension': includeExtension},
+    settings: {
+      'includeExtension': includeExtension,
+      'blankLineBetween': blankLineBetween,
+    },
   );
 
   /// Moves the current file to [relativePath] (a MediaStore relative path such

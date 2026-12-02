@@ -156,14 +156,14 @@ void main() {
         );
 
     expect(switchFor('Refresh time').value, isTrue);
-    expect(switchFor('Filename footer').value, isFalse);
+    expect(switchFor('Add filename band').value, isFalse);
     expect(switchFor('Resize').value, isFalse);
 
-    await tester.tap(find.text('Filename footer (bottom)'));
+    await tester.tap(find.text('Filename band (bottom)'));
     await tester.pumpAndSettle();
 
-    expect(switchFor('Filename footer').value, isTrue);
-    expect(switchFor('Refresh time').value, isFalse, reason: 'the footer preset does not change dates');
+    expect(switchFor('Add filename band').value, isTrue);
+    expect(switchFor('Refresh time').value, isFalse, reason: 'the band preset does not change dates');
   });
 
   testWidgets('updating a preset overwrites its chain and keeps its identity', (tester) async {

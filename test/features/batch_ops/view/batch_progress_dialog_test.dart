@@ -69,6 +69,37 @@ void main() {
     expect(controller.state, BatchRunState.done);
   });
 
+  testWidgets('a run with issues keeps its report even when auto-close is on', (tester) async {
+    await openDialog(tester, autoCloseOnDone: true, actions: [BatchActions.footerTrim()]);
+
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemSkipped, index: 0, entryId: 1, message: 'no-footer-band'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 0, skipped: 1));
+    await tester.pumpAndSettle();
+
+    // Auto-close is for a clean run: the skipped item would otherwise vanish
+    // before the user could read why it was not processed.
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('Not processed'), findsOneWidget);
+    expect(find.text('IMG_0001.jpg'), findsOneWidget);
+    expect(find.text('No filename band was detected'), findsOneWidget);
+    expect(find.text('Skipped'), findsOneWidget);
+  });
+
+  testWidgets('a failed run names the file and its reason', (tester) async {
+    await openDialog(tester, autoCloseOnDone: false, actions: [BatchActions.rotate()]);
+
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemFailed, index: 0, entryId: 1, message: 'decode-failed'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 0, failed: 1));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(find.text('IMG_0001.jpg'), findsOneWidget);
+    expect(find.text('The photo could not be decoded'), findsOneWidget);
+    expect(find.text('Failed'), findsOneWidget);
+  });
+
   testWidgets('a completed run keeps its completion page until it is closed', (tester) async {
     final choices = <bool>[];
     await openDialog(tester, autoCloseOnDone: false, onAutoCloseChanged: choices.add, actions: [BatchActions.copyName()]);

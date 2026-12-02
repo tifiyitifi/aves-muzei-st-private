@@ -19,8 +19,8 @@ enum BatchPreset {
 /// The chain [preset] fills into the run sheet.
 ///
 /// The order follows the runnable tool catalog, because the sheet applies a
-/// preset to its fixed rows by kind. The footer preset deliberately leaves the
-/// timestamp alone: a footer is a visual change, not a "make this the newest
+/// preset to its fixed rows by kind. The filename-band preset deliberately leaves
+/// the timestamp alone: a band is a visual change, not a "make this the newest
 /// photo" run.
 List<BatchAction> batchPresetActions(BatchPreset preset) => switch (preset) {
   BatchPreset.footerBottom => [BatchActions.footer()],

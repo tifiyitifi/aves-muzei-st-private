@@ -13,7 +13,7 @@ void main() {
       final actions = batchPresetActions(BatchPreset.footerBottom);
 
       expect(actions.map((action) => action.kind), [BatchToolKind.footer]);
-      expect(actions.single.settings['atTop'], isFalse);
+      expect(actions.single.settings['edge'], 'bottom');
       expect(actions.single.settings['includeExtension'], isFalse);
     });
 
@@ -28,7 +28,7 @@ void main() {
 
       expect(actions.map((action) => action.kind), [BatchToolKind.footerTrim]);
       expect(actions.single.settings['autoDetect'], isTrue);
-      expect(actions.single.settings['edge'], 'bottom');
+      expect(actions.single.settings['edges'], ['bottom']);
     });
 
     test('the fresh-dates-and-names preset copies the names too', () {

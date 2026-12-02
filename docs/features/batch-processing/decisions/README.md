@@ -37,5 +37,8 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0030](0030-the-triage-seeds-are-named-sample-move.md) | The triage seeds are named sample move |
 | [0031](0031-the-share-banner-never-replaces-the-original.md) | The share banner never replaces the original |
 | [0032](0032-the-clipboard-write-follows-the-whole-chain.md) | The clipboard write follows the whole chain |
-| [0033](0033-a-footer-band-reads-blank-label-blank.md) | A footer band reads blank, label, blank |
+| [0033](0033-a-footer-band-reads-blank-label-blank.md) | A footer band reads blank, label, blank (superseded by 0037 on the outer margin) |
 | [0034](0034-the-hit-test-uses-the-section-origin.md) | The selection hit test derives its origin from the sectioned sliver |
+| [0035](0035-the-copied-name-list-uses-a-blank-line-by-default.md) | The copied name list uses a blank line by default |
+| [0036](0036-a-run-with-issues-keeps-its-report.md) | A run with issues keeps its report |
+| [0037](0037-a-filename-band-is-one-tool-pair-across-four-edges.md) | A filename band is one tool pair across four edges |

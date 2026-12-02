@@ -89,8 +89,11 @@ class RefraBakeRunner(private val context: Context) {
                 }
                 BatchItemOutcome.Done(describe(written.uri, displayName))
             }
-            WriteOutcome.NoFooter -> BatchItemOutcome.Skipped("no footer band detected")
-            WriteOutcome.Failed -> BatchItemOutcome.Failed("failed to write the processed image")
+            WriteOutcome.NoFooter -> BatchItemOutcome.Skipped(BatchIssueReason.NO_FOOTER_BAND)
+            WriteOutcome.DecodeFailed -> BatchItemOutcome.Failed(BatchIssueReason.DECODE_FAILED)
+            WriteOutcome.ProcessFailed -> BatchItemOutcome.Failed(BatchIssueReason.PROCESS_FAILED)
+            WriteOutcome.WriteFailed -> BatchItemOutcome.Failed(BatchIssueReason.WRITE_FAILED)
+            WriteOutcome.Unexpected -> BatchItemOutcome.Failed(BatchIssueReason.ERROR)
         }
     }
 
@@ -99,7 +102,13 @@ class RefraBakeRunner(private val context: Context) {
 
         object NoFooter : WriteOutcome
 
-        object Failed : WriteOutcome
+        object DecodeFailed : WriteOutcome
+
+        object ProcessFailed : WriteOutcome
+
+        object WriteFailed : WriteOutcome
+
+        object Unexpected : WriteOutcome
     }
 
     /**
@@ -198,7 +207,7 @@ class RefraBakeRunner(private val context: Context) {
         relativePath: String,
         displayName: String,
     ): WriteOutcome {
-        val source = decode(sourceUri) ?: return WriteOutcome.Failed
+        val source = decode(sourceUri) ?: return WriteOutcome.DecodeFailed
         var current = source
         return try {
             // A footer removal has to happen on the decoded, orientation-normal
@@ -215,7 +224,7 @@ class RefraBakeRunner(private val context: Context) {
                 }
             }
 
-            val replayed = runCatching { EditReplay.replay(current, pipeline.adjustments) }.getOrNull() ?: return WriteOutcome.Failed
+            val replayed = runCatching { EditReplay.replay(current, pipeline.adjustments) }.getOrNull() ?: return WriteOutcome.ProcessFailed
             if (replayed !== current) {
                 if (!current.isRecycled) current.recycle()
                 current = replayed
@@ -230,10 +239,10 @@ class RefraBakeRunner(private val context: Context) {
                 mimeType = writeFormat.mimeType,
                 relativePath = relativePath,
                 displayName = displayName,
-            ) ?: return WriteOutcome.Failed
+            ) ?: return WriteOutcome.WriteFailed
             WriteOutcome.Written(uri)
         } catch (_: Throwable) {
-            WriteOutcome.Failed
+            WriteOutcome.Unexpected
         } finally {
             if (current !== source && !current.isRecycled) current.recycle()
             if (!source.isRecycled) source.recycle()
@@ -334,22 +343,39 @@ class RefraBakeRunner(private val context: Context) {
      *
      * The source pixels are copied unchanged; only the canvas grows. The text is
      * centred and shrinks until it fits, because file names have no length limit.
+     * A left/right band rotates the label 90 degrees; the rotation defaults to
+     * left counterclockwise and right clockwise.
      */
     private fun compositeFooter(source: Bitmap, spec: FooterSpec, fileName: String): Bitmap {
-        val bandHeight = max(1, (source.height * spec.bandHeightPercent / 100f).roundToInt())
-        val output = Bitmap.createBitmap(source.width, source.height + bandHeight, Bitmap.Config.ARGB_8888)
+        val vertical = spec.edge == FooterEdge.LEFT || spec.edge == FooterEdge.RIGHT
+        val band = if (vertical) {
+            max(1, (source.width * spec.bandPercent / 100f).roundToInt())
+        } else {
+            max(1, (source.height * spec.bandPercent / 100f).roundToInt())
+        }
+        val output = if (vertical) {
+            Bitmap.createBitmap(source.width + band, source.height, Bitmap.Config.ARGB_8888)
+        } else {
+            Bitmap.createBitmap(source.width, source.height + band, Bitmap.Config.ARGB_8888)
+        }
         val canvas = Canvas(output)
         canvas.drawColor(spec.background)
 
-        val sourceTop = if (spec.atTop) bandHeight else 0
-        canvas.drawBitmap(source, 0f, sourceTop.toFloat(), null)
+        val sourceLeft = if (spec.edge == FooterEdge.LEFT) band else 0
+        val sourceTop = if (spec.edge == FooterEdge.TOP) band else 0
+        canvas.drawBitmap(source, sourceLeft.toFloat(), sourceTop.toFloat(), null)
 
-        val bandTop = if (spec.atTop) 0 else source.height
+        val bandRect = when (spec.edge) {
+            FooterEdge.TOP -> Rect(0, 0, source.width, band)
+            FooterEdge.BOTTOM -> Rect(0, source.height, source.width, source.height + band)
+            FooterEdge.LEFT -> Rect(0, 0, band, source.height)
+            FooterEdge.RIGHT -> Rect(source.width, 0, source.width + band, source.height)
+        }
         val bandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = spec.background
             style = Paint.Style.FILL
         }
-        canvas.drawRect(Rect(0, bandTop, source.width, bandTop + bandHeight), bandPaint)
+        canvas.drawRect(bandRect, bandPaint)
 
         val label = spec.text?.takeIf { it.isNotBlank() }
             ?: if (spec.includeExtension) fileName else BatchNames.stripKnownExtension(fileName)
@@ -358,65 +384,106 @@ class RefraBakeRunner(private val context: Context) {
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
         }
-        var textSize = bandHeight * (spec.textSizePercent / 100f)
+        var textSize = band * (spec.textSizePercent / 100f)
         textPaint.textSize = textSize
-        val maxWidth = source.width * 0.94f
-        while (textSize > 8f && textPaint.measureText(label) > maxWidth) {
+        // A vertical band runs along the image height, so its label can use the
+        // full height instead of the narrow band width.
+        val maxLength = if (vertical) source.height * 0.94f else source.width * 0.94f
+        while (textSize > 8f && textPaint.measureText(label) > maxLength) {
             textSize -= 1f
             textPaint.textSize = textSize
         }
         val metrics = textPaint.fontMetrics
-        val baseline = bandTop + bandHeight / 2f - (metrics.ascent + metrics.descent) / 2f
-        canvas.drawText(label, source.width / 2f, baseline, textPaint)
+        when (spec.edge) {
+            FooterEdge.TOP, FooterEdge.BOTTOM -> {
+                val baseline = bandRect.top + band / 2f - (metrics.ascent + metrics.descent) / 2f
+                canvas.drawText(label, source.width / 2f, baseline, textPaint)
+            }
+            FooterEdge.LEFT, FooterEdge.RIGHT -> {
+                val centerX = if (spec.edge == FooterEdge.LEFT) band / 2f else source.width + band / 2f
+                val centerY = source.height / 2f
+                canvas.save()
+                // Left counterclockwise and right clockwise are the defaults; the
+                // setting flips them without changing the band geometry.
+                val angle = when (spec.edge) {
+                    FooterEdge.LEFT -> if (spec.rotation == FooterRotation.COUNTERCLOCKWISE) -90f else 90f
+                    else -> if (spec.rotation == FooterRotation.CLOCKWISE) 90f else -90f
+                }
+                canvas.rotate(angle, centerX, centerY)
+                canvas.drawText(label, centerX, centerY - (metrics.ascent + metrics.descent) / 2f, textPaint)
+                canvas.restore()
+            }
+        }
 
         source.recycle()
         return output
     }
 
-    // -- footer removal ---------------------------------------------------------
+    // -- band removal -----------------------------------------------------------
 
     private data class TrimResult(val bitmap: Bitmap, val removed: Int)
 
     /**
-     * Crops the solid band a footer left. Each image is measured on its own, so
-     * a batch with different band heights and colours is handled image by image;
-     * an image whose band is not detected is reported as skipped instead of
-     * being written again unchanged.
+     * Crops the solid bands a filename band left. Each image and each selected
+     * edge are measured on their own, so a batch with different band heights,
+     * colours and sides is handled image by image; a photo whose selected edges
+     * all carry no band is reported as skipped instead of being written again
+     * unchanged.
      */
     private fun trimFooter(source: Bitmap, spec: FooterTrimSpec): TrimResult {
-        var current = source
-        var removed = 0
-        val edges = when (spec.edge) {
-            FooterTrimEdge.BOTTOM -> listOf(false)
-            FooterTrimEdge.TOP -> listOf(true)
-            FooterTrimEdge.BOTH -> listOf(false, true)
-        }
-        for (atTop in edges) {
+        val bands = mutableMapOf<FooterEdge, Int>()
+        for (edge in FooterEdge.values()) {
+            if (edge !in spec.edges) continue
             val band = if (spec.autoDetect) {
-                FooterBandDetector.detect(
-                    width = current.width,
-                    height = current.height,
-                    readRow = { y, out -> current.getPixels(out, 0, current.width, 0, y, current.width, 1) },
-                    atTop = atTop,
-                    tolerancePercent = spec.tolerancePercent,
-                    maxLabelLinePercent = spec.maxLabelLinePercent,
-                )
+                detectBand(source, edge, spec)
             } else {
-                FooterBandDetector.fixedBand(current.height, spec.heightPercent)
+                val dimension = if (edge == FooterEdge.LEFT || edge == FooterEdge.RIGHT) source.width else source.height
+                FooterBandDetector.fixedBand(dimension, spec.heightPercent)
             }
-            if (band == null || band <= 0 || band >= current.height - 1) continue
-            val cropped = runCatching {
-                if (atTop) {
-                    Bitmap.createBitmap(current, 0, band, current.width, current.height - band)
-                } else {
-                    Bitmap.createBitmap(current, 0, 0, current.width, current.height - band)
-                }
-            }.getOrNull() ?: continue
-            if (cropped !== current) current.recycle()
-            current = cropped
-            removed++
+            if (band == null || band <= 0) continue
+            bands[edge] = band
         }
-        return TrimResult(current, removed)
+        if (bands.isEmpty()) return TrimResult(source, 0)
+
+        val left = bands[FooterEdge.LEFT] ?: 0
+        val top = bands[FooterEdge.TOP] ?: 0
+        val right = bands[FooterEdge.RIGHT] ?: 0
+        val bottom = bands[FooterEdge.BOTTOM] ?: 0
+        val width = source.width - left - right
+        val height = source.height - top - bottom
+        if (width <= 0 || height <= 0) return TrimResult(source, 0)
+        if (left == 0 && top == 0 && right == 0 && bottom == 0) return TrimResult(source, 0)
+
+        val cropped = runCatching {
+            Bitmap.createBitmap(source, left, top, width, height)
+        }.getOrNull() ?: return TrimResult(source, 0)
+        if (cropped !== source) source.recycle()
+        return TrimResult(cropped, bands.size)
+    }
+
+    /** Measures one edge of the original bitmap; every edge sees the same pixels. */
+    private fun detectBand(source: Bitmap, edge: FooterEdge, spec: FooterTrimSpec): Int? {
+        val vertical = edge == FooterEdge.LEFT || edge == FooterEdge.RIGHT
+        val atFarEdge = edge == FooterEdge.TOP || edge == FooterEdge.LEFT
+        return if (vertical) {
+            FooterBandDetector.detect(
+                lineCount = source.width,
+                lineLength = source.height,
+                readLine = { x, out -> source.getPixels(out, 0, 1, x, 0, 1, source.height) },
+                atFarEdge = atFarEdge,
+                tolerancePercent = spec.tolerancePercent,
+                maxLabelLinePercent = spec.maxLabelLinePercent,
+            )
+        } else {
+            FooterBandDetector.detect(
+                lineCount = source.height,
+                lineLength = source.width,
+                readLine = { y, out -> source.getPixels(out, 0, source.width, 0, y, source.width, 1) },
+                atFarEdge = atFarEdge,
+                tolerancePercent = spec.tolerancePercent,
+                maxLabelLinePercent = spec.maxLabelLinePercent,
+            )
+        }
     }
 
     // -- output -----------------------------------------------------------------

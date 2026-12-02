@@ -237,21 +237,21 @@ the refresh-time tool afterwards.
 
 Rules: `RUN-16`.
 
-### FR-27 — A filename footer can be removed
+### FR-27 — A filename band can be removed from any edge
 
-WHEN the footer-removal tool is enabled, THE SYSTEM SHALL detect the solid band
-photo by photo and crop it from the chosen edge. A band reads a blank edge, a
-centred text label (one or more lines with glyph gaps), then blank before the
-picture. THE SYSTEM SHALL NOT crop a photo whose edge has no such label, SHALL
+WHEN the band-removal tool is enabled, THE SYSTEM SHALL detect the solid band
+photo by photo on every selected edge and crop it. A band reads a centred text
+label (one or more lines with glyph gaps), then blank before the picture; the
+outer padding MAY be absent when the label carries glyph gaps. THE SYSTEM SHALL
 NOT crop a solid block that has no glyph gaps, and SHALL NOT crop a band the scan
-cannot close behind its label. WHEN a photo has no detected band, THE SYSTEM
-SHALL skip it instead of writing an unchanged result.
+cannot close behind its label. WHEN a photo has no detected band on its selected
+edges, THE SYSTEM SHALL skip it instead of writing an unchanged result.
 
-Rules: `RUN-14`, `RUN-15`, `RUN-17`, `RUN-21`.
+Rules: `RUN-14`, `RUN-15`, `RUN-17`, `RUN-21`, `RUN-26`.
 
-### FR-28 — The footer label can include the extension
+### FR-28 — The band label can include the extension
 
-WHEN the automatic footer label is used, THE SYSTEM SHALL show the file name
+WHEN the automatic band label is used, THE SYSTEM SHALL show the file name
 without its extension by default and SHALL include it only when the setting asks
 for it.
 
@@ -346,12 +346,12 @@ Rules: `RUN-18`, `UI-10`.
 ### FR-39 — The copy-name tool puts the source names on the clipboard
 
 WHEN the copy-name tool is enabled, THE SYSTEM SHALL collect the source file name
-of every item whose whole chain finishes, SHALL write them once as
-newline-separated text after the last item's placement and metadata stage has
-settled, and SHALL include a known image extension only when the tool's switch
-asks for it. A failed, skipped or cancelled item SHALL NOT add a name, including
-an item whose native pixel stage succeeded but whose placement or metadata stage
-failed.
+of every item whose whole chain finishes, SHALL write them once after the last
+item's placement and metadata stage has settled, and SHALL include a known image
+extension only when the tool's switch asks for it. Consecutive names SHALL be
+separated by one blank line unless the tool asks for one name per line. A failed,
+skipped or cancelled item SHALL NOT add a name, including an item whose native
+pixel stage succeeded but whose placement or metadata stage failed.
 
 Rules: `RUN-20`.
 
@@ -493,6 +493,33 @@ resolve a long press, a tap while selecting and a drag to the photo under the
 finger, whatever slivers the page puts above the sections.
 
 Rules: `UI-13`.
+
+### FR-56 — A filename band can be added at any edge
+
+WHEN the band tool is enabled, THE SYSTEM SHALL add a solid band with the file
+name or a custom label at the chosen edge. A side band SHALL rotate the label 90
+degrees, counterclockwise by default on the left and clockwise on the right. The
+band thickness SHALL be relative to the body along the edge normal (height for
+top/bottom, width for left/right), and the label SHALL shrink to fit the edge
+length.
+
+Rules: `RUN-24`, `RUN-25`.
+
+### FR-57 — Adding and removing a band are inverse
+
+WHEN a fixed removal percentage is used on an edge, THE SYSTEM SHALL crop the same
+thickness the band tool added at that percentage, on either axis.
+
+Rules: `RUN-14`.
+
+### FR-58 — A run with unprocessed photos keeps its report
+
+WHEN a run reaches a terminal state, THE SYSTEM SHALL list every failed or
+skipped photo with its localized reason. WHEN the run has a failure or a skip,
+THE SYSTEM SHALL keep the completion page open even when auto-close is on. WHEN
+the run is clean, THE SYSTEM MAY auto-close it.
+
+Rules: `RUN-22`, `RUN-23`.
 
 ## Non-goals
 

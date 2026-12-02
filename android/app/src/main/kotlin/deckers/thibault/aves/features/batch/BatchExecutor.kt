@@ -1,6 +1,7 @@
 package deckers.thibault.aves.features.batch
 
 import android.content.Context
+import android.util.Log
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -85,12 +86,13 @@ class BatchExecutor(
                 throw e
             } catch (e: Throwable) {
                 failed++
+                Log.w("AvesBatch", "batch item $index failed", e)
                 emit(
                     mapOf(
                         "type" to "itemFailed",
                         "index" to index,
                         "entryId" to item.entryId,
-                        "message" to (e.message ?: e::class.java.simpleName),
+                        "message" to BatchIssueReason.ERROR,
                     ),
                 )
             }

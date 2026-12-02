@@ -36,3 +36,7 @@ are inverses.
 
 Refined by [0033](0033-a-footer-band-reads-blank-label-blank.md): the label may
 span several lines, and the band must be closed by a blank row behind it.
+
+Refined by [0037](0037-a-filename-band-is-one-tool-pair-across-four-edges.md):
+the band may be on any edge, and the outer padding is optional when the label
+carries glyph gaps.

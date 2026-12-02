@@ -574,9 +574,60 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   @override
   Future<GroupedWallpaperSyncResult> previousArtwork() => _enqueue(() => _runRewind(1));
 
-  /// Shows the newer usage record, or a new photo from the newest one.
+  /// Shows the next new photo of the group, per the group's ordering.
+  ///
+  /// It never walks the usage records: older photos are browsed from the
+  /// history page, so the forward step always follows the ordering.
   @override
   Future<GroupedWallpaperSyncResult> nextArtwork() => _enqueue(() => _run(advance: true, requireActive: false, activation: false));
+
+  /// Whether [entryId] belongs to the current group's home media set.
+  @override
+  Future<bool> containsEntry(int entryId) async {
+    final plan = await planStore.load();
+    if (plan.disabled || plan.isNone) return false;
+    return await entrySource.entryById(plan.range, entryId) != null;
+  }
+
+  /// Whether [entryId] belongs to the current group's lock media set.
+  @override
+  Future<bool> containsLockEntry(int entryId) async {
+    final plan = await planStore.load();
+    final range = plan.lockRange;
+    if (plan.disabled || plan.isNone || range == null) return false;
+    return await entrySource.entryById(range, entryId) != null;
+  }
+
+  /// Shows [entryId] as the newest home photo, as if a forward step picked it.
+  ///
+  /// The photo must already belong to the group; callers that take it from
+  /// outside the range add a one-entry source first. The result is the same as a
+  /// next step that happened to name this photo: it becomes current, the old
+  /// frame stays as `previous`, the usage history records it, and the next photo
+  /// is pre-baked.
+  @override
+  Future<GroupedWallpaperSyncResult> showEntry(int entryId) => _enqueue(() => _showEntry(entryId));
+
+  /// Shows [entryId] on the lock decoy, as if it had been the decoy's next pick.
+  @override
+  Future<GroupedWallpaperSyncResult> showLockEntry(int entryId) {
+    return _enqueue(() async {
+      final store = _store;
+      if (store == null) return GroupedWallpaperSyncResult.notActive;
+      final plan = await planStore.load();
+      if (plan.disabled || plan.isNone || !plan.hasLockRange) return GroupedWallpaperSyncResult.unchanged;
+      final state = await store.readState();
+      final surface = await _resolveTargetSize();
+      return _syncLock(
+        store,
+        plan,
+        surface,
+        advance: false,
+        forceEntryId: entryId,
+        orderingChanged: state != null && state.ordering != plan.ordering,
+      );
+    });
+  }
 
   /// Refuses a group switch sent by the notification while its lock is on.
   ///
@@ -831,15 +882,15 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       return await _startOver(store, plan, previous, total: total, surface: surface, scrollEffect: scrollEffect);
     }
 
-    // A forward step walks the usage history: both neighbours are already
-    // baked, so a wallpaper tap, the interval and the bar's "next" are the same
-    // move, and only the newest record creates a new photo.
+    // A forward step always creates a new photo: it follows the group's
+    // ordering, while older photos are browsed from the usage history. The
+    // queued `next` is already that fresh pick, so the move stays a texture swap.
     //
     // A promotion adopted above is the newest intent, and the automatic advance
     // of this run must not walk over it. For a forward promotion the target is
     // already spent; for a backward one its `next` is the frame it left, so
     // stepping there would undo the user's tap before the settle re-adopts it.
-    final move = advance && !promoted ? _moveTo(current, current.next, navigated: true) : null;
+    final move = advance && !promoted ? _moveTo(current, current.next, navigated: true, asNew: true) : null;
     if (move != null) {
       final result = await _settle(
         store,
@@ -1286,23 +1337,24 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   /// Moves to the queued slot [target], keeping the frame it replaces as the
   /// opposite neighbour.
   ///
-  /// Both directions are one code path: the old frame is always the neighbour of
-  /// the new one, and the side that is not [target] is left to [_settle]. The
-  /// cursor follows the entry id, so a photo already in the walk moves the cursor
-  /// instead of creating a record, exactly like stepping back and forth.
-  static ({GroupedWallpaperState state, bool newPhoto})? _moveTo(GroupedWallpaperState state, int target, {required bool navigated}) {
+  /// `previous` walks the usage records by entry id, so stepping back and forth
+  /// is one code path. `next` passes [asNew]: a forward step is a new photo even
+  /// when its entry already appears in the older records, so it is de-duplicated
+  /// and becomes the newest record instead of rewinding the cursor.
+  static ({GroupedWallpaperState state, bool newPhoto})? _moveTo(GroupedWallpaperState state, int target, {required bool navigated, bool asNew = false}) {
     if (target < 0 || target == state.current) return null;
     final slot = state.slotById(target);
     if (slot == null) return null;
-    final back = target == state.previous;
-    final index = state.rewind.indexWhere((entry) => entry.entryId == slot.entryId);
+    final back = !asNew && target == state.previous;
+    final index = asNew ? -1 : state.rewind.indexWhere((entry) => entry.entryId == slot.entryId);
     var newPhoto = false;
     var rewind = state.rewind;
     var cursor = state.rewindCursor;
     if (index >= 0) {
       cursor = index;
     } else {
-      // A photo the walk has never seen becomes the newest record.
+      // A photo the walk has never seen, or a forced forward step, becomes the
+      // newest record.
       newPhoto = true;
       final limit = state.historyLimit;
       rewind = limit <= 0
@@ -1452,6 +1504,64 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       }
     }
     throw const GroupedWallpaperBakeException('no usable photo in the group');
+  }
+
+  /// Forces [entry] to the newest home record and settles the queue around it.
+  ///
+  /// The state is built as a forward step would leave it, then handed to
+  /// [_settle] so the next photo is picked and baked by the same code path.
+  Future<GroupedWallpaperSyncResult> _showEntry(int entryId) async {
+    final store = _store;
+    if (store == null) return GroupedWallpaperSyncResult.notActive;
+    final plan = await planStore.load();
+    if (plan.disabled || plan.isNone) return GroupedWallpaperSyncResult.unchanged;
+    final entry = await entrySource.entryById(plan.range, entryId);
+    if (entry == null) return GroupedWallpaperSyncResult.unchanged;
+    final state = await store.readState();
+    if (state?.currentSlot?.entryId == entryId) return GroupedWallpaperSyncResult.unchanged;
+    final surface = await _resolveTargetSize();
+    final scrollEffect = await _effectiveScrollEffect(plan);
+    final total = await entrySource.count(plan.range);
+    if (total <= 0) return GroupedWallpaperSyncResult.unchanged;
+    final current = state?.currentSlot;
+    // The forced photo takes its own slot id: keeping the old current's id would
+    // make `previous` and `current` the same slot.
+    final slot = await _slotForEntry(store, plan, entry, _nextSlotId({?current?.id}), surface, scrollEffect);
+    final base = state ??
+        GroupedWallpaperState(
+          status: GroupedWallpaperStatus.ready,
+          groupId: plan.group.id,
+          groupNumber: plan.group.number,
+          groupName: _resolveName(plan.group),
+          count: total,
+        );
+    final limit = base.historyLimit;
+    final rewind = limit <= 0
+        ? const <GroupedWallpaperRewindEntry>[]
+        : [
+            GroupedWallpaperRewindEntry(entryId: entry.id),
+            ...base.rewind.where((record) => record.entryId != entry.id),
+          ].take(limit).toList(growable: false);
+    final forced = base.copyWith(
+      status: GroupedWallpaperStatus.ready,
+      groupId: plan.group.id,
+      groupNumber: plan.group.number,
+      groupName: _resolveName(plan.group),
+      count: total,
+      current: slot.id,
+      previous: current?.id ?? -1,
+      next: -1,
+      slots: [slot, ?current],
+      rewind: rewind,
+      rewindCursor: 0,
+      navigated: true,
+      ordering: plan.ordering,
+      surfaceWidth: surface.width.round(),
+      surfaceHeight: surface.height.round(),
+      scrollEffect: scrollEffect,
+      bakedAt: now(),
+    );
+    return _settle(store, plan, forced, total: total, surface: surface, scrollEffect: scrollEffect, newPhoto: true, navigated: true);
   }
 
   /// Makes [state] drawable, adopting a promotion the user made while it baked.
@@ -1629,46 +1739,28 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       }
     }
 
-    if (cursor > 0) {
-      final entryId = rewind[cursor - 1].entryId;
-      final queued = nextSlot;
-      if (queued != null && queued.entryId == entryId && !usedIds.contains(queued.id) && !layoutStale && _slotUsable(store, queued)) {
-        slots[queued.id] = queued;
-        usedIds.add(queued.id);
-      } else {
-        final entry = await entrySource.entryById(plan.range, entryId);
-        if (entry == null) {
-          // The newer record died: it becomes the head, so the next step
-          // creates a fresh photo instead of a hole in the walk.
-          rewind = rewind.sublist(cursor);
-          cursor = 0;
-          nextSlot = null;
-        } else {
-          nextSlot = await _slotForEntry(store, plan, entry, claimId(queued, allowReserved: true), surface, scrollEffect, rotationSeed: queued != null && queued.entryId == entry.id ? queued.rotationSeed : null);
-          usedIds.add(nextSlot.id);
-          slots[nextSlot.id] = nextSlot;
-        }
-      }
-    }
-    if (cursor == 0) {
-      // The newest record is on screen, so the forward step creates a new one.
-      final queued = nextSlot;
-      if (queued != null && !usedIds.contains(queued.id) && !layoutStale && _slotUsable(store, queued)) {
-        slots[queued.id] = queued;
-        usedIds.add(queued.id);
-      } else {
-        // Pick from the marker this run re-seeded, not from the stale one on the
-        // stored state: otherwise a marker reset by an ordering edit upgrades the
-        // state but still walks the old sequence.
-        final pickState = newestEntryId == state.newestEntryId && markerSeeded == state.markerSeeded ? state : state.copyWith(newestEntryId: newestEntryId, markerSeeded: markerSeeded);
-        final picked = await _pickNext(store, plan, pickState, currentSlot, previousSlot, slots, usedIds, total: total, surface: surface, scrollEffect: scrollEffect);
-        nextSlot = picked?.slot;
-        if (picked != null) {
-          pickCursor = picked.cursor;
-          pickShuffleSeed = picked.shuffleSeed;
-          pickShuffleTotal = picked.shuffleTotal;
-          slots[picked.slot.id] = picked.slot;
-        }
+    // `next` is always a new photo, never the newer usage record: a forward
+    // step follows the ordering, while older photos are browsed from the usage
+    // history page. A queued next is reused only when the walk has not seen it;
+    // the record a `previous` step left behind is replaced by a fresh pick.
+    final queuedIsHistory = nextSlot != null && rewind.any((record) => record.entryId == nextSlot!.entryId);
+    final queuedNext = queuedIsHistory ? null : nextSlot;
+    if (queuedNext != null && !usedIds.contains(queuedNext.id) && !layoutStale && _slotUsable(store, queuedNext)) {
+      slots[queuedNext.id] = queuedNext;
+      usedIds.add(queuedNext.id);
+    } else {
+      if (queuedIsHistory) nextSlot = null;
+      // Pick from the marker this run re-seeded, not from the stale one on the
+      // stored state: otherwise a marker reset by an ordering edit upgrades the
+      // state but still walks the old sequence.
+      final pickState = newestEntryId == state.newestEntryId && markerSeeded == state.markerSeeded ? state : state.copyWith(newestEntryId: newestEntryId, markerSeeded: markerSeeded);
+      final picked = await _pickNext(store, plan, pickState, currentSlot, previousSlot, slots, usedIds, total: total, surface: surface, scrollEffect: scrollEffect);
+      nextSlot = picked?.slot;
+      if (picked != null) {
+        pickCursor = picked.cursor;
+        pickShuffleSeed = picked.shuffleSeed;
+        pickShuffleTotal = picked.shuffleTotal;
+        slots[picked.slot.id] = picked.slot;
       }
     }
 
@@ -1686,6 +1778,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
         ),
         runtime.current,
         navigated: true,
+        asNew: runtime.current == state.next,
       );
       if (move != null) {
         groupedWallpaperLog.d('queue.adopt during bake current=${runtime.current}');
@@ -1751,11 +1844,11 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     return (result: GroupedWallpaperSyncResult.baked, promoted: null);
   }
 
-  /// Picks the photo a forward step from the newest record will show.
+  /// Picks the photo a forward step will show.
   ///
-  /// It is baked now, so the next wallpaper tap or interval is instant. A photo that
-  /// already belongs to the walk is not a new record: [_moveTo] then moves the
-  /// cursor to it instead.
+  /// It is baked now, so the next wallpaper tap or interval is instant. The
+  /// forward step always records the pick as the newest photo, even when the
+  /// ordering happens to name a photo the walk has seen before.
   Future<({GroupedWallpaperSlot slot, int cursor, int shuffleSeed, int shuffleTotal})?> _pickNext(
     GroupedWallpaperStateStore store,
     GroupedWallpaperPlan plan,
@@ -2077,7 +2170,9 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   static ({GroupedWallpaperState state, bool newPhoto})? _adoptRuntime(GroupedWallpaperState? state, GroupedWallpaperRuntime? runtime) {
     if (state == null || runtime == null) return null;
     if (!runtime.matches(state)) return null;
-    return _moveTo(state, runtime.current, navigated: true);
+    // A promotion of the queued next is a forward step, so it becomes a new
+    // record even when that photo is old. Promoting `previous` still walks back.
+    return _moveTo(state, runtime.current, navigated: true, asNew: runtime.current == state.next);
   }
 
   /// Whether [previous] is a frame of a real group, i.e. the wallpaper was

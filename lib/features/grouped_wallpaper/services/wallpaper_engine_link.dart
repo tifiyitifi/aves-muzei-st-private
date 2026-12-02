@@ -97,8 +97,20 @@ abstract interface class WallpaperEngineConnection {
   /// Shows the photo before the current one, when the history remembers one.
   Future<GroupedWallpaperSyncResult> previousArtwork();
 
-  /// Shows the next photo of the group, resuming a frozen wallpaper first.
+  /// Shows the next new photo of the group, per the group's ordering.
   Future<GroupedWallpaperSyncResult> nextArtwork();
+
+  /// Whether the entry belongs to the current group's home media set.
+  Future<bool> containsEntry(int entryId);
+
+  /// Whether the entry belongs to the current group's lock media set.
+  Future<bool> containsLockEntry(int entryId);
+
+  /// Shows the entry as the newest home photo, as a forward step would.
+  Future<GroupedWallpaperSyncResult> showEntry(int entryId);
+
+  /// Shows the entry on the lock decoy.
+  Future<GroupedWallpaperSyncResult> showLockEntry(int entryId);
 
   /// Shows the queued neighbour in one texture swap, like a wallpaper tap.
   ///
@@ -292,6 +304,14 @@ class WallpaperEngineLink {
   Future<GroupedWallpaperSyncResult> previousArtwork() async => await _connection?.previousArtwork() ?? GroupedWallpaperSyncResult.notActive;
 
   Future<GroupedWallpaperSyncResult> nextArtwork() async => await _connection?.nextArtwork() ?? GroupedWallpaperSyncResult.notActive;
+
+  Future<bool> containsEntry(int entryId) async => await _connection?.containsEntry(entryId) ?? false;
+
+  Future<bool> containsLockEntry(int entryId) async => await _connection?.containsLockEntry(entryId) ?? false;
+
+  Future<GroupedWallpaperSyncResult> showEntry(int entryId) async => await _connection?.showEntry(entryId) ?? GroupedWallpaperSyncResult.notActive;
+
+  Future<GroupedWallpaperSyncResult> showLockEntry(int entryId) async => await _connection?.showLockEntry(entryId) ?? GroupedWallpaperSyncResult.notActive;
 
   Future<bool> promotePhoto({required bool previous}) async => await _connection?.promotePhoto(previous: previous) ?? false;
 

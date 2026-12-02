@@ -1826,9 +1826,11 @@ void main() {
     expect(state.rewind.map((entry) => entry.entryId), [49, 50]);
     expect(state.rewindCursor, 1);
     expect(state.navigated, isTrue);
-    // Both frames were already queued, so the step is a swap: no bake at all.
-    expect(baker.bakeCount, bakes);
-    expect(state.nextSlot?.entryId, 49);
+    // The step itself is a swap, but the refill bakes a new `next`: a forward
+    // step follows the ordering and never points back at the record it left.
+    expect(baker.bakeCount, greaterThan(bakes));
+    expect(state.nextSlot?.entryId, isNot(49));
+    expect(state.nextSlot, isNotNull);
     for (final slot in state.slots) {
       expect(store.slotPhotoOf(slot)?.existsSync(), isTrue);
     }
@@ -1855,7 +1857,7 @@ void main() {
     expect(await engine.previousArtwork(), GroupedWallpaperSyncResult.unchanged);
   });
 
-  test('next while rewound walks forward through the stack', () async {
+  test('next while rewound creates a new photo instead of replaying history', () async {
     serve(entries(12));
     await engine.prepare();
     await engine.syncNow(); // 50 → 49
@@ -1865,25 +1867,13 @@ void main() {
     expect((await store.readState())!.rewindCursor, 2);
 
     expect(await engine.nextArtwork(), GroupedWallpaperSyncResult.baked);
-    var state = (await store.readState())!;
-    expect(state.currentSlot?.entryId, 49);
-    expect(state.rewindCursor, 1);
-    expect(state.navigated, isTrue);
-
-    expect(await engine.nextArtwork(), GroupedWallpaperSyncResult.baked);
-    state = (await store.readState())!;
-    expect(state.currentSlot?.entryId, 48);
-    expect(state.rewindCursor, 0);
-
-    // Back at the newest photo, the next step creates a new record and the one it
-    // replaced stays as its neighbour.
-    expect(await engine.nextArtwork(), GroupedWallpaperSyncResult.baked);
-    state = (await store.readState())!;
+    final state = (await store.readState())!;
     expect(state.currentSlot?.entryId, isNot(anyOf(48, 49, 50)));
     expect(state.rewindCursor, 0);
+    expect(state.navigated, isTrue);
     expect(state.rewind.first.entryId, state.entryId);
-    expect(state.rewind[1].entryId, 48);
-    expect(state.previousSlot?.entryId, 48);
+    // The photo that was on screen stays in the usage records, not as `next`.
+    expect(state.rewind.map((entry) => entry.entryId), contains(50));
   });
 
   test('previous photo restarts the auto-advance timer', () async {
@@ -1974,14 +1964,38 @@ void main() {
     expect(state.canGoPrevious, isFalse);
   });
 
-  test('a native promotion walks the history forward', () async {
+  test('showEntry records the given photo as a new forward step', () async {
+    serve(entries(12));
+    await engine.prepare();
+    final before = (await store.readState())!;
+
+    expect(await engine.showEntry(45), GroupedWallpaperSyncResult.baked);
+
+    final state = (await store.readState())!;
+    expect(state.currentSlot?.entryId, 45);
+    expect(state.previousSlot?.entryId, before.entryId);
+    expect(state.rewindCursor, 0);
+    expect(state.rewind.first.entryId, 45);
+    expect(state.nextSlot, isNotNull);
+    expect(historyRecorder.rows.map((row) => row.entryId), contains(45));
+  });
+
+  test('showEntry refuses a photo outside the group', () async {
+    serve(entries(12));
+    await engine.prepare();
+
+    expect(await engine.showEntry(1), GroupedWallpaperSyncResult.unchanged);
+  });
+
+  test('a native forward promotion records a new photo', () async {
     serve(entries(12));
     await engine.prepare();
     await engine.syncNow();
     await engine.previousArtwork();
     final rewound = (await store.readState())!;
     expect(rewound.rewindCursor, 1);
-    // The renderer promoted the queued neighbour on a double tap.
+    // The renderer promoted the queued neighbour on a double tap. That neighbour
+    // is a fresh pick, not the newer usage record.
     await store.runtimeFile.writeAsString(
       '{"generation":${rewound.generation},"current":${rewound.next},"next":-1,"refillRequested":true}',
     );
@@ -1989,11 +2003,10 @@ void main() {
     expect(await engine.prepare(), GroupedWallpaperSyncResult.baked);
 
     final state = (await store.readState())!;
-    // It is the same walk: a forward step from a rewound photo moves the cursor
-    // back towards the newest record, it does not create a new one.
     expect(state.currentSlot?.entryId, rewound.nextSlot?.entryId);
     expect(state.rewindCursor, 0);
-    expect(state.rewind.map((entry) => entry.entryId), rewound.rewind.map((entry) => entry.entryId));
+    expect(state.rewind.first.entryId, state.entryId);
+    expect(state.rewind.map((entry) => entry.entryId), contains(rewound.entryId));
   });
 
   test('a bake records the group-switch lock in the state', () async {

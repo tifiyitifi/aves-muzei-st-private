@@ -26,6 +26,12 @@ neighbours baked so a tap is a texture swap.
 `current`, `previous` and `next` name slot ids. `slotById` is the only way to
 resolve one.
 
+`previous` is the older usage record. `next` is always a new photo chosen by the
+ordering, never the newer record: a forward step settles into a fresh pick, and
+the usage history page is the way back through older records. `_moveTo(asNew:)`
+de-duplicates a forced photo and makes it the newest record, so a photo set from
+the viewer or the history page follows the same bookkeeping as a forward step.
+
 ## Ordering and the random cycle
 
 `inOrder` walks the collection offset, so its cursor is a date-order position.
@@ -39,6 +45,17 @@ in-flight cycle). `shuffleTotal` records the pool size it was built for and
 a new cycle; a restart rebuilds the same permutation from the persisted seed.
 Home and lock carry separate seeds, because their ranges differ and the decoy
 must not reveal how far the home queue has walked.
+
+## Forcing a photo
+
+`showEntry(id)` builds the state a forward step would leave (current, `previous`,
+rewind head, usage history) and then hands it to the normal settle, so the next
+photo is picked and baked by the same code path. `showLockEntry(id)` uses the
+lock surface's `forceEntryId`. Callers first make the photo part of the playing
+group: `ensureEntrySource` adds an `EntrySetFilter` source marked for the chosen
+surface, exactly the one-entry set a temporary collection uses, and skips an
+entry that is already covered. Adding a source changes the pool, so the group's
+random cycle starts over; that is the same restart a pool edit causes.
 
 ## The generation invariant
 

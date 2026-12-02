@@ -8,6 +8,7 @@ import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_group_controller.dart';
 import 'package:aves/features/muzei_wallpaper/model/wallpaper_auto_advance.dart';
 import 'package:aves/features/visible_range/db/visible_range_store.dart';
+import 'package:aves/features/visible_range/model/entry_set_filter.dart';
 import 'package:aves/features/visible_range/model/visible_range.dart';
 import 'package:aves/model/filters/mime.dart';
 import 'package:aves/model/filters/path.dart';
@@ -71,6 +72,24 @@ void main() {
   });
 
   tearDown(() => db.close());
+
+  test('ensureEntrySource adds one entry once per surface', () async {
+    const groupId = 'wallpaper.group.dcim';
+    const entryId = 123;
+
+    expect(await controller.ensureEntrySource(groupId: groupId, entryId: entryId, surface: WallpaperSurface.home, label: 'Show temporarily'), isTrue);
+    var rules = (await controller.groupRange(groupId)).rules.where((rule) => rule.filters.any((filter) => filter is EntrySetFilter && filter.ids.contains(entryId))).toList();
+    expect(rules, hasLength(1));
+    expect(rules.single.label, 'Show temporarily');
+    expect(rules.single.surfaces & WallpaperConditionSurfaces.home, isNot(0));
+
+    expect(await controller.ensureEntrySource(groupId: groupId, entryId: entryId, surface: WallpaperSurface.home), isFalse);
+
+    expect(await controller.ensureEntrySource(groupId: groupId, entryId: entryId, surface: WallpaperSurface.lock), isTrue);
+    rules = (await controller.groupRange(groupId)).rules.where((rule) => rule.filters.any((filter) => filter is EntrySetFilter && filter.ids.contains(entryId))).toList();
+    expect(rules, hasLength(1));
+    expect(rules.single.surfaces & WallpaperConditionSurfaces.lock, isNot(0));
+  });
 
   test('seeds the bundled groups once with the bundle order and current group', () async {
     expect(controller.groups.map((group) => group.id), [

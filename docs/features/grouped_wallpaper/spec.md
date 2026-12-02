@@ -268,6 +268,39 @@ the same marks, and no separate play icon SHALL compete with the lamp.
 
 Rules: `SWITCHUI-1`.
 
+### FR-23 — A forward step is a new photo, not a history walk
+
+WHEN a surface advances (a tap, the interval, the notification's next, a
+scheduled run or a forward renderer promotion), THE SYSTEM SHALL pick a new
+photo according to the group's ordering. It SHALL NOT replay the newer usage
+records. A usage record SHALL move the next slot only when the user explicitly
+browses the history.
+
+Rules: `NAV-4`.
+
+### FR-24 — A photo outside the group can become the current wallpaper
+
+WHEN the user chooses "set as group wallpaper" for a photo, THE SYSTEM SHALL add
+the photo to the playing group as a one-entry source when it is not already in
+the media set, then show it exactly as a forward step that picked that photo:
+it becomes the newest usage record, the previous frame stays as `previous`, and
+the next photo is pre-baked. The action SHALL be offered only while a group is
+playing and the entry is an image. WHEN the playing group has a separate lock
+range, THE SYSTEM SHALL ask whether to set the home or the lock wallpaper;
+otherwise it SHALL set the home wallpaper without asking.
+
+Rules: `SETW-1`, `SETW-2`.
+
+### FR-25 — A usage-history row carries actions
+
+WHEN a usage-history row is opened, THE SYSTEM SHALL offer "set as current
+wallpaper", open in viewer, share and share copy. "Set as current wallpaper"
+SHALL use the same forward-step semantics as FR-24 and SHALL move the tapped
+record to the front of the usage history. It SHALL offer the home/lock choice
+only when the playing group has a separate lock range.
+
+Rules: `HIST-3`, `HIST-4`.
+
 ## Regression requirements
 
 - WHEN the page and the headless worker write the same state root, THE SYSTEM SHALL serialize the read-modify-write.

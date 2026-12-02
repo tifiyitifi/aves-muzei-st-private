@@ -79,7 +79,7 @@
     rule back, switched off, with user rules intact. (`CTL-14`, `CTL-17`)
 11. Save a preset that names a standard directory. Expect it to resolve on the
     device rather than show a stand-in path. (`DEF-3`)
-12. Select a few photos, open 「Show only these temporarily」, choose a short
+12. Select a few photos, open 「Show temporarily」, choose a short
     clock and keep the lock on. Expect only those photos in every browsing
     surface, a temporary banner naming the end time, the outside pool still
     applied, and group switching refused until the PIN unlocks it. Let it run

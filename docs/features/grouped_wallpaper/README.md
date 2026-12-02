@@ -2,7 +2,8 @@
 
 A live wallpaper that shows photos from the current group, keeps a
 `previous → current → next` queue ready, and advances from a tap, the bar
-notification or a view-page step.
+notification or a view-page step. `previous` walks the usage records; `next` and
+every automatic advance take a new photo from the ordering.
 
 Status: **in progress**. The feature has been iterated on `avest-dev` for many
 releases; this directory is its register, added after a long run of fixes that
@@ -16,6 +17,8 @@ In scope:
 - a three-slot promotion queue baked by Dart and drawn by the native renderer;
 - photo steps from a wallpaper gesture, the notification bar and the view page;
 - auto-advance, usage history, group switching and the effects pages;
+- forcing a photo as the current home/lock wallpaper from the viewer or a usage
+  record, including the one-entry source it needs when it is outside the group;
 - a whole-group random cycle that does not repeat a photo until the group has
   been shown once;
 - keeping the wallpaper alive across an OEM that resets it on update;

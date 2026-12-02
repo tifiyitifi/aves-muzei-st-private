@@ -55,6 +55,7 @@ extension ExtraEntryActionView on EntryAction {
       .openVideoPlayer => l10n.videoControlsPlayOutside,
       .openMap => l10n.entryActionOpenMap,
       .setAs => l10n.entryActionSetAs,
+      .setGroupedWallpaper => l10n.entryActionSetGroupedWallpaper,
       .cast => l10n.entryActionCast,
       // platform
       .rotateScreen => l10n.entryActionRotateScreen,
@@ -138,6 +139,7 @@ extension ExtraEntryActionView on EntryAction {
       .openVideoPlayer => AIcons.openOutside,
       .openMap => AIcons.map,
       .setAs => AIcons.setAs,
+      .setGroupedWallpaper => AIcons.wallpaper,
       .cast => AIcons.cast,
       // platform
       .rotateScreen => AIcons.rotateScreen,

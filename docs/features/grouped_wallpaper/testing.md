@@ -31,7 +31,7 @@ Which file holds which rule family:
 
 | File | Rule families |
 | --- | --- |
-| `test/features/grouped_wallpaper/grouped_wallpaper_engine_test.dart` | `DISP-1` … `DISP-7`, `PROM-1`, `SIZE-1`, `SIZE-2`, `ORD-10` |
+| `test/features/grouped_wallpaper/grouped_wallpaper_engine_test.dart` | `DISP-1` … `DISP-7`, `PROM-1`, `SIZE-1`, `SIZE-2`, `ORD-10`, `NAV-4`, `SETW-1` |
 | `test/features/grouped_wallpaper/grouped_wallpaper_entry_source_test.dart` | `ORD-10` (the permutation itself) |
 | `test/features/grouped_wallpaper/grouped_wallpaper_state_test.dart` | `ORD-9`, `ORD-11` (the seed and cursor round-trip) |
 | `test/features/grouped_wallpaper/grouped_wallpaper_restore_notice_test.dart` | `RSTR-1`, `RSTR-2` |
@@ -43,6 +43,8 @@ Which file holds which rule family:
 | `test/features/grouped_wallpaper/wallpaper_group_store_test.dart` | `DEST-4` (preference persistence) |
 | `test/features/grouped_wallpaper/grouped_wallpaper_settings_page_test.dart` | `SET-2`, `SET-3`, `SET-5` |
 | `test/features/grouped_wallpaper/grouped_wallpaper_nav_test.dart` | `NAV-3` (the drawer entry's shared/separate destination) |
+| `test/features/grouped_wallpaper/model/grouped_wallpaper_pad_config_test.dart` | `PAD-2` (history at row 3, column 2 and its read migration) |
+| `test/features/grouped_wallpaper/wallpaper_group_controller_test.dart` | `SETW-2` (one-entry source, idempotent per surface) |
 
 Database tests need a full native sqlite3 on a Windows host; see `AGENTS.md`
 (`AVES_SQLITE3_DLL`). The Microsoft `winsqlite3.dll` is not a substitute.
@@ -138,8 +140,24 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
 - **`SET-4`** — toggle **Show notification** in the settings page. The ongoing
   notification must appear or disappear immediately, and the choice must survive
   reopening the page.
+- **`NAV-4`** — step **Previous** a few times, then press **Next** (pad,
+  notification or interval). It must show a photo not in the recent history, not
+  the record the previous step left. The usage history page must still list the
+  photos from the back steps.
+- **`SETW-1` / `SETW-2`** — from the viewer's ⋮ menu choose **Set as group
+  wallpaper** on a photo outside the playing group. The wallpaper must change to
+  that photo, the usage history must gain it at the top, and the group's source
+  list must gain a short **Show temporarily** entry. Repeat with the same photo:
+  the source list must not gain a second entry.
+- **`HIST-3` / `HIST-4`** — open the usage history from the view's pad (row 3,
+  column 2). Open a row's ⋮ menu: **Set as current wallpaper**, Open in viewer,
+  Share and Share copy must be there. Choose **Set as current wallpaper**; with a
+  split group it must ask home or lock before changing anything, and without a
+  split it must change the home wallpaper directly. The row must move to the top
+  of the list after the change.
 - **`PAD-1` – `PAD-3`** — open the view page: row 2, column 3 must be **Share
-  copy** on a fresh or untouched legacy pad. Tap it: the current photo is copied
+  copy**, and row 3, column 2 must be **History**, on a fresh or untouched older
+  pad. Tap **Share copy**: the current photo is copied
   to `Pictures/aves_copied_to_share` silently. The picker lists the global pool and marks
   **Wallpaper copy**; edit that row from **Grouped wallpaper settings** and
   confirm the normal Share copy shortcut still runs **Share copy**. Turn the

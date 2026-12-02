@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:aves/features/batch_ops/view/batch_share_runner.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/grouped_wallpaper/db/grouped_wallpaper_history_store.dart';
@@ -9,7 +10,9 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_limit.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_group.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
+import 'package:aves/features/grouped_wallpaper/services/grouped_wallpaper_set_wallpaper.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_engine_link.dart';
+import 'package:aves/features/grouped_wallpaper/services/wallpaper_group_controller.dart';
 import 'package:aves/features/grouped_wallpaper/view/wallpaper_group_labels.dart';
 import 'package:aves/features/grouped_wallpaper/view/widgets/grouped_wallpaper_history_group_dialog.dart';
 import 'package:aves/features/grouped_wallpaper/view/widgets/grouped_wallpaper_history_limit_dialog.dart';
@@ -54,6 +57,13 @@ enum _HistoryAction {
   limit,
   clear,
   toggleClearConfirm,
+}
+
+enum _HistoryItemAction {
+  setWallpaper,
+  openViewer,
+  share,
+  shareCopy,
 }
 
 typedef _HistoryItem = ({GroupedWallpaperHistoryEntry row, AvesEntry entry});
@@ -344,6 +354,90 @@ class _GroupedWallpaperHistoryPageState extends State<GroupedWallpaperHistoryPag
       title: Text(entry.bestTitle ?? entry.uri, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(l10n.wallpaperGroupHistoryEntrySubtitle(groupName, usedAt), maxLines: 1, overflow: TextOverflow.ellipsis),
       onTap: () => unawaited(_openEntry(entry)),
+      trailing: PopupMenuButton<_HistoryItemAction>(
+        key: const Key('history-item-menu'),
+        icon: const Icon(AIcons.more),
+        tooltip: MaterialLocalizations.of(context).showMenuTooltip,
+        onSelected: (action) => unawaited(_onItemAction(item, action)),
+        itemBuilder: (context) => [
+          PopupMenuItem(
+            value: _HistoryItemAction.setWallpaper,
+            enabled: canSetGroupedWallpaper(entry),
+            child: _menuRow(AIcons.wallpaper, l10n.groupedWallpaperHistorySetCurrent),
+          ),
+          PopupMenuItem(
+            value: _HistoryItemAction.openViewer,
+            child: _menuRow(AIcons.image, l10n.groupedWallpaperViewOpenInViewer),
+          ),
+          PopupMenuItem(
+            value: _HistoryItemAction.share,
+            child: _menuRow(AIcons.share, l10n.groupedWallpaperViewShare),
+          ),
+          PopupMenuItem(
+            value: _HistoryItemAction.shareCopy,
+            child: _menuRow(AIcons.copy, l10n.groupedWallpaperViewShareCopy),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _onItemAction(_HistoryItem item, _HistoryItemAction action) async {
+    switch (action) {
+      case _HistoryItemAction.openViewer:
+        await _openEntry(item.entry);
+      case _HistoryItemAction.share:
+        await appService.shareEntries({item.entry});
+      case _HistoryItemAction.shareCopy:
+        await runGroupedWallpaperShare(context, item.entry);
+      case _HistoryItemAction.setWallpaper:
+        final surface = await _askWallpaperSurface();
+        if (surface == null || !mounted) return;
+        final done = await setGroupedWallpaperFromEntry(context, item.entry, surface: surface);
+        if (!done || !mounted) return;
+        await _refreshRecordTime(item);
+        await _load();
+    }
+  }
+
+  /// Asks which surface to set when the playing group has a separate lock range.
+  ///
+  /// A group whose lock screen draws the home range has no second wallpaper to
+  /// choose, so the action goes straight to the home surface.
+  Future<WallpaperSurface?> _askWallpaperSurface() async {
+    final group = wallpaperGroupController.current;
+    if (group.isNone) return null;
+    if (!group.separateLockRange) return WallpaperSurface.home;
+    final l10n = context.l10n;
+    return showDialog<WallpaperSurface>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l10n.groupedWallpaperSetTargetTitle),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, WallpaperSurface.home),
+            child: _menuRow(AIcons.wallpaper, l10n.groupedWallpaperSetTargetHome),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, WallpaperSurface.lock),
+            child: _menuRow(AIcons.locked, l10n.groupedWallpaperSetTargetLock),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Moves the tapped row to the front of the usage history.
+  Future<void> _refreshRecordTime(_HistoryItem item) async {
+    final db = await _openDb();
+    await GroupedWallpaperHistoryStore(db).record(
+      entryId: item.entry.id,
+      groupId: item.row.groupId,
+      groupName: item.row.groupName,
+      groupNumber: item.row.groupNumber,
+      usedAt: DateTime.now().millisecondsSinceEpoch,
+      limit: _limit,
+      surface: item.row.surface,
     );
   }
 

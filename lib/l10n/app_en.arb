@@ -1831,7 +1831,7 @@
       }
     }
   },
-  "visibleRangeTemporaryAction": "Show only these temporarily",
+  "visibleRangeTemporaryAction": "Show temporarily",
   "visibleRangeTemporaryTitle": "Temporary visible",
   "visibleRangeTemporaryName": "Name (optional)",
   "visibleRangeTemporaryMode": "Temporary",
@@ -3438,6 +3438,7 @@
   "aboutKnownIssues6": "RAW files are skipped by batch processing; only standard image formats (JPEG/PNG/WebP/HEIF) are processed.",
   "aboutKnownIssues7": "Batch results are not a backup: replacing an original overwrites it with the processed copy. Move a result back to its source folder when the original should stay.",
   "aboutKnownIssues8": "On some OEM launchers (MIUI observed), after the app is updated, swiping up to the home screen can briefly show the wallpaper that was set before the grouped one. The launcher keeps a cached transition frame that a silent rebind does not refresh, so changing photos does not update it either. Setting the current group as wallpaper once refreshes that frame; afterwards photos follow the live wallpaper. This is the launcher's cache, not the grouped renderer.",
+  "aboutKnownIssues9": "Previous and next are not a history walk. Previous shows the photo the wallpaper used before; next always takes a new photo as the group's ordering decides, so it never replays recent photos. To browse the photos the wallpaper already showed, open the usage history from the wallpaper page or its pad.",
   "batchRunSheetOutputFolder": "Results go to {path}",
   "@batchRunSheetOutputFolder": {
     "placeholders": {
@@ -3777,6 +3778,14 @@
   "batchRunHistoryCleared": "Run history cleared.",
   "groupedWallpaperShareTitle": "Grouped wallpaper share",
   "groupedWallpaperViewShareCopy": "Share copy",
+  "entryActionSetGroupedWallpaper": "Set as group wallpaper",
+  "groupedWallpaperHistorySetCurrent": "Set as current wallpaper",
+  "groupedWallpaperSetUnavailable": "Grouped wallpaper is not playing.",
+  "groupedWallpaperSetLocked": "The group is locked. Unlock it to change its media set.",
+  "groupedWallpaperSetDone": "Wallpaper updated.",
+  "groupedWallpaperSetTargetTitle": "Set as",
+  "groupedWallpaperSetTargetHome": "Home screen wallpaper",
+  "groupedWallpaperSetTargetLock": "Lock screen wallpaper",
   "groupedWallpaperSharePresetSection": "Share copy preset",
   "groupedWallpaperSharePresetTile": "Grouped wallpaper batch preset",
   "groupedWallpaperSharePresetDescription": "The share copy button runs this preset. It is separate from the normal share preset.",

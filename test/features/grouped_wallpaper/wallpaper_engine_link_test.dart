@@ -271,6 +271,18 @@ class _FakeConnection implements WallpaperEngineConnection {
   Future<GroupedWallpaperSyncResult> nextArtwork() async => GroupedWallpaperSyncResult.unchanged;
 
   @override
+  Future<bool> containsEntry(int entryId) async => false;
+
+  @override
+  Future<bool> containsLockEntry(int entryId) async => false;
+
+  @override
+  Future<GroupedWallpaperSyncResult> showEntry(int entryId) async => GroupedWallpaperSyncResult.unchanged;
+
+  @override
+  Future<GroupedWallpaperSyncResult> showLockEntry(int entryId) async => GroupedWallpaperSyncResult.unchanged;
+
+  @override
   Future<bool> promotePhoto({required bool previous}) async => false;
 
   @override

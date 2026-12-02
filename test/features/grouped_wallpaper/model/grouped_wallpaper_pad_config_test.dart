@@ -5,15 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 /// adaptive shape and the bottom-bar rule.
 void main() {
   group('defaults', () {
-    test('the historical staircase is kept, with share copy in the middle gap', () {
+    test('the historical staircase is kept, with share copy and history in their gaps', () {
       const config = GroupedWallpaperPadConfig.defaultConfig;
       expect(config.slots, GroupedWallpaperPadConfig.defaultSlots);
       expect(config.slots[2], GroupedWallpaperPadAction.more);
       expect(config.slots[5], GroupedWallpaperPadAction.shareCopy);
       expect(config.slots[6], GroupedWallpaperPadAction.delete);
-      expect(config.slots[7], isNull);
+      expect(config.slots[7], GroupedWallpaperPadAction.history);
       expect(config.slots[8], isNull);
-      expect(config.actionCount, 7);
+      expect(config.actionCount, 8);
       expect(config.fitToActions, isFalse);
       expect(config.bottomBar, isFalse);
     });
@@ -23,7 +23,7 @@ void main() {
       expect(config, GroupedWallpaperPadConfig.defaultConfig);
     });
 
-    test('an untouched legacy pad gains share copy at row 2, column 3', () {
+    test('an untouched legacy pad gains share copy and history', () {
       final legacy = GroupedWallpaperPadConfig.fromJsonMap({
         'slots': [for (final action in GroupedWallpaperPadConfig.legacyDefaultSlots) action?.name],
         'fitToActions': true,
@@ -31,7 +31,20 @@ void main() {
       });
       expect(legacy.slots, GroupedWallpaperPadConfig.defaultSlots);
       expect(legacy.slots[5], GroupedWallpaperPadAction.shareCopy);
+      expect(legacy.slots[7], GroupedWallpaperPadAction.history);
       expect(legacy.fitToActions, isTrue);
+    });
+
+    test('the share-copy default gains history without losing its switches', () {
+      final previous = GroupedWallpaperPadConfig.fromJsonMap({
+        'slots': [for (final action in GroupedWallpaperPadConfig.shareCopyDefaultSlots) action?.name],
+        'fitToActions': false,
+        'bottomBar': true,
+      });
+      expect(previous.slots, GroupedWallpaperPadConfig.defaultSlots);
+      expect(previous.slots[7], GroupedWallpaperPadAction.history);
+      // The migrated default carries eight actions, so the one-row mode is off.
+      expect(previous.bottomBar, isFalse);
     });
 
     test('a customized pad is not rewritten by the migration', () {
@@ -90,7 +103,7 @@ void main() {
     test('adding an action fills the first empty slot and ignores duplicates', () {
       const config = GroupedWallpaperPadConfig.defaultConfig;
       final added = config.withActionAdded(GroupedWallpaperPadAction.share);
-      expect(added.slots[7], GroupedWallpaperPadAction.share);
+      expect(added.slots[8], GroupedWallpaperPadAction.share);
       expect(added.withActionAdded(GroupedWallpaperPadAction.share), added);
     });
 
@@ -175,15 +188,15 @@ void main() {
 
       final adaptiveConfig = config.copyWith(fitToActions: true);
       final adaptive = adaptiveConfig.cellsFor(adaptiveConfig.shapeFor(portrait: true));
-      // The default has 7 actions, so the adaptive box is a full 3x3 with two
-      // trailing empty cells.
+      // The default has 8 actions, so the adaptive box is a full 3x3 with one
+      // trailing empty cell.
       expect(adaptiveConfig.shapeFor(portrait: true), const GroupedWallpaperPadShape(3, 3));
       expect(adaptive, hasLength(9));
-      expect(adaptive.take(7), adaptiveConfig.actions);
-      expect(adaptive.skip(7), everyElement(isNull));
+      expect(adaptive.take(8), adaptiveConfig.actions);
+      expect(adaptive.skip(8), everyElement(isNull));
 
       // With 5 actions the box keeps one trailing empty cell.
-      final five = config.withSlot(5, null).withSlot(6, null).copyWith(fitToActions: true);
+      final five = config.withSlot(5, null).withSlot(6, null).withSlot(7, null).copyWith(fitToActions: true);
       final padded = five.cellsFor(five.shapeFor(portrait: true));
       expect(padded, hasLength(6));
       expect(padded.last, isNull);

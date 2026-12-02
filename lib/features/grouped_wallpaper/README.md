@@ -15,8 +15,9 @@ of the Muzei-style live wallpaper mechanism.
   baking + native slot queue), global gestures, the immersive view page, per-group
   home/lock effects with a copy-to-other-groups grid, per-group auto-advance
   (interval + ordering, scheduled through the shared WorkManager chain), the
-  history walk behind the notification's previous/next controls (both neighbours
-  baked and cached, so a step never waits for a bake), the
+  usage record behind the notification's previous control and a new photo behind
+  its next control (both neighbours baked and cached, so a step never waits for a
+  bake), the
   four-layout notification with photo, group and lock actions, the
   availability label under the group switcher, the per-group home-screen scroll
   effect (edited in the effects page), per-group image framing (auto rotation of
@@ -24,7 +25,8 @@ of the Muzei-style live wallpaper mechanism.
   page), the full set of rule actions on the group page (move to
   base/restriction/supplement, open in a media set by replacing or appending,
   delete), per-permission locking, the usage history (page, notification entry,
-  configurable limit), "duplicate group", the in-app notice that offers the
+  configurable limit, per-row set-as-wallpaper / share / share-copy actions),
+  "duplicate group", the in-app notice that offers the
   wallpaper back after an update made the system drop it, and the device
   capability probe that warns once before applying and bakes surface-sized
   frames when the home screen cannot host or pan the wallpaper, and the view
@@ -231,10 +233,11 @@ bake is not rewound. The renderer does the same on reload: if the new state's
 new generation. Without that, a tap could show the next photo and then snap back
 to the one it just left.
 
-The walk itself is the usage history (see below): a forward step returns through
-the records the user already saw and only creates a new photo at the newest one.
-Both directions are the same code path ([`_moveTo`]), so stepping back and forth
-can never reorder the records or skip one.
+The walk itself is the usage history (see below): `previous` moves to the older
+record, while every forward step creates a new photo from the ordering. A forward
+step never replays a record, even when the cursor is rewound; older photos are
+browsed from the usage-history page. `_moveTo(asNew: true)` de-duplicates a
+forced photo and makes it the newest record.
 
 ### Frame retention
 
@@ -334,7 +337,8 @@ limit when smaller), never evicts the frames the queue references (nor the one
 baked ahead of it), and is trimmed when the limit changes and cleared with the
 history. Two extra measures keep a switch invisible: the renderer skips decoding
 a slot whose `(entryId, photo)` it already uploaded, and the engine reuses the
-queued slot's id, so a back-and-forth between two records is a texture swap.
+queued slot's id, so a step is a texture swap. A step back followed by a step
+forward is not a round trip: the forward step bakes a new photo.
 Every write stages a `*.tmp` and renames it over the destination, so a crash can
 leave one behind inside a kept key directory, where directory-level eviction
 never reaches it: `attach()` sweeps `*.tmp` files older than 30 minutes (a fresh
@@ -623,7 +627,8 @@ feature exists. **history** opens the usage-history page through the app's
 cold-start route, like the notification's content intent. **previous** is greyed
 out when the rewind stack has no older record: recording is off, the stack is
 empty, or the cursor already reached the oldest photo. **next** stays enabled as
-long as the group has another photo or the cursor can move forward in the stack.
+long as the group has another photo; it always takes a new one from the ordering,
+never a record from the stack.
 
 The channel is `grouped_wallpaper_v3`, `IMPORTANCE_HIGH`, no badge, with the
 system's default sound and no vibration, like Aves-ST's bar: MIUI hides a silent
@@ -699,10 +704,10 @@ when the renderer has nothing to show. The commands are the names of
 share one vocabulary. Turning the grouped wallpaper off cancels the notification.
 
 `state.json` carries the walk (`rewind`, `rewindCursor`) and the two baked
-neighbours (`previous`, `next`). A photo the walk has never shown becomes the
-newest record and resets the cursor; stepping forward through the records moves
-the cursor instead, and only from the newest record does a forward step create a
-new photo. The walk is capped by the usage-history limit, and the bar greys
+neighbours (`previous`, `next`). A step back moves the cursor to the older
+record; a forward step always bakes a new photo and makes it the newest record,
+so it never moves the cursor forward through the records. The walk is capped by
+the usage-history limit, and the bar greys
 "previous" through `canPrevious` (the `previous` slot is queued) when it is
 exhausted. The `navigated` flag makes the renderer honor the new `current`:
 without it, `keepDisplayedSlot()` would mistake a step back for a promotion and

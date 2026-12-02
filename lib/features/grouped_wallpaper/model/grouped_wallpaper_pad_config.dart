@@ -104,9 +104,11 @@ class GroupedWallpaperPadConfig with Equatable {
     null,
   ];
 
-  /// The current default: the historical staircase plus share copy at the empty
-  /// middle-row last cell (row 2, column 3).
-  static const List<GroupedWallpaperPadAction?> defaultSlots = [
+  /// The default before the usage-history action existed.
+  ///
+  /// Kept only to migrate an untouched pad: the history action was added at the
+  /// third row's middle cell, directly after the delete button.
+  static const List<GroupedWallpaperPadAction?> shareCopyDefaultSlots = [
     GroupedWallpaperPadAction.previousPhoto,
     GroupedWallpaperPadAction.nextPhoto,
     GroupedWallpaperPadAction.more,
@@ -115,6 +117,20 @@ class GroupedWallpaperPadConfig with Equatable {
     GroupedWallpaperPadAction.shareCopy,
     GroupedWallpaperPadAction.delete,
     null,
+    null,
+  ];
+
+  /// The current default: the historical staircase, share copy at the empty
+  /// middle-row last cell (row 2, column 3) and usage history at row 3, column 2.
+  static const List<GroupedWallpaperPadAction?> defaultSlots = [
+    GroupedWallpaperPadAction.previousPhoto,
+    GroupedWallpaperPadAction.nextPhoto,
+    GroupedWallpaperPadAction.more,
+    GroupedWallpaperPadAction.nextGroup,
+    GroupedWallpaperPadAction.previousGroup,
+    GroupedWallpaperPadAction.shareCopy,
+    GroupedWallpaperPadAction.delete,
+    GroupedWallpaperPadAction.history,
     null,
   ];
 
@@ -263,10 +279,10 @@ class GroupedWallpaperPadConfig with Equatable {
       fitToActions: json['fitToActions'] == true,
       bottomBar: json['bottomBar'] == true,
     );
-    // One-time read migration: an untouched historical pad gains share copy at
-    // row 2, column 3. The switches are preserved, and a customized slot list is
-    // left alone; the new action is still available in the editor.
-    if (listEquals(parsed.slots, legacyDefaultSlots)) {
+    // One-time read migration: an untouched historical pad gains share copy and
+    // usage history, wherever it stopped. The switches are preserved, and a
+    // customized slot list is left alone; the new actions stay in the editor.
+    if (listEquals(parsed.slots, legacyDefaultSlots) || listEquals(parsed.slots, shareCopyDefaultSlots)) {
       return GroupedWallpaperPadConfig(
         slots: defaultSlots,
         fitToActions: parsed.fitToActions,

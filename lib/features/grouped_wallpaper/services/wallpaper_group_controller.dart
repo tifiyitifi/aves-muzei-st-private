@@ -13,6 +13,7 @@ import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
 import 'package:aves/features/muzei_wallpaper/model/wallpaper_auto_advance.dart';
 import 'package:aves/features/muzei_wallpaper/model/wallpaper_effects.dart';
 import 'package:aves/features/visible_range/db/visible_range_store.dart';
+import 'package:aves/features/visible_range/model/entry_set_filter.dart';
 import 'package:aves/features/visible_range/model/visible_range.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/utils/android_file_utils.dart';
@@ -870,6 +871,61 @@ class WallpaperGroupController extends ChangeNotifier {
     return projectWallpaperGroupRange(pool, groupId: groupId, surface: surface);
   }
 
+  /// Adds [entryId] as a one-entry source to the group's condition pool.
+  ///
+  /// A photo picked outside the group (from the viewer or the usage history) has
+  /// to become part of the group before the engine can show it. The rule is the
+  /// same explicit set a temporary collection uses; [surface] only records which
+  /// wallpaper mark uses it. Idempotent per entry and surface.
+  Future<bool> ensureEntrySource({
+    required String groupId,
+    required int entryId,
+    required WallpaperSurface surface,
+    String label = '',
+  }) async {
+    _requireInitialized();
+    if (entryId <= 0) return false;
+    if (!_groups.any((group) => group.id == groupId)) return false;
+    final pool = await groupPool(groupId);
+    final mask = WallpaperConditionSurfaces.of(surface);
+    for (final rule in pool.rules) {
+      if (rule.kind != VisibleRangeRuleKind.source || !rule.active) continue;
+      final covers = rule.filters.any((filter) => filter is EntrySetFilter && filter.ids.contains(entryId));
+      if (!covers) continue;
+      if (rule.surfaces & mask != 0) return false;
+      final marked = rule.copyWith(surfaces: rule.surfaces | mask);
+      await saveGroupPool(
+        pool.copyWith(rules: [for (final candidate in pool.rules) candidate.id == rule.id ? marked : candidate]),
+        bumpGroup: !surface.isLock,
+        touch: !surface.isLock,
+      );
+      return true;
+    }
+    var ruleId = 'source.$entryId';
+    for (var suffix = 1; pool.rules.any((rule) => rule.id == ruleId); suffix++) {
+      ruleId = 'source.$entryId.$suffix';
+    }
+    await saveGroupPool(
+      pool.copyWith(
+        rules: [
+          ...pool.rules,
+          VisibleRangeRule(
+            id: ruleId,
+            rangeId: pool.id,
+            kind: VisibleRangeRuleKind.source,
+            position: pool.rules.length,
+            label: label,
+            filters: {EntrySetFilter({entryId})},
+            surfaces: mask,
+          ),
+        ],
+      ),
+      bumpGroup: !surface.isLock,
+      touch: !surface.isLock,
+    );
+    return true;
+  }
+
   VisibleRange _emptyPool(String groupId) => VisibleRange(
     id: wallpaperGroupRangeId(groupId),
     scope: VisibleRangeScope.wallpaper,
@@ -883,8 +939,10 @@ class WallpaperGroupController extends ChangeNotifier {
   /// Every write bumps the pool's `updatedAt` so the engine re-bakes; [bumpGroup]
   /// additionally moves the group's own timestamp, which is what makes the home
   /// queue re-evaluate. Only seeding the lock surface skips it: that changes the
-  /// decoy alone and must not restart the home walk.
-  Future<VisibleRange> saveGroupPool(VisibleRange pool, {bool bumpGroup = true}) async {
+  /// decoy alone and must not restart the home walk. [touch] is the same
+  /// distinction for the pool itself, used when the edit is marked for the lock
+  /// surface only.
+  Future<VisibleRange> saveGroupPool(VisibleRange pool, {bool bumpGroup = true, bool touch = true}) async {
     _requireInitialized();
     if (pool.scope != VisibleRangeScope.wallpaper) {
       throw ArgumentError.value(pool.scope, 'pool.scope', 'only wallpaper ranges are accepted');
@@ -900,7 +958,7 @@ class WallpaperGroupController extends ChangeNotifier {
     // A wallpaper condition is switched on a surface by its mark, so `active`
     // stays true: the pool never hides a condition behind a second switch.
     final next = pool.copyWith(
-      updatedAt: now,
+      updatedAt: touch ? now : pool.updatedAt,
       rules: [
         for (final rule in pool.rules) rule.copyWith(active: true),
       ],

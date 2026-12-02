@@ -59,6 +59,11 @@ enum EntryAction {
   // generic
   settings,
   debug,
+
+  /// Shows the photo as the current grouped wallpaper, bypassing the ordering.
+  ///
+  /// Appended at the end so existing stored action lists keep their order.
+  setGroupedWallpaper,
 }
 
 class EntryActions {
@@ -88,6 +93,7 @@ class EntryActions {
     .convert,
     .addShortcut,
     .copyToClipboard,
+    .setGroupedWallpaper,
     .print,
   ];
 

@@ -472,6 +472,7 @@
   "newAlbumDialogAlbumAlreadyExistsHelper": "Album already exists",
   "newAlbumDialogNameLabelAlreadyExistsHelper": "Directory already exists",
   "newAlbumDialogStorageLabel": "Storage:",
+  "newAlbumDialogParentFolderLabel": "Parent folder",
 
   "newDynamicAlbumDialogTitle": "New Dynamic Album",
   "dynamicAlbumAlreadyExists": "Dynamic album already exists",

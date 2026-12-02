@@ -1,5 +1,9 @@
 import 'dart:io';
 
+import 'package:aves/features/album_location/model/album_location.dart';
+import 'package:aves/features/album_location/services/album_location_policy.dart';
+import 'package:aves/features/album_location/view/album_location_picker.dart';
+import 'package:aves/features/album_location/view/album_location_tile.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/durations.dart';
@@ -31,6 +35,8 @@ class _CreateStoredAlbumDialogState extends State<CreateStoredAlbumDialog> {
   final ValueNotifier<bool> _isValidNotifier = ValueNotifier(false);
   late Set<StorageVolume> _allVolumes;
   late StorageVolume? _primaryVolume, _selectedVolume;
+  VolumeRelativeDirectory? _parent;
+  bool _customParent = false;
 
   @override
   void initState() {
@@ -38,6 +44,10 @@ class _CreateStoredAlbumDialogState extends State<CreateStoredAlbumDialog> {
     _allVolumes = androidFileUtils.storageVolumes;
     _primaryVolume = _allVolumes.firstWhereOrNull((volume) => volume.isPrimary) ?? _allVolumes.firstOrNull;
     _selectedVolume = _primaryVolume;
+    final primaryVolume = _primaryVolume;
+    if (primaryVolume != null) {
+      _parent = defaultAlbumParent(primaryVolume);
+    }
     _nameFieldFocusNode.addListener(_onFocus);
   }
 
@@ -83,6 +93,8 @@ class _CreateStoredAlbumDialogState extends State<CreateStoredAlbumDialog> {
           groupValue: _selectedVolume,
           onChanged: (volume) {
             _selectedVolume = volume!;
+            _parent = defaultAlbumParent(volume);
+            _customParent = false;
             _validate();
             setState(() {});
           },
@@ -91,6 +103,11 @@ class _CreateStoredAlbumDialogState extends State<CreateStoredAlbumDialog> {
             children: volumeTiles,
           ),
         ),
+        if (_parent != null)
+          AlbumLocationTile(
+            parent: _parent!,
+            onTap: _pickParent,
+          ),
         Padding(
           padding: contentHorizontalPadding + const EdgeInsets.only(bottom: 8),
           child: ListenableBuilder(
@@ -143,6 +160,18 @@ class _CreateStoredAlbumDialogState extends State<CreateStoredAlbumDialog> {
     subtitle: FadingLine(volume.path),
   );
 
+  Future<void> _pickParent() async {
+    final parent = await pickAlbumParent(context, volumes: _allVolumes);
+    if (!mounted || parent == null) return;
+
+    setState(() {
+      _parent = parent;
+      _customParent = true;
+      _selectedVolume = _allVolumes.firstWhereOrNull((volume) => volume.path == parent.volumePath) ?? _selectedVolume;
+    });
+    await _validate();
+  }
+
   void _onFocus() async {
     // when the field gets focus, we wait for the soft keyboard to appear
     // then scroll to the bottom to make sure the field is in view
@@ -164,20 +193,25 @@ class _CreateStoredAlbumDialogState extends State<CreateStoredAlbumDialog> {
     final name = _nameController.text.trim();
     if (name.isEmpty) return null;
 
-    final volumePath = _selectedVolume?.path;
-    if (volumePath == null) return null;
+    final parent = _parent;
+    if (parent == null) return null;
 
-    final candidatePath = pContext.join(volumePath, AndroidFileUtils.standardDirPictures, name);
+    final candidatePath = albumDirectory(parent, name);
 
     // uses resolved directory name case if it exists
-    var resolvedPath = volumePath;
-    final relativePathSegments = pContext.split(pContext.relative(candidatePath, from: volumePath));
+    var resolvedPath = parent.volumePath;
+    final relativePathSegments = pContext.split(pContext.relative(candidatePath, from: parent.volumePath));
     for (final targetSegment in relativePathSegments) {
       String? resolvedSegment;
       final directory = Directory(resolvedPath);
-      if (await directory.exists()) {
-        final lowerTargetSegment = targetSegment.toLowerCase();
-        resolvedSegment = directory.listSync().map((v) => pContext.basename(v.path)).firstWhereOrNull((v) => v.toLowerCase() == lowerTargetSegment);
+      try {
+        if (await directory.exists()) {
+          final lowerTargetSegment = targetSegment.toLowerCase();
+          resolvedSegment = directory.listSync().map((v) => pContext.basename(v.path)).firstWhereOrNull((v) => v.toLowerCase() == lowerTargetSegment);
+        }
+      } on FileSystemException catch (_) {
+        // a folder only reachable through SAF cannot be listed with `dart:io`,
+        // so the user's spelling is kept
       }
       resolvedPath = pContext.join(resolvedPath, resolvedSegment ?? targetSegment);
     }
@@ -196,6 +230,18 @@ class _CreateStoredAlbumDialogState extends State<CreateStoredAlbumDialog> {
   Future<void> _submit(BuildContext context) async {
     final path = await _buildAlbumPath();
     if (path == null) return;
+
+    final parent = _parent;
+    if (_customParent && parent != null) {
+      // the picker already granted access; re-check so a revoked grant cannot
+      // create an album that cannot receive entries
+      final apisByDir = await storagePermissionService.getEditionApis({parent.dirPath}, insertion: true);
+      if (!canCreateAlbumIn(apisByDir.values.firstOrNull ?? const [])) {
+        if (!context.mounted) return;
+        await showRestrictedAlbumLocationDialog(context, parent);
+        return;
+      }
+    }
 
     Navigator.maybeOf(context)?.pop<String>(path);
   }

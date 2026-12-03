@@ -9,6 +9,7 @@ import 'package:aves/features/meta_settings/view/category_meta.dart';
 import 'package:aves/features/muzei_wallpaper/model/wallpaper_delete_settings.dart';
 import 'package:aves/features/muzei_wallpaper/model/wallpaper_prefetch_setting.dart';
 import 'package:aves/features/muzei_wallpaper/model/wallpaper_source_reset_setting.dart';
+import 'package:aves/features/session_restore/session_restore_prefs.dart';
 import 'package:aves/features/wallpaper_lock/db/wallpaper_lock_store.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -144,10 +145,13 @@ void main() {
 
     test('Visible & wallpaper is fully migrated', () {
       final keys = metaSettingsDefsFor(SettingsCategory.wallpaper).map((def) => def.key).toList();
-      expect(keys, hasLength(18));
+      expect(keys, hasLength(19));
       expect(
         keys,
         containsAll([
+          // The session-restore window applies app-wide, but the wallpaper page
+          // is the surface the user asked to keep from lingering.
+          SessionRestorePrefs.maxAgeMinutesKey,
           // The wallpaper page's entry policy: shared, or temporary on either
           // side of the visible range.
           WallpaperGroupStore.keyNavMode,

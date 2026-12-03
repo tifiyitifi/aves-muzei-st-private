@@ -180,6 +180,54 @@ void main() {
       expect(await viewer.neighborVideos(6), (previous: true, next: false));
     });
 
+    test('hides a deleted entry before the parent refresh lands', () async {
+      final lens = await pagedLens(4);
+      final viewer = lens.copyWith(listenToSource: false) as PagedViewerCopy;
+      addTearDown(viewer.dispose);
+      for (var i = 0; i < 4; i++) {
+        await viewer.prefetchAround(i);
+      }
+      final deleted = viewer.entryAt(0);
+      expect(deleted, isNot(isA<SkeletonEntry>()));
+
+      viewer.hideEntries([deleted.id]);
+
+      expect(viewer.entryCount, 3);
+      expect(viewer.entryAt(0).id, isNot(deleted.id));
+      expect(viewer.globalIndexOf(deleted), -1);
+      expect(await viewer.indexOfEntry(deleted), -1);
+
+      // The parent catch-up must not subtract the entry a second time.
+      await source.removeEntries({deleted.uri}, includeTrash: true);
+      for (var i = 0; i < 200; i++) {
+        if (lens.entryCount == 3 && viewer.entryCount == 3) break;
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      expect(lens.entryCount, 3);
+      expect(viewer.entryCount, 3);
+      expect(viewer.entryAt(0).id, isNot(deleted.id));
+      expect(viewer.globalIndexOf(deleted), -1);
+    });
+
+    test('hides a deleted entry in the shuffled order too', () async {
+      final lens = await pagedLens(5);
+      final viewer = PagedViewerCopy(parent: lens, shuffleSeed: 7);
+      addTearDown(viewer.dispose);
+      for (var i = 0; i < 5; i++) {
+        await viewer.prefetchAround(i);
+      }
+      final before = [for (var i = 0; i < 5; i++) viewer.entryAt(i)];
+      expect(before.whereType<SkeletonEntry>(), isEmpty);
+
+      final deleted = before[2];
+      viewer.hideEntries([deleted.id]);
+
+      final after = [for (var i = 0; i < 4; i++) viewer.entryAt(i)];
+      expect(viewer.entryCount, 4);
+      expect(after.map((entry) => entry.id), before.where((entry) => entry.id != deleted.id).map((entry) => entry.id));
+      expect(viewer.globalIndexOf(deleted), -1);
+    });
+
     test('does not own entries or outlive its parent', () async {
       // explicit lifecycle (no addTearDown): this test disposes on purpose
       await driftDb.insertEntries({for (var i = 1; i <= 3; i++) entry(i, dateTaken: millis(i))});

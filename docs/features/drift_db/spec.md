@@ -25,6 +25,10 @@ evidence.
   their identity.
 - WHEN a stack tile is settled, THE SYSTEM SHALL keep one visible tile per group.
 
+## Queries
+
+- WHEN the bin orders by deletion time, THE SYSTEM SHALL read the trash table's deletion timestamp, not the shooting date.
+
 ## Migrations
 
 - WHEN the schema version is bumped, THE SYSTEM SHALL ship a `MigrationVN` for

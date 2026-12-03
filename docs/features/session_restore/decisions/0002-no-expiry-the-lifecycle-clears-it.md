@@ -1,6 +1,6 @@
 # No expiry: the lifecycle decides when a snapshot is stale
 
-Status: accepted.
+Status: superseded by [`0006-a-configurable-staleness-window.md`](0006-a-configurable-staleness-window.md).
 
 ## Context
 

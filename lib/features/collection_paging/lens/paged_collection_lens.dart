@@ -377,6 +377,8 @@ class PagedCollectionLens extends CollectionLens {
     SettingKeys.collectionBurstPatternsKey,
     SettingKeys.collectionSortFactorKey,
     SettingKeys.collectionSortReverseKey,
+    SettingKeys.trashSortFactorKey,
+    SettingKeys.trashSortReverseKey,
     SettingKeys.collectionSortRandomSeedKey,
     SettingKeys.collectionSectionFactorKey,
     SettingKeys.calendarKey,
@@ -2147,6 +2149,7 @@ class PagedCollectionLens extends CollectionLens {
         return SectionGrouping.rating;
       case SortFactor.size:
       case SortFactor.duration:
+      case SortFactor.trashDate:
         return SectionGrouping.single;
       case SortFactor.random:
         // Random is one flat, header-less list, exactly like the in-memory sort.

@@ -126,6 +126,7 @@ class FilterNavigationPage<T extends CollectionFilter, CSAD extends ChipSetActio
       case .rating:
       case .duration:
       case .random:
+      case .trashDate:
         throw UnimplementedError();
     }
     if (reverse) {

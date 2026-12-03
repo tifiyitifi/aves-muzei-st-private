@@ -14,6 +14,8 @@ evidence.
 - WHEN the user selects paged, THE SYSTEM SHALL page even a small collection.
 - WHEN a filter cannot be expressed in SQL, THE SYSTEM SHALL keep the legacy path
   for that view.
+- WHEN a deleted entry is still in a viewer copy, THE SYSTEM SHALL hide it before
+  the parent window refresh lands.
 - WHEN the library is still being imported, THE SYSTEM SHALL never fully load it.
 - WHEN the size probe fails or cannot prove the library small, THE SYSTEM SHALL
   keep the legacy path rather than risk a full load.

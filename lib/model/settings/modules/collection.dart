@@ -1,4 +1,5 @@
 import 'package:aves/model/filters/filters.dart';
+import 'package:aves/model/filters/trash.dart';
 import 'package:aves/model/settings/defaults.dart';
 import 'package:aves/model/settings/modules/common_layout.dart';
 import 'package:aves/services/media/enums.dart';
@@ -72,6 +73,19 @@ mixin CollectionSettings on SettingsAccess, CommonLayoutSettings {
 
   set _collectionSortReverse(bool newValue) => set(SettingKeys.collectionSortReverseKey, newValue);
 
+  // The bin is a view, not a separate collection, but its natural order is the
+  // deletion time rather than the shooting date. It keeps its own sort so the
+  // global collection order is untouched.
+  SortFactor get _trashSortFactor => getEnumOrDefault(SettingKeys.trashSortFactorKey, SettingsDefaults.trashSortFactor, SortFactor.values);
+
+  set _trashSortFactor(SortFactor newValue) => set(SettingKeys.trashSortFactorKey, newValue.name);
+
+  bool get _trashSortReverse => getBool(SettingKeys.trashSortReverseKey) ?? false;
+
+  set _trashSortReverse(bool newValue) => set(SettingKeys.trashSortReverseKey, newValue);
+
+  static bool _isTrashView(Set<CollectionFilter> filters) => filters.any((filter) => filter is TrashFilter);
+
   int get collectionSortRandomSeed => getInt(SettingKeys.collectionSortRandomSeedKey) ?? 0;
 
   set collectionSortRandomSeed(int newValue) => set(SettingKeys.collectionSortRandomSeedKey, newValue);
@@ -89,12 +103,20 @@ mixin CollectionSettings on SettingsAccess, CommonLayoutSettings {
 
   void setStoredCollectionSortFactor(Set<CollectionFilter> filters, SortFactor newValue) {
     // TODO TLAD [layout per album]
-    _collectionSortFactor = newValue;
+    if (_isTrashView(filters)) {
+      _trashSortFactor = newValue;
+    } else {
+      _collectionSortFactor = newValue;
+    }
   }
 
   void setStoredCollectionSortReverse(Set<CollectionFilter> filters, bool newValue) {
     // TODO TLAD [layout per album]
-    _collectionSortReverse = newValue;
+    if (_isTrashView(filters)) {
+      _trashSortReverse = newValue;
+    } else {
+      _collectionSortReverse = newValue;
+    }
   }
 
   void setStoredCollectionSectionFactor(Set<CollectionFilter> filters, EntrySectionFactor newValue) {
@@ -109,12 +131,12 @@ mixin CollectionSettings on SettingsAccess, CommonLayoutSettings {
 
   SortFactor getStoredCollectionSortFactor(Set<CollectionFilter> filters) {
     // TODO TLAD [layout per album]
-    return _collectionSortFactor;
+    return _isTrashView(filters) ? _trashSortFactor : _collectionSortFactor;
   }
 
   bool getStoredCollectionSortReverse(Set<CollectionFilter> filters) {
     // TODO TLAD [layout per album]
-    return _collectionSortReverse;
+    return _isTrashView(filters) ? _trashSortReverse : _collectionSortReverse;
   }
 
   EntrySectionFactor getStoredCollectionSectionFactor(Set<CollectionFilter> filters) {
@@ -157,6 +179,7 @@ mixin CollectionSettings on SettingsAccess, CommonLayoutSettings {
           case .size:
           case .duration:
           case .random:
+          case .trashDate:
             return .none;
           case .rating:
             return .rating;

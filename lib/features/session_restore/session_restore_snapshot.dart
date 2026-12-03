@@ -26,12 +26,20 @@ class SessionRestoreSnapshot {
   final List<String> baseFiltersJson;
   final bool rangeWallpaper;
 
+  /// When the snapshot was written, in epoch milliseconds.
+  ///
+  /// A snapshot saved before this field existed has no timestamp; it is
+  /// accepted, so an upgrade does not discard the page the user was on, and the
+  /// next pause stamps it.
+  final int? savedAtMillis;
+
   const new({
     required this.routeName,
     this.filtersJson = const [],
     this.baseRouteName,
     this.baseFiltersJson = const [],
     this.rangeWallpaper = false,
+    this.savedAtMillis,
   });
 
   Set<CollectionFilter> get filters => filtersJson.map(CollectionFilter.fromJson).nonNulls.toSet();
@@ -42,12 +50,25 @@ class SessionRestoreSnapshot {
   /// other pair would restore a stack the user never had.
   bool get isValid => restorableSessionRoutes.contains(routeName) && (baseRouteName == null || (pushedRestorableSessionRoutes.contains(routeName) && baseRouteName != routeName && restorableSessionRoutes.contains(baseRouteName)));
 
+  /// Whether the snapshot is recent enough to reopen.
+  ///
+  /// A missing timestamp means an older build wrote it; accepting it once keeps
+  /// the upgrade path harmless. The boundary is exclusive: exactly [maxAge] old
+  /// is stale, so the configured window is a hard upper bound.
+  bool isFresh(DateTime now, Duration? maxAge) {
+    if (maxAge == null) return true;
+    final savedAt = savedAtMillis;
+    if (savedAt == null) return true;
+    return now.millisecondsSinceEpoch - savedAt < maxAge.inMilliseconds;
+  }
+
   Map<String, Object?> toJsonMap() => {
     'route': routeName,
     if (filtersJson.isNotEmpty) 'filters': filtersJson,
     if (baseRouteName != null) 'baseRoute': baseRouteName,
     if (baseFiltersJson.isNotEmpty) 'baseFilters': baseFiltersJson,
     if (rangeWallpaper) 'rangeWallpaper': true,
+    if (savedAtMillis != null) 'savedAt': savedAtMillis,
   };
 
   String toJsonString() => jsonEncode(toJsonMap());
@@ -70,12 +91,15 @@ class SessionRestoreSnapshot {
       // The flag belongs to the shared entry only: with any other route there is
       // no sub-page to bring back, so a stale value is ignored.
       final rangeWallpaper = decoded['rangeWallpaper'] == true && route == VisibleRangePage.routeName;
+      final rawSavedAt = decoded['savedAt'];
+      final savedAtMillis = rawSavedAt is int && rawSavedAt > 0 ? rawSavedAt : null;
       return SessionRestoreSnapshot(
         routeName: route,
         filtersJson: filters,
         baseRouteName: baseRoute,
         baseFiltersJson: baseFilters,
         rangeWallpaper: rangeWallpaper,
+        savedAtMillis: savedAtMillis,
       );
     } on FormatException {
       // Persisted data may be from an interrupted write; the caller falls back.

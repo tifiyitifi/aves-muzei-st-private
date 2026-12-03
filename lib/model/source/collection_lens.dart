@@ -168,6 +168,7 @@ class CollectionLens with ChangeNotifier {
       case .size:
       case .duration:
       case .random:
+      case .trashDate:
         return false;
       case .chipName:
       case .count:
@@ -318,6 +319,8 @@ class CollectionLens with ChangeNotifier {
         _filteredSortedEntries.sort(AvesEntrySort.compareBySize);
       case .duration:
         _filteredSortedEntries.sort(AvesEntrySort.compareByDuration);
+      case .trashDate:
+        _filteredSortedEntries.sort(AvesEntrySort.compareByTrashDate);
       case .path:
         _filteredSortedEntries.sort(AvesEntrySort.compareByPath);
       case .random:
@@ -377,6 +380,7 @@ class CollectionLens with ChangeNotifier {
         case .size:
         case .duration:
         case .random:
+        case .trashDate:
           sections = Map.fromEntries([
             MapEntry(const SectionKey(), _filteredSortedEntries),
           ]);
@@ -420,6 +424,8 @@ class CollectionLens with ChangeNotifier {
       SettingKeys.tileLayoutPrefixKey + CollectionPage.routeName,
       SettingKeys.collectionSortFactorKey,
       SettingKeys.collectionSortReverseKey,
+      SettingKeys.trashSortFactorKey,
+      SettingKeys.trashSortReverseKey,
       SettingKeys.collectionSortRandomSeedKey,
       SettingKeys.collectionSectionFactorKey,
       SettingKeys.calendarKey,

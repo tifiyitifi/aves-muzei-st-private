@@ -837,6 +837,7 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
       case .size:
       case .duration:
       case .random:
+      case .trashDate:
         break;
       case .chipName:
       case .count:

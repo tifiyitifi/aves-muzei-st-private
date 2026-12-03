@@ -49,4 +49,12 @@ class AvesEntrySort {
   static int compareByPath(AvesEntry a, AvesEntry b) {
     return compareAsciiUpperCase(a.path ?? '', b.path ?? '');
   }
+
+  // compare by:
+  // 1) deletion date descending
+  // 2) date descending
+  static int compareByTrashDate(AvesEntry a, AvesEntry b) {
+    final c = (b.trashDetails?.dateMillis ?? 0).compareTo(a.trashDetails?.dateMillis ?? 0);
+    return c != 0 ? c : compareByDate(a, b);
+  }
 }

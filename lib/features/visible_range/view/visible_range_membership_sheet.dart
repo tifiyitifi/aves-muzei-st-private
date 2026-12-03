@@ -88,6 +88,8 @@ Future<int> removeSelectionFromCurrentCollection(BuildContext context, {required
         label: l10n.visibleRangeCollectionUndo,
         onPressed: () => unawaited(_restoreMembers(rangeController, result.group.id, entryIds)),
       ),
+      // Follow the app's feedback convention: an action does not pin the bar.
+      persist: false,
     ),
   );
   return result.changed;

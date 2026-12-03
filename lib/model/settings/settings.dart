@@ -368,6 +368,7 @@ class Settings
           case SettingKeys.confirmMoveToBinKey:
           case SettingKeys.confirmAfterMoveToBinKey:
           case SettingKeys.collectionSortReverseKey:
+          case SettingKeys.trashSortReverseKey:
           case SettingKeys.showCollectionLayoutBarKey:
           case SettingKeys.showThumbnailFavouriteKey:
           case SettingKeys.showThumbnailHdrKey:
@@ -423,6 +424,7 @@ class Settings
           case SettingKeys.homePageKey:
           case SettingKeys.homeCustomExplorerPathKey:
           case SettingKeys.collectionSortFactorKey:
+          case SettingKeys.trashSortFactorKey:
           case SettingKeys.collectionSectionFactorKey:
           case SettingKeys.thumbnailLocationIconKey:
           case SettingKeys.thumbnailTagIconKey:

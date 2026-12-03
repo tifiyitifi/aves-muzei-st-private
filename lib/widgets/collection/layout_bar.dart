@@ -54,7 +54,7 @@ class _LayoutBarState extends State<LayoutBar> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final animate = context.select<Settings, bool>((v) => v.animate);
-    final filters = context.select<CollectionLens, Set<CollectionFilter>>((v) => v.visibleFilters);
+    final filters = context.select<CollectionLens, Set<CollectionFilter>>((v) => v.filters);
     return Container(
       padding: LayoutBar._padding,
       height: LayoutBar.preferredHeight,
@@ -98,7 +98,7 @@ class _LayoutBarState extends State<LayoutBar> {
             enabled: context.select<Settings, bool>((v) => v.getEffectiveCollectionTileLayout(filters) != .calendar),
             categoryIcon: AIcons.sort,
             dialogTitle: l10n.viewDialogSortSectionTitle,
-            values: CollectionAppBar.sortOptions,
+            values: CollectionAppBar.sortOptionsFor(filters),
             getIcon: (v) => v.icon,
             getName: (context, v) => v.getName(context),
             selector: (context, v) => v.getEffectiveCollectionSortFactor(filters),

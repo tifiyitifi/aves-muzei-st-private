@@ -13,6 +13,7 @@ import 'package:aves/features/meta_settings/store/settings_engine_gate.dart';
 import 'package:aves/features/muzei_wallpaper/model/wallpaper_delete_settings.dart';
 import 'package:aves/features/muzei_wallpaper/model/wallpaper_prefetch_setting.dart';
 import 'package:aves/features/muzei_wallpaper/model/wallpaper_source_reset_setting.dart';
+import 'package:aves/features/session_restore/session_restore_prefs.dart';
 import 'package:aves/locale/aves_locale.dart';
 import 'package:aves/model/settings/enums/coordinate_format.dart';
 import 'package:aves/model/settings/settings.dart';
@@ -480,6 +481,15 @@ final List<SettingDef> _navigationDefs = [
 /// store, so they are `custom` editors; the group page keeps its own copies of
 /// the same actions as contextual shortcuts, and both read one store.
 final List<SettingDef> _wallpaperDefs = [
+  SettingDef(
+    key: SessionRestorePrefs.maxAgeMinutesKey,
+    category: SettingsCategory.wallpaper,
+    widgetKind: SettingWidgetKind.custom,
+    title: (context) => context.l10n.settingsSessionRestoreWindow,
+    subtitle: (context) => context.l10n.settingsSessionRestoreWindowSubtitle,
+    editorKey: MetaEditorKeys.sessionRestoreWindow,
+    sortOrder: 6,
+  ),
   SettingDef(
     key: MetaPageKeys.visibleRangeGroups,
     category: SettingsCategory.wallpaper,

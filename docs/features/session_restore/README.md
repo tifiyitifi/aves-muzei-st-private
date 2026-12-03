@@ -12,9 +12,12 @@ are on `avest-dev`; nothing is released yet.
 In scope:
 
 - one snapshot: the restorable top page, its collection filters, the page below
-  it when it is a pushed wallpaper page, and the shared-entry sub-page flag;
+  it when it is a pushed wallpaper page, the shared-entry sub-page flag, and the
+  save time;
 - save on `inactive`/`paused` in main mode, clear on back-out and on `detached`;
-- restore only on a launch that carries no intent data;
+- restore only on a launch that carries no intent data, and only when the
+  snapshot is younger than the configured window (default 30 minutes, minimum 5,
+  or never);
 - rebuild a base page before a pushed page;
 - reject anything the app cannot reopen, and drop an unusable base instead of the
   page.
@@ -24,17 +27,17 @@ Out of scope:
 - scroll offsets, map cameras, selections, searches, viewer entries, explorer
   paths, settings sub-pages and picker pages;
 - restoring a page the user reached through another app (an intent owns that);
-- more than one remembered page;
-- an expiry: the lifecycle is the only clock.
+- more than one remembered page.
 
 ## Version facts
 
 | Fact | Value |
 | --- | --- |
 | Storage | one JSON string under `session_restore.snapshot` |
+| Window | `session_restore.max_age_minutes`, default 30, minimum 5, `-1` = never |
 | Restorable routes | collection, album list, tag list, map, muzei wallpaper, visible range, grouped wallpaper |
 | Pushed routes | muzei wallpaper, grouped wallpaper |
-| Fields | `route`, `filters`, `baseRoute`, `baseFilters`, `rangeWallpaper` |
+| Fields | `route`, `filters`, `baseRoute`, `baseFilters`, `rangeWallpaper`, `savedAt` |
 | Observer | root navigator only |
 | Rule check | `scripts/check-session-restore-rules.ps1` |
 

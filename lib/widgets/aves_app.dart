@@ -454,6 +454,7 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
           baseRouteName: baseRoute,
           baseFiltersJson: [for (final filter in baseFilters ?? const <CollectionFilter>{}) filter.toJsonString()],
           rangeWallpaper: rangeWallpaper,
+          savedAtMillis: DateTime.now().millisecondsSinceEpoch,
         ),
       ),
     );

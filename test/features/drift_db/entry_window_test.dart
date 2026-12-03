@@ -211,6 +211,22 @@ void main() {
       expect(await service.countEntries(lsTrash()), 1);
     });
 
+    test('orders the bin by deletion time, not by shooting date', () async {
+      await service.insertEntries({
+        entry(1, trashed: true, dateTaken: millis(2024, 1)),
+        entry(2, trashed: true, dateTaken: millis(2024, 2)),
+        entry(3, trashed: true, dateTaken: millis(2024, 3)),
+      });
+      await service.updateTrash(1, const TrashDetails(id: 1, path: '/album/1.jpg', dateMillis: 300));
+      await service.updateTrash(2, const TrashDetails(id: 2, path: '/album/2.jpg', dateMillis: 100));
+      await service.updateTrash(3, const TrashDetails(id: 3, path: '/album/3.jpg', dateMillis: 200));
+
+      expect(await windowIds(predicate: lsTrash(), sort: SortFactor.trashDate), [1, 3, 2]);
+      expect(await windowIds(predicate: lsTrash(), sort: SortFactor.trashDate, reverse: true), [2, 3, 1]);
+      // The viewer's count-before lookup must use the same join and order.
+      expect(await service.countEntriesBefore(predicate: lsTrash(), id: 3, sort: SortFactor.trashDate, reverse: false), 1);
+    });
+
     test('restricts windows to one section', () async {
       await service.insertEntries({
         entry(1, dir: '/a', dateTaken: millis(2024, 1)),

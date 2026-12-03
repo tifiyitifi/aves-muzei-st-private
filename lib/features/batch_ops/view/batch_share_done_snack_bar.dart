@@ -14,5 +14,9 @@ SnackBar batchShareDoneSnackBar(BuildContext context, int count, {required VoidC
       label: l10n.batchViewResults,
       onPressed: onView,
     ),
+    // The app's Material fork keeps an action snack bar up until the action is
+    // used unless `persist` is explicit. This bar only points at the result, so
+    // it follows the app's feedback convention and auto-dismisses.
+    persist: false,
   );
 }

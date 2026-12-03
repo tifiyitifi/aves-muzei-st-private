@@ -39,6 +39,14 @@ class PagedViewerCopy extends CollectionLens {
   int _permutationTotal = -1;
   List<AvesEntry>? _virtualEntries;
 
+  /// Entries removed while the parent window is still catching up.
+  ///
+  /// The parent refresh is asynchronous, and a viewer must stop showing a
+  /// deleted photo immediately. These ids are skipped by every read until the
+  /// parent no longer contains them; `_onParentChanged` then drops them, so the
+  /// removal is counted exactly once.
+  final Set<int> _removedIds = {};
+
   new({
     required this.parent,
     this.shuffleSeed,
@@ -53,7 +61,14 @@ class PagedViewerCopy extends CollectionLens {
   }
 
   void _onParentChanged() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    // The parent has incorporated a removal once it no longer exposes the id.
+    // Keep a hidden id while the parent still holds it, so the local removal
+    // does not disappear before the refreshed window replaces it.
+    final before = _removedIds.length;
+    _removedIds.removeWhere((id) => !parentAlive || !parent.liveFlatList.idToGlobal.containsKey(id));
+    if (_removedIds.length != before) _virtualEntries = null;
+    notifyListeners();
   }
 
   bool get parentAlive => parent.lensAlive;
@@ -75,43 +90,106 @@ class PagedViewerCopy extends CollectionLens {
   bool get isEmpty => entryCount == 0;
 
   @override
-  int get entryCount => parentAlive ? parent.totalCount : 0;
+  int get entryCount {
+    if (!parentAlive) return 0;
+    final hidden = _hiddenVirtualIndices.length;
+    final total = parent.totalCount - hidden;
+    return total < 0 ? 0 : total;
+  }
 
   /// The parent's live list in its own order (never shuffled).
   List<AvesEntry> get _realEntries => parentAlive ? parent.liveFlatList : const [];
 
+  /// Virtual indices of the locally removed entries that the parent still has.
+  ///
+  /// A virtual index is a position in this copy's display order (shuffled when
+  /// [shuffleSeed] is set). The list is sorted so a logical index can be mapped
+  /// by skipping the deleted positions.
+  List<int> get _hiddenVirtualIndices {
+    if (_removedIds.isEmpty || !parentAlive) return const [];
+    final permutation = _permutationFor;
+    final indices = <int>[];
+    for (final id in _removedIds) {
+      final real = parent.liveFlatList.idToGlobal[id];
+      if (real == null) continue;
+      indices.add(permutation == null ? real : permutation.inverse(real));
+    }
+    indices.sort();
+    return indices;
+  }
+
+  int _realIndexAt(int globalIndex) {
+    final permutation = _permutationFor;
+    var logical = globalIndex;
+    for (final hidden in _hiddenVirtualIndices) {
+      if (hidden <= logical) {
+        logical++;
+      } else {
+        break;
+      }
+    }
+    return permutation == null ? logical : permutation.forward(logical);
+  }
+
+  /// Hides [ids] at once, before the parent's window refresh lands.
+  ///
+  /// The viewer calls this for the entries a delete action just removed. The
+  /// entries stay hidden until the parent no longer exposes them, so a slow or
+  /// parked parent can neither keep a deleted photo on screen nor make the
+  /// count bounce back.
+  void hideEntries(Iterable<int> ids) {
+    var changed = false;
+    for (final id in ids) {
+      if (id > 0 && _removedIds.add(id)) changed = true;
+    }
+    if (!changed || _disposed) return;
+    _virtualEntries = null;
+    notifyListeners();
+  }
+
   @override
   List<AvesEntry> get sortedEntries {
-    if (_permutationFor == null) return _realEntries;
+    if (_permutationFor == null && _removedIds.isEmpty) return _realEntries;
     return _virtualEntries ??= _VirtualOrderList(this);
   }
 
   /// The entry at [globalIndex] (a shuffled position when [shuffleSeed] is set),
   /// or the section skeleton when its window has not loaded yet (kicked by the
   /// read itself).
-  AvesEntry entryAt(int globalIndex) {
-    final permutation = _permutationFor;
-    return _realEntries[permutation == null ? globalIndex : permutation.forward(globalIndex)];
-  }
+  AvesEntry entryAt(int globalIndex) => _realEntries[_realIndexAt(globalIndex)];
 
-  /// O(1) position of a loaded entry; -1 when evicted or unknown. Inverse to
-  /// [entryAt], so `entryAt(globalIndexOf(e)) == e` holds under a shuffle too.
+  /// O(1) position of a loaded entry; -1 when evicted, removed or unknown.
+  /// Inverse to [entryAt], so `entryAt(globalIndexOf(e)) == e` holds under a
+  /// shuffle and after local removals.
   int globalIndexOf(AvesEntry entry) {
-    if (!parentAlive) return -1;
+    if (!parentAlive || _removedIds.contains(entry.id)) return -1;
     final realIndex = parent.liveFlatList.idToGlobal[entry.id];
     if (realIndex == null) return -1;
+    return _logicalIndexOfReal(realIndex);
+  }
+
+  int _logicalIndexOfReal(int realIndex) {
     final permutation = _permutationFor;
-    return permutation == null ? realIndex : permutation.inverse(realIndex);
+    final virtual = permutation == null ? realIndex : permutation.inverse(realIndex);
+    var logical = virtual;
+    for (final hidden in _hiddenVirtualIndices) {
+      if (hidden < virtual) {
+        logical--;
+      } else {
+        break;
+      }
+    }
+    return logical;
   }
 
   @override
   Future<int> indexOfEntry(AvesEntry entry) async {
+    if (_removedIds.contains(entry.id)) return -1;
     // The parent answers from the database when the row is not loaded; the
     // permutation then maps its real position into this copy's index space.
     final realIndex = await parent.indexOfId(entry.id);
     if (realIndex < 0) return -1;
-    final permutation = _permutationFor;
-    return permutation == null ? realIndex : permutation.inverse(realIndex);
+    return _logicalIndexOfReal(realIndex);
   }
 
   @override
@@ -131,8 +209,7 @@ class PagedViewerCopy extends CollectionLens {
   /// real row the caller will read next.
   Future<void> prefetchAround(int globalIndex) {
     if (!parentAlive) return Future.value();
-    final permutation = _permutationFor;
-    return parent.fillAround(permutation == null ? globalIndex : permutation.forward(globalIndex));
+    return parent.fillAround(_realIndexAt(globalIndex));
   }
 
   /// Walks outward from [from] (exclusive) for a video entry, paging windows
@@ -184,6 +261,7 @@ class PagedViewerCopy extends CollectionLens {
   @override
   void dispose() {
     _disposed = true;
+    _removedIds.clear();
     parent.removeListener(_onParentChanged);
     if (ownsParent) parent.dispose();
     super.dispose();

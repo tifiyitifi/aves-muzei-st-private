@@ -74,3 +74,15 @@ token.
 | SRS-39 | Explorer | WHEN the user was in the explorer, THE SYSTEM SHALL reopen the configured home page | a browsed path is not part of the snapshot | `-:the explorer route is outside the allow-list` |
 | SRS-40 | Picker or external view | WHEN a picker or an external view had the foreground, THE SYSTEM SHALL not restore it | the app was opened for one task | `-:the app-mode gate lives in the app widget (see testing.md)` |
 | SRS-41 | No transient state | WHEN a snapshot is restored, THE SYSTEM SHALL not restore a scroll position, a camera, a selection or a search | those live in widgets that no longer exist | `-:the snapshot has no field for them; a test would assert the absence of a field, not a behaviour` |
+
+## The staleness window
+
+| ID | Case | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- |
+| SRS-42 | Save time | WHEN a snapshot is written, THE SYSTEM SHALL carry its save time | without it the age cannot be judged | `F:session_restore_store_test#round-trips the save time` |
+| SRS-43 | Boundary | WHEN a snapshot is exactly as old as the window, THE SYSTEM SHALL treat it as stale | the window is a hard upper bound, not a hint | `F:session_restore_store_test#treats the window boundary as stale and just-inside as fresh` |
+| SRS-44 | Never | WHEN the window is "never", THE SYSTEM SHALL restore a snapshot of any age | the user explicitly kept the old behaviour | `F:session_restore_store_test#never keeps every snapshot regardless of age`; `F:session_restore_prefs_test#never disables age-based expiry` |
+| SRS-45 | Minimum | WHEN a window below five minutes is entered, THE SYSTEM SHALL clamp it to five | a shorter window makes the restore unreliable | `F:session_restore_prefs_test#clamps an entered value below five minutes` |
+| SRS-46 | Default | WHEN no window is stored, THE SYSTEM SHALL use thirty minutes | matching Android's task-stack reset | `F:session_restore_prefs_test#defaults to thirty minutes` |
+| SRS-47 | Older snapshot | WHEN a stored snapshot has no save time, THE SYSTEM SHALL accept it and let the next pause stamp it | an upgrade must not discard the current page | `F:session_restore_store_test#accepts a snapshot without a save time` |
+| SRS-48 | Malformed time | WHEN the stored save time is not a positive integer, THE SYSTEM SHALL ignore it and keep the page | a bad timestamp must not cost the restore | `F:session_restore_store_test#ignores a malformed save time instead of rejecting the page` |

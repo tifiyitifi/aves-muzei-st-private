@@ -33,4 +33,5 @@ abstract final class MetaEditorKeys {
   static const String wallpaperHistoryLimit = 'wallpaper_history_limit';
   static const String wallpaperLockVisibleRange = 'wallpaper_lock_visible_range';
   static const String wallpaperLockGroupSwitch = 'wallpaper_lock_group_switch';
+  static const String sessionRestoreWindow = 'session_restore_window';
 }

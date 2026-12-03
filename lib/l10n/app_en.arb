@@ -823,10 +823,13 @@
   "sortByRating": "By rating",
   "sortByDuration": "By duration",
   "sortByPath": "By path",
+  "sortByTrashDate": "By deletion time",
   "sortRandomly": "Randomly",
 
   "sortOrderNewestFirst": "Newest first",
   "sortOrderOldestFirst": "Oldest first",
+  "sortOrderNewestDeletedFirst": "Newest deletion first",
+  "sortOrderOldestDeletedFirst": "Oldest deletion first",
   "sortOrderAtoZ": "A to Z",
   "sortOrderZtoA": "Z to A",
   "sortOrderHighestFirst": "Highest first",
@@ -2773,6 +2776,40 @@
 
   "explorerUseCurrentPath": "Use current folder",
   "settingsWallpaperSectionTitle": "Visible & wallpaper",
+  "settingsSessionRestoreWindow": "Remember the last page",
+  "settingsSessionRestoreWindowSubtitle": "Reopen the last page after a restart when the app was used within this window.",
+  "settingsSessionRestoreWindowDialogTitle": "Remember the last page for",
+  "settingsSessionRestoreWindowMinutes": "Minutes",
+  "settingsSessionRestoreWindowMinimum": "At least 5 minutes.",
+  "settingsSessionRestoreWindowNever": "Never",
+  "settingsSessionRestoreWindowNeverHint": "Keep the last page until you leave the app with Back or swipe the task away.",
+  "settingsSessionRestoreWindowMinutesValue": "{minutes} minutes",
+  "@settingsSessionRestoreWindowMinutesValue": {
+    "description": "Session restore window summary, in minutes",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSessionRestoreWindowHoursValue": "{hours} hours",
+  "@settingsSessionRestoreWindowHoursValue": {
+    "description": "Session restore window summary, in whole hours",
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSessionRestoreWindowDaysValue": "{days} days",
+  "@settingsSessionRestoreWindowDaysValue": {
+    "description": "Session restore window summary, in whole days",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "settingsWallpaperViewPad": "Wallpaper view buttons",
   "settingsWallpaperViewPadSubtitle": "Choose the 3×3 control pad on the wallpaper view page.",
   "@settingsWallpaperViewPad": {

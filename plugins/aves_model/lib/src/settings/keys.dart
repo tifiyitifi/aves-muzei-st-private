@@ -83,6 +83,8 @@ class SettingKeys {
   static const collectionBurstPatternsKey = 'collection_burst_patterns';
   static const collectionSortFactorKey = 'collection_sort_factor';
   static const collectionSortReverseKey = 'collection_sort_reverse';
+  static const trashSortFactorKey = 'trash_sort_factor';
+  static const trashSortReverseKey = 'trash_sort_reverse';
   static const collectionSortRandomSeedKey = 'collection_sort_random_seed';
   static const collectionSectionFactorKey = 'collection_group_factor';
   static const showCollectionLayoutBarKey = 'show_collection_layout_bar';

@@ -190,6 +190,9 @@ Future<void> runBatchSelection(
           MaterialPageRoute(builder: (_) => const BatchResultsPage()),
         ),
       ),
+      // See `batchShareDoneSnackBar`: an action alone must not make the bar
+      // permanent in the app's Material fork.
+      persist: false,
     ),
   );
 }

@@ -72,6 +72,7 @@ class SettingsDefaults {
 
   // collection
   static const collectionSortFactor = SortFactor.date;
+  static const trashSortFactor = SortFactor.trashDate;
   static const collectionSectionFactor = EntrySectionFactor.month;
   static const collectionBrowsingQuickActions = <EntrySetAction>[
     .searchCollection,

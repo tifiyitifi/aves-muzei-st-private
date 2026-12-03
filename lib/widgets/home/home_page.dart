@@ -16,7 +16,9 @@ import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_page.dart
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_share_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_view_page.dart';
 import 'package:aves/features/muzei_wallpaper/view/muzei_wallpaper_page.dart';
+import 'package:aves/features/session_restore/log.dart';
 import 'package:aves/features/session_restore/session_restore_plan.dart';
+import 'package:aves/features/session_restore/session_restore_prefs.dart';
 import 'package:aves/features/session_restore/session_restore_store.dart';
 import 'package:aves/features/visible_range/services/range_shortcut_launch.dart';
 import 'package:aves/features/visible_range/services/visible_range_editor_session.dart';
@@ -185,19 +187,28 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
           intentData[IntentDataKeys.uri] == null &&
           intentData[IntentDataKeys.explorerPath] == null;
       if (isPlainLaunch) {
+        await sessionRestorePrefs.init();
         final snapshot = await sessionRestoreStore.load();
         if (snapshot != null) {
-          // The plan also covers a snapshot saved before the base page was
-          // recorded, which needs a page to go back to.
-          final plan = planSessionRestore(snapshot, homeRouteName: settings.homeNavItem.route);
-          _initialRouteName = plan.routeName;
-          _initialFilters = plan.filters;
-          _restoredBaseRouteName = plan.baseRouteName;
-          _restoredBaseFilters = plan.baseFilters;
-          // The shared entry hosts two pages behind the range route, so the
-          // snapshot carries which one it was showing. A separate entry ignores
-          // the value: its range entry always renders the range page.
-          if (plan.rangeWallpaper) visibleRangeDestination.value = VisibleRangeDestination.wallpaper;
+          final maxAge = sessionRestorePrefs.maxAge;
+          if (!snapshot.isFresh(DateTime.now(), maxAge)) {
+            // The task outlived its usefulness: the user has forgotten the
+            // screen they were on, so start at the configured home instead.
+            sessionRestoreLog.i('discarding the session restore snapshot older than ${maxAge?.inMinutes} minutes');
+            unawaited(sessionRestoreStore.clear());
+          } else {
+            // The plan also covers a snapshot saved before the base page was
+            // recorded, which needs a page to go back to.
+            final plan = planSessionRestore(snapshot, homeRouteName: settings.homeNavItem.route);
+            _initialRouteName = plan.routeName;
+            _initialFilters = plan.filters;
+            _restoredBaseRouteName = plan.baseRouteName;
+            _restoredBaseFilters = plan.baseFilters;
+            // The shared entry hosts two pages behind the range route, so the
+            // snapshot carries which one it was showing. A separate entry ignores
+            // the value: its range entry always renders the range page.
+            if (plan.rangeWallpaper) visibleRangeDestination.value = VisibleRangeDestination.wallpaper;
+          }
         }
       }
 

@@ -104,6 +104,46 @@ void main() {
       expect(decoded.isValid, isTrue);
     });
 
+    test('round-trips the save time', () {
+      final savedAt = DateTime.utc(2026, 12, 3, 10, 30).millisecondsSinceEpoch;
+      final snapshot = SessionRestoreSnapshot(
+        routeName: CollectionPage.routeName,
+        savedAtMillis: savedAt,
+      );
+
+      final decoded = SessionRestoreSnapshot.tryFromJsonString(snapshot.toJsonString());
+      expect(decoded?.savedAtMillis, savedAt);
+    });
+
+    test('accepts a snapshot without a save time', () {
+      final decoded = SessionRestoreSnapshot.tryFromJsonString('{"route":"${CollectionPage.routeName}"}');
+      expect(decoded, isNotNull);
+      expect(decoded!.savedAtMillis, isNull);
+      expect(decoded.isFresh(DateTime.utc(2026, 12, 3), const Duration(minutes: 30)), isTrue);
+    });
+
+    test('ignores a malformed save time instead of rejecting the page', () {
+      final decoded = SessionRestoreSnapshot.tryFromJsonString('{"route":"${CollectionPage.routeName}","savedAt":"yesterday"}');
+      expect(decoded, isNotNull);
+      expect(decoded!.savedAtMillis, isNull);
+    });
+
+    test('treats the window boundary as stale and just-inside as fresh', () {
+      final now = DateTime.utc(2026, 12, 3, 12);
+      const window = Duration(minutes: 30);
+      final exactly = now.subtract(window).millisecondsSinceEpoch;
+      final inside = now.subtract(const Duration(minutes: 29, seconds: 59)).millisecondsSinceEpoch;
+
+      expect(SessionRestoreSnapshot(routeName: CollectionPage.routeName, savedAtMillis: exactly).isFresh(now, window), isFalse);
+      expect(SessionRestoreSnapshot(routeName: CollectionPage.routeName, savedAtMillis: inside).isFresh(now, window), isTrue);
+    });
+
+    test('never keeps every snapshot regardless of age', () {
+      final old = DateTime.utc(2020).millisecondsSinceEpoch;
+      final snapshot = SessionRestoreSnapshot(routeName: CollectionPage.routeName, savedAtMillis: old);
+      expect(snapshot.isFresh(DateTime.utc(2026, 12, 3), null), isTrue);
+    });
+
     test('drops an unusable base but keeps the page', () {
       final decoded = SessionRestoreSnapshot.tryFromJsonString(
         '{"route":"${MuzeiWallpaperPage.routeName}","baseRoute":"/not-restorable","baseFilters":["bad"]}',

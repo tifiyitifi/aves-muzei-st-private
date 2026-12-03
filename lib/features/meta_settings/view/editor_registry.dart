@@ -12,6 +12,7 @@ import 'package:aves/features/meta_settings/view/widgets/editors/thumbnails_edit
 import 'package:aves/features/meta_settings/view/widgets/editors/video_editors.dart';
 import 'package:aves/features/meta_settings/view/widgets/editors/viewer_editors.dart';
 import 'package:aves/features/meta_settings/view/widgets/editors/wallpaper_editors.dart';
+import 'package:aves/features/session_restore/view/session_restore_window_editor.dart';
 import 'package:aves/features/wallpaper_lock/model/wallpaper_lock_kind.dart';
 import 'package:aves/features/wallpaper_lock/view/widgets/wallpaper_lock_editor.dart';
 import 'package:flutter/widgets.dart';
@@ -50,4 +51,5 @@ final Map<String, MetaEditorBuilder> metaEditorRegistry = {
   MetaEditorKeys.wallpaperHistoryLimit: (context, def) => WallpaperHistoryLimitEditor(def: def),
   MetaEditorKeys.wallpaperLockVisibleRange: (context, def) => WallpaperLockEditor(def: def, kind: WallpaperLockKind.visibleRange),
   MetaEditorKeys.wallpaperLockGroupSwitch: (context, def) => WallpaperLockEditor(def: def, kind: WallpaperLockKind.groupSwitch),
+  MetaEditorKeys.sessionRestoreWindow: (context, def) => SessionRestoreWindowEditor(def: def),
 };

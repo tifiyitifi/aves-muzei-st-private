@@ -38,4 +38,33 @@ void main() {
 
     expect(viewed, 1);
   });
+
+  testWidgets('auto-dismisses after the display duration', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                batchShareDoneSnackBar(context, 2, onView: () {}),
+              ),
+              child: const Text('run'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('run'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 copies ready to share'), findsOneWidget);
+
+    // The bar points at the result; it must not stay up until VIEW is tapped.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(find.text('2 copies ready to share'), findsNothing);
+  });
 }

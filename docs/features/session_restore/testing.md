@@ -2,12 +2,14 @@
 
 ## Host coverage
 
-Three files, all against fakes and injected preferences:
+Four files, all against fakes and injected preferences:
 
 - `session_restore_store_test.dart` — snapshot decoding (round-trip, unknown
   route, malformed JSON, an unreadable filter, base validation, the older
-  route-only record) and the store (save/load/clear, invalid writes, and the
-  three failure paths).
+  route-only record, the save time and its boundary) and the store
+  (save/load/clear, invalid writes, and the three failure paths).
+- `session_restore_prefs_test.dart` — the window preference: default, minimum,
+  custom round-trip, never, and notification.
 - `session_restore_route_observer_test.dart` — the tracked stack: push, pop,
   remove, replace, the nearest restorable base, transient pages above and below,
   and the wallpaper page over the range page.
@@ -26,6 +28,8 @@ These cover the lifecycle rows, which live in the app widget:
 | Row | Step |
 | --- | --- |
 | SRS-1, SRS-8 | Open the collection with a filter, background the app, swipe it from recents or kill it, relaunch: the same page and filters come back |
+| SRS-43 | Set the window to five minutes, open a page, wait more than five minutes while the task stays alive, kill and relaunch: the configured home page opens, not the old page |
+| SRS-44 | Set the window to Never, open a page, kill and relaunch after a long wait: the old page still opens |
 | SRS-9 | Open a picker from another app's share sheet, background and relaunch plainly: the previous main page comes back, not the picker |
 | SRS-11 | Press back out of the main page, relaunch: the configured home page opens |
 | SRS-12 | Swipe the task from recents, relaunch: the configured home page opens |

@@ -396,7 +396,13 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin, 
 
       // use local context for handling up the tree
       if (allSucceeded) {
-        EntryMovedNotification(moveType, movedEntries).dispatch(context);
+        // A `deleted` op removes an orphaned row without a move event of its
+        // own. The viewer still has to drop that entry, or a second delete lands
+        // on a row that no longer exists and the photo stays on screen.
+        EntryMovedNotification(
+          moveType,
+          movedAndDeletedEntries(entries: entries, movedOps: movedOps, deletedOps: deletedOps),
+        ).dispatch(context);
         onSuccess?.call();
       }
     }
@@ -580,4 +586,24 @@ mixin EntryStorageMixin on FeedbackMixin, PermissionAwareMixin, SizeAwareMixin, 
       }
     }
   }
+}
+
+/// Entries a move reported as removed: moved ones plus rows the platform
+/// deleted as orphans.
+///
+/// The viewer reacts to one removal notification, so a `deleted` op must ride
+/// with the moved set; otherwise a second delete targets a gone row and the
+/// photo is never dropped from the viewer.
+@visibleForTesting
+Set<AvesEntry> movedAndDeletedEntries({
+  required Iterable<AvesEntry> entries,
+  required Iterable<MoveOpEvent> movedOps,
+  required Iterable<MoveOpEvent> deletedOps,
+}) {
+  final uris = {
+    ...movedOps.map((op) => op.uri),
+    ...deletedOps.map((op) => op.uri),
+  };
+  if (uris.isEmpty) return {};
+  return entries.where((entry) => uris.contains(entry.uri)).toSet();
 }

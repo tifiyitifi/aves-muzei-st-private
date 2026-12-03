@@ -86,6 +86,13 @@ class const CollectionAppBar({
     .random,
   ];
 
+  /// Sort choices for [filters]: the bin adds deletion time, which only makes
+  /// sense for trashed rows.
+  static List<SortFactor> sortOptionsFor(Set<CollectionFilter> filters) {
+    if (!filters.any((filter) => filter is TrashFilter)) return sortOptions;
+    return const [.trashDate, ...sortOptions];
+  }
+
   static const sectionOptions = <EntrySectionFactor>[
     .album,
     .month,
@@ -1083,7 +1090,9 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
   }
 
   Future<void> _changeLayout() async {
-    final filters = collection.visibleFilters;
+    // The bin carries its own sort and reverse, so the stored values must be
+    // read with the Trash filter included.
+    final filters = collection.filters;
     final initialValue = (
       settings.getStoredCollectionTileLayout(filters),
       settings.getStoredCollectionSortFactor(filters),
@@ -1097,7 +1106,7 @@ class _CollectionAppBarState extends State<CollectionAppBar> with RouteAware, Si
         return ChangeLayoutDialog<EntrySectionFactor>(
           initialValue: initialValue,
           layoutOptions: CollectionAppBar.layoutOptions.map((v) => ChangeLayoutDialogOption(value: v, title: v.getName(context), icon: v.icon)).toList(),
-          sortOptions: CollectionAppBar.sortOptions.map((v) => ChangeLayoutDialogOption(value: v, title: v.getName(context), icon: v.icon)).toList(),
+          sortOptions: CollectionAppBar.sortOptionsFor(filters).map((v) => ChangeLayoutDialogOption(value: v, title: v.getName(context), icon: v.icon)).toList(),
           sectionOptions: CollectionAppBar.sectionOptions.map((v) => ChangeLayoutDialogOption(value: v, title: v.getName(context), icon: v.icon)).toList(),
           sortOrder: (factor, reverse) => factor.getOrderName(context, reverse),
           canSection: (l, s, g) => l != .calendar && s == .date,

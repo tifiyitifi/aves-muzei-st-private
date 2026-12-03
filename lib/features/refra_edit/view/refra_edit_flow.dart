@@ -36,6 +36,8 @@ Future<void> startRefraEdit(BuildContext context, AvesEntry entry) async {
             );
           },
         ),
+        // The visit is optional; an action must not pin the bar (Material fork).
+        persist: false,
       ),
     );
     return;
@@ -77,6 +79,8 @@ Future<void> startRefraEdit(BuildContext context, AvesEntry entry) async {
             );
           },
         ),
+        // The visit is optional; an action must not pin the bar (Material fork).
+        persist: false,
       ),
     );
   } catch (error) {

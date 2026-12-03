@@ -13,6 +13,8 @@ enum SortFactor {
   rating,
   duration,
   random,
+  // entry only, bin view
+  trashDate,
 }
 
 enum ChipSectionFactor { none, importance, mimeType, volume }

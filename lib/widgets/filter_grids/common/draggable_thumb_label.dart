@@ -45,6 +45,7 @@ class FilterDraggableThumbLabel<T extends CollectionFilter> extends StatelessWid
           case .rating:
           case .duration:
           case .random:
+          case .trashDate:
             throw UnimplementedError();
         }
       },

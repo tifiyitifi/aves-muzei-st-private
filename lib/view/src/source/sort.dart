@@ -16,6 +16,7 @@ extension ExtraEntrySortFactorView on SortFactor {
       .path => l10n.sortByPath,
       .rating => l10n.sortByRating,
       .duration => l10n.sortByDuration,
+      .trashDate => l10n.sortByTrashDate,
       .random => l10n.sortRandomly,
     };
   }
@@ -30,6 +31,7 @@ extension ExtraEntrySortFactorView on SortFactor {
       .path => AIcons.path,
       .rating => AIcons.rating,
       .duration => AIcons.duration,
+      .trashDate => AIcons.bin,
       .random => AIcons.random,
     };
   }
@@ -38,6 +40,7 @@ extension ExtraEntrySortFactorView on SortFactor {
     final l10n = context.l10n;
     return switch (this) {
       .date => reverse ? l10n.sortOrderOldestFirst : l10n.sortOrderNewestFirst,
+      .trashDate => reverse ? l10n.sortOrderOldestDeletedFirst : l10n.sortOrderNewestDeletedFirst,
       .chipName || .albumItemName || .path => reverse ? l10n.sortOrderZtoA : l10n.sortOrderAtoZ,
       .count || .size => reverse ? l10n.sortOrderSmallestFirst : l10n.sortOrderLargestFirst,
       .rating => reverse ? l10n.sortOrderLowestFirst : l10n.sortOrderHighestFirst,

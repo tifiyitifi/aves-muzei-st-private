@@ -510,7 +510,8 @@ itself differs only in:
 - housekeeping: `BatchShareService.pruneExpired` runs before the run, followed by
   `pruneMissingResults` so expired copies lose their rows; the run does not prune
   superseded files (there are none);
-- the end: a snackbar with VIEW opens the share album.
+- the end: a snackbar with VIEW opens the share album; it auto-dismisses after
+  the display duration (`persist: false`) instead of staying until tapped.
 
 Presets live in the global pool; the share shortcut only owns a binding
 (`batch.boundPreset.share`), seeded to `default-share` ("Share copy"). The

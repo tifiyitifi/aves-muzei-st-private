@@ -57,7 +57,7 @@ Which file holds which rule family:
 | `test/features/batch_ops/view/batch_progress_dialog_test.dart` | `RUN-18`, `RUN-22`, `RUN-23`, `UI-10` |
 | `test/features/batch_ops/view/batch_action_editor_test.dart` | `RUN-24`, `RUN-26` |
 | `test/features/batch_ops/view/batch_share_intro_dialog_test.dart` | `SHR-20` |
-| `test/features/batch_ops/view/batch_share_done_snack_bar_test.dart` | `SHR-19` |
+| `test/features/batch_ops/view/batch_share_done_snack_bar_test.dart` | `SHR-19`, `SHR-27` |
 | `test/features/batch_ops/view/batch_share_settings_page_test.dart` | `SHR-15`, `SHR-16`, `SHR-17`, `PRF-22` |
 | `test/features/batch_ops/view/batch_share_confirm_sheet_test.dart` | `SHR-25`, `SHR-26` |
 | `test/widgets/common/grid/selector_test.dart` | `UI-13` |

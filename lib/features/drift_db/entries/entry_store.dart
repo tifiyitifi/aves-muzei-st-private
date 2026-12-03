@@ -452,6 +452,12 @@ class EntryStore {
             (expr: bestDateExpression, descDefault: true),
             (expr: 'e.id', descDefault: true),
           ],
+        SortFactor.trashDate => const [
+            // The bin's natural order. `t.dateMillis` is the deletion time; a
+            // row missing it (an old orphan) falls back to the shooting date.
+            (expr: 'COALESCE(t.dateMillis, $bestDateExpression)', descDefault: true),
+            (expr: 'e.id', descDefault: true),
+          ],
         SortFactor.chipName || SortFactor.count => null,
         // Random has no keyset-comparable column, but a seeded hash of the id is
         // a stable total order: the same window order across pages, and a new
@@ -488,7 +494,8 @@ class EntryStore {
     if (await count(predicate: inView) == 0) return -1;
 
     final joinMetadata = key.any((k) => k.expr.contains('m.'));
-    final from = _from(predicate, dateTaken: true, metadata: joinMetadata);
+    final joinTrash = key.any((k) => k.expr.contains('t.'));
+    final from = '${_from(predicate, dateTaken: true, metadata: joinMetadata)}${joinTrash ? ' LEFT JOIN trash t ON t.id = e.id' : ''}';
     final where = _windowWhere(predicate: predicate);
     final exprs = key.map((k) => k.expr).join(', ');
     final descending = _dir(descDefault: key.first.descDefault, reverse: reverse) == 'DESC';
@@ -606,8 +613,10 @@ class EntryStore {
       ratingEquals: ratingEquals,
     );
     final orderBy = 'ORDER BY ${key.map((k) => '${k.expr} ${_dir(descDefault: k.descDefault, reverse: reverse)}').join(', ')}';
+    final joinTrash = key.any((k) => k.expr.contains('t.'));
+    final from = '${_from(predicate, dateTaken: true, metadata: true)}${joinTrash ? ' LEFT JOIN trash t ON t.id = e.id' : ''}';
     final rows = await db.customSelect(
-      'SELECT $displayAspectRatioExpression AS ratio ${_from(predicate, dateTaken: true, metadata: true)} ${where.sql} $orderBy',
+      'SELECT $displayAspectRatioExpression AS ratio $from ${where.sql} $orderBy',
       variables: where.variables,
     ).get();
     final ratios = Float32List(rows.length);

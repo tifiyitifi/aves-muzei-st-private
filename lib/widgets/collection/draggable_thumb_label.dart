@@ -71,6 +71,7 @@ class const CollectionDraggableThumbLabel({
               ?entryFileName,
             ];
           case .random:
+          case .trashDate:
             return [];
           case .chipName:
           case .count:

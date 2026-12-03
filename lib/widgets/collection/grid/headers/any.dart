@@ -68,6 +68,7 @@ class const CollectionSectionHeader({
       case .size:
       case .duration:
       case .random:
+      case .trashDate:
         break;
       case .chipName:
       case .count:

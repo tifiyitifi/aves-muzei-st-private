@@ -2,9 +2,11 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:aves/app_mode.dart';
+import 'package:aves/features/collection_paging/engine/collection_paging_prefs.dart';
 import 'package:aves/features/collection_paging/lens/paged_viewer_copy.dart';
 import 'package:aves/features/collection_paging/lens/skeleton_entry.dart';
 import 'package:aves/features/collection_paging/view/collection_view_hooks.dart';
+import 'package:aves/features/logging/log.dart';
 import 'package:aves/features/triage/model/triage_session.dart';
 import 'package:aves/features/triage/services/triage_history_service.dart';
 import 'package:aves/features/triage/view/triage_notifications.dart';
@@ -51,6 +53,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
+const _removalLog = AreaKeyLog(collectionPagingLogKey);
 
 class const EntryViewerStack({
   super.key,
@@ -882,15 +886,25 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
 
   // deleted or moved to another album
   void _onEntryRemoved(BuildContext context, Set<AvesEntry> removedEntries) {
-    if (removedEntries.isEmpty) return;
+    if (removedEntries.isEmpty) {
+      _removalLog.d('viewer removal reported no entries');
+      return;
+    }
 
     if (hasCollection) {
       final viewerCopy = collection is PagedViewerCopy ? collection as PagedViewerCopy : null;
       if (viewerCopy != null) {
-        // read-only live list: the parent refresh shifts indices asynchronously,
-        // so there is nothing to splice — only pop when everything is gone
-        // (the stale total still includes the removed entries)
-        if (viewerCopy.entryCount <= removedEntries.length) {
+        // A paged copy cannot splice its lazy list, but waiting for the parent
+        // refresh left the deleted photo on screen while a slow or parked parent
+        // caught up. Hide the entries locally first; the copy clears them once
+        // the parent no longer exposes them.
+        _removeFromStackTiles(context, viewerCopy.loadedEntries, removedEntries);
+        viewerCopy.hideEntries(removedEntries.map((entry) => entry.id));
+        _removalLog.d(
+          'paged viewer removed=${removedEntries.length} count=${viewerCopy.entryCount} '
+          'index=$_currentEntryIndex',
+        );
+        if (viewerCopy.entryCount == 0) {
           if (Navigator.canPop(context)) {
             Navigator.maybeOf(context)?.pop();
           } else {
@@ -898,6 +912,10 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
           }
         } else {
           _onCollectionChanged();
+          // The page count and the current child both changed: rebuild the
+          // pager, not only the entry notifier, so `PageView.builder` cannot
+          // keep a cached copy of the deleted photo.
+          setState(() {});
         }
         return;
       }
@@ -907,16 +925,9 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
         // TODO TLAD local collection removal w/o modifying `sortedEntries` so it can be `List.unmodifiable(...)`
         if (collectionEntries.remove(removedEntry)) return;
 
-        // remove from burst
-        final mainEntry = collectionEntries.firstWhereOrNull((entry) => entry.stackedEntries?.contains(removedEntry) == true);
-        if (mainEntry != null) {
-          final multiPageController = context.read<MultiPageConductor>().getController(mainEntry);
-          if (multiPageController != null) {
-            mainEntry.stackedEntries!.remove(removedEntry);
-            multiPageController.reset();
-          }
-        }
+        _removeStackMember(context, collectionEntries, removedEntry);
       });
+      _removalLog.d('legacy viewer removed=${removedEntries.length} count=${collectionEntries.length}');
       if (collectionEntries.isNotEmpty) {
         _onCollectionChanged();
         return;
@@ -927,6 +938,25 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
       Navigator.maybeOf(context)?.pop();
     } else {
       _leaveViewer();
+    }
+  }
+
+  /// Removes a deleted page member from the stacks that are loaded around the
+  /// viewer, so a burst tile cannot keep showing the photo.
+  void _removeFromStackTiles(BuildContext context, Iterable<AvesEntry> pool, Set<AvesEntry> removedEntries) {
+    final loaded = pool.toList(growable: false);
+    for (final removedEntry in removedEntries) {
+      _removeStackMember(context, loaded, removedEntry);
+    }
+  }
+
+  void _removeStackMember(BuildContext context, Iterable<AvesEntry> pool, AvesEntry removedEntry) {
+    final mainEntry = pool.firstWhereOrNull((entry) => entry.stackedEntries?.contains(removedEntry) == true);
+    if (mainEntry == null) return;
+    final multiPageController = context.read<MultiPageConductor>().getController(mainEntry);
+    if (multiPageController != null) {
+      mainEntry.stackedEntries!.remove(removedEntry);
+      multiPageController.reset();
     }
   }
 
@@ -941,8 +971,11 @@ class _EntryViewerStackState extends State<EntryViewerStack> with EntryViewContr
     final oldEntry = entryNotifier.value;
     final newEntry = _currentEntryIndex < entries.length ? entries[_currentEntryIndex] : null;
     if (newEntry is SkeletonEntry && collection is PagedViewerCopy) {
-      // window still loading: the pager shows the placeholder page, the wired
-      // entry stays until the fill notifies and `_updateEntry` reruns
+      // The pager shows the placeholder page, the wired entry stays until the
+      // fill notifies. Reading the skeleton is what kicks that fill: keep the
+      // read here so a deleted entry cannot leave the viewer parked on a window
+      // that will never load.
+      unawaited((collection as PagedViewerCopy).prefetchAround(_currentEntryIndex));
       return;
     }
     if (oldEntry == newEntry) return;

@@ -17,6 +17,18 @@
 - WHEN the top page is any other route, THE SYSTEM SHALL record the shared-entry
   flag as off.
 
+## The staleness window
+
+- WHEN the app is in main mode and a restorable page is on top, THE SYSTEM SHALL
+  record the time the snapshot was saved.
+- WHEN a plain launch loads a snapshot older than the configured window, THE
+  SYSTEM SHALL treat it as absent and clear it.
+- WHEN a plain launch loads a snapshot younger than the window, THE SYSTEM SHALL
+  reopen it.
+- WHEN the configured window is "never", THE SYSTEM SHALL not apply an age limit.
+- WHEN the stored window is below five minutes, THE SYSTEM SHALL clamp it to five.
+- WHEN a stored snapshot has no save time, THE SYSTEM SHALL accept it; the next pause stamps it.
+
 ## When it is written and cleared
 
 - WHEN the app lifecycle enters `inactive` in main mode, THE SYSTEM SHALL persist

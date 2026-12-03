@@ -403,8 +403,12 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       final currentKept = current != null && state.rewindCursor < kept.length && kept[state.rewindCursor].entryId == current.entryId;
       final rewind = currentKept || current == null ? kept : <GroupedWallpaperRewindEntry>[GroupedWallpaperRewindEntry(entryId: current.entryId)];
       final rewindCursor = currentKept ? state.rewindCursor : 0;
-      if (state.historyLimit == value && state.rewind.length == rewind.length && state.rewindCursor == rewindCursor) return;
-      final updated = state.copyWith(historyLimit: value, rewind: rewind, rewindCursor: rewindCursor);
+      // The baked previous neighbour must not outlive the window it belonged
+      // to: otherwise "previous" walks to a record the new limit just dropped.
+      final previousKept = state.previousSlot != null && rewind.any((record) => record.entryId == state.previousSlot!.entryId);
+      final previous = previousKept ? state.previous : -1;
+      if (state.historyLimit == value && state.rewind.length == rewind.length && state.rewindCursor == rewindCursor && state.previous == previous) return;
+      final updated = state.copyWith(historyLimit: value, rewind: rewind, rewindCursor: rewindCursor, previous: previous);
       await store.writeState(updated);
       await store.pruneFrames(keep: _keepPaths(updated), maxFrames: _frameCacheDepthFor(value));
       await platform.refreshNotification();

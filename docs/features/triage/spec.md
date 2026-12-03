@@ -60,6 +60,7 @@ Requirements as EARS sentences. One observable behaviour per sentence.
 
 - WHEN a step is applied, THE SYSTEM SHALL write it to the journal and SHALL keep it after the session ends.
 - WHEN a session starts, THE SYSTEM SHALL reload the journal and SHALL keep at most the configured number of newest steps.
+- WHEN a session reloads the journal while the previous session is still writing it, THE SYSTEM SHALL wait for the queued write before reading.
 - WHEN the user undoes, THE SYSTEM SHALL take back the newest applied step first.
 - WHEN the user chooses undo-to-here on an older row, THE SYSTEM SHALL take back every applied step newer than it first, in order, and then that row.
 - WHEN a step in the walk has no inverse, THE SYSTEM SHALL stop before it instead of skipping it.

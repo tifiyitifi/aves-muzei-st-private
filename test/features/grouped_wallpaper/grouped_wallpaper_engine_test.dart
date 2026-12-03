@@ -1951,6 +1951,23 @@ void main() {
     expect(await engine.previousArtwork(), GroupedWallpaperSyncResult.unchanged);
   });
 
+  test('lowering the history limit clears the baked previous step', () async {
+    planStore.plan = const GroupedWallpaperPlan(group: dcimGroup, historyLimit: 5);
+    serve(entries(12));
+    await engine.prepare();
+    await engine.syncNow();
+    await engine.syncNow();
+    expect((await store.readState())!.canGoPrevious, isTrue);
+
+    await engine.setHistoryLimit(1);
+
+    final state = (await store.readState())!;
+    expect(state.historyLimit, 1);
+    expect(state.previous, -1, reason: 'the baked neighbour is outside the new window');
+    expect(state.canGoPrevious, isFalse);
+    expect(await engine.previousArtwork(), GroupedWallpaperSyncResult.unchanged);
+  });
+
   test('clearRewind keeps the current photo as the only anchor', () async {
     serve(entries(12));
     await engine.prepare();

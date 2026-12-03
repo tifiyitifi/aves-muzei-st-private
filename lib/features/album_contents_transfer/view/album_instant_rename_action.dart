@@ -37,6 +37,11 @@ Future<bool> renameAlbumDirectoryInstantly(
   required AlbumContentsRenamePlan plan,
   required EntrySetActionDelegate delegate,
 }) async {
+  // The MediaStore bulk strategy moves direct children only, while the row
+  // rewrite below follows the whole subtree. A nested album would leave its
+  // files behind under a path the rows no longer name, so use the batched move.
+  if (!filter.isVault && await localMediaDb.hasSubdirectoryEntries(plan.album)) return false;
+
   final newName = pContext.basename(plan.destination);
   var outcome = await albumDirectoryRenameService.renameAlbumDirectory(album: plan.album, newName: newName);
 

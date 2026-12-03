@@ -136,6 +136,18 @@ void main() {
       expect(predicate.conjunction, isEmpty);
     });
 
+    test('reversed trash maps to the live complement', () {
+      final predicate = predicateForFilters({TrashFilter.instanceReversed})!;
+      expect(predicate.trashedOnly, isFalse);
+      expect(predicate.conjunction, isEmpty);
+    });
+
+    test('trash and its reverse together match nothing', () {
+      final predicate = predicateForFilters({TrashFilter.instance, TrashFilter.instanceReversed})!;
+      expect(predicate.trashedOnly, isFalse);
+      expect(predicate.conjunction.single.sql, '0 = 1');
+    });
+
     test('a live title query compiles, a live regex keeps the legacy path', () {
       // The query bar types a live filter: a title search still compiles, and
       // only the `/regex/` form has no SQL translation.

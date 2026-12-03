@@ -121,9 +121,10 @@ Rules: `REP-3`.
 
 WHEN the user confirms replace, THE SYSTEM SHALL overwrite the source bytes in
 place, keep the source's date columns, update the source name and MIME type when
-the format changed, and consume the result file.
+the format changed, and consume the result file. WHEN several pending results
+share a source, THE SYSTEM SHALL overwrite it once, with the newest result.
 
-Rules: `APP-1`, `APP-3`.
+Rules: `APP-1`, `APP-3`, `APP-7`.
 
 ### FR-12 — A failed replacement keeps the result actionable
 
@@ -142,9 +143,11 @@ Rules: `APP-5`, `APP-6`.
 ### FR-14 — Write access is requested once per batch
 
 WHEN a replacement needs scoped-storage write access, THE SYSTEM SHALL request
-it once for the whole selection before the first write.
+it once for the whole selection before the first write. WHEN the user has
+declined an earlier request, THE SYSTEM SHALL not raise it again until the
+stored preference is reset.
 
-Rules: `APP-4`.
+Rules: `APP-4`, `APP-8`.
 
 ### FR-15 — The results UI offers no delete action
 
@@ -155,9 +158,10 @@ Rules: `UI-1`.
 ### FR-16 — A vanished result loses its row
 
 WHEN the results page or the banner opens, THE SYSTEM SHALL drop every row whose
-result file no longer exists.
+result file no longer exists. WHEN parked files are pruned, THE SYSTEM SHALL
+delete only a name whose base belongs to a recorded result.
 
-Rules: `HOU-1`, `HOU-3`.
+Rules: `HOU-1`, `HOU-3`, `REP-5`.
 
 ### FR-17 — The results folder is an app album, pinned by default or once
 

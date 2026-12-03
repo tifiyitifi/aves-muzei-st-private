@@ -314,3 +314,4 @@ Rules: `HIST-3`, `HIST-4`.
 - WHEN a run fails after its state write landed, THE SYSTEM SHALL keep the newer
   state instead of writing the pre-run snapshot over it.
 - WHEN frames are pruned after a history-limit change, THE SYSTEM SHALL use the same 6..24 cache bound as every other prune.
+- WHEN the history limit is lowered, THE SYSTEM SHALL clear a previous neighbour that is no longer inside the kept window.

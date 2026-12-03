@@ -77,6 +77,7 @@ fails when the behaviour breaks, `M` is a step that needs a device (listed in
 | SCHED-6 | Headless arm | WHEN the headless worker evaluates, THE SYSTEM SHALL store the next boundary without arming it, and the worker SHALL arm it after the run | replacing the unique work from inside the run would cancel the run | `F:wallpaper_auto_switch_service_test#a headless evaluation stores the boundary without arming it` |
 | RUN-1 | One writer | WHEN the app listens, THE SYSTEM SHALL route a triggered switch to it instead of a second isolate | two isolates would leave the page stale | `-:native routing in LiveWallpaperRefillTargets` |
 | RUN-2 | Same decision | WHEN the headless worker evaluates, THE SYSTEM SHALL use the same decision code and stored edge as the app | the two paths cannot disagree | `F:wallpaper_auto_switch_service_test#a matching rule is applied once and remembered` |
+| RUN-3 | The app re-reads the worker's edge | The headless worker consumed a rule after the app loaded its state | WHEN the app evaluates, THE SYSTEM SHALL re-read the persisted edge so it does not re-apply a rule another isolate consumed | the app's in-memory state is from startup, not from the worker | `F:wallpaper_auto_switch_service_test#an evaluation reads the edge state the headless worker wrote` |
 
 ## Storage and permissions
 

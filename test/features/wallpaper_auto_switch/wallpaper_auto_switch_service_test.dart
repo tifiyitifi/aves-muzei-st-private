@@ -111,6 +111,21 @@ void main() {
     expect((await store.load()).state.lastAppliedRuleId, 'r1');
   });
 
+  test('an evaluation reads the edge state the headless worker wrote', () async {
+    final service = await buildService(rules: [rule()]);
+    await service.init();
+    // Another isolate consumed the edge and stored it after this service loaded
+    // its own copy of the state.
+    final current = (await store.load()).state;
+    await store.saveState(current.copyWith(lastMatchedRuleId: 'r1', lastAppliedRuleId: 'r1'));
+    applied.clear();
+
+    final decision = await service.evaluate();
+
+    expect(decision.skip, WallpaperSwitchSkip.edgeConsumed);
+    expect(applied, isEmpty, reason: 'the app must not re-apply an edge another isolate consumed');
+  });
+
   test('a hidden network matched by identity switches once per edge', () async {
     network.snapshot = const WallpaperNetworkSnapshot(transport: WallpaperNetworkTransport.wifi, wifiFingerprint: 'fp-office');
     final service = await buildService(

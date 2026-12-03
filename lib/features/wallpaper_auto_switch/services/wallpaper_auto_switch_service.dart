@@ -123,6 +123,23 @@ class WallpaperAutoSwitchService extends ChangeNotifier {
 
   WallpaperAutoSwitchState get state => _settings.state;
 
+  /// Re-reads the edge memory another isolate may have written.
+  ///
+  /// The headless worker is a separate isolate: it consumes a rule and stores
+  /// `lastMatchedRuleId` in the database, while this isolate keeps the list it
+  /// loaded at startup. Rules and master stay in memory so a page draft is not
+  /// clobbered; only the persisted decision state is refreshed.
+  Future<void> _refreshPersistedState() async {
+    final db = _db;
+    if (db == null) return;
+    try {
+      final stored = await WallpaperAutoSwitchStore(db).load();
+      _settings = WallpaperAutoSwitchSettings(masterEnabled: _settings.masterEnabled, rules: _settings.rules, state: stored.state);
+    } catch (error, stack) {
+      wallpaperAutoSwitchLog.w('failed to refresh the automatic switch state', error, stack);
+    }
+  }
+
   /// The last evaluation's snapshot, for the page's live hints.
   WallpaperSwitchPreview? get preview => _preview;
 
@@ -252,6 +269,7 @@ class WallpaperAutoSwitchService extends ChangeNotifier {
 
   Future<WallpaperSwitchDecision> _evaluateOnce({required bool force}) async {
     await init();
+    await _refreshPersistedState();
     if (_evaluating) {
       // Only reachable if a caller bypassed the queue; the guard keeps a runaway
       // listener from stacking evaluations.

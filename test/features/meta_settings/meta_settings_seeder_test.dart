@@ -140,6 +140,19 @@ void main() {
     );
   });
 
+  test('fork-owned preferences are not copied into the metadata store', () async {
+    await legacy.setString('session_restore.snapshot', '{}');
+    await legacy.setString('browse_only.media_sort', 'date');
+    await legacy.setString('wallpaper.groupedDisabled', 'false');
+    await legacy.setString('k', 'v');
+
+    final meta = MetaSettingsStore(injectedDatabase: db);
+    await meta.init();
+    await MetaSettingsSeeder(legacy: legacy, meta: meta).seedIfNeeded();
+
+    expect(meta.getKeys(), {'k'}, reason: 'a fork slice remains the authority for its own state');
+  });
+
   test('user-visible widget and catalog keys migrate', () async {
     const widgetShapeKey = '${SettingKeys.widgetShapePrefixKey}1';
     const widgetFiltersKey = '${SettingKeys.widgetCollectionFiltersPrefixKey}1';

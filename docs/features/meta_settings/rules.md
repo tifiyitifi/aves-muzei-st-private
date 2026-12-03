@@ -14,6 +14,7 @@ token.
 | GATE-4 | Ignored write | WHEN a caller writes or removes the gate key through the store, THE SYSTEM SHALL ignore it | a stray write would change the next launch's engine | `F:settings_store_router_test#writes to the gate key are ignored by both engines` |
 | GATE-5 | Clear | WHEN the settings are cleared, THE SYSTEM SHALL re-assert the gate | v1 shares the file that holds it | `F:settings_store_router_test#clear preserves the gate` |
 | GATE-6 | Flush forwarding | WHEN the caller flushes settings, THE SYSTEM SHALL flush the active store | a pending v2 write must not survive the caller's await | `F:settings_store_router_test#flush is forwarded to the active store` |
+| GATE-7 | Fork state hidden | WHEN the key space is read, THE SYSTEM SHALL hide fork-owned session and engine keys | they share the v1 file but are not settings and must not reach an export or a reset | `F:settings_store_router_test#fork session state is hidden from the settings key space` |
 
 ## Initialization and switching
 
@@ -39,6 +40,7 @@ token.
 | SEED-6 | One-shot marker | WHEN the marker exists, THE SYSTEM SHALL not seed again | a deliberate v2 reset must stay reset | `F:meta_settings_seeder_test#the marker makes seeding one-shot even if the legacy store changes` |
 | SEED-7 | Internal state | WHEN a legacy key is internal, THE SYSTEM SHALL copy it only if it carries user-visible state | transient keys describe a session, not a preference | `F:meta_settings_seeder_test#an internal key carrying user-visible state migrates, transient ones do not` |
 | SEED-8 | User-visible keys | WHEN a key belongs to a settings widget or the catalog, THE SYSTEM SHALL copy it | every rendered setting must survive the upgrade | `F:meta_settings_seeder_test#user-visible widget and catalog keys migrate` |
+| SEED-9 | Fork state not seeded | WHEN the legacy key space holds fork-owned session or engine keys, THE SYSTEM SHALL not copy them | the fork slice is still the authority for its own state | `F:meta_settings_seeder_test#fork-owned preferences are not copied into the metadata store` |
 
 ## Metadata store
 

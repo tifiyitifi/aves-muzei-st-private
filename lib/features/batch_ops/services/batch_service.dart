@@ -26,12 +26,7 @@ class BatchService {
 
   Stream<BatchEvent> run(BatchJob job) {
     try {
-      return _stream
-          .receiveBroadcastStream(job.toMap())
-          .where((event) => event is Map)
-          .map((event) => BatchEvent.tryFromMap(event as Map<Object?, Object?>))
-          .where((event) => event != null)
-          .cast<BatchEvent>();
+      return _stream.receiveBroadcastStream(job.toMap()).where((event) => event is Map).map((event) => BatchEvent.tryFromMap(event as Map<Object?, Object?>)).where((event) => event != null).cast<BatchEvent>();
     } on PlatformException catch (error, stack) {
       batchLog.w('failed to start batch job ${job.jobId}', error, stack);
       return Stream.error(error);
@@ -74,12 +69,13 @@ class BatchService {
   /// Scoped storage only lets the app overwrite files it does not own after the
   /// user grants access, so the whole selection is requested at once instead of
   /// prompting per photo. A denial is not fatal: files the app owns still write.
-  Future<bool> requestWriteAccess({required List<String> uris, required List<String> mimeTypes}) async {
+  Future<bool> requestWriteAccess({required List<String> uris, required List<String> mimeTypes, required bool allowPrompt}) async {
     if (uris.isEmpty) return true;
     try {
       final granted = await _platform.invokeMethod<bool>('requestWriteAccess', <String, Object?>{
         'uris': uris,
         'mimeTypes': mimeTypes,
+        'allowPrompt': allowPrompt,
       });
       return granted == true;
     } on PlatformException catch (error, stack) {

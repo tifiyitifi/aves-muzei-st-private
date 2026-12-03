@@ -78,6 +78,7 @@ it `superseded by <ID>` and leave the coverage that used to hold it.
 | REP-2 | Supersede failure | No file is lost | WHEN parking or deleting the older result fails, THE SYSTEM SHALL leave both files in place | `3c827fe54`: a half-finished cleanup must not delete the only copy | `F:batch_results_service_test#leaves both files when the superseded result cannot be deleted` |
 | REP-3 | Keep versions | Every version stays pending | WHEN keep-versions is selected, THE SYSTEM SHALL name results `{name}_{date}` and SHALL keep every version pending | `3c827fe54` | `F:batch_results_service_test#keep-versions leaves both results pending` |
 | REP-4 | Supersede scope | Applied results are never touched | WHEN a source has an older result, THE SYSTEM SHALL supersede only the pending ones | `3c827fe54`: an applied result no longer has a row | `F:batch_result_store_test#finds older pending results of one source` |
+| REP-5 | Parked cleanup provenance | A user file whose name only looks parked | WHEN parked files are pruned, THE SYSTEM SHALL delete only a name whose base belongs to a recorded result | the suffix alone cannot tell an app-parked file from a user's own `holiday-to-remove.jpg` | `F:batch_results_service_test#deletes parked files left by an interrupted cleanup`; `F:batch_results_service_test#leaves a user file whose name only looks parked` |
 
 ## Applying
 
@@ -89,6 +90,8 @@ it `superseded by <ID>` and leave the coverage that used to hold it.
 | APP-4 | Write access | One request before the first write | WHEN a replacement needs scoped-storage access, THE SYSTEM SHALL request it once for the whole selection before writing | `3c827fe54`; `2afb33613`: lazy escalation, one prompt per batch | `F:batch_results_service_test#replacing a source consumes its result and keeps the row count honest` |
 | APP-5 | Move back | Files land in the source folder | WHEN the user confirms move back, THE SYSTEM SHALL move each result into its source directory and SHALL rename on a name conflict | `3c827fe54`; `e6c76c8f1`: a transfer must never overwrite a same-named file | `F:batch_results_service_test#moving back uses the source folder and renames on conflict` |
 | APP-6 | No move into the results tree | A result whose source is the results folder cannot move back | WHEN a result's source directory is inside the results tree, THE SYSTEM SHALL NOT offer move back | `3c827fe54`: moving a copy into the folder it already lives in only renames it | `-:model predicate, no fixture` |
+| APP-7 | One replace per source | Keep-versions left two pending results of one source | WHEN the replace request contains several results of one source, THE SYSTEM SHALL overwrite the source once with the newest result and SHALL keep the older versions pending | applying them in turn lets an older edit win and consumes every row | `F:batch_results_service_test#replaces a source once when keep-versions left several results` |
+| APP-8 | Stored prompt preference | The user declined an earlier write request | WHEN a replacement asks for write access, THE SYSTEM SHALL pass the stored preference to the platform instead of always prompting | a remembered denial must not be re-asked until the reset tile clears it | `F:batch_results_service_test#a replacement respects the stored permission-prompt preference` |
 
 ## Housekeeping
 

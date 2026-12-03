@@ -4,6 +4,7 @@ import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_applied_change.dart';
 import 'package:aves/features/batch_ops/services/batch_transfer_sync.dart';
+import 'package:aves/features/media_ops/media_op_outcome.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/extensions/catalog.dart';
 import 'package:aves/model/entry/extensions/favourites.dart';
@@ -150,6 +151,7 @@ class BatchEntryActionsService {
     )) {
       ops.add(event);
     }
+    await recordMediaOpOutcome(ops);
     final op = ops.where((event) => event.success && !event.deleted && !event.skipped).firstOrNull;
     if (op == null) return (success: false, entry: null, message: 'move');
     await syncAfterTransfer({op}, {entry}, copy: copy);
@@ -188,6 +190,7 @@ class BatchEntryActionsService {
     )) {
       ops.add(event);
     }
+    await recordMediaOpOutcome(ops);
     final op = ops.where((event) => event.success && !event.deleted && !event.skipped).firstOrNull;
     if (op == null) return (success: false, entry: null, message: 'trash');
     await syncAfterTransfer({op}, {entry}, copy: false);

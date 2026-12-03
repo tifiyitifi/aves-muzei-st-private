@@ -306,6 +306,17 @@ class EntryStore {
     return (rows.firstOrNull?.data['n'] as int?) ?? 0;
   }
 
+  /// Whether any row lives in a subdirectory of [directory].
+  Future<bool> hasSubdirectoryEntries(String directory) async {
+    if (directory.isEmpty) return false;
+    final prefix = directory.endsWith(pContext.separator) ? directory : '$directory${pContext.separator}';
+    final rows = await db.customSelect(
+      'SELECT 1 AS n FROM $_table WHERE substr($_pathColumn, 1, ?) = ? AND $directoryColumn != ? LIMIT 1',
+      variables: [Variable.withInt(prefix.length), Variable.withString(prefix), Variable.withString(directory)],
+    ).get();
+    return rows.isNotEmpty;
+  }
+
   /// Rewrites the location of every row under [oldDirectory] to [newDirectory],
   /// answering how many rows changed.
   ///

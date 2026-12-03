@@ -130,6 +130,18 @@ void main() {
     expect(await gate.read(), SettingsEngineVersion.v1);
   });
 
+  test('fork session state is hidden from the settings key space', () async {
+    await gate.write(SettingsEngineVersion.v1);
+    await router.init();
+
+    await router.setString('k', 'v');
+    await router.setString('session_restore.snapshot', '{}');
+    await router.setString('browse_only.media_sort', 'date');
+    await router.setString('wallpaper.groupedDisabled', 'false');
+
+    expect(router.getKeys(), {'k'});
+  });
+
   test('writes to the gate key are ignored by both engines', () async {
     await gate.write(SettingsEngineVersion.v1);
     await router.init();

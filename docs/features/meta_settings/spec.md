@@ -41,6 +41,10 @@ evidence.
 - WHEN a legacy key is internal but carries user-visible state, THE SYSTEM SHALL
   copy it.
 - WHEN the seed copies keys, THE SYSTEM SHALL not copy the engine gate key.
+- WHEN the seed reads the legacy key space, THE SYSTEM SHALL skip fork-owned
+  session and engine keys, because their slice remains the authority.
+- WHEN the settings key space is read, THE SYSTEM SHALL hide fork-owned session
+  and engine keys, so an export or a reset leaves them alone.
 
 ## The metadata store
 

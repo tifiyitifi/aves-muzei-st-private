@@ -25,6 +25,8 @@ evidence.
   folder and then rewrite its rows.
 - WHEN the folder rename is unsupported, THE SYSTEM SHALL fall back to the
   batched move.
+- WHEN the folder holds a subdirectory, THE SYSTEM SHALL use the batched move
+  instead of the direct rename.
 - WHEN the platform renamed only some rows, THE SYSTEM SHALL sync the database
   before the batched path reads the old folder.
 - WHEN the row rewrite fails after the folder moved, THE SYSTEM SHALL NOT move

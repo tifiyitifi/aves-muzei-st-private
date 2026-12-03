@@ -23,6 +23,8 @@ evidence.
   decision, so a too-large library can still serve the scope windowed.
 - WHEN a vault is locked, THE SYSTEM SHALL page it and keep its rows hidden.
 - WHEN hidden filters exist, THE SYSTEM SHALL compile them into the predicate.
+- WHEN the trash filter is reversed, THE SYSTEM SHALL compile it as the live
+  complement.
 - WHEN the routing answer is computed, THE SYSTEM SHALL answer for the library,
   not only for the requested scope.
 
@@ -105,6 +107,8 @@ evidence.
   than block.
 - WHEN an entry-free source is published, THE SYSTEM SHALL serve summaries from
   the database provider.
+- WHEN a group aggregate is computed, THE SYSTEM SHALL apply the same hidden
+  filters and locked vaults as the per-filter rows.
 - WHEN a source holds entries, THE SYSTEM SHALL keep its in-memory summaries
   authoritative.
 - WHEN a page opens without a lens, THE SYSTEM SHALL attach the database provider

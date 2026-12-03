@@ -110,14 +110,26 @@ CollectionWindowPredicate? predicateForFilters(
 }) {
   final conjunction = <WindowFragment>[];
   var trashedOnly = false;
+  var trashedExcluded = false;
   for (final filter in filters) {
     if (filter is TrashFilter) {
-      trashedOnly = true;
+      // The default predicate is `e.trashed = 0`, which is exactly the reverse
+      // of the trash filter; only the positive form flips it to trashed-only.
+      if (filter.reversed) {
+        trashedExcluded = true;
+      } else {
+        trashedOnly = true;
+      }
       continue;
     }
     final fragment = filterTestFragment(filter);
     if (fragment == null) return null;
     conjunction.add(fragment);
+  }
+  if (trashedOnly && trashedExcluded) {
+    // Both polarities are in the same AND set: no row can satisfy them.
+    conjunction.add((sql: '0 = 1', variables: const [], requires: const {}));
+    trashedOnly = false;
   }
 
   final exclusion = buildSummaryExclusion(hidden: hidden, lockedVaultDirs: lockedVaultDirs);

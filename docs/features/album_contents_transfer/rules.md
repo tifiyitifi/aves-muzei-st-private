@@ -29,6 +29,7 @@ token.
 | REN-8 | Probe unavailable | WHEN the probe cannot read the database, THE SYSTEM SHALL keep the previous behaviour instead of refusing on a guess | the alternative blocks a real rename on a transient error | `F:album_rename_visibility_probe_test#a database behind the view never reports unseen rows` |
 | REN-9 | Batched fallback | WHEN every item of the batched move fails, THE SYSTEM SHALL not move the album state | `doQuickMove` also reports success with failures | `-:widget flow, no host fixture` |
 | REN-10 | Temporary name | WHEN a step of the two-step rename fails, THE SYSTEM SHALL leave the folder distinguishable | a rollback can fail too | `M` |
+| REN-11 | Nested folder | WHEN the album folder holds a subdirectory, THE SYSTEM SHALL use the batched move instead of the direct bulk rename | a bulk rename moves direct children only, while the row rewrite follows the subtree | `F:entry_directory_rename_test#detects a nested row so the instant rename can fall back` |
 
 ## Cleanup
 

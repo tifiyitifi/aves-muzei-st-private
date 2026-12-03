@@ -11,6 +11,7 @@ import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/drift_db/drift_local_media_db.dart';
+import 'package:aves/features/media_ops/engine/media_op_prefs.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/origins.dart';
 import 'package:aves/services/common/image_op_events.dart';
@@ -280,6 +281,27 @@ void main() {
     expect(native.deleted, isEmpty);
   });
 
+  test('replaces a source once when keep-versions left several results', () async {
+    await batchSettings.setResultMode(BatchResultMode.keepVersions);
+    store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_resultsDir/1.jpg');
+    await record(resultUri: 'content://media/200', resultName: '1.jpg');
+    store.entries['content://media/201'] = _entry(201, 'content://media/201', '$_resultsDir/1_20260101.jpg');
+    await record(resultUri: 'content://media/201', resultPath: '$_resultsDir/1_20260101.jpg', resultName: '1_20260101.jpg', index: 1);
+
+    final rows = await (await service.store()).getResults();
+    expect(rows, hasLength(2));
+
+    // Oldest first on purpose: the service must resolve by timestamp, not by
+    // the order the caller happens to pass.
+    final outcome = await service.replaceWithSource(rows.reversed);
+
+    expect(outcome.replaced, 1);
+    expect(native.replaced, hasLength(1));
+    expect(native.replaced.single.value, 'content://media/201', reason: 'the newest result wins');
+    final remaining = await (await service.store()).getResults();
+    expect(remaining.map((row) => row.resultUri), ['content://media/200'], reason: 'the older version stays pending');
+  });
+
   test('replacing a source consumes its result and keeps the row count honest', () async {
     store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_resultsDir/1.jpg');
     await record();
@@ -293,6 +315,26 @@ void main() {
     expect(native.replaced.single.key, _sourceUri);
     expect(native.replaced.single.value, 'content://media/200');
     expect(await (await service.store()).getResults(), isEmpty);
+  });
+
+  test('a replacement respects the stored permission-prompt preference', () async {
+    final denied = _DeniedPromptPrefs();
+    final deniedService = BatchResultsService(
+      provider: provider,
+      native: native,
+      mediaEdit: mediaEdit,
+      db: mediaDb,
+      fetch: fetch,
+      batchSettingsOverride: batchSettings,
+      mediaOpPrefsOverride: denied,
+    );
+    store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_resultsDir/1.jpg');
+    await record();
+    final row = (await (await deniedService.store()).getResults()).single;
+
+    await deniedService.replaceWithSource([row]);
+
+    expect(native.lastAllowPrompt, isFalse, reason: 'a declined prompt must not be raised again');
   });
 
   test('a failed replacement keeps the result pending', () async {
@@ -401,6 +443,9 @@ void main() {
   });
 
   test('deletes parked files left by an interrupted cleanup', () async {
+    // The parked name carries the source base, and a recorded result proves the
+    // file was written by the app rather than by the user.
+    await record(resultName: '1.jpg');
     final parked = _entry(300, 'content://media/300', '$_resultsDir/1-to-remove.jpg');
     final result = _entry(301, 'content://media/301', '$_resultsDir/2.jpg');
     await mediaDb.insertEntries({parked, result});
@@ -410,6 +455,16 @@ void main() {
     expect(native.deleted, [parked.uri]);
     final remaining = await mediaDb.loadEntries(directory: service.resultsDirectory);
     expect(remaining.map((entry) => entry.path), [result.path]);
+  });
+
+  test('leaves a user file whose name only looks parked', () async {
+    final user = _entry(310, 'content://media/310', '$_resultsDir/holiday-to-remove.jpg');
+    await mediaDb.insertEntries({user});
+
+    expect(await service.pruneSupersededFiles(), 0);
+    expect(native.deleted, isEmpty);
+    final remaining = await mediaDb.loadEntries(directory: service.resultsDirectory);
+    expect(remaining.map((entry) => entry.path), [user.path]);
   });
 }
 
@@ -548,10 +603,16 @@ class _FakeMediaEdit extends Fake implements MediaEditService {
   }
 }
 
+class _DeniedPromptPrefs extends Fake implements MediaOpPrefs {
+  @override
+  bool get allowPermissionPrompt => false;
+}
+
 class _FakeBatchService extends Fake implements BatchService {
   final List<MapEntry<String, String>> replaced = [];
   final List<String> deleted = [];
   final List<String> requestedAccess = [];
+  bool? lastAllowPrompt;
   bool replaceSucceeds = true;
   bool cleanupFails = false;
   bool deleteSucceeds = true;
@@ -576,8 +637,9 @@ class _FakeBatchService extends Fake implements BatchService {
   }
 
   @override
-  Future<bool> requestWriteAccess({required List<String> uris, required List<String> mimeTypes}) async {
+  Future<bool> requestWriteAccess({required List<String> uris, required List<String> mimeTypes, required bool allowPrompt}) async {
     requestedAccess.addAll(uris);
+    lastAllowPrompt = allowPrompt;
     return true;
   }
 }

@@ -12,6 +12,8 @@ import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/services/batch_transfer_sync.dart';
 import 'package:aves/features/collection_paging/summary/paged_summary_registry.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
+import 'package:aves/features/media_ops/engine/media_op_prefs.dart';
+import 'package:aves/features/media_ops/media_op_outcome.dart';
 import 'package:aves/model/db/db.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/entry/origins.dart';
@@ -38,6 +40,7 @@ class BatchResultsService implements BatchResultRecorder {
   final LocalMediaDb? db;
   final MediaFetchService? fetch;
   final BatchSettings? batchSettingsOverride;
+  final MediaOpPrefs? mediaOpPrefsOverride;
 
   const new({
     this.provider,
@@ -46,6 +49,7 @@ class BatchResultsService implements BatchResultRecorder {
     this.db,
     this.fetch,
     this.batchSettingsOverride,
+    this.mediaOpPrefsOverride,
   });
 
   AppDatabaseProvider get _provider => provider ?? getIt<AppDatabaseProvider>();
@@ -53,6 +57,7 @@ class BatchResultsService implements BatchResultRecorder {
   LocalMediaDb get _localDb => db ?? localMediaDb;
   MediaFetchService get _fetchService => fetch ?? mediaFetchService;
   BatchSettings get _settings => batchSettingsOverride ?? batchSettings;
+  MediaOpPrefs get _mediaOpPrefs => mediaOpPrefsOverride ?? mediaOpPrefs;
 
   Future<BatchResultStore> store() async => BatchResultStore(await _provider.open());
 
@@ -115,9 +120,7 @@ class BatchResultsService implements BatchResultRecorder {
     // Only rows in the same output tree are candidates: now that share copies
     // are recorded too, a batch run must never park or delete a share copy of the
     // same source (and the reverse).
-    final older = (await resultStore.getPendingBySource(keep.sourceUri, exceptId: keep.id))
-        .where((old) => isBatchSharePath(old.resultPath) == isBatchSharePath(keep.resultPath))
-        .toList(growable: false);
+    final older = (await resultStore.getPendingBySource(keep.sourceUri, exceptId: keep.id)).where((old) => isBatchSharePath(old.resultPath) == isBatchSharePath(keep.resultPath)).toList(growable: false);
     if (older.isEmpty) return;
 
     final base = keep.sourceBaseName;
@@ -183,7 +186,7 @@ class BatchResultsService implements BatchResultRecorder {
 
   // -- applying ---------------------------------------------------------------
 
-  /// Overwrites each source with its recorded result.
+  /// Overwrites each source with its newest recorded result.
   ///
   /// Returns how many sources were replaced and how many results still need
   /// cleanup. A result whose replacement failed stays pending, so the user can
@@ -191,8 +194,12 @@ class BatchResultsService implements BatchResultRecorder {
   /// result file could not be cleaned up is counted as replaced and also as
   /// pending cleanup: the row stays so the leftover can be retried. Write access
   /// to the sources is requested once, before the first write.
+  ///
+  /// Keep-versions can leave several pending results for one source. The source
+  /// is written once, with the newest result: applying them in turn would let an
+  /// older edit win and consume every row in the process.
   Future<({int replaced, int cleanupPending})> replaceWithSource(Iterable<BatchResult> results) async {
-    final targets = results.where((result) => result.canReplaceSource).toList(growable: false);
+    final targets = _newestResultPerSource(results);
     if (targets.isEmpty) return (replaced: 0, cleanupPending: 0);
     await _requestWriteAccess(targets);
 
@@ -225,6 +232,24 @@ class BatchResultsService implements BatchResultRecorder {
     return (replaced: replaced, cleanupPending: cleanupPending);
   }
 
+  /// One result per source, the newest one.
+  ///
+  /// The results page can hand over every pending row, including several versions
+  /// of the same source in keep-versions mode; a source must only be written once
+  /// per request. An unordered input therefore resolves by timestamp instead of
+  /// by list position.
+  static List<BatchResult> _newestResultPerSource(Iterable<BatchResult> results) {
+    final bySource = <String, BatchResult>{};
+    for (final result in results) {
+      if (!result.canReplaceSource) continue;
+      final current = bySource[result.sourceUri];
+      if (current == null || result.createdAt.isAfter(current.createdAt)) {
+        bySource[result.sourceUri] = result;
+      }
+    }
+    return bySource.values.toList(growable: false);
+  }
+
   /// Asks for write access to every source at once.
   ///
   /// The MediaStore caps one request at 2000 URIs, so a larger selection is
@@ -240,7 +265,7 @@ class BatchResultsService implements BatchResultRecorder {
     final uris = mimeByUri.keys.toList(growable: false);
     for (var start = 0; start < uris.length; start += chunkSize) {
       final chunk = uris.sublist(start, min(start + chunkSize, uris.length));
-      await native.requestWriteAccess(uris: chunk, mimeTypes: [for (final uri in chunk) mimeByUri[uri]!]);
+      await native.requestWriteAccess(uris: chunk, mimeTypes: [for (final uri in chunk) mimeByUri[uri]!], allowPrompt: _mediaOpPrefs.allowPermissionPrompt);
     }
   }
 
@@ -272,6 +297,7 @@ class BatchResultsService implements BatchResultRecorder {
     )) {
       processed.add(event);
     }
+    await recordMediaOpOutcome(processed, prefs: _mediaOpPrefs);
     // A skipped move reports `success` because nothing had to change; it must not
     // be treated as moved, or the result row is deleted while the file stays put.
     final success = processed.where((event) => event.success && !event.deleted && !event.skipped).toSet();
@@ -364,10 +390,15 @@ class BatchResultsService implements BatchResultRecorder {
   /// Removes parked `-to-remove` files left behind by an interrupted cleanup.
   ///
   /// They are rows in the results folder, so they are found from the app's own
-  /// entry table rather than by walking storage.
+  /// entry table rather than by walking storage. The name alone is not proof:
+  /// [_supersedeOlder] names a parked file `<source base><suffix>[.<ext>]`, so
+  /// the base must also belong to a recorded result. A user's own
+  /// `holiday-to-remove.jpg` is never deleted just because it looks parked.
   Future<int> pruneSupersededFiles() async {
     final entries = await _localDb.loadEntries(directory: resultsDirectory);
-    final leftovers = entries.where((entry) => _fileNameOf(entry).toLowerCase().contains(batchResultSupersededSuffix)).toList(growable: false);
+    if (entries.isEmpty) return 0;
+    final knownBases = {for (final result in await (await store()).getResults()) result.sourceBaseName};
+    final leftovers = entries.where((entry) => knownBases.contains(_parkedBaseName(_fileNameOf(entry)))).toList(growable: false);
     if (leftovers.isEmpty) return 0;
     var removed = 0;
     for (final entry in leftovers) {
@@ -408,6 +439,7 @@ class BatchResultsService implements BatchResultRecorder {
 
   Future<AvesEntry?> _rename(AvesEntry entry, String name) async {
     final ops = await _mediaEditService.rename(opId: _mediaEditService.newOpId, entriesToNewName: {entry: name}).toList();
+    await recordMediaOpOutcome(ops, prefs: _mediaOpPrefs);
     final op = ops.where((event) => event.success && !event.deleted && !event.skipped).firstOrNull;
     if (op == null) return null;
     await _syncAfterTransfer({op}, {entry}, copy: false);
@@ -419,6 +451,18 @@ class BatchResultsService implements BatchResultRecorder {
     final path = entry.path;
     if (path != null && path.isNotEmpty) return pContext.basename(path);
     return entry.bestTitle ?? '';
+  }
+
+  /// The source base name of a parked `<base><suffix>[.<ext>]` name, or null.
+  ///
+  /// The suffix has to sit right before the extension (or end the name), so a
+  /// longer user name that merely contains the marker is not treated as parked.
+  static String? _parkedBaseName(String fileName) {
+    final suffixIndex = fileName.toLowerCase().lastIndexOf(batchResultSupersededSuffix);
+    if (suffixIndex <= 0) return null;
+    final after = fileName.substring(suffixIndex + batchResultSupersededSuffix.length);
+    if (after.isNotEmpty && !after.startsWith('.')) return null;
+    return fileName.substring(0, suffixIndex);
   }
 
   String _extensionOf(String fileName) {

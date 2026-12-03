@@ -68,6 +68,12 @@ abstract class LocalMediaDb {
   /// ones the view shows.
   Future<int> countInDirectory(String directory);
 
+  /// Whether any row lives in a subdirectory of [directory].
+  ///
+  /// A MediaStore bulk rename moves direct children only, so a nested album
+  /// must use the batched move instead of leaving its files behind.
+  Future<bool> hasSubdirectoryEntries(String directory);
+
   /// Moves the rows under [oldDirectory] to [newDirectory] after a native
   /// directory rename, keeping their ids, and answers how many changed.
   Future<int> renameDirectoryPrefix({required String oldDirectory, required String newDirectory});

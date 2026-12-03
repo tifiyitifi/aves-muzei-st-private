@@ -67,6 +67,18 @@ void main() {
     return rows.single.data;
   }
 
+  test('detects a nested row so the instant rename can fall back', () async {
+    await service.insertEntries({
+      entry(1, path: '/storage/emulated/0/Pictures/holidays/a.jpg'),
+      entry(2, path: '/storage/emulated/0/Pictures/holidays/sub/b.jpg'),
+      entry(3, path: '/storage/emulated/0/Pictures/holidays2/c.jpg'),
+    });
+
+    expect(await service.hasSubdirectoryEntries('/storage/emulated/0/Pictures/holidays'), isTrue);
+    expect(await service.hasSubdirectoryEntries('/storage/emulated/0/Pictures/holidays2'), isFalse);
+    expect(await service.hasSubdirectoryEntries('/storage/emulated/0/Pictures/other'), isFalse);
+  });
+
   test('moves the folder rows, keeps their identity, and leaves siblings alone', () async {
     await service.insertEntries({
       entry(1, path: '/storage/emulated/0/Pictures/holidays/a.jpg'),

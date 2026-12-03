@@ -196,8 +196,7 @@ class PagedFilterSummaries implements FilterSummaryProvider {
     ];
     await _resolveCovers(filters, {
       for (final row in countries) LocationFilter(LocationLevel.country, _nameAndCode(row.name, row.code)).key: row.recentId,
-      for (final row in states)
-        LocationFilter(LocationLevel.state, _nameAndCode(_stateName(row), _stateCode(row) ?? '')).key: row.recentId,
+      for (final row in states) LocationFilter(LocationLevel.state, _nameAndCode(_stateName(row), _stateCode(row) ?? '')).key: row.recentId,
       for (final row in places) LocationFilter(LocationLevel.place, row.place).key: row.recentId,
     });
   }
@@ -393,7 +392,15 @@ class PagedFilterSummaries implements FilterSummaryProvider {
     final cached = _containers[key];
     if (cached != null) return cached;
     if (_containerLoading.add(key)) {
-      final predicate = predicateForFilters(VisibleRangeGate.apply({filter}));
+      // The per-domain rows already exclude hidden filters and locked vaults;
+      // the container aggregate is a second reader of the same library and must
+      // compose the same exclusions, or its count and cover show what the grid
+      // never does.
+      final predicate = predicateForFilters(
+        VisibleRangeGate.apply({filter}),
+        hidden: VisibleRangeGate.augmentHidden(hiddenFilters()),
+        lockedVaultDirs: lockedVaultDirs(),
+      );
       if (predicate == null) {
         _containerLoading.remove(key);
         return null;

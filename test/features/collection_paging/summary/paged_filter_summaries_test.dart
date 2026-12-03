@@ -9,6 +9,7 @@ import 'package:aves/model/filters/container/tag_group.dart';
 import 'package:aves/model/filters/covered/location.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/filters/covered/tag.dart';
+import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/metadata/catalog.dart';
 import 'package:aves/model/source/media_store_source.dart';
 import 'package:drift/native.dart';
@@ -83,11 +84,11 @@ void main() {
     );
   }
 
-  PagedFilterSummaries summaries() => PagedFilterSummaries(
+  PagedFilterSummaries summaries({Set<CollectionFilter> hidden = const {}, Set<String> vaults = const {}}) => PagedFilterSummaries(
         source: source,
         database: database,
-        hiddenFilters: () => {},
-        lockedVaultDirs: () => {},
+        hiddenFilters: () => hidden,
+        lockedVaultDirs: () => vaults,
       );
 
   group('PagedFilterSummaries', () {
@@ -156,6 +157,29 @@ void main() {
       expect(s.albumRecentEntry(group)?.id, 2);
     });
 
+    test('a container aggregate excludes hidden filters and locked vaults', () async {
+      await database.insertEntries({
+        entry(1, dir: '/a', sourceDateTaken: 100),
+        entry(2, dir: '/b', sourceDateTaken: 200),
+        entry(3, dir: '/b', sourceDateTaken: 300),
+        entry(4, dir: '/vault', sourceDateTaken: 400),
+      });
+      final s = summaries(
+        hidden: {StoredAlbumFilter('/b', null)},
+        vaults: {'/vault'},
+      );
+      await s.ensureLoaded(SummaryDomain.albums);
+
+      final group = AlbumGroupFilter(
+        Uri.parse('/group'),
+        SetOrFilter({StoredAlbumFilter('/a', null), StoredAlbumFilter('/b', null), StoredAlbumFilter('/vault', null)}),
+      );
+      expect(s.albumCount(group), 0);
+      await settle(() => s.albumCount(group) > 0);
+      expect(s.albumCount(group), 1, reason: 'only /a survives the hidden album and the locked vault');
+      expect(s.albumRecentEntry(group)?.id, 1);
+    });
+
     test('a tag group counts an entry once when several members match', () async {
       await database.insertEntries({entry(1, sourceDateTaken: 100), entry(2, sourceDateTaken: 300)});
       await database.saveCatalogMetadata({CatalogMetadata(id: 1, xmpSubjects: 'red;blue'), CatalogMetadata(id: 2, xmpSubjects: 'blue')});
@@ -184,7 +208,8 @@ void main() {
       expect(s.coverEntry(filter)?.id, 2);
     });
 
-    test('loads tag and location summaries', () async {      await database.insertEntries({entry(1, sourceDateTaken: 100), entry(2, sourceDateTaken: 300)});
+    test('loads tag and location summaries', () async {
+      await database.insertEntries({entry(1, sourceDateTaken: 100), entry(2, sourceDateTaken: 300)});
       await database.saveCatalogMetadata({CatalogMetadata(id: 1, xmpSubjects: 'red;blue'), CatalogMetadata(id: 2, xmpSubjects: 'blue')});
       final s = summaries();
       await s.ensureLoaded(SummaryDomain.tags);

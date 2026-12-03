@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:aves/features/collection_paging/summary/paged_summary_registry.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/drift_db/app_meta/app_meta_store.dart';
+import 'package:aves/features/media_ops/media_op_outcome.dart';
 import 'package:aves/features/refra_edit/db/refra_edit_store.dart';
 import 'package:aves/features/refra_edit/log.dart';
 import 'package:aves/features/refra_edit/model/refra_edit_paths.dart';
@@ -80,6 +81,7 @@ class RefraEditService {
     final stagingDir = await stagingDirectory();
 
     MoveOpEvent? copied;
+    final processed = <MoveOpEvent>[];
     await for (final event in _mediaEdit.move(
       opId: _mediaEdit.newOpId,
       entriesByDestination: {
@@ -88,10 +90,12 @@ class RefraEditService {
       copy: true,
       nameConflictStrategy: NameConflictStrategy.rename,
     )) {
+      processed.add(event);
       if (event.success && event.newFields['uri'] is String) {
         copied = event;
       }
     }
+    await recordMediaOpOutcome(processed);
     if (copied == null) {
       throw StateError('Copying ${source.uri} into $stagingDir failed');
     }
@@ -446,9 +450,7 @@ class RefraEditService {
     // output, and a replace conflict would then overwrite the original with an
     // unedited duplicate.
     final transferable = transferableOf(all);
-    final chosen = outputKeys == null
-        ? transferable
-        : transferable.where((output) => outputKeys.contains(_outputKey(output))).toList(growable: false);
+    final chosen = outputKeys == null ? transferable : transferable.where((output) => outputKeys.contains(_outputKey(output))).toList(growable: false);
     if (chosen.isEmpty) return false;
 
     final entries = await _db.loadEntriesByUris(chosen.map((output) => output.uri).toSet());
@@ -468,6 +470,7 @@ class RefraEditService {
     )) {
       processed.add(event);
     }
+    await recordMediaOpOutcome(processed);
     final successOps = processed.where((event) => event.success && !event.deleted).toSet();
     if (successOps.isEmpty) return false;
 
@@ -497,11 +500,7 @@ class RefraEditService {
       }
       await store.setSessionStatus(session.id, RefraEditSessionStatus.copied);
     } else {
-      final movedKeys = successOps
-          .map((event) => distinct.values.firstWhereOrNull((entry) => entry.uri == event.uri))
-          .nonNulls
-          .map(_entryKey)
-          .toSet();
+      final movedKeys = successOps.map((event) => distinct.values.firstWhereOrNull((entry) => entry.uri == event.uri)).nonNulls.map(_entryKey).toSet();
       final remaining = await store.getOutputs(session.id);
       await store.deleteOutputs(remaining.where((output) => movedKeys.contains(_outputKey(output))).map((output) => output.id));
       if ((await store.getOutputs(session.id)).isEmpty) {

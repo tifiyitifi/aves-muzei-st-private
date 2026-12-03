@@ -15,19 +15,32 @@ import 'package:aves/services/common/services.dart';
 class TriageHistoryService implements TriageJournal {
   final AppDatabaseProvider? provider;
 
+  /// Test seam: lets a test hold the store's write open and prove that a read
+  /// queued behind it waits instead of returning the previous snapshot.
+  final Future<TriageHistoryStore> Function()? storeFactory;
+
   /// Writes are serialized across instances: a session can start while the
   /// previous one is still flushing, and the last snapshot must win.
   static Future<void> _writeQueue = Future<void>.value();
 
-  new({this.provider});
+  new({this.provider, this.storeFactory});
 
   AppDatabaseProvider get _provider => provider ?? getIt<AppDatabaseProvider>();
 
-  Future<TriageHistoryStore> _store() async => TriageHistoryStore(await _provider.open());
+  Future<TriageHistoryStore> _store() => storeFactory?.call() ?? _openStore();
+
+  Future<TriageHistoryStore> _openStore() async => TriageHistoryStore(await _provider.open());
 
   /// The steps still worth offering, oldest first. A corrupt row is reported and
   /// treated as empty instead of blocking the wheel.
   Future<List<TriageStep>> load() async {
+    // The previous session fires its last save without awaiting it. Joining the
+    // queue keeps a read from resurrecting the list that save just replaced.
+    try {
+      await _writeQueue;
+    } catch (_) {
+      // A failed write was already reported; the read must still answer.
+    }
     try {
       final raw = await (await _store()).readHistoryJson();
       if (raw == null || raw.trim().isEmpty) return const [];

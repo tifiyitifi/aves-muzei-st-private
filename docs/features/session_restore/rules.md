@@ -54,6 +54,7 @@ token.
 | SRS-29 | Reader/writer split | WHEN a base is constructed under a page that is not pushed, THE SYSTEM SHALL call the snapshot invalid | the writer must reject what the reader would silently drop | `F:session_restore_store_test#considers a base saved under a page that is not pushed invalid` |
 | SRS-30 | Older snapshot | WHEN a stored snapshot carries only a route, THE SYSTEM SHALL still accept it | a snapshot written before the base field must survive an upgrade | `F:session_restore_store_test#reads a snapshot saved before the base page existed` |
 | SRS-31 | Bad filter | WHEN a stored filter cannot be parsed, THE SYSTEM SHALL skip that filter and keep the rest | one unreadable filter must not cost the page | `F:session_restore_store_test#skips a stored filter it cannot parse` |
+| SRS-32 | Malformed blob | WHEN the stored JSON is empty or malformed, THE SYSTEM SHALL treat the snapshot as absent and SHALL log a warning on the session channel | a failed restore must be distinguishable from no snapshot at all | `F:session_restore_store_test#reports a malformed snapshot on the session channel` |
 
 ## Navigation tracking
 

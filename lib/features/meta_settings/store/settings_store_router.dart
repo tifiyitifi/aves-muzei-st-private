@@ -1,6 +1,7 @@
 import 'package:aves/features/logging/log.dart';
 import 'package:aves/features/logging/log_keys.dart';
 import 'package:aves/features/meta_settings/model/enum/settings_engine_version.dart';
+import 'package:aves/features/meta_settings/store/fork_pref_keys.dart';
 import 'package:aves/features/meta_settings/store/meta_settings_seeder.dart';
 import 'package:aves/features/meta_settings/store/meta_settings_store.dart';
 import 'package:aves/features/meta_settings/store/settings_engine_gate.dart';
@@ -20,9 +21,9 @@ class SettingsStoreRouter implements SettingsStore {
     SharedPrefSettingsStore? legacy,
     MetaSettingsStore? meta,
     SettingsEngineGate? gate,
-  })  : _legacy = legacy ?? SharedPrefSettingsStore(),
-        _meta = meta ?? MetaSettingsStore(),
-        _gate = gate ?? SettingsEngineGate();
+  }) : _legacy = legacy ?? SharedPrefSettingsStore(),
+       _meta = meta ?? MetaSettingsStore(),
+       _gate = gate ?? SettingsEngineGate();
 
   final SharedPrefSettingsStore _legacy;
   final MetaSettingsStore _meta;
@@ -143,7 +144,7 @@ class SettingsStoreRouter implements SettingsStore {
   // get
 
   @override
-  Set<String> getKeys() => _active.getKeys().where((key) => key != SettingsEngineGate.key).toSet();
+  Set<String> getKeys() => _active.getKeys().where((key) => key != SettingsEngineGate.key && !ForkPrefKeys.isForkInternalKey(key)).toSet();
 
   @override
   Object? get(String key) => _hidesGateRead(key) ? null : _active.get(key);

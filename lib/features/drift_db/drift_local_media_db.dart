@@ -224,6 +224,9 @@ class DriftLocalMediaDb implements LocalMediaDb {
   Future<int> countInDirectory(String directory) => _entries.countInDirectory(directory);
 
   @override
+  Future<bool> hasSubdirectoryEntries(String directory) => _entries.hasSubdirectoryEntries(directory);
+
+  @override
   Future<int> renameDirectoryPrefix({required String oldDirectory, required String newDirectory}) =>
       _entries.renameDirectoryPrefix(oldDirectory: oldDirectory, newDirectory: newDirectory);
 

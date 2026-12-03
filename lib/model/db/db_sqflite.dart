@@ -203,6 +203,9 @@ class SqfliteLocalMediaDb implements LocalMediaDb {
   Future<int> countInDirectory(String directory) => throw UnimplementedError('$runtimeType is retired; use the Drift backend');
 
   @override
+  Future<bool> hasSubdirectoryEntries(String directory) => throw UnimplementedError('$runtimeType is retired; use the Drift backend');
+
+  @override
   Future<int> renameDirectoryPrefix({required String oldDirectory, required String newDirectory}) => throw UnimplementedError('$runtimeType is retired; use the Drift backend');
 
   @override

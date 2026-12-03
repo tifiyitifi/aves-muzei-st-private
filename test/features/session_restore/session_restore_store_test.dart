@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_page.dart';
+import 'package:aves/features/logging/log.dart';
 import 'package:aves/features/muzei_wallpaper/view/muzei_wallpaper_page.dart';
+import 'package:aves/features/session_restore/log.dart';
 import 'package:aves/features/session_restore/session_restore_snapshot.dart';
 import 'package:aves/features/session_restore/session_restore_store.dart';
 import 'package:aves/features/visible_range/view/visible_range_page.dart';
@@ -245,6 +247,19 @@ void main() {
     test('does not persist a base saved under a page that is not pushed', () async {
       await store.save(const SessionRestoreSnapshot(routeName: CollectionPage.routeName, baseRouteName: MapPage.routeName));
       expect(await store.load(), isNull);
+    });
+
+    test('reports a malformed snapshot on the session channel', () async {
+      SharedPreferences.setMockInitialValues({SessionRestoreStore.snapshotKey: '{'});
+      final keys = <String>[];
+      Log.init(sink: (key, level, message, error, stackTrace) => keys.add(key));
+      Log.setEnabled(sessionRestoreLogKey, true);
+      try {
+        expect(await store.load(), isNull);
+        expect(keys, contains(sessionRestoreLogKey));
+      } finally {
+        Log.init();
+      }
     });
   });
 

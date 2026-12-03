@@ -15,7 +15,15 @@ class SessionRestoreStore {
   Future<SessionRestoreSnapshot?> load() async {
     try {
       final prefs = await _prefsProvider();
-      return SessionRestoreSnapshot.tryFromJsonString(prefs.getString(snapshotKey));
+      final raw = prefs.getString(snapshotKey);
+      final snapshot = SessionRestoreSnapshot.tryFromJsonString(raw);
+      if (raw != null && snapshot == null) {
+        // An empty or malformed blob is treated as absent, but the reason must
+        // reach the session channel: otherwise a failed restore looks exactly
+        // like a launch with no snapshot at all.
+        _log.w('discarding an unreadable session restore snapshot');
+      }
+      return snapshot;
     } catch (error, stack) {
       _log.w('failed to load the session restore snapshot', error, stack);
       return null;

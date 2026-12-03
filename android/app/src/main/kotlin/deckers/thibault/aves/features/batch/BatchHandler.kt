@@ -77,7 +77,10 @@ class BatchHandler(private val context: Context) : MethodChannel.MethodCallHandl
             result.error("requestWriteAccess-args", "missing arguments", null)
             return
         }
-        val granted = MediaOpPermissions(context, allowPrompt = true).ensureWriteAccess(
+        // The caller owns the stored "ask again" preference; prompting here
+        // regardless would keep asking after the user already declined.
+        val allowPrompt = call.argument<Boolean>("allowPrompt") ?: true
+        val granted = MediaOpPermissions(context, allowPrompt = allowPrompt).ensureWriteAccess(
             uris = rawUris.map { it.toUri() },
             mimeTypes = rawMimeTypes ?: rawUris.map { "image/*" },
         )

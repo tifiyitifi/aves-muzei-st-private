@@ -126,9 +126,10 @@ Rules: `SCHED-1`, `SCHED-2`, `SCHED-3`, `SCHED-4`.
 WHEN the app is alive, THE SYSTEM SHALL make it the writer of a triggered switch,
 so the page and the engine see the change immediately. WHEN no app listens, THE
 SYSTEM SHALL let the headless worker evaluate. A headless evaluation SHALL use the
-same decision code and the same stored edge as the app.
+same decision code and the same stored edge as the app. WHEN the app evaluates
+after a headless run, THE SYSTEM SHALL re-read the persisted edge.
 
-Rules: `RUN-1`, `RUN-2`.
+Rules: `RUN-1`, `RUN-2`, `RUN-3`.
 
 ### FR-11 — The rules survive a restart and a corrupt value
 

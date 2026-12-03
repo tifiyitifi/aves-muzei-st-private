@@ -5,6 +5,7 @@ import 'package:aves/features/batch_ops/db/batch_result_store.dart';
 import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_paths.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/tool_album_pins.dart';
 import 'package:aves/features/batch_ops/services/batch_result_recorder.dart';
 import 'package:aves/features/batch_ops/services/batch_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
@@ -163,13 +164,16 @@ class BatchResultsService implements BatchResultRecorder {
     );
   }
 
-  /// Pins the results folder once per install.
+  /// Pins the results folder once per install that predates the default pins.
   ///
   /// A user who unpins it later is not overruled: the claim marker is written
-  /// before the pin, so only the first successful run ever adds it.
+  /// before the pin, so only the first successful run ever adds it. Installs
+  /// whose pin list started from the fresh-install defaults already had the
+  /// folder pinned, so the auto-pin stays out of their way.
   Future<void> _pinResultsFolderOnce() async {
     try {
       if (!await _settings.claimResultsPin()) return;
+      if (!shouldAutoPinResults(hasStoredPins: settings.hasConfiguredPinnedFilters, fromDefaults: settings.pinnedFiltersFromDefaults)) return;
       final filter = StoredAlbumFilter(resultsDirectory, null);
       settings.pinnedFilters = {...settings.pinnedFilters, filter};
     } catch (error, stack) {

@@ -42,3 +42,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0035](0035-the-copied-name-list-uses-a-blank-line-by-default.md) | The copied name list uses a blank line by default |
 | [0036](0036-a-run-with-issues-keeps-its-report.md) | A run with issues keeps its report |
 | [0037](0037-a-filename-band-is-one-tool-pair-across-four-edges.md) | A filename band is one tool pair across four edges |
+| [0038](0038-the-tool-albums-are-pinned-by-default.md) | The tool-owned albums are pinned by default |

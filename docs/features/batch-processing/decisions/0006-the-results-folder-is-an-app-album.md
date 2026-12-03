@@ -1,6 +1,6 @@
 # 0006 — The results folder is an app album, pinned once
 
-Status: accepted (`3c827fe54`)
+Status: accepted (`3c827fe54`); narrowed by [0038](0038-the-tool-albums-are-pinned-by-default.md), which makes the one-time pin apply only to pin lists written before the defaults
 
 ## Context
 

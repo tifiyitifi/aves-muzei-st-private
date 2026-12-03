@@ -15,6 +15,8 @@ class SettingKeys {
     debugShowViewerTilesKey,
     // fork one-time gate, kept out of the settings key space
     drawerPagesInitializedKey,
+    // provenance of the stored pin list: bookkeeping, not a user setting
+    pinnedFiltersFromDefaultsKey,
     // collection
     collectionSortRandomSeedKey,
     // platform settings
@@ -117,6 +119,13 @@ class SettingKeys {
   static const albumGroupsKey = 'album_groups';
   static const tagGroupsKey = 'tag_groups';
   static const pinnedFiltersKey = 'pinned_filters';
+
+  /// Whether the stored pin list was first written on top of the fresh-install
+  /// defaults, rather than configured by the user on an older install.
+  ///
+  /// The results-folder auto-pin reads it to avoid overruling a user who
+  /// unpinned one of the default tool albums before the first batch run.
+  static const pinnedFiltersFromDefaultsKey = 'pinned_filters_from_defaults';
   static const hiddenFiltersKey = 'hidden_filters';
   static const deactivatedHiddenFiltersKey = 'deactivated_hidden_filters';
   static const showTitleQueryPrefixKey = 'show_title_query_';

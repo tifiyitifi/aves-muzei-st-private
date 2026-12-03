@@ -159,13 +159,15 @@ result file no longer exists.
 
 Rules: `HOU-1`, `HOU-3`.
 
-### FR-17 — The results folder is an app album, pinned once
+### FR-17 — The results folder is an app album, pinned by default or once
 
 WHEN the results folder is listed, THE SYSTEM SHALL classify it as an app album.
-WHEN the first run records a result, THE SYSTEM SHALL pin the folder once per
-install.
+WHEN no pin list is stored, THE SYSTEM SHALL pin the results, copy & share and
+copy-first edit folders by default. WHEN a run records a result on an install
+whose stored pin list predates the defaults, THE SYSTEM SHALL pin the results
+folder once per install.
 
-Rules: `CLS-1`, `CLS-7`, `CLS-6`.
+Rules: `CLS-1`, `CLS-7`, `CLS-6`, `CLS-8`, `CLS-9`.
 
 ### FR-18 — Profiles are reusable action chains
 

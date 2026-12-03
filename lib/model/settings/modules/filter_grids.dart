@@ -1,7 +1,9 @@
+import 'package:aves/features/batch_ops/model/tool_album_pins.dart';
 import 'package:aves/model/filters/container/dynamic_album.dart';
 import 'package:aves/model/filters/filters.dart';
 import 'package:aves/model/grouping/common.dart';
 import 'package:aves/model/settings/defaults.dart';
+import 'package:aves/utils/android_file_utils.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:aves_utils/aves_utils.dart';
 import 'package:synchronized/synchronized.dart';
@@ -55,9 +57,34 @@ mixin FilterGridsSettings on SettingsAccess {
 
   set tagSortReverse(bool newValue) => set(SettingKeys.tagSortReverseKey, newValue);
 
-  Set<CollectionFilter> get pinnedFilters => (getStringList(SettingKeys.pinnedFiltersKey) ?? []).map(CollectionFilter.fromJson).nonNulls.toSet();
+  /// The pinned filters, falling back to the fresh-install tool albums.
+  ///
+  /// The fallback is the default only while the key is absent: any pin or unpin
+  /// writes the list, so a deliberate removal is never resurrected.
+  Set<CollectionFilter> get pinnedFilters {
+    final stored = getStringList(SettingKeys.pinnedFiltersKey);
+    if (stored == null) return defaultToolAlbumPins(androidFileUtils.primaryStorage);
+    return stored.map(CollectionFilter.fromJson).nonNulls.toSet();
+  }
 
-  set pinnedFilters(Set<CollectionFilter> newValue) => set(SettingKeys.pinnedFiltersKey, newValue.map((filter) => filter.toJsonString()).toList());
+  set pinnedFilters(Set<CollectionFilter> newValue) {
+    // The first write materializes the defaults. Record that provenance so the
+    // batch results auto-pin knows the folder was already offered and a user's
+    // unpin must stick.
+    final startedFromDefaults = getStringList(SettingKeys.pinnedFiltersKey) == null;
+    set(SettingKeys.pinnedFiltersKey, newValue.map((filter) => filter.toJsonString()).toList());
+    if (startedFromDefaults) {
+      set(SettingKeys.pinnedFiltersFromDefaultsKey, true);
+    }
+  }
+
+  /// Whether the user (or a migration) stored an explicit pin list.
+  ///
+  /// False means [pinnedFilters] is answering from the fresh-install defaults.
+  bool get hasConfiguredPinnedFilters => getStringList(SettingKeys.pinnedFiltersKey) != null;
+
+  /// Whether the stored list was first written on top of the default pins.
+  bool get pinnedFiltersFromDefaults => getBool(SettingKeys.pinnedFiltersFromDefaultsKey) ?? false;
 
   bool getShowTitleQuery(String routeName) => getBool(SettingKeys.showTitleQueryPrefixKey + routeName) ?? false;
 

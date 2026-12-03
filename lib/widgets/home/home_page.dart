@@ -213,6 +213,9 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
       }
 
       if (debug) {
+        // The debug jump navigates before the storage init below, and the album
+        // page's default pin fallback needs the primary storage path.
+        await androidFileUtils.init();
         await localMediaDb.init();
         final logs = await localMediaDb.loadAllDebugLog();
 

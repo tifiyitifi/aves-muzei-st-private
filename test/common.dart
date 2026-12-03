@@ -16,6 +16,7 @@ import 'package:aves/services/security_service.dart';
 import 'package:aves/services/storage_service.dart';
 import 'package:aves/services/window_service.dart';
 import 'package:aves/utils/android_file_utils.dart';
+import 'package:aves_model/aves_model.dart';
 import 'package:aves_report/aves_report.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -67,6 +68,10 @@ Future<void> setUpServices() async {
   (getIt<MediaStoreService>() as FakeMediaStoreService).reset();
 
   await settings.reset(includeInternalKeys: true);
+  // The tool album pins are a fresh-install default. Write an explicit empty
+  // list through the store (not the setter, which would record its provenance)
+  // so fixtures that never care about pins keep an empty album list.
+  await settings.store.setStringList(SettingKeys.pinnedFiltersKey, const []);
   settings.canUseAnalysisService = false;
 
   albumGrouping.setGroups({});

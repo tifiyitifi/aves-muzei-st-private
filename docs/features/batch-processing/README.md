@@ -37,7 +37,10 @@ In scope:
 - a results folder that behaves like an app album, reachable from the results
   page and the settings page, with a "show in album" action in the viewer;
 - copy & share: the same chain into a temporary share folder, with retention;
-  its copies are recorded and the same results page can apply them back.
+  its copies are recorded and the same results page can apply them back;
+- the three tool-owned albums (batch results, copy & share output and the
+  copy-first edit staging tree) pinned by default on a fresh install, through
+  the album page's existing pin list.
 
 Out of scope for v1:
 
@@ -57,6 +60,8 @@ Out of scope for v1:
 | Method channel | `deckers.thibault/aves/batch` |
 | Results folder | `Pictures/aves_batch_results` |
 | Share folder | `Pictures/aves_copied_to_share` |
+| Edit staging folder | `Pictures/aves_refra_edit` |
+| Default pinned albums | fresh install: results, share and edit staging; a stored pin list replaces them |
 | Share retention | off / 1 / 7 / 30 days, default 7 |
 | Supersede suffix | `-to-remove` |
 | Name pattern, replace previous | `{name}` |

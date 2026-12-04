@@ -265,6 +265,7 @@
     "aboutKnownIssues7": "批处理结果不是备份：替换原图会用处理后的副本覆盖它。若希望保留原图，请把结果移回原文件夹。",
     "aboutKnownIssues8": "在某些 OEM 启动器上（已观察到 MIUI），应用更新后从后台滑回主屏幕时，可能短暂显示设置分组壁纸之前的壁纸。启动器缓存了一帧过渡画面，静默重新绑定不会刷新它，因此换图也不会更新。将当前分组重新设为壁纸一次即可刷新该帧；之后照片会跟随动态壁纸。这是启动器的缓存，不是分组渲染器的问题。",
     "aboutKnownIssues9": "「上一张 / 下一张」不是历史浏览：上一张显示壁纸之前用过的照片，下一张总是按分组设置取新图（随机，或先新图后随机），不会回放最近看过的照片。只想回看历史照片时，请打开「使用记录」。",
+    "aboutKnownIssues11": "Muzei 壁纸仅保留兼容性维护，分组壁纸是主线。",
     "entryActionSetGroupedWallpaper": "设为分组壁纸",
     "groupedWallpaperHistorySetCurrent": "设为当前壁纸",
     "groupedWallpaperSetUnavailable": "分组壁纸未在播放。",

@@ -11,7 +11,9 @@ pipeline is documented in `docs/features/grouped_wallpaper/`, and the Muzei
 mechanics in `lib/features/muzei_wallpaper/README.md`.
 
 Status: **in progress**. Both wallpapers and the shared slices are on
-`avest-dev`; nothing is released yet.
+`avest-dev`; nothing is released yet. The Muzei wallpaper is maintained for
+compatibility only; the grouped wallpaper is the main line
+(`decisions/0007-muzei-is-maintenance-only.md`).
 
 ## Scope
 

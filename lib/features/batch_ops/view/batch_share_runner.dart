@@ -252,7 +252,7 @@ Future<void> runGroupedWallpaperShare(BuildContext context, AvesEntry entry) asy
         await Navigator.of(context).push(
           MaterialPageRoute(
             settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
-            builder: (_) => BatchPresetEditorPage(kind: profile?.kind ?? BatchProfileKind.groupedWallpaper, profile: profile),
+            builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.groupedWallpaper, profile: profile),
           ),
         );
       case BatchShareConfirmAction.openTarget:

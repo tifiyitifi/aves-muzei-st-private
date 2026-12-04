@@ -49,9 +49,10 @@ Which file holds which rule family:
 | `test/features/batch_ops/batch_run_controller_test.dart` | `RUN-2`, `RUN-17`, `RUN-20`, `RUN-22`, `RUN-27`, `REC-1`, `REC-2`, `REC-6` |
 | `test/features/batch_ops/batch_result_store_test.dart` | `REC-7` … `REC-9`, `REP-4`, `PRF-1` … `PRF-4`, `PRF-21` … `PRF-23`, `ACT-6`, `SHR-17` |
 | `test/features/batch_ops/batch_results_service_test.dart` | `REC-3` … `REC-5`, `REP-1`, `REP-2`, `REP-3`, `APP-1`, `APP-2`, `APP-4`, `APP-5`, `HOU-1` … `HOU-3`, `SHR-6` |
-| `test/features/batch_ops/batch_settings_test.dart` | `SHR-15`, `SHR-16`, `SHR-18`, `UI-10`, `HIS-2`, `PRF-23` |
+| `test/features/batch_ops/batch_settings_test.dart` | `SHR-15`, `SHR-16`, `SHR-18`, `UI-10`, `HIS-2`, `PRF-23`, `PRF-30`, `PRF-31` |
 | `test/features/batch_ops/batch_run_history_store_test.dart` | `HIS-1`, `HIS-2`, `HIS-5` |
-| `test/features/batch_ops/view/batch_preset_editor_test.dart` | `PRF-20` … `PRF-22` |
+| `test/features/batch_ops/view/batch_preset_editor_test.dart` | `PRF-20` … `PRF-22`, `PRF-24` … `PRF-29`, `PRF-32` … `PRF-35` |
+| `test/features/batch_ops/view/batch_settings_page_test.dart` | `PRF-31` |
 | `test/features/batch_ops/batch_share_service_test.dart` | `SHR-9` … `SHR-14` |
 | `test/features/batch_ops/view/batch_results_view_test.dart` | `UI-1`, `UI-2`, `UI-5`, `UI-7` |
 | `test/features/batch_ops/view/batch_run_sheet_test.dart` | `PRF-5`, `PRF-8`, `PRF-21`, `HIS-3`, `HIS-4` |
@@ -235,6 +236,18 @@ file name.
     until one is numbered N, delete it, and create another: the new preset gets
     N+1. Turn the switch on, delete a middle preset and create another: the new
     preset fills the lowest free number. (`PRF-23`)
+38. Open Batch settings › Presets. The three save rows read New preset only, New
+    preset only and Always. Set Grouped wallpaper to Never, open the grouped
+    wallpaper preset row, select another preset and save: the pad keeps its old
+    preset. Use `Use this preset`: it switches. Set the row back to Always and
+    repeat: saving switches. (`PRF-29` … `PRF-32`)
+39. Open the grouped wallpaper preset row: the pool editor opens directly on the
+    bound preset. Switch rows, add a preset, save, and delete one: the editor
+    stays open and the pool updates. Edit the name without saving and switch:
+    the Save / Discard / Cancel guard appears; Cancel keeps the edit. (`PRF-24`
+    … `PRF-28`, `PRF-33`)
+40. Open the sorting wheel, add a preset from a slot and save: the editor stays
+    open until Back, then the new row fills that slot. (`PRF-26`)
 38. Open the sorting wheel: the three seed buttons read `sample move 1/2/3`, and
     moving a photo puts it under `Pictures/aves_batch_results/sample move N`.
     Old `.../1` folders are untouched. (`ACT-6`)

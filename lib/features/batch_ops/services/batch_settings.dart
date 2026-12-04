@@ -2,6 +2,7 @@ import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/model/batch_run_history.dart';
+import 'package:aves/features/batch_ops/model/preset_save_binding.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/drift_db/app_meta/app_meta_store.dart';
 import 'package:aves/services/common/services.dart';
@@ -27,6 +28,9 @@ class BatchSettings extends ChangeNotifier {
   static const String doneAutoCloseKey = 'batch.doneAutoClose';
   static const String runHistoryLimitKey = 'batch.runHistoryLimit';
   static const String presetSerialReuseGapsKey = 'batch.presetSerialReuseGaps';
+
+  /// The stored key for one entry point's save policy.
+  static String presetSaveBindingKey(BatchProfileKind kind) => 'batch.presetSaveBinding.${kind.name}';
 
   /// The preset id bound to one shortcut.
   ///
@@ -54,6 +58,7 @@ class BatchSettings extends ChangeNotifier {
   bool _doneAutoClose = false;
   int _runHistoryLimit = BatchRunHistoryLimit.defaultLimit;
   bool _presetSerialReuseGaps = false;
+  final Map<BatchProfileKind, PresetSaveBinding> _presetSaveBindings = {};
   final Map<BatchProfileKind, String?> _boundPresetIds = {};
   List<BatchToolKind> _actionOrder = const [];
   bool _presetBindingsMigrated = false;
@@ -102,6 +107,13 @@ class BatchSettings extends ChangeNotifier {
   /// different presets never share a name in the list or in a history row.
   bool get presetSerialReuseGaps => _presetSerialReuseGaps;
 
+  /// Whether saving a preset also binds it to [kind].
+  ///
+  /// The default preserves the per-entry behaviour: the grouped wallpaper pad is
+  /// the entry point whose editor is also its picker, so it binds on any save;
+  /// batch and share keep their own radio list and only bind a new row.
+  PresetSaveBinding presetSaveBinding(BatchProfileKind kind) => _presetSaveBindings[kind] ?? PresetSaveBinding.defaultFor(kind);
+
   /// Reads a stored retention choice, falling back to the default.
   ///
   /// Only an offered value is honoured: a hand-edited or older row must not
@@ -134,6 +146,7 @@ class BatchSettings extends ChangeNotifier {
     try {
       final meta = AppMetaStore(await (provider ?? getIt<AppDatabaseProvider>()).open());
       final bindingKeys = {for (final kind in BatchProfileKind.values) boundPresetKey(kind)};
+      final saveBindingKeys = {for (final kind in BatchProfileKind.values) presetSaveBindingKey(kind)};
       final values = await meta.read({
         resultModeKey,
         shareRetentionDaysKey,
@@ -146,6 +159,7 @@ class BatchSettings extends ChangeNotifier {
         runHistoryLimitKey,
         presetSerialReuseGapsKey,
         ...bindingKeys,
+        ...saveBindingKeys,
       });
       _resultMode = BatchResultMode.parse(values[resultModeKey]);
       _shareRetentionDays = parseShareRetentionDays(values[shareRetentionDaysKey]);
@@ -155,6 +169,9 @@ class BatchSettings extends ChangeNotifier {
       _doneAutoClose = _parseBool(values[doneAutoCloseKey], defaultValue: false);
       _runHistoryLimit = parseRunHistoryLimit(values[runHistoryLimitKey]);
       _presetSerialReuseGaps = _parseBool(values[presetSerialReuseGapsKey], defaultValue: false);
+      for (final kind in BatchProfileKind.values) {
+        _presetSaveBindings[kind] = PresetSaveBinding.tryParse(values[presetSaveBindingKey(kind)]) ?? PresetSaveBinding.defaultFor(kind);
+      }
       for (final kind in BatchProfileKind.values) {
         final id = values[boundPresetKey(kind)];
         _boundPresetIds[kind] = id == null || id.isEmpty ? null : id;
@@ -226,6 +243,13 @@ class BatchSettings extends ChangeNotifier {
     _presetSerialReuseGaps = value;
     notifyListeners();
     await _write({presetSerialReuseGapsKey: '$value'});
+  }
+
+  Future<void> setPresetSaveBinding(BatchProfileKind kind, PresetSaveBinding mode) async {
+    if (presetSaveBinding(kind) == mode) return;
+    _presetSaveBindings[kind] = mode;
+    notifyListeners();
+    await _write({presetSaveBindingKey(kind): mode.name});
   }
 
   Future<void> setBoundPresetId(BatchProfileKind kind, String? id) async {

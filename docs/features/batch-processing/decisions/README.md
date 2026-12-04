@@ -44,3 +44,5 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0037](0037-a-filename-band-is-one-tool-pair-across-four-edges.md) | A filename band is one tool pair across four edges |
 | [0038](0038-the-tool-albums-are-pinned-by-default.md) | The tool-owned albums are pinned by default |
 | [0039](0039-a-copy-name-only-run-writes-no-file.md) | A copy-name-only run writes no file |
+| [0040](0040-the-preset-editor-edits-the-whole-pool.md) | The preset editor edits the whole pool |
+| [0041](0041-save-binding-is-a-per-entry-setting.md) | Saving a preset binds it per entry point |

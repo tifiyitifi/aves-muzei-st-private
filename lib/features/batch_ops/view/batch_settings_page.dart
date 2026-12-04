@@ -4,6 +4,7 @@ import 'package:aves/features/batch_ops/db/batch_result_store.dart';
 import 'package:aves/features/batch_ops/db/batch_run_history_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/model/batch_run_history.dart';
+import 'package:aves/features/batch_ops/model/preset_save_binding.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
@@ -80,7 +81,7 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
     await Navigator.of(context).push(
       MaterialPageRoute(
         settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
-        builder: (_) => BatchPresetEditorPage(kind: profile?.kind ?? BatchProfileKind.batch, profile: profile),
+        builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.batch, profile: profile),
       ),
     );
     if (mounted) await _load();
@@ -90,6 +91,70 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
     await batchSettings.setPresetSerialReuseGaps(value);
     if (mounted) setState(() {});
   }
+
+  Future<void> _pickPresetSaveBinding(BatchProfileKind kind) async {
+    final l10n = context.l10n;
+    final current = batchSettings.presetSaveBinding(kind);
+    final selected = await showDialog<PresetSaveBinding>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(_presetSaveBindingTitle(context, kind)),
+        content: SingleChildScrollView(
+          child: RadioGroup<PresetSaveBinding>(
+            groupValue: current,
+            onChanged: (value) => Navigator.of(context).pop(value),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(l10n.batchPresetSaveBindingHint, style: Theme.of(context).textTheme.bodySmall),
+                ),
+                for (final mode in PresetSaveBinding.values)
+                  RadioListTile<PresetSaveBinding>(
+                    value: mode,
+                    title: Text(_presetSaveBindingLabel(context, mode)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: Text(l10n.cancelTooltip)),
+        ],
+      ),
+    );
+    if (selected == null || !mounted) return;
+    await batchSettings.setPresetSaveBinding(kind, selected);
+    if (mounted) setState(() {});
+  }
+
+  String _presetSaveBindingTitle(BuildContext context, BatchProfileKind kind) {
+    final l10n = context.l10n;
+    return switch (kind) {
+      BatchProfileKind.batch => l10n.settingsBatchPageTitle,
+      BatchProfileKind.share => l10n.batchTargetShareCopy,
+      BatchProfileKind.groupedWallpaper => l10n.batchPresetSaveBindingGrouped,
+      BatchProfileKind.triage => l10n.settingsTriagePageTitle,
+    };
+  }
+
+  String _presetSaveBindingLabel(BuildContext context, PresetSaveBinding mode) {
+    final l10n = context.l10n;
+    return switch (mode) {
+      PresetSaveBinding.never => l10n.batchPresetSaveBindingNever,
+      PresetSaveBinding.newOnly => l10n.batchPresetSaveBindingNewOnly,
+      PresetSaveBinding.always => l10n.batchPresetSaveBindingAlways,
+    };
+  }
+
+  IconData _presetSaveBindingIcon(BatchProfileKind kind) => switch (kind) {
+    BatchProfileKind.batch => AIcons.convert,
+    BatchProfileKind.share => AIcons.copy,
+    BatchProfileKind.groupedWallpaper => AIcons.image,
+    BatchProfileKind.triage => AIcons.sort,
+  };
 
   Future<void> _setShareCopyButtonVisible(bool value) async {
     await batchSettings.setShareCopyButtonVisible(value);
@@ -317,6 +382,23 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
                 ),
               ),
             ),
+            const ThinDivider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+              child: Text(l10n.batchPresetSaveBindingSection, style: theme.textTheme.titleMedium),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(l10n.batchPresetSaveBindingHint, style: theme.textTheme.bodySmall),
+            ),
+            for (final kind in const [BatchProfileKind.batch, BatchProfileKind.share, BatchProfileKind.groupedWallpaper])
+              ListTile(
+                leading: Icon(_presetSaveBindingIcon(kind)),
+                title: Text(_presetSaveBindingTitle(context, kind)),
+                subtitle: Text(_presetSaveBindingLabel(context, batchSettings.presetSaveBinding(kind))),
+                trailing: const Icon(AIcons.next),
+                onTap: () => unawaited(_pickPresetSaveBinding(kind)),
+              ),
             const ThinDivider(),
             ExpansionTile(
               leading: const Icon(AIcons.copy),

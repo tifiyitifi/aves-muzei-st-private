@@ -1,6 +1,7 @@
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/model/batch_run_history.dart';
+import 'package:aves/features/batch_ops/model/preset_save_binding.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
@@ -137,5 +138,32 @@ void main() {
     final reloaded = BatchSettings(provider: provider);
     await reloaded.ensureLoaded();
     expect(reloaded.presetSerialReuseGaps, isTrue);
+  });
+
+  test('defaults the preset save binding per entry point', () {
+    expect(settings.presetSaveBinding(BatchProfileKind.batch), PresetSaveBinding.newOnly);
+    expect(settings.presetSaveBinding(BatchProfileKind.share), PresetSaveBinding.newOnly);
+    expect(settings.presetSaveBinding(BatchProfileKind.groupedWallpaper), PresetSaveBinding.always);
+    expect(settings.presetSaveBinding(BatchProfileKind.triage), PresetSaveBinding.newOnly);
+  });
+
+  test('round-trips the preset save binding independently', () async {
+    await settings.setPresetSaveBinding(BatchProfileKind.batch, PresetSaveBinding.always);
+    await settings.setPresetSaveBinding(BatchProfileKind.share, PresetSaveBinding.never);
+    await settings.setPresetSaveBinding(BatchProfileKind.groupedWallpaper, PresetSaveBinding.newOnly);
+
+    final reloaded = BatchSettings(provider: provider);
+    await reloaded.ensureLoaded();
+    expect(reloaded.presetSaveBinding(BatchProfileKind.batch), PresetSaveBinding.always);
+    expect(reloaded.presetSaveBinding(BatchProfileKind.share), PresetSaveBinding.never);
+    expect(reloaded.presetSaveBinding(BatchProfileKind.groupedWallpaper), PresetSaveBinding.newOnly);
+  });
+
+  test('parses a known save binding and rejects an unknown one', () {
+    expect(PresetSaveBinding.tryParse('never'), PresetSaveBinding.never);
+    expect(PresetSaveBinding.tryParse('newOnly'), PresetSaveBinding.newOnly);
+    expect(PresetSaveBinding.tryParse('always'), PresetSaveBinding.always);
+    expect(PresetSaveBinding.tryParse('soon'), isNull);
+    expect(PresetSaveBinding.tryParse(null), isNull);
   });
 }

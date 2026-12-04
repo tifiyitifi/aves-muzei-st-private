@@ -183,13 +183,16 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
 - **`PAD-1` – `PAD-3`** — open the view page: row 2, column 3 must be **Share
   copy**, and row 3, column 2 must be **History**, on a fresh or untouched older
   pad. Tap **Share copy**: the current photo is copied
-  to `Pictures/aves_copied_to_share` silently. The picker lists the global pool and marks
-  **Wallpaper copy**; edit that row from **Grouped wallpaper settings** and
-  confirm the normal Share copy shortcut still runs **Share copy**. Turn the
-  grouped silence switch off and confirm the panel appears before the run. Tap
-  Preset and edit the bound row: the change is visible on the next run. Tick
-  "Don't show this again" and Run: later copies are silent again. A customized
-  pad must keep its own layout and offer Share copy in the editor.
+  to `Pictures/aves_copied_to_share` silently. Open **Grouped wallpaper
+  settings**: the preset row opens the whole-pool editor directly on **Wallpaper
+  copy**. Switch to another row, save, and confirm the pad runs it; confirm the
+  normal Share copy shortcut still runs **Share copy**. Set
+  Batch settings › **Grouped wallpaper** save behavior to **Never**: saving no
+  longer switches the pad, and **Use this preset** does. Turn the grouped silence
+  switch off and confirm the panel appears before the run. Tap Preset and edit
+  the bound row: the change is visible on the next run. Tick "Don't show this
+  again" and Run: later copies are silent again. A customized pad must keep its
+  own layout and offer Share copy in the editor.
 
 ## 6. Gates before a commit
 

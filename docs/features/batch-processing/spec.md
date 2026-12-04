@@ -537,6 +537,32 @@ result, and SHALL report the copied names instead of ready results.
 
 Rules: `RUN-27`.
 
+### FR-60 — The preset editor edits the whole pool
+
+WHEN the preset editor opens, THE SYSTEM SHALL select the row it was opened with
+and SHALL offer every saved preset in a pool switcher. WHEN the user selects
+another row, THE SYSTEM SHALL load that row's name, description and chain without
+changing any binding. WHEN the user starts a new preset, THE SYSTEM SHALL keep
+the editor open and fill the form from the new-preset defaults. THE SYSTEM SHALL
+offer saving in place, saving as a new row, deleting the selected row, and an
+explicit Use action that binds it. WHEN the user switches, starts a new preset or
+closes with unsaved edits, THE SYSTEM SHALL ask to save, discard or cancel, and
+SHALL keep the editor open after a successful save.
+
+Rules: `PRF-24`, `PRF-25`, `PRF-26`, `PRF-27`, `PRF-28`, `PRF-32`, `PRF-33`, `PRF-34`, `PRF-35`.
+
+### FR-61 — Saving binds per entry point
+
+WHEN a preset is saved, THE SYSTEM SHALL consult the entry point's save policy:
+`never` SHALL leave the binding unchanged, `newOnly` SHALL bind only a newly
+created row, and `always` SHALL bind every save. The batch and share entry points
+SHALL default to `newOnly`; the grouped wallpaper SHALL default to `always`
+because its settings row has no separate picker. THE SYSTEM SHALL expose the three
+policies in Batch settings. Triage SHALL keep using its pad slots instead of a
+preset binding.
+
+Rules: `PRF-29`, `PRF-30`, `PRF-31`, `PRF-32`.
+
 ## Non-goals
 
 - Editing pixels of a source during a run.

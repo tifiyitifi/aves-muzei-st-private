@@ -199,13 +199,16 @@ WHEN the view page's pad carries the Share copy action, THE SYSTEM SHALL run the
 preset bound to `groupedWallpaper` on the photo on screen. That binding SHALL
 default to its own seeded row ("Wallpaper copy"), so the normal Share copy
 binding ("Share copy") SHALL NOT change it; the same row MAY be bound to both by
-the user. The grouped wallpaper settings page SHALL list the global preset pool,
-bind one to the pad, and offer adding, editing and deleting presets; the binding
-is global, not per wallpaper group. The pad action SHALL run silently by default,
-and SHALL show a confirmation panel only when the grouped silence switch is off.
-The panel SHALL be the shared share panel: its rows open the preset editor, the
-action editor or the share settings page, and its "don't show this again"
-checkbox SHALL turn the grouped silence switch on when Run is tapped.
+the user. The grouped wallpaper settings row SHALL open the whole-pool preset
+editor directly, without a separate picker, and SHALL start on the bound row; the
+editor SHALL list the global pool, offer adding, editing and deleting presets,
+and bind the edited row on save under the `groupedWallpaper` save policy (default
+`always`). The binding is global, not per wallpaper group. The pad action SHALL
+run silently by default, and SHALL show a confirmation panel only when the
+grouped silence switch is off. The panel SHALL be the shared share panel: its rows
+open the preset editor, the action editor or the share settings page, and its
+"don't show this again" checkbox SHALL turn the grouped silence switch on when
+Run is tapped.
 
 A pad stored with the historical default layout SHALL gain Share copy at row 2,
 column 3 when read; a customized pad SHALL keep its arrangement and find the

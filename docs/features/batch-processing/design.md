@@ -128,7 +128,9 @@ Three tables, schema 23 (see `contracts/batch-results-schema.md`):
 - `batch_profiles` — one global preset pool, keyed by id. The `kind` column only
   records which entry point seeded the row; the shortcut bindings live in
   `BatchSettings` (`batch.boundPreset.<role>`), not in the table. `serial` is the
-  user-preset number (`0` for seeds) and `description` is a free note.
+  user-preset number (`0` for seeds) and `description` is a free note. The save
+  policy is also a `BatchSettings` value (`batch.presetSaveBinding.<role>`), not a
+  column: it belongs to the entry point, not to the reusable row.
 - `batch_run_history` — one ad-hoc normal-run configuration, keyed by a
   microsecond id. It stores the chain, target and selected count; the label is
   derived, never stored.
@@ -168,6 +170,28 @@ description, but it preserves the row's `kind` even when opened from a page for 
 different entry point. The run sheet tracks the starting preset in
 `_baseProfileId` separately from `_selectedProfileId`, so editing a row does not
 forget which preset `Update` should overwrite.
+
+The preset editor is a view of the whole pool, not a form for the row it was
+opened with. A dropdown lists every saved row, a plus button starts a new one,
+and Save writes the selected row and stays on the page. Switching only loads the
+target row: it does not change a binding. The explicit `Use this preset` action
+binds the selected row to the entry point regardless of the save policy, which is
+the escape hatch for a role configured to never bind on save.
+
+Saving can bind the row, controlled per role by
+`batch.presetSaveBinding.<role>`:
+
+| Value | Effect | Default |
+| --- | --- | --- |
+| `never` | Saving never changes the binding | — |
+| `newOnly` | A newly created row is bound; editing an existing one is not | `batch`, `share`, `triage` |
+| `always` | Any save binds the row | `groupedWallpaper` |
+
+The grouped wallpaper settings row opens the editor directly and has no separate
+picker, which is why its default is `always`. Batch and share keep their radio
+lists, so their default preserves the previous "new binds, edit does not"
+behaviour. Triage is excluded: its pad assigns rows to slots, not to a
+`BatchProfileKind` binding.
 
 The one-time migration reads the legacy per-kind `isActive` row into each role's
 binding and writes `batch.presetBindingsMigrated`. A null binding after that is
@@ -395,10 +419,11 @@ reuses it instead of inventing a second prompt policy.
 | Surface | Reads | Writes |
 | --- | --- | --- |
 | Run sheet | runnable catalog, profiles | a profile on save |
+| Preset editor | the whole preset pool, the selected row, bindings, save policy | name/description/chain, add/delete, save-as-new, bind |
 | Progress dialog | controller counts and state | cancel |
 | Results album banner | pending rows, output folder | replace (batch folder only) / move back |
 | Results page | all rows, app entries for thumbnails | replace / move back, selection |
-| Settings › Batch | settings, profiles, pending count | result mode, active profile, add/edit/delete profile, preset serial mode |
+| Settings › Batch | settings, profiles, pending count | result mode, active profile, add/edit/delete profile, preset serial mode, per-entry save binding |
 | Settings › Copy & share | retention, share profiles, share folder | retention, active share profile, add/edit/delete share profile |
 | Share confirmation panel | bound preset, chain, folder, retention | edit preset, edit actions, open target/cleanup, run, remember silence |
 | Share album | app entries in the share folder | ordinary multi-select share/delete |

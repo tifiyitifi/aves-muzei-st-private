@@ -69,7 +69,7 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
     await Navigator.of(context).push(
       MaterialPageRoute(
         settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
-        builder: (_) => BatchPresetEditorPage(kind: profile?.kind ?? BatchProfileKind.share, profile: profile),
+        builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.share, profile: profile),
       ),
     );
     if (mounted) await _load();

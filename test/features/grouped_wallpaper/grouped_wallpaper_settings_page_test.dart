@@ -1,3 +1,7 @@
+import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
+import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/grouped_wallpaper/db/wallpaper_group_store.dart';
@@ -68,6 +72,19 @@ void main() {
     // The page grew past one viewport: the share switches are below the fold.
     await tester.scrollUntilVisible(find.text('Run share copy silently'), 200);
     expect(find.widgetWithText(SwitchListTile, 'Run share copy silently'), findsOneWidget);
+  });
+
+  testWidgets('the preset tile opens the pool editor directly', (tester) async {
+    await batchSettings.setBoundPresetId(BatchProfileKind.groupedWallpaper, BatchProfileStore.defaultIdFor(BatchProfileKind.groupedWallpaper));
+    await tester.pumpWidget(wrap(GroupedWallpaperSettingsPage(groupId: 'group-a', controller: controller)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ListTile, 'Grouped wallpaper batch preset'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BatchPresetEditorPage), findsOneWidget);
+    expect(find.byType(DropdownButton<String>), findsOneWidget);
+    expect(find.text('Edit preset'), findsOneWidget);
   });
 
   testWidgets('the notification surfaces are chosen with a multi-select', (tester) async {

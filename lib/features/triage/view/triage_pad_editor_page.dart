@@ -152,25 +152,24 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
   }
 
   Future<void> _createPreset(int index) async {
-    final before = _profiles.map((profile) => profile.id).toSet();
-    final created = await Navigator.of(context).push<bool>(
+    final createdId = await Navigator.of(context).push<String>(
       MaterialPageRoute(
         settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
-        builder: (_) => const BatchPresetEditorPage(kind: BatchProfileKind.triage),
+        builder: (_) => const BatchPresetEditorPage(kind: BatchProfileKind.triage, bindEntryPoint: false),
       ),
     );
-    if (created != true || !mounted) return;
+    if (!mounted) return;
     await _loadPresets();
     if (!mounted) return;
-    final newest = _profiles.where((profile) => !before.contains(profile.id)).sortedBy((profile) => profile.createdAt).lastOrNull;
-    if (newest != null) setState(() => _slots[index] = newest.id);
+    final created = createdId == null ? null : _profileOf(createdId);
+    if (created != null) setState(() => _slots[index] = created.id);
   }
 
   Future<void> _editPreset(BatchProfile profile) async {
-    await Navigator.of(context).push<bool>(
+    await Navigator.of(context).push<String>(
       MaterialPageRoute(
         settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
-        builder: (_) => BatchPresetEditorPage(kind: profile.kind, profile: profile),
+        builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.triage, profile: profile, bindEntryPoint: false),
       ),
     );
     if (mounted) await _loadPresets();

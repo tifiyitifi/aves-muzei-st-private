@@ -3812,6 +3812,25 @@
       }
     }
   },
+  "batchPresetSaveBindingSection": "When a preset is saved",
+  "batchPresetSaveBindingHint": "Choose whether saving a preset also makes it the one an entry point uses.",
+  "batchPresetSaveBindingNever": "Never",
+  "batchPresetSaveBindingNewOnly": "New preset only",
+  "batchPresetSaveBindingAlways": "Always",
+  "batchPresetSaveBindingGrouped": "Grouped wallpaper",
+  "batchPresetUse": "Use this preset",
+  "batchPresetUsing": "Now using {name}",
+  "@batchPresetUsing": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "batchPresetUnsavedTitle": "Unsaved changes",
+  "batchPresetUnsavedBody": "Save this preset before continuing? Otherwise its edits will be discarded.",
+  "batchPresetDiscard": "Discard",
+  "batchPresetSaveAsNew": "Save as new preset",
   "batchSettingsPresetSerialReuse": "Reuse deleted preset numbers",
   "batchSettingsPresetSerialReuseDescription": "Off keeps new preset numbers increasing for this install. On fills the lowest free number.",
   "batchTriageSeedName": "sample move {number}",

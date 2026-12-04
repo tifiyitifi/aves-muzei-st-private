@@ -33,8 +33,12 @@ In scope:
   configurable limit (default 100); saved presets and share runs stay out of it;
 - suggested preset names (`serial`) and a separate description (default: the
   creation time), while editing a seed keeps its localized label;
+- one preset editor over the whole pool: switch rows, add a row, save in place,
+  save as new, delete, and bind the selected row explicitly;
 - saved presets are edited in place: the editor, the batch sheet and the share
   panel overwrite the same row instead of forcing a copy;
+- a per-entry save policy (`never` / `new only` / `always`) so a save can also
+  select the row for the entry point that opened the editor;
 - a results folder that behaves like an app album, reachable from the results
   page and the settings page, with a "show in album" action in the viewer;
 - copy & share: the same chain into a temporary share folder, with retention;
@@ -73,6 +77,7 @@ Out of scope for v1:
 | Run history | ad-hoc normal batch only; default 100, `batch.runHistoryLimit` 0–1000 |
 | Preset name suggestion | `Preset {serial}`; the description defaults to the creation time |
 | Preset serials | monotonic by default; `batch.presetSerialReuseGaps` can fill deleted numbers |
+| Preset save binding | per entry; `batch`/`share` default to `newOnly`, `groupedWallpaper` to `always`, `never` is available |
 | Name-copying presets | fresh dates + file names; filename band + file names |
 | Entry points | collection multi-select action, viewer action, Settings › Batch, grouped wallpaper view pad |
 | Settings page | `/settings/batch` |

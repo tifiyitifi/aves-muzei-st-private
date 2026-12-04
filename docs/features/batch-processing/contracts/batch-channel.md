@@ -59,10 +59,14 @@ places: the Dart enum, the native registry, and the view catalog.
 | `image.convert` | `format`, `quality` |
 | `decorate.footer` | `text`, `bandPercent` (legacy `bandHeightPercent`), `textSizePercent`, `edge` (`top`/`bottom`/`left`/`right`; legacy `atTop`), `rotation` (`clockwise`/`counterclockwise`), `includeExtension`; native also reads `background`, `foreground` |
 | `decorate.footer.trim` | `edges` (list of `top`/`bottom`/`left`/`right`; legacy `edge` `bottom`/`top`/`both`), `autoDetect`, `heightPercent` (manual thickness), `tolerancePercent`, `maxLabelLinePercent` |
-| `file.copyName` | `includeExtension`, `blankLineBetween` (defaults true; native only formats the per-item name) |
 | `file.time` | `enabled` (defaults true) |
 
 Unknown settings keys are ignored. Unknown tool ids are skipped (`RUN-6`).
+
+The copy-name tool (`file.copyName`) is Dart-only: it is a run-level clipboard
+effect (`clipboard` stage) and is never sent over this channel, so it has no
+native registry entry. Its `includeExtension` and `blankLineBetween` settings stay
+on the Dart action; the formatter is `lib/features/batch_ops/model/batch_names.dart`.
 
 ### Name pattern
 
@@ -172,8 +176,10 @@ not a safety net.
 
 ## Compatibility
 
-- Adding a tool: new id in both registries, new catalog entry. A profile saved
-  before the tool existed still loads (`PRF-7`).
+- Adding a tool: new id in both registries, new catalog entry. A Dart-only tool
+  (such as copy-name) has only the Dart enum and the view catalog; it never
+  appears in `tools`. A profile saved before the tool existed still loads
+  (`PRF-7`).
 - Adding an event field: optional on the Dart side; the reader defaults it.
 - Adding a method: `notImplemented` is answered for anything the handler does not
   know, so an older app ignores a newer call.

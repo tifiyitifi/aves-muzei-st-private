@@ -44,7 +44,10 @@ enum BatchToolKind {
 /// placement and metadata are applied afterwards by Dart, so a chain is always
 /// executed in this stage order regardless of the row order the editor shows.
 enum BatchActionStage {
-  /// Pixel work, handled by the native batch engine.
+  /// The native stage: pixel work, conversion and the refresh-time copy.
+  ///
+  /// This is the only stage that writes a file into the run's output folder,
+  /// which is what [BatchAction.producesRunOutput] reports.
   process,
 
   /// Move/copy the current file (the result when the chain processed pixels,
@@ -56,6 +59,12 @@ enum BatchActionStage {
 
   /// Move the source to the recycle bin, always after the other stages.
   trash,
+
+  /// A run-level side effect, never applied per file.
+  ///
+  /// The controller collects the finished source names and writes them once
+  /// after the item stages have settled, so this stage writes no result.
+  clipboard,
 }
 
 /// One configured action in a batch chain.
@@ -79,6 +88,7 @@ class BatchAction {
     .fileMove || .fileCopy => BatchActionStage.placement,
     .tagAdd || .tagRemove || .rating || .favourite => BatchActionStage.metadata,
     .fileTrash => BatchActionStage.trash,
+    .copyName => BatchActionStage.clipboard,
     .recipe ||
     .filter ||
     .adjust ||
@@ -89,13 +99,21 @@ class BatchAction {
     .convert ||
     .footer ||
     .footerTrim ||
-    .refreshTime ||
-    .copyName => BatchActionStage.process,
+    .refreshTime => BatchActionStage.process,
   };
 
   /// Whether Dart applies this action after the native job, instead of sending
   /// it to the native tool registry.
   bool get runsInDart => stage != BatchActionStage.process;
+
+  /// Whether this action makes the engine write a file below the run's output
+  /// folder.
+  ///
+  /// Only the native `process` stage writes: a pixel tool, a conversion or the
+  /// refresh-time copy. File placement writes elsewhere (or moves the source),
+  /// metadata and trash change the source without a new result, and the
+  /// clipboard tool writes no file at all.
+  bool get producesRunOutput => stage == BatchActionStage.process;
 
   /// Whether the action has the target it needs before it can run.
   ///
@@ -285,6 +303,9 @@ abstract final class BatchActions {
   static BatchAction refreshTime() => const BatchAction(kind: BatchToolKind.refreshTime, settings: {'enabled': true});
 
   /// Copies the source file names of the finished items to the clipboard.
+  ///
+  /// A run-level effect, not a pipeline tool: it never writes a file, so a
+  /// chain whose only action is this one leaves the results folder untouched.
   ///
   /// [includeExtension] is off by default: the copied name is the stem, so
   /// `IMG_1234.jpg` is copied as `IMG_1234`, while `2024.05.vacation` is left

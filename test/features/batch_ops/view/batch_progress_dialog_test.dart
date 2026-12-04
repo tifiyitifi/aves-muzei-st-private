@@ -103,10 +103,6 @@ void main() {
   testWidgets('a completed run keeps its completion page until it is closed', (tester) async {
     final choices = <bool>[];
     await openDialog(tester, autoCloseOnDone: false, onAutoCloseChanged: choices.add, actions: [BatchActions.copyName()]);
-
-    service
-      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', clipboardName: 'IMG_0001'))
-      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 1));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);

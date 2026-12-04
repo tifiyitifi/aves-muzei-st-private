@@ -4,6 +4,7 @@ import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_issue.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
+import 'package:aves/features/batch_ops/model/batch_names.dart';
 import 'package:aves/features/batch_ops/services/batch_entry_actions.dart';
 import 'package:aves/features/batch_ops/services/batch_result_recorder.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
@@ -148,10 +149,10 @@ class BatchRunController extends ChangeNotifier {
     _state = BatchRunState.running;
     notifyListeners();
 
-    // A chain with no pixel tool needs no native job at all. Running it directly
-    // is what makes "move", "copy", "trash" and metadata presets cheap: the file
-    // is not copied into the results folder first.
-    if (!actions.any((action) => action.enabled && !action.runsInDart)) {
+    // A chain with no output-writing tool needs no native job at all. Running it
+    // directly is what makes "move", "copy", "trash", metadata and copy-name
+    // presets cheap: no file is copied into the results folder first.
+    if (!actions.any((action) => action.enabled && action.producesRunOutput)) {
       await _runDartOnly(images, actions);
       return;
     }
@@ -181,17 +182,25 @@ class BatchRunController extends ChangeNotifier {
 
   /// Applies a chain made only of Dart actions, one entry at a time.
   ///
+  /// The clipboard is a run-level side effect: the names are collected from the
+  /// items whose whole chain finished and written once after the loop, so a
+  /// cancelled run still keeps the names of the items it completed. No result
+  /// row is recorded because this path never writes an output file.
+  ///
   /// The progress stream is not involved, so the controller still has to settle
   /// itself: the progress dialog and the caller await [settled].
   Future<void> _runDartOnly(List<AvesEntry> images, List<BatchAction> actions) async {
+    final perEntryActions = actions.where((action) => action.enabled && action.runsInDart && action.stage != BatchActionStage.clipboard).toList(growable: false);
+    final copiesNames = _enabledCopyNameAction() != null;
     try {
       for (var index = 0; index < images.length; index++) {
         final entry = images[index];
         if (_cancelRequested) break;
-        final result = await entryActions.apply(entry: entry, actions: actions);
+        final result = perEntryActions.isEmpty ? const BatchEntryActionResult.noop() : await entryActions.apply(entry: entry, actions: perEntryActions);
         if (_cancelRequested) break;
         if (result.success) {
           _done++;
+          if (copiesNames) _collectClipboardName(index);
           _lastOutputUri = result.entry?.uri ?? entry.uri;
         } else {
           _failed++;
@@ -199,6 +208,7 @@ class BatchRunController extends ChangeNotifier {
         }
         notifyListeners();
       }
+      if (copiesNames) await _writeClipboardNames();
       _chainSettled = true;
       _finish(_cancelRequested ? BatchRunState.cancelled : BatchRunState.done);
     } catch (error, stack) {
@@ -226,9 +236,6 @@ class BatchRunController extends ChangeNotifier {
       case BatchEventType.itemDone:
         _done++;
         _lastOutputUri = event.uri ?? _lastOutputUri;
-        final index = event.index;
-        final clipboardName = event.clipboardName;
-        if (index != null && clipboardName != null) _clipboardNames[index] = clipboardName;
         _enqueueRecord(event);
       case BatchEventType.itemFailed:
         _failed++;
@@ -281,11 +288,13 @@ class BatchRunController extends ChangeNotifier {
     // `fileTrash` would pass a null source and trash the freshly written result.
     final source = _sourceByUri[_items[index].uri];
     var current = await resolveTransferredEntry(resultUri);
-    final dartActions = _actions.where((action) => action.enabled && action.runsInDart).toList(growable: false);
-    if (dartActions.isNotEmpty) {
+    final perEntryActions = _actions
+        .where((action) => action.enabled && action.runsInDart && action.stage != BatchActionStage.clipboard)
+        .toList(growable: false);
+    if (perEntryActions.isNotEmpty) {
       // A placement must act on the result; falling back to the source would
       // move the user's original when the result cannot be read back yet.
-      final hasPlacement = dartActions.any((action) => action.stage == BatchActionStage.placement);
+      final hasPlacement = perEntryActions.any((action) => action.stage == BatchActionStage.placement);
       final target = current ?? (hasPlacement ? null : source);
       if (target == null) {
         _dartFailed++;
@@ -294,7 +303,7 @@ class BatchRunController extends ChangeNotifier {
         notifyListeners();
         return;
       }
-      final outcome = await entryActions.apply(entry: target, actions: dartActions, source: source);
+      final outcome = await entryActions.apply(entry: target, actions: perEntryActions, source: source);
       if (!outcome.success) {
         _dartFailed++;
         _dartFailedIndices.add(index);
@@ -306,11 +315,17 @@ class BatchRunController extends ChangeNotifier {
       if (current.uri != resultUri) _lastOutputUri = current.uri;
     }
 
+    // The native success is not the whole chain, so only a name collected here
+    // may join the run's clipboard list. A clipboard-only chain keeps `current`
+    // unresolved instead of falling back to the source, which is what keeps the
+    // recorded result pointing at the file the engine wrote.
+    _collectClipboardName(index);
+
     // A copy leaves the processed result in the results folder and puts a second
     // file in the album. The row must point at the result: recording the copy
     // would leave the result unactionable, and the copy is outside the results
     // tree anyway.
-    final copied = dartActions.any((action) => action.kind == BatchToolKind.fileCopy);
+    final copied = perEntryActions.any((action) => action.kind == BatchToolKind.fileCopy);
     final recorded = copied ? await resolveTransferredEntry(resultUri) : current;
     await _record(
       BatchRecordedItem(
@@ -339,19 +354,28 @@ class BatchRunController extends ChangeNotifier {
 
   /// Writes the run's clipboard list once no later stage can fail an item.
   ///
-  /// The native engine reports a name only for an item whose pixel pipeline
-  /// finished; [index] still has to survive placement and metadata. A chain with
-  /// no Dart stage has nothing left to fail, so it writes at `jobDone`; a mixed
-  /// chain waits behind the record queue, which is what makes the failure set
-  /// final. A failure contributes nothing, and an empty list leaves the previous
-  /// clipboard content alone.
+  /// The names are collected while the record queue runs, so this cannot look
+  /// at [_clipboardNames] now: the enabled copy-name action decides whether the
+  /// write is queued, and the write itself runs after the last item's placement
+  /// and metadata stage. A failure contributes nothing, and an empty list
+  /// leaves the previous clipboard content alone.
   void _enqueueClipboardWrite() {
-    if (_clipboardNames.isEmpty) return;
-    if (_hasDartStage) {
-      _recordQueue = _recordQueue.then((_) => _writeClipboardNames());
-    } else {
-      unawaited(_writeClipboardNames());
-    }
+    if (_enabledCopyNameAction() == null) return;
+    _recordQueue = _recordQueue.then((_) => _writeClipboardNames());
+  }
+
+  /// Adds one finished item's source name to the run's clipboard list.
+  ///
+  /// Called only after the item's whole Dart stage succeeded, so an item whose
+  /// placement or metadata failed contributes no name (`FR-39`). The name is
+  /// always the source name, never the result the run wrote.
+  void _collectClipboardName(int index) {
+    final copyName = _enabledCopyNameAction();
+    if (copyName == null || index < 0 || index >= _items.length) return;
+    _clipboardNames[index] = batchClipboardName(
+      _items[index].displayName,
+      includeExtension: copyName.settings['includeExtension'] == true,
+    );
   }
 
   Future<void> _writeClipboardNames() async {

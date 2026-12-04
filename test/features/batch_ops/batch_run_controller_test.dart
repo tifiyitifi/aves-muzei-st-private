@@ -124,11 +124,11 @@ void main() {
   });
 
   test('writes the finished names once after the whole chain', () async {
-    await controller.run(entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')}, actions: [BatchActions.copyName()]);
+    await controller.run(entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')}, actions: [BatchActions.rotate(), BatchActions.copyName()]);
 
     service
-      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', clipboardName: 'IMG_0001'))
-      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 1, entryId: 2, uri: 'content://media/20', clipboardName: 'IMG_0002'))
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10'))
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 1, entryId: 2, uri: 'content://media/20'))
       ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 2));
 
     await controller.recordsSettled;
@@ -138,15 +138,22 @@ void main() {
     expect(controller.copiedNames, 2);
   });
 
+  test('a copy-name-only chain runs no native job and records no result', () async {
+    await controller.run(entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')}, actions: [BatchActions.copyName()]);
+
+    // The names are display text, not photos: nothing is copied into the
+    // results folder and no result row is written.
+    expect(service.job, isNull);
+    expect(recorder.recorded, isEmpty);
+    expect(controller.state, BatchRunState.done);
+    expect(controller.done, 2);
+    expect(controller.copiedNames, 2);
+    expect((appService as FakeAppService).lastCopiedText, 'IMG_0001\n\nIMG_0002');
+  });
+
   test('copy-name can pack the names one per line', () async {
     await controller.run(entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')}, actions: [BatchActions.copyName(blankLineBetween: false)]);
 
-    service
-      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', clipboardName: 'IMG_0001'))
-      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 1, entryId: 2, uri: 'content://media/20', clipboardName: 'IMG_0002'))
-      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 2));
-
-    await controller.recordsSettled;
     await pumpEventQueue();
 
     expect((appService as FakeAppService).lastCopiedText, 'IMG_0001\nIMG_0002');
@@ -190,12 +197,6 @@ void main() {
       entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')},
       actions: [BatchActions.copyName(), BatchActions.addTag('keep')],
     );
-
-    service
-      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', clipboardName: 'IMG_0001'))
-      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 1, entryId: 2, uri: 'content://media/20', clipboardName: 'IMG_0002'))
-      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 2));
-    await mixed.recordsSettled;
     mixed.dispose();
 
     expect(mixed.issues, hasLength(1));
@@ -212,12 +213,6 @@ void main() {
       entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')},
       actions: [BatchActions.copyName(), BatchActions.addTag('keep')],
     );
-
-    service
-      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', clipboardName: 'IMG_0001'))
-      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 1, entryId: 2, uri: 'content://media/20', clipboardName: 'IMG_0002'))
-      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 2));
-    await mixed.recordsSettled;
     mixed.dispose();
 
     // The first item finished the whole chain; the second one failed its tag
@@ -231,11 +226,6 @@ void main() {
     final actions = _FakeEntryActions()..failures = {'content://media/1'};
     final mixed = BatchRunController(service: service, recorder: recorder, entryActions: actions);
     await mixed.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: [BatchActions.copyName(), BatchActions.addTag('keep')]);
-
-    service
-      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10', clipboardName: 'IMG_0001'))
-      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 1));
-    await mixed.recordsSettled;
     mixed.dispose();
 
     expect((appService as FakeAppService).lastCopiedText, isNull);

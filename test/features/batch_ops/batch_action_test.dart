@@ -102,6 +102,21 @@ void main() {
       expect(BatchActions.rotate().runsInDart, isFalse);
     });
 
+    test('only a writing tool puts a file in the run output folder', () {
+      expect(BatchActions.rotate().producesRunOutput, isTrue);
+      expect(BatchActions.refreshTime().producesRunOutput, isTrue);
+      expect(BatchActions.convert().producesRunOutput, isTrue);
+      expect(BatchActions.footer().producesRunOutput, isTrue);
+
+      expect(BatchActions.copyName().producesRunOutput, isFalse);
+      expect(BatchActions.moveTo('Pictures/trips').producesRunOutput, isFalse);
+      expect(BatchActions.copyTo('Pictures/trips').producesRunOutput, isFalse);
+      expect(BatchActions.trash().producesRunOutput, isFalse);
+      expect(BatchActions.addTag('Trip').producesRunOutput, isFalse);
+      expect(BatchActions.setRating(4).producesRunOutput, isFalse);
+      expect(BatchActions.setFavourite(true).producesRunOutput, isFalse);
+    });
+
     test('a file or tag action is not configured until its target is chosen', () {
       expect(BatchActions.moveTo('').isConfigured, isFalse);
       expect(BatchActions.copyTo('   ').isConfigured, isFalse);
@@ -114,6 +129,9 @@ void main() {
     test('copy-name tool copies the source stem by default', () {
       final action = BatchActions.copyName();
       expect(action.kind, BatchToolKind.copyName);
+      expect(action.stage, BatchActionStage.clipboard);
+      expect(action.runsInDart, isTrue);
+      expect(action.producesRunOutput, isFalse);
       expect(action.settings['includeExtension'], isFalse);
       expect(action.settings['blankLineBetween'], isTrue);
       expect(action.toToolSpec()['id'], 'file.copyName');
@@ -164,6 +182,7 @@ void main() {
         ],
         actions: [
           BatchActions.rotate(),
+          BatchActions.copyName(),
           BatchActions.moveTo('Pictures/aves_batch_results/1'),
           BatchActions.addTag('Trip'),
         ],
@@ -172,6 +191,18 @@ void main() {
       final tools = job.toMap()['tools'] as List;
       expect(tools, hasLength(1));
       expect((tools.single as Map)['id'], 'refra.rotate');
+    });
+
+    test('a copy-name-only chain sends no native tool', () {
+      final job = BatchJob(
+        jobId: 'job',
+        items: const [
+          BatchItem(entryId: 1, uri: 'content://media/1', displayName: 'IMG_0001.jpg'),
+        ],
+        actions: [BatchActions.copyName()],
+      );
+
+      expect(job.toMap()['tools'], isEmpty);
     });
 
     test('sends the default output folder', () {

@@ -32,10 +32,9 @@ collection/viewer action
   -> BatchRunController.run()          builds BatchJob, subscribes to the stream
   -> batch_stream channel              arguments are the whole job
   -> BatchStreamHandler                parses, launches on the IO scope
-  -> BatchExecutor                     one item at a time, cancellation between items,
-                                       reports each finished item's clipboard name
+  -> BatchExecutor                     one item at a time, cancellation between items
   -> BatchToolRegistry                 tools describe work, they never touch pixels
-  -> BatchPipeline                     adjustments/resize/footer/footerTrim/format/refreshTime/copyName
+  -> BatchPipeline                     adjustments/resize/footer/footerTrim/format/refreshTime
   -> RefraBakeRunner                   no-pixel chain: byte copy
                                        otherwise: one decode, trim, replay, composite, one encode
   -> MediaStore insert                 relative path + name pattern + format
@@ -51,17 +50,24 @@ once.
 
 ### File and metadata stage
 
-`BatchActionStage` splits a chain into `process`, `placement`, `metadata` and
-`trash`. `BatchJob.toMap` sends only `process` tools to the native registry. The
-controller applies the other stages through `BatchEntryActionsService`, after
-`itemDone` for a mixed chain, or directly when no process tool is enabled. A
-plain move therefore never copies the file into the results folder first.
+`BatchActionStage` splits a chain into `process`, `placement`, `metadata`,
+`trash` and `clipboard`. `BatchJob.toMap` sends only `process` tools to the native
+registry; `process` is also the only stage that writes a file into the run's
+output folder (`BatchAction.producesRunOutput`). The controller applies the other
+stages through `BatchEntryActionsService`, after `itemDone` for a mixed chain, or
+directly when no writing tool is enabled. A plain move therefore never copies the
+file into the results folder first, and a copy-name-only run never starts the
+native job at all.
 
-The stage order is fixed: process → placement → metadata → trash. Placement and
-metadata act on the current file (the produced result when there was a process
-tool), while trash always acts on the original source. An output is undone by
-deleting it; a move of a source is undone by moving it back. `BatchAppliedChange`
-is the shared inverse record.
+`clipboard` is not a per-item stage: the copy-name tool only makes the run
+collect source names, and the controller writes them once after the item stages
+have settled. It has no file, no destination and no permission prompt.
+
+The per-item order is fixed: process → placement → metadata → trash. Placement
+and metadata act on the current file (the produced result when there was a
+process tool), while trash always acts on the original source. An output is
+undone by deleting it; a move of a source is undone by moving it back.
+`BatchAppliedChange` is the shared inverse record.
 
 ### Item isolation
 
@@ -77,20 +83,23 @@ is `itemSkipped`, counted separately and never recorded.
 
 ### The clipboard is a run-level side effect
 
-`file.copyName` does not touch pixels: the executor formats the source name of
-every item it finished and reports it with `itemDone`. The controller collects
-those names and writes one list through the app service once the Dart stage of
-the whole run has settled, so a multi-item run leaves one list instead of
-overwriting the clipboard per item and an item whose placement or metadata write
-failed contributes nothing. Names are separated by one blank line by default
-(`blankLineBetween`); the setting can pack them one per line. A chain with no
-Dart stage writes at `jobDone`; a mixed chain appends the write to the record
-queue, so it runs after the failure set is final. The completion page therefore
-reports the names that really reached the clipboard; a clipboard failure is
-logged and never turns a written file into a failed item. A cancelled run still
-copies the names of the items it finished. A chain with no pixel work still
-writes a result copy: a batch action always produces one, and the clipboard is
-attached to that run rather than replacing it.
+`copyName` does not touch pixels and does not write a file: it is a Dart
+`clipboard` stage, never sent to the native tool registry. The controller formats
+the source name of every item whose whole chain finished (`batch_names.dart`
+shares the known-extension rule with the footer label) and writes one list
+through the app service once the Dart stage of the whole run has settled, so a
+multi-item run leaves one list instead of overwriting the clipboard per item and
+an item whose placement or metadata failed contributes nothing. Names are
+separated by one blank line by default (`blankLineBetween`); the setting can pack
+them one per line. A mixed chain appends the write to the record queue, so it
+runs after the failure set is final; a Dart-only run writes after its loop. The
+completion page therefore reports the names that really reached the clipboard; a
+clipboard failure is logged and never turns a written file into a failed item. A
+cancelled run still copies the names of the items it finished.
+
+A chain that writes no result — copy-name, a move, trash or metadata — records
+nothing and does not offer the results page: the completion page and the snackbar
+report the names or the plain processed count instead.
 
 ### The completion page is the run's report
 
@@ -281,8 +290,8 @@ label) at one of four edges. Top/bottom use a horizontal label; left/right rotat
 the label 90 degrees, counterclockwise on the left and clockwise on the right by
 default. The automatic label drops a known image extension unless
 `includeExtension` is set, so `IMG_1234.jpg` reads as `IMG_1234` while
-`2024.05.vacation` is left alone. The clipboard tool uses the same `BatchNames`
-rule, so both surfaces show or copy the same stem.
+`2024.05.vacation` is left alone. The clipboard rule in `batch_names.dart` uses
+the same known-extension list, so both surfaces show or copy the same stem.
 
 The band thickness is relative to the body along the edge normal: height for
 top/bottom, width for left/right. The label can use the full edge length (94% of
@@ -317,15 +326,21 @@ once, so a corner is not measured twice; the crop happens right after decode
 (orientation already normal) and before the adjustment replay.
 
 
-### A chain with no pixel work
+### A chain that writes no result
 
-When the enabled tools need no pixels (`file.time`, `file.copyName`) and the
-output format is kept, the runner copies the source bytes into a new MediaStore
-row instead of decoding and encoding. EXIF is already in those bytes, so the copy
-step is skipped; only the modified time is written. An explicit convert tool
-defeats this path even when it says "keep", because the user may have chosen a
-quality. A provider or a name the copy path cannot handle falls back to the
-stream/bitmap path, so the item still finishes.
+A chain with no output-writing tool (`producesRunOutput`: pixel work, conversion
+or refresh time) runs entirely in Dart. Move, copy, trash, metadata and the
+clipboard act on the sources, so no result is recorded and the target folder stays
+untouched. A copy-name-only run also skips the share explainer, retention and the
+"results ready" bar.
+
+When the only writing tool is refresh time and the output format is kept, the
+runner copies the source bytes into a new MediaStore row instead of decoding and
+encoding. EXIF is already in those bytes, so the copy step is skipped; only the
+modified time is written. An explicit convert tool defeats this path even when it
+says "keep", because the user may have chosen a quality. A provider or a name the
+copy path cannot handle falls back to the stream/bitmap path, so the item still
+finishes.
 
 ## 6. Applying a result
 

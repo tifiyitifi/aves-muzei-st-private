@@ -62,13 +62,13 @@ class TriagePresetRunner {
     // can be deactivated while the native job runs.
     final presetName = batchPresetDisplayName(context, preset);
 
-    final pixelActions = actions.where((action) => action.stage == BatchActionStage.process).toList(growable: false);
+    final pixelActions = actions.where((action) => action.producesRunOutput).toList(growable: false);
     if (pixelActions.isNotEmpty && (!entry.isImage || entry.isRaw)) {
       return const TriageApplyResult.failure(message: 'unsupported');
     }
 
     final dartActions = <BatchAction>[];
-    for (final action in actions.where((action) => action.runsInDart)) {
+    for (final action in actions.where((action) => action.runsInDart && action.stage != BatchActionStage.clipboard)) {
       // Moving a file to the folder it is already in is a no-op; dropping the
       // action keeps a chain of "move then tag" working on the tag.
       if (action.kind == BatchToolKind.fileMove) {

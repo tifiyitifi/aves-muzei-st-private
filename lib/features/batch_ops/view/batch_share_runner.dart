@@ -78,6 +78,11 @@ Future<void> runBatchSelection(
     return;
   }
 
+  // Only a writing tool puts a file in the run's output folder. A clipboard-,
+  // metadata- or move-only chain reports its own outcome and leaves the target
+  // folder (and the share retention) alone.
+  final writesResults = effectiveActions.any((action) => action.enabled && action.producesRunOutput);
+
   // A file action needs write access to its destination and, for a move or a
   // trash, to its origin. A metadata action needs the origin too. Ask once for
   // the whole selection before the job opens its progress dialog, where a
@@ -105,7 +110,7 @@ Future<void> runBatchSelection(
     if (!context.mounted) return;
   }
 
-  if (share) {
+  if (share && writesResults) {
     if (!await ensureBatchShareIntro(context)) return;
     if (!context.mounted) return;
     // Share output expires; the cleanup is bounded to the share folder and must
@@ -156,9 +161,20 @@ Future<void> runBatchSelection(
   await controller.settled;
   await controller.recordsSettled;
   final done = controller.done;
+  final total = controller.total;
+  final copiedNames = controller.copiedNames;
   controller.dispose();
-  if (!share) unawaited(batchResultsService.pruneSupersededFiles());
+  if (!share && writesResults) unawaited(batchResultsService.pruneSupersededFiles());
   if (!context.mounted || done == 0) return;
+
+  // A run that wrote no result has nothing to offer in the results page or the
+  // share album: report what it actually did, so the bar never opens an empty
+  // page.
+  if (!writesResults) {
+    final content = copiedNames > 0 ? l10n.batchNamesCopied(copiedNames) : l10n.batchDoneSummary(done, total);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(content), persist: false));
+    return;
+  }
 
   if (share) {
     final navigator = Navigator.maybeOf(context);

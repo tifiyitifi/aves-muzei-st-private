@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Partially superseded by: `0039-a-copy-name-only-run-writes-no-file` (the name formatting moves to Dart; the one write still follows the whole chain)
+
 ## Context
 
 `0024` put the single clipboard write at the end of the native loop, so the

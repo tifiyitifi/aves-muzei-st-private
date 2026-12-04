@@ -65,18 +65,6 @@ data class ResizeSpec(
 )
 
 /**
- * Reports the source file name of each finished item to the controller.
- *
- * [includeExtension] decides whether the copied name keeps its known image
- * extension. This is a run-level side effect, not per-item pixel work: the
- * executor formats each name with `itemDone`, and the controller writes the
- * clipboard after the Dart stage of every item has settled.
- */
-data class CopyNameSpec(
-    val includeExtension: Boolean = false,
-)
-
-/**
  * What a chain of tools accumulates for one image.
  *
  * Tools never touch pixels themselves. They describe the work here, and
@@ -93,7 +81,6 @@ class BatchPipeline {
     var format: String? = null
     var quality: Int? = null
     var refreshTime: Boolean = false
-    var copyName: CopyNameSpec? = null
 
     /** Whether any tool needs the decoded pixels. */
     val needsPixels: Boolean

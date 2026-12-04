@@ -23,7 +23,8 @@ In scope:
   a rotated label on the left/right, and removed per image on any selected edge;
 - a copy-name action that puts the finished source names on the clipboard once
   per run, with an optional extension and a blank line between names by default,
-  and built-in presets that combine it with fresh dates or the filename band;
+  without writing a file (a copy-name-only run produces no result), and built-in
+  presets that combine it with fresh dates or the filename band;
 - a completion page that stays after a successful run until the user opts into
   auto-closing it, and that always stays when the run has a failed or skipped
   photo, listing each file with its reason;
@@ -67,7 +68,7 @@ Out of scope for v1:
 | Name pattern, replace previous | `{name}` |
 | Name pattern, keep versions | `{name}_{date}` |
 | Name pattern, copy & share | `{name}_{date}` |
-| Clipboard tool | `file.copyName`, one write per run after the whole chain, source names only, one blank line between names by default |
+| Clipboard tool | `copyName` Dart `clipboard` stage, one write per run after the whole chain, source names only, no file, one blank line between names by default |
 | Completion page | kept after a successful run; `batch.doneAutoClose` default off; a run with issues always keeps its report |
 | Run history | ad-hoc normal batch only; default 100, `batch.runHistoryLimit` 0–1000 |
 | Preset name suggestion | `Preset {serial}`; the description defaults to the creation time |
@@ -108,7 +109,7 @@ says where the change belongs.
 | Dart views | `lib/features/batch_ops/view/` (including `batch_issue_text.dart`) |
 | Native engine | `android/app/src/main/kotlin/deckers/thibault/aves/features/batch/` |
 | Schema | `lib/features/drift_db/migration/migration_v17.dart`, `migration_v22.dart` |
-| Tests | `test/features/batch_ops/`, `test/features/drift_db/migration_v17_test.dart`, `migration_v22_test.dart`, `test/utils/android_file_utils_test.dart`, `android/app/src/test/kotlin/deckers/thibault/aves/features/batch/` (including `BatchNamesTest`) |
+| Tests | `test/features/batch_ops/` (including `batch_names_test.dart`), `test/features/drift_db/migration_v17_test.dart`, `migration_v22_test.dart`, `test/utils/android_file_utils_test.dart`, `android/app/src/test/kotlin/deckers/thibault/aves/features/batch/` (including `BatchNamesTest` for the footer/output name rule) |
 | L10n keys | `lib/l10n/app_en.arb` (`batch*`, `batchShare*`, `settingsBatch*`, `aboutKnownIssues5..7`) |
 
 The feature is a self-contained slice: upstream trees only gain the action

@@ -131,14 +131,6 @@ class BatchEvent {
   final int? failed;
   final int? skipped;
 
-  /// The source name this finished item contributes to the run's clipboard
-  /// list, already formatted for the copy-name tool. Absent when the item did
-  /// not finish or the chain does not copy names.
-  ///
-  /// The controller collects these and writes the clipboard once the Dart stage
-  /// of every item has finished, so a metadata or placement failure can keep its
-  /// name out of the list.
-  final String? clipboardName;
   final bool cancelled;
 
   /// Result file facts carried by `itemDone`, read back from the MediaStore row
@@ -159,7 +151,6 @@ class BatchEvent {
     this.done,
     this.failed,
     this.skipped,
-    this.clipboardName,
     this.cancelled = false,
     this.path,
     this.name,
@@ -182,7 +173,6 @@ class BatchEvent {
       done: asInt(map['done']),
       failed: asInt(map['failed']),
       skipped: asInt(map['skipped']),
-      clipboardName: map['clipboardName'] as String?,
       cancelled: map['cancelled'] == true,
       path: map['path'] as String?,
       name: map['name'] as String?,

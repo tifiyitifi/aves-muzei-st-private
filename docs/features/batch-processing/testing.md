@@ -41,11 +41,12 @@ Which file holds which rule family:
 
 | File | Rule families |
 | --- | --- |
-| `test/features/batch_ops/batch_action_test.dart` | `RUN-1`, `RUN-3`, `RUN-7`, `RUN-8`, `RUN-13`, `RUN-20`, `RUN-24`, `RUN-25`, `PRF-6`, `PRF-7` |
+| `test/features/batch_ops/batch_action_test.dart` | `RUN-1`, `RUN-3`, `RUN-7`, `RUN-8`, `RUN-13`, `RUN-20`, `RUN-24`, `RUN-25`, `RUN-27`, `PRF-6`, `PRF-7` |
+| `test/features/batch_ops/batch_names_test.dart` | `RUN-20`, `RUN-27` |
 | `test/features/batch_ops/batch_presets_test.dart` | `PRF-8`, `PRF-9`, `PRF-19` |
 | `test/features/batch_ops/batch_paths_test.dart` | `CLS-1` … `CLS-4`, `SHR-1` … `SHR-5` |
 | `test/features/batch_ops/batch_view_scope_test.dart` | `CLS-5` |
-| `test/features/batch_ops/batch_run_controller_test.dart` | `RUN-2`, `RUN-17`, `RUN-20`, `RUN-22`, `REC-1`, `REC-2`, `REC-6` |
+| `test/features/batch_ops/batch_run_controller_test.dart` | `RUN-2`, `RUN-17`, `RUN-20`, `RUN-22`, `RUN-27`, `REC-1`, `REC-2`, `REC-6` |
 | `test/features/batch_ops/batch_result_store_test.dart` | `REC-7` … `REC-9`, `REP-4`, `PRF-1` … `PRF-4`, `PRF-21` … `PRF-23`, `ACT-6`, `SHR-17` |
 | `test/features/batch_ops/batch_results_service_test.dart` | `REC-3` … `REC-5`, `REP-1`, `REP-2`, `REP-3`, `APP-1`, `APP-2`, `APP-4`, `APP-5`, `HOU-1` … `HOU-3`, `SHR-6` |
 | `test/features/batch_ops/batch_settings_test.dart` | `SHR-15`, `SHR-16`, `SHR-18`, `UI-10`, `HIS-2`, `PRF-23` |
@@ -66,7 +67,7 @@ Which file holds which rule family:
 | `test/features/drift_db/migration_v23_test.dart` | `SCH-4` |
 | `test/utils/android_file_utils_test.dart` | `SHR-7` |
 | `android/app/src/test/kotlin/.../features/batch/FooterBandDetectorTest.kt` | `RUN-14`, `RUN-15`, `RUN-21`, `RUN-26` |
-| `android/app/src/test/kotlin/.../features/batch/BatchNamesTest.kt` | `RUN-20` |
+| `android/app/src/test/kotlin/.../features/batch/BatchNamesTest.kt` | `RUN-13`, `REC-10` |
 
 Database tests need a full native sqlite3 on a Windows host; see `AGENTS.md`
 (`AVES_SQLITE3_DLL`). The Microsoft `winsqlite3.dll` is not a substitute.
@@ -205,7 +206,10 @@ file name.
     blank line between names after a multi-select run, without an extension; turn
     the separator switch off and run again: the names are packed one per line.
     Turn the extension switch on and run again: the extension is kept. Cancel
-    after one item: the finished names are still copied. (`RUN-20`)
+    after one item: the finished names are still copied. Select only Copy file
+    names and run: the results/share folder gains no file, the results page stays
+    empty, and the snackbar reports the copied names instead of ready results.
+    (`RUN-20`, `RUN-27`)
 31. Start a normal batch from a temporary chain and cancel it. Open the run
     sheet's history: the configuration is there, labelled with the time and the
     selected count; tap it and the same chain and target return. (`HIS-1`,

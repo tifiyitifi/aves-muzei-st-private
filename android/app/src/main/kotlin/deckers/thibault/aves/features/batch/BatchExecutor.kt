@@ -12,10 +12,8 @@ import kotlinx.coroutines.CancellationException
  * rest as failed/cancelled. Cancellation is checked before each item, never in
  * the middle of a write.
  *
- * The copy-name tool is reported per finished item instead of written here: the
- * Dart controller still has to apply placement and metadata, and only the names
- * that survive that stage may reach the clipboard. The controller writes the
- * single newline-separated list once the whole chain has settled.
+ * The clipboard is not part of this stage: the copy-name tool is a Dart
+ * run-level effect, so this executor only reports the file it wrote.
  */
 class BatchExecutor(
     private val context: Context,
@@ -44,20 +42,18 @@ class BatchExecutor(
                 when (val outcome = RefraBakeRunner(context).run(item, pipeline, job.output)) {
                     is BatchItemOutcome.Done -> {
                         done++
-                        val event = mutableMapOf<String, Any?>(
-                            "type" to "itemDone",
-                            "index" to index,
-                            "entryId" to item.entryId,
-                            "uri" to outcome.file.uri,
-                            "path" to outcome.file.path,
-                            "name" to outcome.file.displayName,
-                            "size" to outcome.file.sizeBytes,
-                            "mimeType" to outcome.file.mimeType,
+                        emit(
+                            mapOf(
+                                "type" to "itemDone",
+                                "index" to index,
+                                "entryId" to item.entryId,
+                                "uri" to outcome.file.uri,
+                                "path" to outcome.file.path,
+                                "name" to outcome.file.displayName,
+                                "size" to outcome.file.sizeBytes,
+                                "mimeType" to outcome.file.mimeType,
+                            ),
                         )
-                        pipeline.copyName?.let { spec ->
-                            event["clipboardName"] = BatchNames.formatCopiedName(item.displayName, spec.includeExtension)
-                        }
-                        emit(event)
                     }
                     is BatchItemOutcome.Skipped -> {
                         skipped++

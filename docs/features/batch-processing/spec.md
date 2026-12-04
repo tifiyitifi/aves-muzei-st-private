@@ -357,7 +357,8 @@ item's placement and metadata stage has settled, and SHALL include a known image
 extension only when the tool's switch asks for it. Consecutive names SHALL be
 separated by one blank line unless the tool asks for one name per line. A failed,
 skipped or cancelled item SHALL NOT add a name, including an item whose native
-pixel stage succeeded but whose placement or metadata stage failed.
+pixel stage succeeded but whose placement or metadata stage failed. The tool
+itself SHALL NOT write a file.
 
 Rules: `RUN-20`.
 
@@ -417,13 +418,14 @@ pixel tool. THE SYSTEM SHALL NOT send its id to the native tool registry.
 
 Rules: `ACT-1`, `ACT-2`.
 
-### FR-46 �� A chain without pixel work is not copied first
+### FR-46 — A chain without a writing tool is not copied first
 
-WHEN a chain has no pixel tool, THE SYSTEM SHALL apply its file and metadata
-actions directly to the sources and SHALL NOT write results into the results
-folder. A plain move is one file operation, not a copy and a move.
+WHEN a chain has no tool that writes an output (a pixel tool or refresh time),
+THE SYSTEM SHALL apply its file, metadata and clipboard actions directly to the
+sources and SHALL NOT write results into the results folder. A plain move is one
+file operation, not a copy and a move.
 
-Rules: `ACT-3`.
+Rules: `ACT-3`, `RUN-27`.
 
 ### FR-47 �� A move or copy names its destination album
 
@@ -526,6 +528,14 @@ THE SYSTEM SHALL keep the completion page open even when auto-close is on. WHEN
 the run is clean, THE SYSTEM MAY auto-close it.
 
 Rules: `RUN-22`, `RUN-23`.
+
+### FR-59 — A copy-name-only run writes no file
+
+WHEN the only enabled tool is the copy-name tool, THE SYSTEM SHALL run no native
+job, SHALL NOT write a result below either output folder, SHALL NOT record a
+result, and SHALL report the copied names instead of ready results.
+
+Rules: `RUN-27`.
 
 ## Non-goals
 

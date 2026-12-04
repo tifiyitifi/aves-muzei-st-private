@@ -48,13 +48,16 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
 - [x] Preset identity: schema v23 description/serial (`SCH-4`), in-place update
       (`PRF-21`, `PRF-22`), serial mode (`PRF-23`), share panel rows and remember
       (`SHR-25`, `SHR-26`) and the `sample move` triage seeds (`ACT-6`).
+- [x] Copy-name is a run-level Dart action: a chain that only copies names writes
+      no result and reports the clipboard, and a no-output run no longer opens an
+      empty results page (`RUN-27`, `0039`).
 
 ## Accepted gaps
 
 - The native executor has no host test; `RUN-4`, `RUN-5` and `APP-3` are `M` or
-  `-:` in the register. The clipboard write is native too: only the name
-  formatting is covered by `BatchNamesTest`; the write itself stays `-:`/`M`
-  until an instrumentation harness exists.
+  `-:` in the register. The clipboard write is Dart now: the name formatting is
+  covered by `batch_names_test.dart`, the write itself stays `-:`/`M` until an
+  instrumentation harness exists.
 - The byte-copy path and the skip event are native and were verified on a device;
   their register rows stay `-:`/`M` until a harness exists.
 - `status` keeps `applied` and `discarded` for a future tombstone, but v1 never

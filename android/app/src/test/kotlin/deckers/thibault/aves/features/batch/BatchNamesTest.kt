@@ -20,8 +20,8 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 
 /**
- * The clipboard tool and the footer label share one name rule. A wrong answer
- * either leaves an extension on a copied stem or eats part of a name that only
+ * The footer label and the output writer share one name rule. A wrong answer
+ * either leaves an extension on a stem or eats part of a name that only
  * contains a dot, so every case is a pure string row.
  */
 class BatchNamesTest {
@@ -42,12 +42,5 @@ class BatchNamesTest {
     @Test
     fun `only the last known extension is dropped`() {
         assertEquals("photo.backup", BatchNames.stripKnownExtension("photo.backup.jpg"))
-    }
-
-    @Test
-    fun `a copied name respects the extension flag`() {
-        assertEquals("IMG_0001", BatchNames.formatCopiedName("IMG_0001.jpg", includeExtension = false))
-        assertEquals("IMG_0001.jpg", BatchNames.formatCopiedName("IMG_0001.jpg", includeExtension = true))
-        assertEquals("2024.05.vacation", BatchNames.formatCopiedName("2024.05.vacation", includeExtension = false))
     }
 }

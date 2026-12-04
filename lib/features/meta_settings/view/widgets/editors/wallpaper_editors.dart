@@ -6,10 +6,12 @@ import 'package:aves/features/grouped_wallpaper/log.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_retention.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_nav_mode.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
 import 'package:aves/features/grouped_wallpaper/services/grouped_wallpaper_nav_controller.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_engine_link.dart';
 import 'package:aves/features/grouped_wallpaper/view/widgets/grouped_wallpaper_history_limit_dialog.dart';
+import 'package:aves/features/grouped_wallpaper/view/widgets/notification_surfaces_dialog.dart';
 import 'package:aves/features/meta_settings/model/setting_def.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
@@ -69,30 +71,24 @@ class WallpaperNavModeEditor extends StatelessWidget {
       );
 }
 
-/// A switch whose value lives in the wallpaper's AppMeta.
+/// Picks where the notification bar is shown.
 ///
-/// The value is read once when the tile is built: the settings page is a list,
-/// so a tile is created when it scrolls into view, which is soon enough and
-/// keeps a database read off every rebuild.
-class _WallpaperSwitchTile extends StatefulWidget {
-  final String title;
-  final String? subtitle;
-  final Future<bool> Function(WallpaperGroupStore store) read;
-  final Future<void> Function(WallpaperGroupStore store, bool value) write;
+/// The bar is one notification, so the choice is a set: none disables it
+/// entirely, one keeps the foreground service only while that surface is
+/// visible, and both is the previous always-on behaviour. The value lives in
+/// AppMeta like the other wallpaper switches, so it is read once when the tile
+/// is built.
+class WallpaperNotificationSurfacesEditor extends StatefulWidget {
+  final SettingDef def;
 
-  const new({
-    required this.title,
-    this.subtitle,
-    required this.read,
-    required this.write,
-  });
+  const new({super.key, required this.def});
 
   @override
-  State<_WallpaperSwitchTile> createState() => _WallpaperSwitchTileState();
+  State<WallpaperNotificationSurfacesEditor> createState() => _WallpaperNotificationSurfacesEditorState();
 }
 
-class _WallpaperSwitchTileState extends State<_WallpaperSwitchTile> {
-  bool? _value;
+class _WallpaperNotificationSurfacesEditorState extends State<WallpaperNotificationSurfacesEditor> {
+  Set<GroupedWallpaperNotificationSurface>? _value;
 
   @override
   void initState() {
@@ -102,53 +98,45 @@ class _WallpaperSwitchTileState extends State<_WallpaperSwitchTile> {
 
   Future<void> _load() async {
     try {
-      final value = await widget.read(await _store());
+      final value = await (await _store()).readNotificationSurfaces();
       if (!mounted) return;
       setState(() => _value = value);
     } catch (error, stack) {
-      groupedWallpaperLog.e('failed to read a wallpaper setting', error, stack);
+      groupedWallpaperLog.e('failed to read the notification surfaces', error, stack);
     }
   }
 
-  Future<void> _set(bool value) async {
-    setState(() => _value = value);
+  Future<void> _pick(Set<GroupedWallpaperNotificationSurface> initial) async {
+    final selected = await showNotificationSurfacesDialog(context, initial: initial, title: widget.def.title(context));
+    if (selected == null || !mounted) return;
+    setState(() => _value = selected);
     try {
-      await widget.write(await _store(), value);
+      final store = await _store();
+      await store.writeNotificationSurfaces(selected);
+      await wallpaperEngineLink.setNotificationSurfaces(selected);
     } catch (error, stack) {
-      groupedWallpaperLog.e('failed to write a wallpaper setting', error, stack);
+      groupedWallpaperLog.e('failed to write the notification surfaces', error, stack);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final value = _value;
-    return SwitchListTile(
-      value: value ?? true,
-      // Greyed until the stored value is known, so a tap can never write a value
-      // the user did not see.
-      onChanged: value == null ? null : (v) => unawaited(_set(v)),
-      title: Text(widget.title),
-      subtitle: widget.subtitle == null ? null : Text(widget.subtitle!),
+    final hint = widget.def.subtitle?.call(context);
+    return ListTile(
+      title: Text(widget.def.title(context)),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (value != null) AvesListSubtitle(notificationSurfacesSummary(context, value)),
+          if (hint != null) AvesListSubtitle(hint),
+        ],
+      ),
+      enabled: value != null,
+      onTap: value == null ? null : () => unawaited(_pick(value)),
     );
   }
-}
-
-/// The notification-bar switch.
-class WallpaperNotificationEditor extends StatelessWidget {
-  final SettingDef def;
-
-  const new({super.key, required this.def});
-
-  @override
-  Widget build(BuildContext context) => _WallpaperSwitchTile(
-        title: def.title(context),
-        subtitle: def.subtitle?.call(context),
-        read: (store) => store.readNotification(),
-        write: (store, value) async {
-          await store.writeNotification(value);
-          await wallpaperEngineLink.setNotification(value);
-        },
-      );
 }
 
 /// Picks which button set the unlocked notification bar shows.

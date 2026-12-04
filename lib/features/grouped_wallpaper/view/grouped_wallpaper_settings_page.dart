@@ -9,7 +9,9 @@ import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/grouped_wallpaper/db/wallpaper_group_store.dart';
 import 'package:aves/features/grouped_wallpaper/log.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_artwork_open_target.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_group.dart';
+import 'package:aves/features/grouped_wallpaper/view/widgets/notification_surfaces_dialog.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_engine_link.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_group_controller.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_auto_advance_page.dart';
@@ -57,7 +59,7 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
 
   WallpaperGroupStore? _store;
   GroupedWallpaperArtworkOpenTarget? _artworkOpenTarget;
-  bool? _notification;
+  Set<GroupedWallpaperNotificationSurface>? _notificationSurfaces;
   List<BatchProfile>? _sharePresets;
   bool? _shareSilent;
   bool _controllerReady = false;
@@ -77,13 +79,13 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
   Future<void> _load() async {
     WallpaperGroupStore? store;
     GroupedWallpaperArtworkOpenTarget? artworkOpenTarget;
-    bool? notification;
+    Set<GroupedWallpaperNotificationSurface>? notificationSurfaces;
     List<BatchProfile>? sharePresets;
     bool? shareSilent;
     try {
       store = WallpaperGroupStore(await getIt<AppDatabaseProvider>().open());
       artworkOpenTarget = await store.readViewArtworkOpenTarget();
-      notification = await store.readNotification();
+      notificationSurfaces = await store.readNotificationSurfaces();
     } catch (error, stack) {
       groupedWallpaperLog.e('failed to read the grouped wallpaper view settings', error, stack);
     }
@@ -116,7 +118,7 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
     setState(() {
       _store = store;
       _artworkOpenTarget = artworkOpenTarget;
-      _notification = notification;
+      _notificationSurfaces = notificationSurfaces;
       _sharePresets = sharePresets;
       _shareSilent = shareSilent;
       _controllerReady = controllerReady;
@@ -208,18 +210,24 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
     if (selected != null) await _setArtworkOpenTarget(selected);
   }
 
-  Future<void> _setNotification(bool enabled) async {
-    setState(() => _notification = enabled);
+  Future<void> _setNotificationSurfaces(Set<GroupedWallpaperNotificationSurface> surfaces) async {
+    setState(() => _notificationSurfaces = surfaces);
     final store = _store;
     if (store == null) return;
     try {
-      await store.writeNotification(enabled);
-      await wallpaperEngineLink.setNotification(enabled);
-      if (!mounted || enabled) return;
+      await store.writeNotificationSurfaces(surfaces);
+      await wallpaperEngineLink.setNotificationSurfaces(surfaces);
+      if (!mounted || surfaces.isNotEmpty) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.wallpaperNotificationOffHint)));
     } catch (error, stack) {
-      groupedWallpaperLog.e('failed to write the wallpaper notification setting', error, stack);
+      groupedWallpaperLog.e('failed to write the wallpaper notification surfaces', error, stack);
     }
+  }
+
+  Future<void> _pickNotificationSurfaces(Set<GroupedWallpaperNotificationSurface> initial) async {
+    final selected = await showNotificationSurfacesDialog(context, initial: initial, title: context.l10n.wallpaperNotificationSurfaces);
+    if (selected == null || !mounted) return;
+    await _setNotificationSurfaces(selected);
   }
 
   Future<void> _openAutoAdvance() async {
@@ -283,7 +291,7 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final artworkOpenTarget = _artworkOpenTarget;
-    final notification = _notification;
+    final notificationSurfaces = _notificationSurfaces;
     final sharePresets = _sharePresets;
     // The picker dialog is a separate widget below.
     final activeSharePreset = sharePresets?.firstWhereOrNull((profile) => profile.id == batchSettings.boundPresetId(BatchProfileKind.groupedWallpaper));
@@ -327,13 +335,14 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
                 onTap: group == null ? null : () => unawaited(_openEffects()),
               ),
               const Divider(height: 1),
-              SwitchListTile(
-                secondary: const Icon(AIcons.checked),
-                title: Text(l10n.wallpaperGroupNotification),
-                value: notification ?? true,
+              ListTile(
+                leading: const Icon(AIcons.checked),
+                title: Text(l10n.wallpaperNotificationSurfaces),
+                subtitle: notificationSurfaces == null ? null : Text(notificationSurfacesSummary(context, notificationSurfaces)),
                 // Greyed until the stored value is known, so a tap cannot write a
                 // value the user did not see.
-                onChanged: notification == null ? null : (value) => unawaited(_setNotification(value)),
+                enabled: notificationSurfaces != null,
+                onTap: notificationSurfaces == null ? null : () => unawaited(_pickNotificationSurfaces(notificationSurfaces)),
               ),
               ListTile(
                 leading: const Icon(AIcons.gestures),

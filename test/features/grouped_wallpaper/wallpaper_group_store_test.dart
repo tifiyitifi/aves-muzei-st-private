@@ -4,6 +4,7 @@ import 'package:aves/features/grouped_wallpaper/db/wallpaper_group_store.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_artwork_open_target.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_control_pad_layout.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_ordering.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_pad_config.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_group.dart';
@@ -54,6 +55,23 @@ void main() {
 
     await store.writeNotificationActions(GroupedWallpaperNotificationActions.wallpaper);
     expect(await store.readNotificationActions(), GroupedWallpaperNotificationActions.wallpaper);
+  });
+
+  test('the notification surfaces default to both and migrate the old switch', () async {
+    expect(await store.readNotificationSurfaces(), GroupedWallpaperNotificationSurface.all);
+
+    // A file written before the multi-select: the boolean still answers.
+    await AppMetaStore(db).write({WallpaperGroupStore.keyNotification: 'false'});
+    expect(await store.readNotificationSurfaces(), isEmpty);
+
+    await store.writeNotificationSurfaces({GroupedWallpaperNotificationSurface.lockScreen});
+    expect(await store.readNotificationSurfaces(), {GroupedWallpaperNotificationSurface.lockScreen});
+    // The old switch stays in sync, so a downgrade keeps the on/off answer.
+    expect(await store.readNotification(), isTrue);
+
+    await store.writeNotificationSurfaces(const {});
+    expect(await store.readNotificationSurfaces(), isEmpty);
+    expect(await store.readNotification(), isFalse);
   });
 
   test('the artwork title target defaults to the viewer and round-trips', () async {

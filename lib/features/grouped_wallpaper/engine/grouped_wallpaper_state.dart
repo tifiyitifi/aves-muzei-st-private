@@ -2,6 +2,7 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_re
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_gestures.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_limit.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_ordering.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_group.dart';
@@ -616,8 +617,15 @@ class GroupedWallpaperState extends Equatable {
   /// Whether the user lets the wallpaper show its notification bar.
   ///
   /// It travels with the state because the service owns the bar: with this off it
-  /// posts nothing and never promotes itself to a foreground service.
+  /// posts nothing and never promotes itself to a foreground service. It mirrors
+  /// [notificationSurfaces] being non-empty and is kept for older native builds.
   final bool notification;
+
+  /// Where the service may post the bar.
+  ///
+  /// None means no bar and no foreground service; one surface means the service
+  /// posts only while that surface is showing, so the bar follows the keyguard.
+  final Set<GroupedWallpaperNotificationSurface> notificationSurfaces;
 
   /// Which button set the bar shows while the phone is unlocked.
   ///
@@ -725,6 +733,7 @@ class GroupedWallpaperState extends Equatable {
     this.ordering = GroupedWallpaperOrdering.defaultOrdering,
     this.gestures = const GroupedWallpaperGestures(),
     this.notification = true,
+    this.notificationSurfaces = GroupedWallpaperNotificationSurface.all,
     this.notificationActions = GroupedWallpaperNotificationActions.defaultActions,
     this.surfaceWidth = 0,
     this.surfaceHeight = 0,
@@ -828,6 +837,7 @@ class GroupedWallpaperState extends Equatable {
     GroupedWallpaperOrdering? ordering,
     GroupedWallpaperGestures? gestures,
     bool? notification,
+    Set<GroupedWallpaperNotificationSurface>? notificationSurfaces,
     GroupedWallpaperNotificationActions? notificationActions,
     int? surfaceWidth,
     int? surfaceHeight,
@@ -867,6 +877,7 @@ class GroupedWallpaperState extends Equatable {
         ordering: ordering ?? this.ordering,
         gestures: gestures ?? this.gestures,
         notification: notification ?? this.notification,
+        notificationSurfaces: notificationSurfaces ?? this.notificationSurfaces,
         notificationActions: notificationActions ?? this.notificationActions,
         surfaceWidth: surfaceWidth ?? this.surfaceWidth,
         surfaceHeight: surfaceHeight ?? this.surfaceHeight,
@@ -925,6 +936,7 @@ class GroupedWallpaperState extends Equatable {
         'ordering': ordering.name,
         'gestures': gestures.toJsonMap(),
         'notification': notification,
+        'notificationSurfaces': notificationSurfaces.map((surface) => surface.wireName).toList(),
         'notificationActions': notificationActions.name,
         'surfaceWidth': surfaceWidth,
         'surfaceHeight': surfaceHeight,
@@ -1051,6 +1063,11 @@ class GroupedWallpaperState extends Equatable {
     }
     final rewindCursor = (_int(json['rewindCursor']) ?? 0).clamp(0, rewind.isEmpty ? 0 : rewind.length - 1);
 
+    // An absent list is a file from before the multi-select: the old boolean
+    // meant both surfaces (or none).
+    final parsedSurfaces = GroupedWallpaperNotificationSurface.tryParseList(json['notificationSurfaces']);
+    final surfaces = parsedSurfaces ?? (json['notification'] != false ? GroupedWallpaperNotificationSurface.all : <GroupedWallpaperNotificationSurface>{});
+
     final state = GroupedWallpaperState(
       needsUpgrade: needsUpgrade,
       generation: _int(json['generation']) ?? 0,
@@ -1075,8 +1092,10 @@ class GroupedWallpaperState extends Equatable {
       ordering: GroupedWallpaperOrdering.tryParse(json['ordering']),
       gestures: GroupedWallpaperGestures.fromJsonMap(_map(json['gestures']) ?? const {}),
       // Files written before the setting existed kept the bar on, which is what
-      // those builds did.
-      notification: json['notification'] != false,
+      // those builds did. The surfaces key is the newer answer; the boolean is
+      // still read for a file from a build before the multi-select.
+      notification: surfaces.isNotEmpty,
+      notificationSurfaces: surfaces,
       // Same rule for the default button set: those builds showed the wallpaper
       // actions while unlocked.
       notificationActions: GroupedWallpaperNotificationActions.tryParse(json['notificationActions']),
@@ -1117,7 +1136,46 @@ class GroupedWallpaperState extends Equatable {
   static String _string(Object? value) => value is String ? value : '';
 
   @override
-  List<Object?> get props => [version, generation, status, groupId, groupNumber, groupName, count, current, previous, next, slots, recent, rewind, rewindCursor, navigated, needsUpgrade, cursor, shuffleSeed, shuffleTotal, newestEntryId, markerSeeded, ordering, gestures, notification, notificationActions, surfaceWidth, surfaceHeight, scrollEffect, historyLimit, transitionMs, frameRetention, switchLocked, switchLockedGroupId, groups, lock, lockRangeId, bakedAt];
+  List<Object?> get props => [
+        version,
+        generation,
+        status,
+        groupId,
+        groupNumber,
+        groupName,
+        count,
+        current,
+        previous,
+        next,
+        slots,
+        recent,
+        rewind,
+        rewindCursor,
+        navigated,
+        needsUpgrade,
+        cursor,
+        shuffleSeed,
+        shuffleTotal,
+        newestEntryId,
+        markerSeeded,
+        ordering,
+        gestures,
+        notification,
+        notificationSurfaces.toList()..sort((a, b) => a.index.compareTo(b.index)),
+        notificationActions,
+        surfaceWidth,
+        surfaceHeight,
+        scrollEffect,
+        historyLimit,
+        transitionMs,
+        frameRetention,
+        switchLocked,
+        switchLockedGroupId,
+        groups,
+        lock,
+        lockRangeId,
+        bakedAt,
+      ];
 }
 
 /// Native-owned `runtime.json`.

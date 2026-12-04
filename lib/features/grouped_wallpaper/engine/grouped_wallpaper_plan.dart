@@ -5,6 +5,7 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_re
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_gestures.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_limit.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_ordering.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_condition_pool.dart';
@@ -62,8 +63,14 @@ class GroupedWallpaperPlan extends Equatable {
   /// `state.json`.
   final List<WallpaperGroup> groups;
 
-  /// Whether the wallpaper may show its notification bar.
-  final bool notification;
+  /// Where the wallpaper may show its notification bar.
+  ///
+  /// None means no bar and no foreground service; one surface means the bar is
+  /// posted only while the keyguard or the unlocked shade is the visible state.
+  final Set<GroupedWallpaperNotificationSurface> notificationSurfaces;
+
+  /// Whether the wallpaper may show its notification bar anywhere.
+  bool get notification => notificationSurfaces.isNotEmpty;
 
   /// Which button set the bar shows while the phone is unlocked.
   ///
@@ -98,7 +105,7 @@ class GroupedWallpaperPlan extends Equatable {
     this.ordering = GroupedWallpaperOrdering.defaultOrdering,
     this.interval = WallpaperAdvanceInterval.off,
     this.groups = const [],
-    this.notification = true,
+    this.notificationSurfaces = GroupedWallpaperNotificationSurface.all,
     this.notificationActions = GroupedWallpaperNotificationActions.defaultActions,
     this.historyLimit = GroupedWallpaperHistoryLimit.defaultLimit,
     this.transition = GroupedWallpaperTransition.defaultTransition,
@@ -119,7 +126,21 @@ class GroupedWallpaperPlan extends Equatable {
   bool get enabled => !disabled && !group.isNone;
 
   @override
-  List<Object?> get props => [group, range, lockRange, disabled, gestures, ordering, interval, groups, notification, notificationActions, historyLimit, transition, frameRetention];
+  List<Object?> get props => [
+        group,
+        range,
+        lockRange,
+        disabled,
+        gestures,
+        ordering,
+        interval,
+        groups,
+        notificationSurfaces.toList()..sort((a, b) => a.index.compareTo(b.index)),
+        notificationActions,
+        historyLimit,
+        transition,
+        frameRetention,
+      ];
 }
 
 /// Reads and updates [GroupedWallpaperPlan].
@@ -142,6 +163,9 @@ abstract interface class GroupedWallpaperPlanStore {
   /// Records whether the wallpaper may show its notification bar.
   Future<void> setNotification(bool enabled);
 
+  /// Records where the bar may be shown; an empty set means no bar at all.
+  Future<void> setNotificationSurfaces(Set<GroupedWallpaperNotificationSurface> surfaces);
+
   /// Records which button set the unlocked bar shows.
   Future<void> setNotificationActions(GroupedWallpaperNotificationActions actions);
 
@@ -162,6 +186,14 @@ abstract interface class GroupedWallpaperPlanStore {
   /// Group 0 is not part of the rotation: from it, "next" starts at the first
   /// enabled group and "previous" at the last.
   Future<GroupedWallpaperPlan> switchGroup(int delta);
+
+  /// Makes [groupId] current, after the notification's target was confirmed.
+  ///
+  /// The bar selects a group without baking, then confirms one target: resolving
+  /// the id here means the selected group is applied once, even when the group
+  /// list moved while the selection was open. A missing, disabled or already
+  /// current target returns null, so the engine does not re-bake the same group.
+  Future<GroupedWallpaperPlan?> switchGroupTo(String groupId);
 }
 
 /// Reads the plan from the app database.
@@ -197,7 +229,7 @@ class SavedGroupedWallpaperPlanStore implements GroupedWallpaperPlanStore {
     final groups = normalizeWallpaperGroups(await store.loadGroups());
     final disabled = await store.readDisabled();
     final gestures = await store.readGestures();
-    final notification = await store.readNotification();
+    final notificationSurfaces = await store.readNotificationSurfaces();
     final notificationActions = await store.readNotificationActions();
     final historyLimit = await store.readHistoryLimit();
     final transition = await store.readTransition();
@@ -211,7 +243,7 @@ class SavedGroupedWallpaperPlanStore implements GroupedWallpaperPlanStore {
         ordering: group.ordering,
         interval: group.interval,
         groups: enabledWallpaperGroups(groups),
-        notification: notification,
+        notificationSurfaces: notificationSurfaces,
         notificationActions: notificationActions,
         historyLimit: historyLimit,
         transition: transition,
@@ -228,7 +260,7 @@ class SavedGroupedWallpaperPlanStore implements GroupedWallpaperPlanStore {
       ordering: group.ordering,
       interval: group.interval,
       groups: enabledWallpaperGroups(groups),
-      notification: notification,
+      notificationSurfaces: notificationSurfaces,
       notificationActions: notificationActions,
       historyLimit: historyLimit,
       transition: transition,
@@ -242,7 +274,7 @@ class SavedGroupedWallpaperPlanStore implements GroupedWallpaperPlanStore {
     final store = WallpaperGroupStore(db);
     final groups = normalizeWallpaperGroups(await store.loadGroups());
     final gestures = await store.readGestures();
-    final notification = await store.readNotification();
+    final notificationSurfaces = await store.readNotificationSurfaces();
     final notificationActions = await store.readNotificationActions();
     final historyLimit = await store.readHistoryLimit();
     final transition = await store.readTransition();
@@ -257,7 +289,7 @@ class SavedGroupedWallpaperPlanStore implements GroupedWallpaperPlanStore {
         disabled: true,
         gestures: gestures,
         groups: enabledWallpaperGroups(groups),
-        notification: notification,
+        notificationSurfaces: notificationSurfaces,
         notificationActions: notificationActions,
         historyLimit: historyLimit,
         transition: transition,
@@ -281,7 +313,7 @@ class SavedGroupedWallpaperPlanStore implements GroupedWallpaperPlanStore {
       ordering: group.ordering,
       interval: group.interval,
       groups: enabledWallpaperGroups(groups),
-      notification: notification,
+      notificationSurfaces: notificationSurfaces,
       notificationActions: notificationActions,
       historyLimit: historyLimit,
       transition: transition,
@@ -297,6 +329,9 @@ class SavedGroupedWallpaperPlanStore implements GroupedWallpaperPlanStore {
 
   @override
   Future<void> setNotification(bool enabled) async => WallpaperGroupStore(await _open()).writeNotification(enabled);
+
+  @override
+  Future<void> setNotificationSurfaces(Set<GroupedWallpaperNotificationSurface> surfaces) async => WallpaperGroupStore(await _open()).writeNotificationSurfaces(surfaces);
 
   @override
   Future<void> setNotificationActions(GroupedWallpaperNotificationActions actions) async => WallpaperGroupStore(await _open()).writeNotificationActions(actions);
@@ -316,6 +351,31 @@ class SavedGroupedWallpaperPlanStore implements GroupedWallpaperPlanStore {
     // From group 0, "next" enters at the first group and "previous" at the last.
     final start = index >= 0 ? index : (delta > 0 ? -1 : 0);
     final target = enabled[((start + delta) % enabled.length + enabled.length) % enabled.length];
+    return _activateGroup(db, store, groups, enabled, target);
+  }
+
+  @override
+  Future<GroupedWallpaperPlan?> switchGroupTo(String groupId) async {
+    final db = await _open();
+    final store = WallpaperGroupStore(db);
+    final groups = normalizeWallpaperGroups(await store.loadGroups());
+    final enabled = enabledWallpaperGroups(groups);
+    final target = enabled.firstWhereOrNull((group) => group.id == groupId);
+    if (target == null || currentWallpaperGroupId(groups) == target.id) return null;
+    return _activateGroup(db, store, groups, enabled, target);
+  }
+
+  /// Commits [target] as current and builds the plan the engine bakes.
+  ///
+  /// A private step so the rotation and a confirmed id resolve to exactly the
+  /// same plan, including the ranges and the global switches.
+  Future<GroupedWallpaperPlan> _activateGroup(
+    AppDatabase db,
+    WallpaperGroupStore store,
+    List<WallpaperGroup> groups,
+    List<WallpaperGroup> enabled,
+    WallpaperGroup target,
+  ) async {
     await store.saveGroups(
       normalizeWallpaperGroups([
         for (final group in groups) group.copyWith(current: group.id == target.id),
@@ -331,7 +391,7 @@ class SavedGroupedWallpaperPlanStore implements GroupedWallpaperPlanStore {
       ordering: target.ordering,
       interval: target.interval,
       groups: enabled,
-      notification: await store.readNotification(),
+      notificationSurfaces: await store.readNotificationSurfaces(),
       notificationActions: await store.readNotificationActions(),
       historyLimit: await store.readHistoryLimit(),
       transition: await store.readTransition(),

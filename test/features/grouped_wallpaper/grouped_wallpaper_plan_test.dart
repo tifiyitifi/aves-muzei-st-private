@@ -260,6 +260,24 @@ void main() {
     expect((await planStore.switchGroup(-1)).group.id, 'c');
   });
 
+  test('a confirmed target jumps over the groups in between', () async {
+    await groups.saveGroups([group('a', current: true), group('b'), group('c'), group('d'), group('e')]);
+
+    final plan = await planStore.switchGroupTo('e');
+
+    expect(plan?.group.id, 'e');
+    expect((await planStore.load()).group.id, 'e');
+  });
+
+  test('a confirmed target that is missing, disabled or current does not move', () async {
+    await groups.saveGroups([group('a', current: true), group('b', enabled: false), group('c')]);
+
+    expect(await planStore.switchGroupTo('missing'), isNull);
+    expect(await planStore.switchGroupTo('b'), isNull);
+    expect(await planStore.switchGroupTo('a'), isNull);
+    expect((await planStore.load()).group.id, 'a');
+  });
+
   test('switching group carries the new rotation', () async {
     await groups.saveGroups([group('a', current: true), group('b')]);
 

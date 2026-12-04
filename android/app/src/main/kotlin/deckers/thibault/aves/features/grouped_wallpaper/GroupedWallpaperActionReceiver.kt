@@ -38,17 +38,20 @@ class GroupedWallpaperActionReceiver : BroadcastReceiver() {
 
         const val COMMAND_PREVIOUS_ARTWORK = "previousArtwork"
         const val COMMAND_NEXT_ARTWORK = "nextArtwork"
-        const val COMMAND_PREVIOUS_GROUP = "previousGroup"
-        const val COMMAND_NEXT_GROUP = "nextGroup"
         const val COMMAND_LOCK_GROUP = "lockGroup"
+
+        /** Prefix of the confirmed target, followed by the group id. */
+        const val COMMAND_SWITCH_GROUP_TO_PREFIX = "switchGroupTo:"
     }
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             GroupedWallpaperNotification.ACTION_NEXT_ARTWORK -> nextArtwork(context)
             GroupedWallpaperNotification.ACTION_PREVIOUS_ARTWORK -> previousArtwork(context)
-            GroupedWallpaperNotification.ACTION_PREVIOUS_GROUP -> switchGroup(context, -1)
-            GroupedWallpaperNotification.ACTION_NEXT_GROUP -> switchGroup(context, 1)
+            GroupedWallpaperNotification.ACTION_PREVIOUS_GROUP -> selectGroup(context, -1)
+            GroupedWallpaperNotification.ACTION_NEXT_GROUP -> selectGroup(context, 1)
+            GroupedWallpaperNotification.ACTION_CONFIRM_GROUP -> confirmGroupSelection(context)
+            GroupedWallpaperNotification.ACTION_CANCEL_GROUP -> GroupedWallpaperNotification.cancelGroupSelection(context)
             GroupedWallpaperNotification.ACTION_TOGGLE_GROUP_LOCK -> toggleGroupLock(context)
             GroupedWallpaperNotification.ACTION_SWITCH_ACTIONS -> switchActions(context)
         }
@@ -115,14 +118,24 @@ class GroupedWallpaperActionReceiver : BroadcastReceiver() {
     }
 
     /**
-     * Switches the playing group and shows the target at once.
+     * Walks the group picker one step; the wallpaper does not move yet.
      *
-     * The bake takes a moment, so the bar says what it is doing instead of
-     * keeping the group it is leaving; the command is still owned by the app.
+     * False means there is nothing to pick (a single group, a stale state or the
+     * switch lock), so the bar leaves the playing group alone.
      */
-    private fun switchGroup(context: Context, delta: Int) {
-        GroupedWallpaperNotification.beginGroupSwitch(context, delta)
-        command(context, if (delta > 0) COMMAND_NEXT_GROUP else COMMAND_PREVIOUS_GROUP)
+    private fun selectGroup(context: Context, delta: Int) {
+        GroupedWallpaperNotification.beginGroupSelection(context, delta)
+    }
+
+    /**
+     * Applies the group the picker selected, exactly once.
+     *
+     * The target id travels with the command so the app resolves it against the
+     * committed groups instead of replaying the intermediate steps.
+     */
+    private fun confirmGroupSelection(context: Context) {
+        val target = GroupedWallpaperNotification.takeGroupSelection(context) ?: return
+        command(context, COMMAND_SWITCH_GROUP_TO_PREFIX + target.id)
     }
 
     /**
@@ -133,8 +146,12 @@ class GroupedWallpaperActionReceiver : BroadcastReceiver() {
      * group page and asks for the PIN there.
      */
     private fun toggleGroupLock(context: Context) {
-        val locked = GroupedWallpaperStateFile.read(context)?.switchLocked == true
-        if (locked) {
+        val state = GroupedWallpaperStateFile.read(context)
+        // Only the group the lock was set on can be unlocked. When the lock is on
+        // another group, the button offers to move the lock to the group actually
+        // showing, exactly like the bar's open-lock icon says.
+        val currentIsLocked = state?.switchLocked == true && (state.switchLockedGroupId.isEmpty() || state.switchLockedGroupId == state.groupId)
+        if (currentIsLocked) {
             GroupedWallpaperAppBridge.requestGroupUnlock(context)
             return
         }

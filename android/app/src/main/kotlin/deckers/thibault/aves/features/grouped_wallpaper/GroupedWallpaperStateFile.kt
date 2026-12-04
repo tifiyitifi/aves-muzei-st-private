@@ -87,9 +87,19 @@ data class GroupedWallpaperFileState(
      *
      * Off means no bar and no foreground service at all, not a hidden one: the
      * setting answers "may this wallpaper keep a notification around", so the
-     * service must post nothing.
+     * service must post nothing. It mirrors [notificationSurfaces] and is kept
+     * for a state written before the multi-select.
      */
     val notification: Boolean = true,
+    /**
+     * Where the user lets the bar appear.
+     *
+     * An empty set is "nowhere"; a single surface keeps the bar (and therefore
+     * the foreground service) only while that surface is showing. The service
+     * checks the keyguard, not this field alone, because the same state is drawn
+     * on both surfaces.
+     */
+    val notificationSurfaces: Set<String> = setOf(NOTIFICATION_SURFACE_LOCK, NOTIFICATION_SURFACE_SHADE),
     /**
      * Which button set the bar shows while the phone is unlocked.
      *
@@ -214,6 +224,14 @@ data class GroupedWallpaperFileState(
     val prefersGroupActions: Boolean
         get() = notificationActions == NOTIFICATION_ACTIONS_GROUP
 
+    /** Whether the bar may be posted while the keyguard is showing. */
+    val notificationOnLockScreen: Boolean
+        get() = NOTIFICATION_SURFACE_LOCK in notificationSurfaces
+
+    /** Whether the bar may be posted in the unlocked notification shade. */
+    val notificationInShade: Boolean
+        get() = NOTIFICATION_SURFACE_SHADE in notificationSurfaces
+
     companion object {
         const val STATUS_READY = "ready"
         const val STATUS_LOCKED = "locked"
@@ -228,6 +246,10 @@ data class GroupedWallpaperFileState(
         /** The bar's default button sets, as `state.json` spells them. */
         const val NOTIFICATION_ACTIONS_WALLPAPER = "wallpaper"
         const val NOTIFICATION_ACTIONS_GROUP = "group"
+
+        /** The notification surfaces, as `state.json` spells them. */
+        const val NOTIFICATION_SURFACE_LOCK = "lock"
+        const val NOTIFICATION_SURFACE_SHADE = "shade"
 
         /** The Dart default, for a file written before the setting existed. */
         const val DEFAULT_TRANSITION_MS = 300
@@ -384,6 +406,23 @@ object GroupedWallpaperStateFile {
                 )
             }
         }
+        // An absent list is a file from before the multi-select: the old boolean
+        // meant both surfaces (or none). A present but empty list is "nowhere".
+        val rawSurfaces = json.optJSONArray("notificationSurfaces")
+        val surfaces: Set<String> = if (rawSurfaces != null) {
+            buildSet {
+                for (i in 0 until rawSurfaces.length()) {
+                    val name = rawSurfaces.optString(i, "")
+                    if (name == GroupedWallpaperFileState.NOTIFICATION_SURFACE_LOCK || name == GroupedWallpaperFileState.NOTIFICATION_SURFACE_SHADE) add(name)
+                }
+            }
+        } else {
+            if (json.optBoolean("notification", true)) {
+                setOf(GroupedWallpaperFileState.NOTIFICATION_SURFACE_LOCK, GroupedWallpaperFileState.NOTIFICATION_SURFACE_SHADE)
+            } else {
+                emptySet()
+            }
+        }
         return GroupedWallpaperFileState(
             generation = json.optInt("generation", 0),
             status = status,
@@ -401,7 +440,8 @@ object GroupedWallpaperStateFile {
                 ?: GroupedWallpaperFileState.ACTION_NEXT_ARTWORK,
             // A file written before the setting existed means "on", which is
             // what those builds did.
-            notification = json.optBoolean("notification", true),
+            notification = surfaces.isNotEmpty(),
+            notificationSurfaces = surfaces,
             // Same rule for the button set: absent means the wallpaper actions.
             notificationActions = json.optString("notificationActions", GroupedWallpaperFileState.NOTIFICATION_ACTIONS_WALLPAPER),
             historyLimit = json.optInt("historyLimit", 200),

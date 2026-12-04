@@ -158,7 +158,7 @@ void main() {
           WallpaperGroupStore.keyNavMode,
           WallpaperLockStore.keyVisibleRangeLockId,
           WallpaperLockStore.keyGroupSwitchLocked,
-          WallpaperGroupStore.keyNotification,
+          WallpaperGroupStore.keyNotificationSurfaces,
           WallpaperGroupStore.keyNotificationActions,
           WallpaperGroupStore.keyTransition,
           WallpaperGroupStore.keyFrameRetention,

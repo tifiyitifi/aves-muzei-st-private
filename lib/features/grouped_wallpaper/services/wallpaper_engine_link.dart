@@ -2,6 +2,7 @@ import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_state.d
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_retention.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_capability.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
@@ -75,6 +76,9 @@ abstract interface class WallpaperEngineConnection {
 
   /// Records the notification bar switch and applies it now.
   Future<void> setNotification(bool enabled);
+
+  /// Records where the bar may be shown; an empty set means no bar at all.
+  Future<void> setNotificationSurfaces(Set<GroupedWallpaperNotificationSurface> surfaces);
 
   /// Records which button set the unlocked bar shows and re-posts it.
   Future<void> setNotificationActions(GroupedWallpaperNotificationActions actions);
@@ -288,6 +292,8 @@ class WallpaperEngineLink {
     await _connection?.setNotification(enabled);
     _notification = enabled;
   }
+
+  Future<void> setNotificationSurfaces(Set<GroupedWallpaperNotificationSurface> surfaces) async => await _connection?.setNotificationSurfaces(surfaces);
 
   Future<void> setNotificationActions(GroupedWallpaperNotificationActions actions) async => await _connection?.setNotificationActions(actions);
 

@@ -20,6 +20,7 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_gestures
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_limit.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_ordering.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_capability.dart';
@@ -33,6 +34,7 @@ import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_swit
 import 'package:aves/features/wallpaper_lock/services/wallpaper_lock_service.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:collection/collection.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
 /// The grouped wallpaper's control plane.
@@ -318,15 +320,22 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   /// when no frame is baked: the app rewrites the state the service is reading and
   /// then asks it to refresh, which is what makes the toggle immediate.
   @override
-  Future<void> setNotification(bool enabled) => _serialize(() async {
-        await planStore.setNotification(enabled);
+  Future<void> setNotification(bool enabled) => setNotificationSurfaces(enabled ? GroupedWallpaperNotificationSurface.all : const {});
+
+  /// Records where the bar may be shown and re-posts (or drops) it now.
+  ///
+  /// Like the on/off switch, the surfaces have to reach `state.json` even when no
+  /// frame is baked: the service reads the placement from there and switches its
+  /// foreground state with the keyguard. The generation is kept so the frame on
+  /// screen does not move.
+  @override
+  Future<void> setNotificationSurfaces(Set<GroupedWallpaperNotificationSurface> surfaces) => _serialize(() async {
+        await planStore.setNotificationSurfaces(surfaces);
         final store = _store;
         if (store != null) {
           final state = await store.readState();
-          if (state != null && state.notification != enabled) {
-            // No generation bump: the frame on screen does not change, and a bump
-            // would make the renderer's runtime stale and cost a re-bake.
-            await store.writeState(state.copyWith(notification: enabled));
+          if (state != null) {
+            await store.writeState(state.copyWith(notification: surfaces.isNotEmpty, notificationSurfaces: surfaces));
           }
         }
         await platform.refreshNotification();
@@ -574,6 +583,21 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     });
   }
 
+  /// Shows the group the notification selected and baked only on confirm.
+  ///
+  /// The bar walks the target without touching the wallpaper, then sends its id:
+  /// resolving the id once here skips the intermediate groups entirely. The
+  /// group-switch lock only accepts a return to the locked group, which keeps a
+  /// confirmed switch from leaving the group the lock protects.
+  Future<GroupedWallpaperSyncResult> switchGroupTo(String groupId) {
+    return _serialize(() async {
+      if (groupId.isEmpty || _refuseLockedGroupSwitch(groupId)) return GroupedWallpaperSyncResult.unchanged;
+      final plan = await planStore.switchGroupTo(groupId);
+      if (plan == null || plan.isNone) return GroupedWallpaperSyncResult.unchanged;
+      return _run(advance: false, requireActive: false, activation: false);
+    });
+  }
+
   /// Shows the older usage record when the walk still has one.
   @override
   Future<GroupedWallpaperSyncResult> previousArtwork() => _enqueue(() => _runRewind(1));
@@ -636,15 +660,23 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   /// Refuses a group switch sent by the notification while its lock is on.
   ///
   /// The native bar already greys those buttons, so this only covers a bar
-  /// posted before the lock changed.
-  bool _refuseLockedGroupSwitch() {
+  /// posted before the lock changed. A confirmed target may still return to the
+  /// locked group: the lock freezes leaving it, not coming back to it.
+  bool _refuseLockedGroupSwitch([String? targetGroupId]) {
     if (!_groupSwitchLocked()) return false;
+    final lockedGroupId = wallpaperLockService.groupSwitchLockedGroupId;
+    if (targetGroupId != null && lockedGroupId != null && lockedGroupId.isNotEmpty && targetGroupId == lockedGroupId) return false;
     groupedWallpaperLog.i('ignoring a group switch: group switching is locked');
     return true;
   }
 
   /// Runs a command sent by the notification.
   Future<void> handleCommand(String command) async {
+    const switchGroupToPrefix = GroupedWallpaperCommand.switchGroupToPrefix;
+    if (command.startsWith(switchGroupToPrefix)) {
+      await switchGroupTo(command.substring(switchGroupToPrefix.length));
+      return;
+    }
     final parsed = GroupedWallpaperCommand.tryParse(command);
     if (parsed == null) {
       groupedWallpaperLog.w('ignoring unknown wallpaper command $command');
@@ -679,7 +711,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       return;
     }
     final groupId = (await _store?.readState())?.groupId ?? '';
-    if (groupId.isEmpty) {
+    if (groupId.isEmpty || groupId == wallpaperGroupNoneId) {
       groupedWallpaperLog.w('ignoring a group lock with no group on screen');
       return;
     }
@@ -1646,6 +1678,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
         ordering: plan.ordering,
         gestures: plan.gestures,
         notification: plan.notification,
+        notificationSurfaces: plan.notificationSurfaces,
         notificationActions: plan.notificationActions,
         surfaceWidth: surface.width.round(),
         surfaceHeight: surface.height.round(),
@@ -1823,6 +1856,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       ordering: plan.ordering,
       gestures: plan.gestures,
       notification: plan.notification,
+      notificationSurfaces: plan.notificationSurfaces,
       notificationActions: plan.notificationActions,
       surfaceWidth: surface.width.round(),
       surfaceHeight: surface.height.round(),
@@ -2336,6 +2370,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
         previous.ordering == plan.ordering &&
         previous.gestures == plan.gestures &&
         previous.notification == plan.notification &&
+        setEquals(previous.notificationSurfaces, plan.notificationSurfaces) &&
         previous.notificationActions == plan.notificationActions &&
         previous.historyLimit == plan.historyLimit &&
         previous.transitionMs == plan.transition.durationMs &&
@@ -2357,6 +2392,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
             ordering: plan.ordering,
             gestures: plan.gestures,
             notification: plan.notification,
+            notificationSurfaces: plan.notificationSurfaces,
             notificationActions: plan.notificationActions,
             historyLimit: plan.historyLimit,
             transitionMs: plan.transition.durationMs,
@@ -2374,6 +2410,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
             groupName: _resolveName(plan.group),
             gestures: plan.gestures,
             notification: plan.notification,
+            notificationSurfaces: plan.notificationSurfaces,
             notificationActions: plan.notificationActions,
             historyLimit: plan.historyLimit,
             transitionMs: plan.transition.durationMs,
@@ -2430,6 +2467,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
               groupName: plan == null ? '' : _resolveName(plan.group),
               gestures: plan?.gestures ?? const GroupedWallpaperGestures(),
               notification: plan?.notification ?? true,
+              notificationSurfaces: plan?.notificationSurfaces ?? GroupedWallpaperNotificationSurface.all,
               notificationActions: plan?.notificationActions ?? GroupedWallpaperNotificationActions.defaultActions,
               historyLimit: plan?.historyLimit ?? GroupedWallpaperHistoryLimit.defaultLimit,
               transitionMs: plan?.transition.durationMs ?? GroupedWallpaperTransition.defaultTransition.durationMs,
@@ -2449,6 +2487,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
               ordering: plan?.ordering ?? previous.ordering,
               gestures: plan?.gestures ?? previous.gestures,
               notification: plan?.notification ?? previous.notification,
+              notificationSurfaces: plan?.notificationSurfaces ?? previous.notificationSurfaces,
               notificationActions: plan?.notificationActions ?? previous.notificationActions,
               historyLimit: plan?.historyLimit ?? previous.historyLimit,
               transitionMs: plan?.transition.durationMs ?? previous.transitionMs,

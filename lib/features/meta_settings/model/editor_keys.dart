@@ -26,7 +26,7 @@ abstract final class MetaEditorKeys {
   static const String collectionBackgroundWork = 'collection_background_work';
   static const String mediaOpEngine = 'media_op_engine';
   static const String wallpaperNavMode = 'wallpaper_nav_mode';
-  static const String wallpaperNotification = 'wallpaper_notification';
+  static const String wallpaperNotificationSurfaces = 'wallpaper_notification_surfaces';
   static const String wallpaperNotificationActions = 'wallpaper_notification_actions';
   static const String wallpaperTransition = 'wallpaper_transition';
   static const String wallpaperFrameRetention = 'wallpaper_frame_retention';

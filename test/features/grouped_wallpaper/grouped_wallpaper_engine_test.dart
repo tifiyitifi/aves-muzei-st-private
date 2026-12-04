@@ -19,6 +19,7 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_limit.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_ordering.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_capability.dart';
@@ -1674,7 +1675,8 @@ void main() {
     await engine.setNotification(false);
 
     expect((await store.readState())!.notification, isFalse);
-    expect(planStore.notificationWrites, [false]);
+    expect((await store.readState())!.notificationSurfaces, isEmpty);
+    expect(planStore.notificationSurfacesWrites, [<GroupedWallpaperNotificationSurface>{}]);
     expect(platform.notificationRefreshes, 1);
     // The frame on screen does not change, so nothing is re-baked.
     expect(baker.bakeCount, bakes);
@@ -1682,12 +1684,13 @@ void main() {
     await engine.setNotification(true);
 
     expect((await store.readState())!.notification, isTrue);
+    expect((await store.readState())!.notificationSurfaces, GroupedWallpaperNotificationSurface.all);
     expect(platform.notificationRefreshes, 2);
   });
 
   test('a bake keeps the notification switch of the plan', () async {
     serve(entries(12));
-    planStore.plan = const GroupedWallpaperPlan(group: dcimGroup, notification: false);
+    planStore.plan = const GroupedWallpaperPlan(group: dcimGroup, notificationSurfaces: {});
 
     await engine.prepare();
 
@@ -2070,6 +2073,29 @@ void main() {
     groupSwitchLocked = false;
     await engine.handleCommand('nextGroup');
     expect(planStore.switchDeltas, [1]);
+  });
+
+  test('a confirmed group command applies the selected target once', () async {
+    serve(entries(2));
+    await engine.prepare();
+    const target = WallpaperGroup(id: 'group.2', number: 2, name: 'Pictures', current: true, updatedAt: 20);
+    planStore.switchedTo = const GroupedWallpaperPlan(group: target);
+
+    await engine.handleCommand('switchGroupTo:${target.id}');
+
+    expect(planStore.switchTargets, [target.id]);
+    expect((await store.readState())!.groupId, target.id);
+  });
+
+  test('a confirmed group command is refused while the switch lock is on', () async {
+    serve(entries(2));
+    await engine.prepare();
+    groupSwitchLocked = true;
+    planStore.switchedTo = const GroupedWallpaperPlan(group: dcimGroup);
+
+    await engine.handleCommand('switchGroupTo:${dcimGroup.id}');
+
+    expect(planStore.switchTargets, isEmpty);
   });
 
   test('an unknown notification command is ignored', () async {
@@ -2587,7 +2613,7 @@ class _FakePlanStore implements GroupedWallpaperPlanStore {
       gestures: plan.gestures,
       ordering: plan.ordering,
       interval: plan.interval,
-      notification: plan.notification,
+      notificationSurfaces: plan.notificationSurfaces,
       notificationActions: plan.notificationActions,
     );
   }
@@ -2601,7 +2627,7 @@ class _FakePlanStore implements GroupedWallpaperPlanStore {
       gestures: gestures,
       ordering: plan.ordering,
       interval: plan.interval,
-      notification: plan.notification,
+      notificationSurfaces: plan.notificationSurfaces,
       notificationActions: plan.notificationActions,
     );
   }
@@ -2616,7 +2642,7 @@ class _FakePlanStore implements GroupedWallpaperPlanStore {
       gestures: plan.gestures,
       ordering: plan.ordering,
       interval: plan.interval,
-      notification: enabled,
+      notificationSurfaces: enabled ? GroupedWallpaperNotificationSurface.all : const {},
       notificationActions: plan.notificationActions,
     );
   }
@@ -2633,7 +2659,7 @@ class _FakePlanStore implements GroupedWallpaperPlanStore {
       gestures: plan.gestures,
       ordering: plan.ordering,
       interval: plan.interval,
-      notification: plan.notification,
+      notificationSurfaces: plan.notificationSurfaces,
       notificationActions: actions,
     );
   }
@@ -2652,7 +2678,7 @@ class _FakePlanStore implements GroupedWallpaperPlanStore {
       gestures: plan.gestures,
       ordering: plan.ordering,
       interval: plan.interval,
-      notification: plan.notification,
+      notificationSurfaces: plan.notificationSurfaces,
       notificationActions: plan.notificationActions,
       historyLimit: limit,
       transition: plan.transition,
@@ -2672,7 +2698,7 @@ class _FakePlanStore implements GroupedWallpaperPlanStore {
       gestures: plan.gestures,
       ordering: plan.ordering,
       interval: plan.interval,
-      notification: plan.notification,
+      notificationSurfaces: plan.notificationSurfaces,
       notificationActions: plan.notificationActions,
       historyLimit: plan.historyLimit,
       transition: transition,
@@ -2692,7 +2718,7 @@ class _FakePlanStore implements GroupedWallpaperPlanStore {
       gestures: plan.gestures,
       ordering: plan.ordering,
       interval: plan.interval,
-      notification: plan.notification,
+      notificationSurfaces: plan.notificationSurfaces,
       notificationActions: plan.notificationActions,
       historyLimit: plan.historyLimit,
       transition: plan.transition,
@@ -2710,6 +2736,39 @@ class _FakePlanStore implements GroupedWallpaperPlanStore {
     plan = target;
     return plan;
   }
+
+  /// The plan returned by [switchGroupTo]; null means the target was refused.
+  GroupedWallpaperPlan? switchedTo;
+  final List<String> switchTargets = [];
+
+  @override
+  Future<GroupedWallpaperPlan?> switchGroupTo(String groupId) async {
+    switchTargets.add(groupId);
+    final target = switchedTo;
+    if (target == null) return null;
+    plan = target;
+    return plan;
+  }
+
+  @override
+  Future<void> setNotificationSurfaces(Set<GroupedWallpaperNotificationSurface> surfaces) async {
+    notificationSurfacesWrites.add(surfaces);
+    plan = GroupedWallpaperPlan(
+      group: plan.group,
+      range: plan.range,
+      disabled: plan.disabled,
+      gestures: plan.gestures,
+      ordering: plan.ordering,
+      interval: plan.interval,
+      notificationSurfaces: surfaces,
+      notificationActions: plan.notificationActions,
+      historyLimit: plan.historyLimit,
+      transition: plan.transition,
+      frameRetention: plan.frameRetention,
+    );
+  }
+
+  final List<Set<GroupedWallpaperNotificationSurface>> notificationSurfacesWrites = [];
 }
 
 /// A deterministic stand-in for the database-backed source.

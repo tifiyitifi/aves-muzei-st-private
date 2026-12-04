@@ -25,6 +25,7 @@ import android.content.Intent
 import android.media.RingtoneManager
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.view.View
@@ -96,6 +97,9 @@ object GroupedWallpaperNotification {
     /** The app route of the wallpaper group page, where the wallpaper is applied. */
     private const val GROUPS_ROUTE = "/wallpaper_groups"
 
+    /** The group page with the switch-lock PIN sheet already open. */
+    private const val UNLOCK_ROUTE = "/wallpaper_groups/unlock"
+
     // Broadcast actions handled by GroupedWallpaperActionReceiver.
     const val ACTION_PREVIOUS_ARTWORK = "deckers.thibault.aves.grouped_wallpaper.PREVIOUS_ARTWORK"
     const val ACTION_NEXT_ARTWORK = "deckers.thibault.aves.grouped_wallpaper.NEXT_ARTWORK"
@@ -107,6 +111,12 @@ object GroupedWallpaperNotification {
 
     /** Switches the button set; it no longer opens the group page. */
     const val ACTION_SWITCH_ACTIONS = "deckers.thibault.aves.grouped_wallpaper.SWITCH_ACTIONS"
+
+    /** Applies the group the picker selected; it is the only switch that bakes. */
+    const val ACTION_CONFIRM_GROUP = "deckers.thibault.aves.grouped_wallpaper.CONFIRM_GROUP"
+
+    /** Drops the picker without switching. */
+    const val ACTION_CANCEL_GROUP = "deckers.thibault.aves.grouped_wallpaper.CANCEL_GROUP"
 
     /**
      * How long a switch feedback stays when the new frame never arrives.
@@ -131,6 +141,27 @@ object GroupedWallpaperNotification {
      * the bar claiming a change that did not happen.
      */
     private const val PENDING_PHOTO_TIMEOUT_MILLIS = 20_000L
+
+    /**
+     * How long a group picker may stay open without a confirm or cancel.
+     *
+     * Longer than a switch because the user is walking the rotation, not waiting
+     * for a bake; the bar reverts to the playing group when the deadline passes.
+     */
+    private const val PENDING_SELECTION_TIMEOUT_MILLIS = 30_000L
+
+    /**
+     * The group the picker is pointing at.
+     *
+     * It is deliberately separate from [PendingSwitch]: a selection has not
+     * touched the wallpaper yet, while a pending switch is already baking.
+     */
+    private class GroupSelection(
+        val targetGroupId: String,
+        val targetNumber: Int,
+        val targetName: String,
+        val at: Long,
+    )
 
     private class PendingSwitch(
         val targetGroupId: String,
@@ -165,6 +196,9 @@ object GroupedWallpaperNotification {
     @Volatile
     private var pendingLockAt = 0L
 
+    @Volatile
+    private var selection: GroupSelection? = null
+
     private val handler = Handler(Looper.getMainLooper())
 
     /** Used to re-post from the timeout, when no service is holding a context. */
@@ -186,10 +220,19 @@ object GroupedWallpaperNotification {
             pendingLockGroupId = null
             changed = true
         }
+        val currentSelection = selection
+        if (currentSelection != null && now - currentSelection.at > PENDING_SELECTION_TIMEOUT_MILLIS) {
+            selection = null
+            changed = true
+        }
         if (changed) {
             Log.d(TAG, "notification.pending cleared by timeout")
             appContext?.let { refresh(it) }
         }
+        // A lock outlives a switch or a photo step (30 s versus 20 s), so the
+        // first deadline must re-arm for whatever is still pending instead of
+        // leaving the bar claiming a lock that never landed.
+        scheduleTimeout()
     }
 
     /** Badge colours; the group number picks one, so a group keeps its colour. */
@@ -246,39 +289,109 @@ object GroupedWallpaperNotification {
      * accounts for the user's default set and the keyguard.
      */
     fun toggleGroupActions(context: Context, state: GroupedWallpaperFileState?) {
+        // The picker belongs to the group actions; switching sets cancels it.
+        selection = null
         groupActionsOverride = !usesGroupActions(context, state)
     }
 
     /** Returns to the keyguard's default set, after locking or unlocking. */
     fun resetGroupActionsOverride() {
         groupActionsOverride = null
+        // The picker belongs to the group actions; a keyguard change ends it
+        // rather than leaving confirm/cancel on a set that does not offer them.
+        selection = null
     }
 
     /**
-     * Shows a group switch at once and returns the target group, or null.
+     * Moves the group picker one step without touching the wallpaper.
      *
-     * The app still owns the switch (it has to move the current group and bake
-     * the next frame), but that takes a bake. Showing the target here is what
-     * makes the tap feel acknowledged instead of ignored.
+     * The first tap selects the adjacent group; repeated taps walk the rotation.
+     * Nothing is baked until the user confirms, so walking from group 1 to 5
+     * never applies 2, 3 and 4 on the way.
+     *
+     * @return whether the bar now has a selection.
      */
-    fun beginGroupSwitch(context: Context, delta: Int): GroupedWallpaperGroupFile? {
-        val state = GroupedWallpaperStateFile.read(context) ?: return null
-        val target = targetGroup(state, delta) ?: return null
-        if (target.id == state.groupId) return null
+    fun beginGroupSelection(context: Context, delta: Int): Boolean {
+        val state = GroupedWallpaperStateFile.read(context) ?: return false
+        // The bar greys these buttons, but a bar posted before the lock changed
+        // can still send the step. The lock freezes switching, and a rotation of
+        // one group has no target to select.
+        if (state.switchLocked || state.groups.size <= 1) return false
+        val baseGroupId = selectionFor(state)?.targetGroupId ?: state.groupId
+        val target = GroupedGroupSelection.step(state.groups, baseGroupId, delta) ?: return false
+        if (selection == null && target.id == state.groupId) return false
+        selection = GroupSelection(target.id, target.number, target.name, SystemClock.elapsedRealtime())
         // A photo step that never landed must not outlive the group it belonged to.
         pendingPhotoSwitch = null
+        scheduleTimeout()
+        Log.i(TAG, "notification.select from=${state.groupId} target=${target.id}")
+        refresh(context)
+        return true
+    }
+
+    /**
+     * Applies the selected group and returns it, or null when there is none.
+     *
+     * The returned id is what the receiver sends to the app; the pending switch
+     * overlay shows the same target until its frame arrives.
+     */
+    fun takeGroupSelection(context: Context): GroupedWallpaperGroupFile? {
+        val state = GroupedWallpaperStateFile.read(context) ?: return null
+        val picking = selectionFor(state)
+        if (picking == null) {
+            // A stale picker (deadline, lock or vanished group) must leave the bar
+            // too, not just the field.
+            selection = null
+            refresh(context)
+            return null
+        }
+        selection = null
+        if (picking.targetGroupId == state.groupId) {
+            // The user walked back to the playing group: confirming is a cancel.
+            scheduleTimeout()
+            refresh(context)
+            return null
+        }
         pendingSwitch = PendingSwitch(
-            targetGroupId = target.id,
-            targetNumber = target.number,
-            targetName = target.name,
+            targetGroupId = picking.targetGroupId,
+            targetNumber = picking.targetNumber,
+            targetName = picking.targetName,
             fromNumber = state.groupNumber,
             fromName = state.groupName,
         )
         pendingSwitchAt = SystemClock.elapsedRealtime()
         scheduleTimeout()
-        Log.i(TAG, "notification.switch from=${state.groupId} to=${target.id}")
+        Log.i(TAG, "notification.confirm from=${state.groupId} to=${picking.targetGroupId}")
         refresh(context)
-        return target
+        return GroupedWallpaperGroupFile(picking.targetGroupId, picking.targetNumber, picking.targetName)
+    }
+
+    /** Drops the picker; the playing group is untouched. */
+    fun cancelGroupSelection(context: Context): Boolean {
+        if (selection == null) return false
+        selection = null
+        scheduleTimeout()
+        refresh(context)
+        return true
+    }
+
+    /**
+     * The selection the bar should still show, or null once it is stale.
+     *
+     * A lock turning on or a selected group disappearing ends the picker: the
+     * confirm would otherwise send a target the app must refuse.
+     */
+    private fun selectionFor(state: GroupedWallpaperFileState): GroupSelection? {
+        val current = selection ?: return null
+        if (SystemClock.elapsedRealtime() - current.at > PENDING_SELECTION_TIMEOUT_MILLIS) {
+            selection = null
+            return null
+        }
+        if (state.switchLocked || state.groups.none { it.id == current.targetGroupId }) {
+            selection = null
+            return null
+        }
+        return current
     }
 
     /**
@@ -306,7 +419,9 @@ object GroupedWallpaperNotification {
      */
     fun beginGroupLock(context: Context): Boolean {
         val state = GroupedWallpaperStateFile.read(context) ?: return false
-        if (state.groupId.isEmpty()) return false
+        // Group 0 has no real group to protect: locking it would pin the "all
+        // images" placeholder and leave nothing to browse.
+        if (state.groupId.isEmpty() || state.groupNumber <= 0) return false
         // The file is the durable half: the app adopts it even if it was not
         // listening, so a lock tapped while it slept is never lost.
         GroupedWallpaperStateFile.writeLockRequest(context, state.groupId)
@@ -325,6 +440,14 @@ object GroupedWallpaperNotification {
             return
         }
         val state = GroupedWallpaperStateFile.read(context) ?: return
+        // The fallback has no foreground service to switch, but it still must not
+        // post a bar on a surface the user excluded.
+        val keyguard = context.getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (!GroupedNotificationPolicy.shouldPost(state.notificationOnLockScreen, state.notificationInShade, keyguard.isKeyguardLocked, power.isInteractive)) {
+            cancel(context)
+            return
+        }
         // The bar outlives the service, so this fallback has to describe the same
         // surface the service would: on the lock screen that is the decoy, never
         // the home photo the user is hiding.
@@ -334,19 +457,14 @@ object GroupedWallpaperNotification {
 
     private fun scheduleTimeout() {
         handler.removeCallbacks(clearStaleState)
-        handler.postDelayed(clearStaleState, PENDING_SWITCH_TIMEOUT_MILLIS)
-    }
-
-    /** The group a switch from [state] lands on, skipping disabled ones. */
-    private fun targetGroup(state: GroupedWallpaperFileState, delta: Int): GroupedWallpaperGroupFile? {
-        val groups = state.groups
-        if (groups.isEmpty()) return null
-        val index = groups.indexOfFirst { it.id == state.groupId }
-        // From group 0, "next" enters at the first group and "previous" at the last,
-        // exactly like the engine's own rotation.
-        val start = if (index >= 0) index else if (delta > 0) -1 else 0
-        val raw = (start + delta) % groups.size
-        return groups[if (raw < 0) raw + groups.size else raw]
+        val now = SystemClock.elapsedRealtime()
+        val nextDeadline = listOfNotNull(
+            pendingSwitch?.let { pendingSwitchAt + PENDING_SWITCH_TIMEOUT_MILLIS },
+            pendingPhotoSwitch?.let { pendingPhotoSwitchAt + PENDING_PHOTO_TIMEOUT_MILLIS },
+            pendingLockGroupId?.let { pendingLockAt + PENDING_LOCK_TIMEOUT_MILLIS },
+            selection?.let { it.at + PENDING_SELECTION_TIMEOUT_MILLIS },
+        ).minOrNull() ?: return
+        handler.postDelayed(clearStaleState, (nextDeadline - now).coerceAtLeast(0L))
     }
 
     /**
@@ -380,16 +498,24 @@ object GroupedWallpaperNotification {
         return pending
     }
 
-    /** Whether the bar should offer the locked or the unlocked lock icon. */
+    /**
+     * Whether the group on screen is the locked one.
+     *
+     * A lock set on another group still protects switching, but it is not this
+     * group's own lock: the lock button then offers to lock the group actually
+     * showing instead of pretending it already is. An empty id is a legacy
+     * state from before the locked group was recorded, so it keeps the old
+     * "the switch lock is on" meaning.
+     */
     private fun lockedFor(state: GroupedWallpaperFileState): Boolean {
-        if (state.switchLocked) {
+        if (state.switchLocked && (state.switchLockedGroupId.isEmpty() || state.switchLockedGroupId == state.groupId)) {
             // The lock is persisted: a pending one for the same group has done its
             // job and must not outlive it.
             pendingLockGroupId = null
             return true
         }
-        if (pendingLockGroupId == null) return false
-        if (SystemClock.elapsedRealtime() - pendingLockAt > PENDING_LOCK_TIMEOUT_MILLIS) {
+        val pending = pendingLockGroupId ?: return false
+        if (pending != state.groupId || SystemClock.elapsedRealtime() - pendingLockAt > PENDING_LOCK_TIMEOUT_MILLIS) {
             pendingLockGroupId = null
             return false
         }
@@ -401,6 +527,7 @@ object GroupedWallpaperNotification {
         pendingSwitch = null
         pendingPhotoSwitch = null
         pendingLockGroupId = null
+        selection = null
         handler.removeCallbacks(clearStaleState)
     }
 
@@ -435,9 +562,16 @@ object GroupedWallpaperNotification {
         // The limit greys the "previous" button, so it is part of what the bar
         // shows: without it a changed limit would not re-post the bar.
         append(state.historyLimit).append('|')
-        // The stack can be exhausted without the limit changing.
-        append(state.canPrevious).append('|')
-        // The lock greys the group buttons, so it is part of what the bar shows.
+        // The button uses canRegress, which also needs a known previous slot:
+        // the stack can gain one without the limit or the current slot changing.
+        append(state.canRegress).append('|')
+        // The switch lock greys the group buttons, independently of which group
+        // the lock was set on.
+        append(state.switchLocked).append('|')
+        // The lock icon compares the group on screen with the locked group, so
+        // both ids and the effective answer are part of what the bar shows.
+        append(state.groupId).append('|')
+        append(state.switchLockedGroupId).append('|')
         // A pending lock is part of it too: the tap has to show at once.
         append(lockedFor(state)).append('|')
         // The switch feedback lasts a bake, and ends when the target arrives.
@@ -447,6 +581,12 @@ object GroupedWallpaperNotification {
         // direction: "previous" and "next" read differently.
         val pendingPhoto = pendingPhotoSwitchFor(slot)
         append(pendingPhoto?.forward).append('|')
+        // The picker changes the title, the badge and the last two buttons, so
+        // its target is part of what the bar shows.
+        append(selectionFor(state)?.targetGroupId ?: "").append('|')
+        // A renamed, added or removed group changes the rotation the tap walks;
+        // name and number are display text, not ids the app can resolve later.
+        append(state.groups.joinToString(",") { "${it.id}:${it.number}:${it.name}" }).append('|')
         append(usesGroupActions(context, state)).append('|')
         append(slot?.id ?: -1).append('|')
         append(slot?.entryId ?: -1).append('|')
@@ -488,6 +628,10 @@ object GroupedWallpaperNotification {
         ensureChannel(context)
         appContext = context.applicationContext
 
+        val pending = pendingSwitchFor(state)
+        val pendingPhoto = pendingPhotoSwitchFor(slot)
+        val picking = selectionFor(state)
+        val text = barText(context, state, slot, pending, pendingPhoto, picking)
         val groupActions = usesGroupActions(context, state)
         return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
@@ -502,9 +646,62 @@ object GroupedWallpaperNotification {
             // Android 12+ otherwise holds a foreground-service notification back
             // for about ten seconds, which reads as "the lock screen has no bar".
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setCustomContentView(buildViews(context, big = false, groupActions = groupActions, state = state, slot = slot, lock = lock))
-            .setCustomBigContentView(buildViews(context, big = true, groupActions = groupActions, state = state, slot = slot, lock = lock))
+            // The bar is a custom RemoteViews layout, so `android.title` and
+            // `android.text` used to be null. MIUI/HyperOS scores those fields when
+            // it decides whether a notification is important enough for the lock
+            // screen, so the standard fields carry the same text even though the
+            // custom view is what is drawn.
+            .setContentTitle(text.title)
+            .setContentText(text.text)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setCustomContentView(
+                buildViews(context, big = false, groupActions = groupActions, state = state, slot = slot, lock = lock, pending = pending, pendingPhoto = pendingPhoto, selection = picking, text = text),
+            )
+            .setCustomBigContentView(
+                buildViews(context, big = true, groupActions = groupActions, state = state, slot = slot, lock = lock, pending = pending, pendingPhoto = pendingPhoto, selection = picking, text = text),
+            )
             .build()
+    }
+
+    /** The group and photo description shared by the custom views and the standard fields. */
+    private class BarText(val title: String, val text: String)
+
+    private fun barText(
+        context: Context,
+        state: GroupedWallpaperFileState,
+        slot: GroupedWallpaperSlotFile?,
+        pending: PendingSwitch?,
+        pendingPhoto: PendingPhotoSwitch?,
+        selection: GroupSelection?,
+    ): BarText {
+        val fallback = context.getString(R.string.grouped_wallpaper_notification_fallback_title)
+        val title = when {
+            pending != null -> context.getString(R.string.grouped_wallpaper_switching_title)
+            pendingPhoto != null -> context.getString(
+                if (pendingPhoto.forward) R.string.grouped_wallpaper_switching_next_title else R.string.grouped_wallpaper_switching_previous_title,
+            )
+            selection != null -> context.getString(R.string.grouped_wallpaper_select_group_title)
+            else -> state.groupName.ifBlank { fallback }
+        }
+        val text = when {
+            pending != null -> context.getString(
+                R.string.grouped_wallpaper_switching_text,
+                pending.fromNumber,
+                pending.fromName.ifBlank { fallback },
+                pending.targetNumber,
+                pending.targetName.ifBlank { fallback },
+            )
+            selection != null -> context.getString(
+                R.string.grouped_wallpaper_select_group_text,
+                selection.targetNumber,
+                selection.targetName.ifBlank { fallback },
+            )
+            // A photo step keeps the name on screen: only the title says what is
+            // happening, and the name updates when the new frame lands.
+            slot == null -> context.getString(R.string.grouped_wallpaper_notification_no_photo)
+            else -> slot.title.ifBlank { fallback }
+        }
+        return BarText(title, text)
     }
 
     /**
@@ -620,11 +817,13 @@ object GroupedWallpaperNotification {
         state: GroupedWallpaperFileState,
         slot: GroupedWallpaperSlotFile?,
         lock: Boolean = false,
+        pending: PendingSwitch? = null,
+        pendingPhoto: PendingPhotoSwitch? = null,
+        selection: GroupSelection? = null,
+        text: BarText,
     ): RemoteViews {
         val layout = if (big) R.layout.grouped_wallpaper_notification_big else R.layout.grouped_wallpaper_notification_normal
         val views = RemoteViews(context.packageName, layout)
-        val pending = pendingSwitchFor(state)
-        val pendingPhoto = pendingPhotoSwitchFor(slot)
         val switching = pending != null || pendingPhoto != null
         // A legacy `locked` state still shows and navigates its photos: the range
         // lock protects editing, not the wallpaper. Only the group buttons need
@@ -635,10 +834,10 @@ object GroupedWallpaperNotification {
         // priority is switching groups, and a photo button there would change the
         // wallpaper the user is not looking at.
         val navigable = (state.status == GroupedWallpaperFileState.STATUS_READY || state.status == GroupedWallpaperFileState.STATUS_LOCKED) && !switching && !lock
-        val fallback = context.getString(R.string.grouped_wallpaper_notification_fallback_title)
 
         val badge = when {
             pending != null -> pending.targetNumber
+            selection != null -> selection.targetNumber
             slot == null -> null
             else -> state.groupNumber
         }
@@ -647,39 +846,15 @@ object GroupedWallpaperNotification {
             if (badge == null) context.getString(R.string.grouped_wallpaper_notification_badge_empty) else badge.toString(),
         )
         views.setInt(R.id.grouped_notification_status, "setBackgroundColor", badgeColor(badge ?: state.groupNumber))
-        views.setTextViewText(
-            R.id.grouped_notification_title,
-            when {
-                pending != null -> context.getString(R.string.grouped_wallpaper_switching_title)
-                pendingPhoto != null -> context.getString(
-                    if (pendingPhoto.forward) R.string.grouped_wallpaper_switching_next_title else R.string.grouped_wallpaper_switching_previous_title,
-                )
-                else -> state.groupName.ifBlank { fallback }
-            },
-        )
-        views.setTextViewText(
-            R.id.grouped_notification_text,
-            when {
-                pending != null -> context.getString(
-                    R.string.grouped_wallpaper_switching_text,
-                    pending.fromNumber,
-                    pending.fromName.ifBlank { fallback },
-                    pending.targetNumber,
-                    pending.targetName.ifBlank { fallback },
-                )
-                // A photo step keeps the name on screen: only the title says what
-                // is happening, and the name updates when the new frame lands.
-                slot == null -> context.getString(R.string.grouped_wallpaper_notification_no_photo)
-                else -> slot.title.ifBlank { fallback }
-            },
-        )
+        views.setTextViewText(R.id.grouped_notification_title, text.title)
+        views.setTextViewText(R.id.grouped_notification_text, text.text)
 
-        val buttons = if (groupActions) {
-            levelButtons(context, big, state, ready, switching, lockSurface = lock)
-        } else {
-            // With recording off the engine refuses "previous", so the bar greys
-            // the button instead of offering an action that does nothing.
-            entryButtons(context, big, navigable, canPrevious = navigable && state.canRegress)
+        val buttons = when {
+            selection != null -> selectionButtons(context, big)
+            groupActions -> levelButtons(context, big, state, ready, navigable, switching, lockSurface = lock)
+            else -> // With recording off the engine refuses "previous", so the bar greys
+                // the button instead of offering an action that does nothing.
+                entryButtons(context, big, navigable, canPrevious = navigable && state.canRegress)
         }
         for (button in buttons) {
             views.setImageViewResource(button.viewId, button.iconRes)
@@ -772,6 +947,73 @@ object GroupedWallpaperNotification {
     }
 
     /**
+     * Picker layout: walk the rotation, then confirm or cancel.
+     *
+     * The lock and the photo step give way to confirm and cancel, so the extra
+     * buttons are not offered while the bar is only choosing a target. The
+     * expanded layout keeps its button-set switch first.
+     */
+    private fun selectionButtons(context: Context, big: Boolean): List<NotificationButton> {
+        val previousGroup = NotificationButton(
+            R.id.grouped_notification_button_1,
+            R.drawable.baseline_arrow_downward_24,
+            ACTION_PREVIOUS_GROUP,
+            context.getString(R.string.grouped_wallpaper_action_previous_group),
+        )
+        val nextGroup = NotificationButton(
+            R.id.grouped_notification_button_2,
+            R.drawable.baseline_arrow_upward_24,
+            ACTION_NEXT_GROUP,
+            context.getString(R.string.grouped_wallpaper_action_next_group),
+        )
+        val confirm = NotificationButton(
+            R.id.grouped_notification_button_3,
+            R.drawable.baseline_check_24,
+            ACTION_CONFIRM_GROUP,
+            context.getString(R.string.grouped_wallpaper_action_confirm),
+        )
+        val cancel = NotificationButton(
+            R.id.grouped_notification_button_4,
+            R.drawable.baseline_close_24,
+            ACTION_CANCEL_GROUP,
+            context.getString(R.string.grouped_wallpaper_action_cancel),
+        )
+        if (!big) return listOf(previousGroup, nextGroup, confirm, cancel)
+        return listOf(
+            NotificationButton(
+                R.id.grouped_notification_button_1,
+                R.drawable.baseline_menu_open_24,
+                ACTION_SWITCH_ACTIONS,
+                context.getString(R.string.grouped_wallpaper_action_switch_actions),
+            ),
+            NotificationButton(
+                R.id.grouped_notification_button_2,
+                R.drawable.baseline_arrow_downward_24,
+                ACTION_PREVIOUS_GROUP,
+                context.getString(R.string.grouped_wallpaper_action_previous_group),
+            ),
+            NotificationButton(
+                R.id.grouped_notification_button_3,
+                R.drawable.baseline_arrow_upward_24,
+                ACTION_NEXT_GROUP,
+                context.getString(R.string.grouped_wallpaper_action_next_group),
+            ),
+            NotificationButton(
+                R.id.grouped_notification_button_4,
+                R.drawable.baseline_check_24,
+                ACTION_CONFIRM_GROUP,
+                context.getString(R.string.grouped_wallpaper_action_confirm),
+            ),
+            NotificationButton(
+                R.id.grouped_notification_button_5,
+                R.drawable.baseline_close_24,
+                ACTION_CANCEL_GROUP,
+                context.getString(R.string.grouped_wallpaper_action_cancel),
+            ),
+        )
+    }
+
+    /**
      * Locked layout: group actions and the group lock.
      *
      * The lock is the group-switch lock, not a freeze: tapping it while unlocked
@@ -779,9 +1021,19 @@ object GroupedWallpaperNotification {
      * asks for the PIN. The group buttons grey out as soon as the lock is set, so
      * the bar never offers a switch the app would refuse.
      */
-    private fun levelButtons(context: Context, big: Boolean, state: GroupedWallpaperFileState, ready: Boolean, switching: Boolean, lockSurface: Boolean = false): List<NotificationButton> {
+    private fun levelButtons(
+        context: Context,
+        big: Boolean,
+        state: GroupedWallpaperFileState,
+        ready: Boolean,
+        navigable: Boolean,
+        switching: Boolean,
+        lockSurface: Boolean = false,
+    ): List<NotificationButton> {
+        // The switch lock freezes the group buttons even when the locked group is
+        // another one; only the lock icon compares the current group with it.
+        val canSwitch = !state.switchLocked && !switching && state.groups.size > 1
         val locked = lockedFor(state)
-        val canSwitch = !locked && !switching
         val previousGroup = NotificationButton(
             R.id.grouped_notification_button_1,
             R.drawable.baseline_arrow_downward_24,
@@ -796,13 +1048,7 @@ object GroupedWallpaperNotification {
             context.getString(R.string.grouped_wallpaper_action_next_group),
             enabled = canSwitch,
         )
-        val lock = NotificationButton(
-            R.id.grouped_notification_button_3,
-            if (locked) R.drawable.baseline_lock_24 else R.drawable.baseline_lock_open_24,
-            ACTION_TOGGLE_GROUP_LOCK,
-            context.getString(if (locked) R.string.grouped_wallpaper_action_unlock else R.string.grouped_wallpaper_action_lock),
-            enabled = locked || ready,
-        )
+        val lock = groupLockButton(context, state, locked, ready)
         val next = NotificationButton(
             R.id.grouped_notification_button_4,
             R.drawable.baseline_next_24,
@@ -810,7 +1056,7 @@ object GroupedWallpaperNotification {
             context.getString(R.string.grouped_wallpaper_action_next),
             // The decoy is not the queue the user is looking at: on the lock
             // surface a photo step would change the hidden home wallpaper.
-            enabled = ready && !lockSurface,
+            enabled = navigable && !lockSurface,
         )
         if (!big) return listOf(previousGroup, nextGroup, lock, next)
         return listOf(
@@ -834,22 +1080,42 @@ object GroupedWallpaperNotification {
                 context.getString(R.string.grouped_wallpaper_action_next_group),
                 enabled = canSwitch,
             ),
+            // The expanded layout only differs by the view ids: the lock is the
+            // fourth button and the photo step the fifth.
             NotificationButton(
                 R.id.grouped_notification_button_4,
-                if (locked) R.drawable.baseline_lock_24 else R.drawable.baseline_lock_open_24,
-                ACTION_TOGGLE_GROUP_LOCK,
-                context.getString(if (locked) R.string.grouped_wallpaper_action_unlock else R.string.grouped_wallpaper_action_lock),
-                enabled = locked || ready,
+                lock.iconRes,
+                lock.action,
+                lock.contentDescription,
+                enabled = lock.enabled,
+                page = lock.page,
             ),
             NotificationButton(
                 R.id.grouped_notification_button_5,
                 R.drawable.baseline_next_24,
                 ACTION_NEXT_ARTWORK,
                 context.getString(R.string.grouped_wallpaper_action_next),
-                enabled = ready,
+                enabled = navigable && !lockSurface,
             ),
         )
     }
+
+    /**
+     * The lock button: unlock the current group when it is the locked one, or
+     * move the lock to the group actually showing.
+     *
+     * The unlock path is an activity intent rather than a broadcast that starts
+     * the app: Android 12+ can block a background activity start from a receiver,
+     * and then the button would silently do nothing.
+     */
+    private fun groupLockButton(context: Context, state: GroupedWallpaperFileState, locked: Boolean, ready: Boolean): NotificationButton = NotificationButton(
+        R.id.grouped_notification_button_3,
+        if (locked) R.drawable.baseline_lock_24 else R.drawable.baseline_lock_open_24,
+        if (locked) null else ACTION_TOGGLE_GROUP_LOCK,
+        context.getString(if (locked) R.string.grouped_wallpaper_action_unlock else R.string.grouped_wallpaper_action_lock),
+        enabled = locked || (ready && state.groupNumber > 0),
+        page = if (locked) UNLOCK_ROUTE else null,
+    )
 
     private fun requestCode(action: String): Int = when (action) {
         ACTION_PREVIOUS_ARTWORK -> 1
@@ -857,6 +1123,8 @@ object GroupedWallpaperNotification {
         ACTION_PREVIOUS_GROUP -> 3
         ACTION_NEXT_GROUP -> 4
         ACTION_TOGGLE_GROUP_LOCK -> 5
+        ACTION_CONFIRM_GROUP -> 12
+        ACTION_CANCEL_GROUP -> 13
         else -> 6
     }
 
@@ -868,6 +1136,7 @@ object GroupedWallpaperNotification {
         HISTORY_ROUTE -> 7
         VIEW_ROUTE -> 8
         SHARE_ROUTE -> 9
+        UNLOCK_ROUTE -> 11
         else -> 10
     }
 

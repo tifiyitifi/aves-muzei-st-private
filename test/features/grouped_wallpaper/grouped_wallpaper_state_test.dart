@@ -1,5 +1,6 @@
 import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_state.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_retention.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_gestures.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_limit.dart';
@@ -208,6 +209,29 @@ void main() {
 
     final unknown = state.toJsonMap()..['frameRetention'] = 'nonsense';
     expect(GroupedWallpaperState.tryFromJsonMap(unknown)!.frameRetention, GroupedWallpaperFrameRetention.defaultRetention);
+  });
+
+  test('the notification surfaces travel with the state', () {
+    expect(GroupedWallpaperState.tryFromJsonMap(state.toJsonMap())!.notificationSurfaces, GroupedWallpaperNotificationSurface.all);
+
+    final lockOnly = state.copyWith(
+      notification: true,
+      notificationSurfaces: const {GroupedWallpaperNotificationSurface.lockScreen},
+    );
+    expect(GroupedWallpaperState.tryFromJsonMap(lockOnly.toJsonMap())!.notificationSurfaces, {GroupedWallpaperNotificationSurface.lockScreen});
+
+    final none = state.copyWith(notification: false, notificationSurfaces: const {});
+    expect(GroupedWallpaperState.tryFromJsonMap(none.toJsonMap())!.notificationSurfaces, isEmpty);
+
+    // A file written before the multi-select falls back to the old boolean.
+    final legacyOff = state.toJsonMap()
+      ..remove('notificationSurfaces')
+      ..['notification'] = false;
+    expect(GroupedWallpaperState.tryFromJsonMap(legacyOff)!.notificationSurfaces, isEmpty);
+    final legacyOn = state.toJsonMap()
+      ..remove('notificationSurfaces')
+      ..['notification'] = true;
+    expect(GroupedWallpaperState.tryFromJsonMap(legacyOn)!.notificationSurfaces, GroupedWallpaperNotificationSurface.all);
   });
 
   test('the notification button set travels with the state', () {

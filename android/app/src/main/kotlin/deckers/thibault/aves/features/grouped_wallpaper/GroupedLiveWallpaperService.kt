@@ -18,6 +18,7 @@ package deckers.thibault.aves.features.grouped_wallpaper
 
 import android.app.KeyguardManager
 import android.app.WallpaperManager
+import android.os.PowerManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -346,6 +347,17 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         // the process in the foreground against that choice.
         if (state == null || state.status == GroupedWallpaperFileState.STATUS_DISABLED || !state.notification) {
             // Cheap on every frame: only touch the manager when something is posted.
+            if (postedKey != null || isForeground) {
+                clearNotification()
+            }
+            return
+        }
+        // The bar is one foreground notification, so a surface choice is enforced
+        // by dropping the foreground state on the other surface. None selected is
+        // the same as the old notification-off switch.
+        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+        if (!GroupedNotificationPolicy.shouldPost(state.notificationOnLockScreen, state.notificationInShade, keyguard.isKeyguardLocked, power.isInteractive)) {
             if (postedKey != null || isForeground) {
                 clearNotification()
             }
@@ -894,14 +906,18 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         }
 
         private fun updateLockScreen(visible: Boolean) {
-            if (lockScreenVisible == visible) return
-            lockScreenVisible = visible
-            if (::renderer.isInitialized) renderer.setLockScreenVisible(visible)
+            if (lockScreenVisible != visible) {
+                lockScreenVisible = visible
+                if (::renderer.isInitialized) renderer.setLockScreenVisible(visible)
+                GroupedLiveWallpaperService.lockScreenVisible = visible
+            }
             if (isPreview) return
-            GroupedLiveWallpaperService.lockScreenVisible = visible
             // Locking or unlocking returns the bar to its default button set; the
             // user's switch applies until the keyguard changes.
             GroupedWallpaperNotification.resetGroupActionsOverride()
+            // Always ask: with a surface choice the keyguard decides whether the
+            // foreground service exists, and `lockScreenVisible` may be unchanged
+            // when the same locked state delivers both SCREEN_ON and USER_PRESENT.
             this@GroupedLiveWallpaperService.updateNotification()
         }
     }

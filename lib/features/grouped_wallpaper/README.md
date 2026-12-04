@@ -622,13 +622,26 @@ what a stray lock-screen tap must not do. The value travels in `state.json` as
 `notificationActions`, so the bar picks its set without asking the app, and a
 changed setting re-posts it at once.
 
-`*` copy keeps Aves-ST's icon but stays disabled (dimmed, no action) until that
-feature exists. **history** opens the usage-history page through the app's
-cold-start route, like the notification's content intent. **previous** is greyed
-out when the rewind stack has no older record: recording is off, the stack is
-empty, or the cursor already reached the oldest photo. **next** stays enabled as
-long as the group has another photo; it always takes a new one from the ordering,
-never a record from the stack.
+**Notification surfaces** (the same two settings pages) picks where the bar
+exists: lock screen, notification shade, both, or neither. It is one
+foreground-service notification, so the service enforces the choice with its
+foreground state, not by hiding one surface: `GroupedNotificationPolicy` keeps
+the bar while the keyguard is showing (or while the screen sleeps, since the lock
+screen comes next) when the lock surface is chosen, and while the device is
+unlocked when the shade surface is chosen. Neither is the old "notification off":
+no bar and no foreground service. The old on/off switch migrates to both or to
+none, and the old boolean stays written in AppMeta so a downgrade keeps the same
+answer. A device may reclaim a wallpaper that is not a foreground service on the
+current surface more eagerly; the setting hint and the About page say so.
+
+`*` copy opens the app's share route through the cold-start intent, like the
+content tap. **history** opens the usage-history page the same way. **previous**
+is greyed out when the rewind stack has no older record (`canRegress`: recording
+is off, the stack is empty, the previous slot is gone, or the cursor already
+reached the oldest photo). **next** stays enabled as long as the group has
+another photo; it always takes a new one from the ordering, never a record from
+the stack. Both photo buttons use the legacy-friendly `READY || LOCKED` status,
+while the group lock only needs `READY`.
 
 The channel is `grouped_wallpaper_v3`, `IMPORTANCE_HIGH`, no badge, with the
 system's default sound and no vibration, like Aves-ST's bar: MIUI hides a silent
@@ -638,6 +651,13 @@ frame update never beeps and only the first post after the service starts alerts
 It is also `VISIBILITY_PUBLIC`, so the group and photo names stay readable on the
 lock screen, and ongoing, so it cannot be swiped away.
 
+The bar is drawn with custom `RemoteViews`, so `android.title` and `android.text`
+used to be null. `build` now also sets the standard title and text (the same group
+and photo description) and `CATEGORY_SERVICE`: MIUI/HyperOS scores those fields
+before deciding whether a notification is important enough for the lock screen,
+and a RemoteViews-only bar was folded into "unimportant" and hidden there. The
+custom views remain what is drawn; the standard fields are the filter's input.
+
 The channel id is frozen. Some devices only show a channel on the lock screen
 after the user marks it as important, and that choice is stored per channel id:
 bumping the id would silently drop it and bring back the "no bar on the lock
@@ -645,21 +665,24 @@ screen" report. The sound could only change through an id bump, so it is settled
 too.
 
 The bar is re-read from `state.json` on every frame load, so the service posts
-only when `contentKey` changes: status, group number/name, lock state, the
-history limit and `canPrevious` (they grey "previous"), the pending switch
-feedback, button set and the photo on screen.
+only when `contentKey` changes: status, group number/name/id, the lock state and
+the id it was set on, the history limit and `canRegress` (they grey "previous"),
+the pending switch feedback, the picker target, the group rotation, the button set
+and the photo on screen.
 Re-posting an unchanged bar (hundreds of times a day)
 is what made MIUI rate-limit the app and then hide its notifications on the lock
 screen (`post_frequency` demoted every post).
 
-`wallpaper.groupedNotification` (AppMeta, default on) is the user's switch. It
-travels to the service in `state.json` as `notification`: off means no bar **and no
-foreground service**, not a hidden one. The switch lives in Settings → 「Visible &
-wallpaper」 and in the view page's **Grouped wallpaper settings** page (never in
-the group page's menu); either one rewrites the state and calls the
-`refreshNotification` channel method, so it applies without waiting for the next
-bake. The About page documents that a device may reclaim a wallpaper with no
-notification more eagerly, and offers to set the wallpaper again while it is off.
+`wallpaper.groupedNotificationSurfaces` (AppMeta, default both) is the placement:
+`lock` and/or `shade`. It travels to the service in `state.json` as
+`notificationSurfaces`, and the legacy `notification` boolean mirrors whether the
+set is non-empty, so an older native build still reads the on/off answer. None
+means no bar **and no foreground service**, not a hidden one. The placement lives
+in Settings → 「Visible & wallpaper」 and in the view page's **Grouped wallpaper
+settings** page (never in the group page's menu); either one rewrites the state and
+calls the `refreshNotification` channel method, so it applies without waiting for
+the next bake. The About page documents the foreground-service trade-off and the
+system filter that may need the notification marked important.
 
 While a real (non-preview) engine is attached, the service promotes the bar to
 its own foreground-service notification (`specialUse`, Android 14+), because MIUI
@@ -668,8 +691,11 @@ the already-running wallpaper service is the only form Android 12+ allows:
 starting a second foreground service from the background is rejected. The
 notification is otherwise posted normally, and dropping the foreground state
 (`stopForeground`) is what removes it; turning the grouped wallpaper off does
-that before cancelling. With the bar off, the wallpaper is a plain
-`WallpaperService` like Muzei's, which has no notification either.
+that before cancelling. The surface gate uses the same pair: an excluded surface
+demotes and cancels the bar instead of merely hiding it, so the wallpaper is a
+plain `WallpaperService` there, like Muzei's. That is why choosing one surface or
+none can make the system reclaim the wallpaper more eagerly; the setting hint and
+the About page say so.
 
 The bar only exists while this service is the wallpaper the system is showing:
 
@@ -787,27 +813,42 @@ wallpaper never stops rotating on its own, and there is no freeze to resume.
   `state.json` (`switchLocked`, `switchLockedGroupId`); the headless refill
   worker adopts the request when the app was not listening, so a tap is never
   lost. The request stays until Dart clears it.
-- **Locked**: the button shows a closed lock and opens
-  `/wallpaper_groups/unlock`, which is the group page with the PIN sheet already
-  open. Cancelling leaves the locked group on screen; unlocking with the PIN
-  restores the group buttons.
+- **Locked**: the button shows a closed lock only when the group on screen is the
+  one `switchLockedGroupId` names (or the id is empty, the legacy state). It opens
+  `/wallpaper_groups/unlock` through an activity `PendingIntent`, not a broadcast
+  that starts the app: Android 12+ can block that background start and the button
+  would silently do nothing.
+- **Locked elsewhere**: a lock set on another group still freezes the group
+  buttons, but this group does not carry it. The lock button shows an open lock
+  and tapping it locks the group actually showing (moving the lock), exactly as
+  the state's `switchLockedGroupId` doc says.
 - A lock the app never confirmed only shows for 30 seconds: the bar must not
-  claim a protection the guard would not enforce.
+  claim a protection the guard would not enforce. The deadline is re-armed for
+  whichever pending state is still open, so a 30-second lock is not cleared by
+  the 20-second switch timer.
 
 Locking is the same state the group page's 「Lock the current group」 and the view
 page's lock entry write, and the group page still owns the menu entry for it.
 
-### Group switch feedback
+### Group switch picker
 
-The bar switches groups itself from the rotation carried by `state.json`
-(`groups`: id, number and display name of every enabled group, refreshed on
-every state write). On a tap it computes the target exactly as the engine does
-(group 0 moves to the first enabled group, the rotation wraps), then shows
-「Switching groups」 / 「From group 3 DCIM to group 4 Camera」 with the target
-number in the badge and the group buttons greyed, and only then sends the
-command. The overlay ends when a state naming the target arrives, or after 20
-seconds if the bake failed; `contentKey` includes it, so the bar re-posts once
-when it starts and once when it ends.
+The bar walks the rotation carried by `state.json` (`groups`: id, number and
+display name of every enabled group, refreshed on every state write) **before**
+switching. The first previous/next tap opens a picker on the adjacent group and
+does not send a command; further taps move the target, wrapping like the engine
+(group 0 enters at the first forward or the last backward). `GroupedGroupSelection`
+is the pure walk. The badge and title show the target (`Select group` / `Group N
+name`), and the lock and photo-step buttons become **confirm** and **cancel**;
+the expanded layout keeps the button-set switch first (tapping it cancels the
+picker).
+
+Confirm sends `switchGroupTo:<id>` once and shows the existing 「Switching
+groups」 overlay with the target greyed until the frame arrives (or 20 seconds);
+the engine resolves the id against the committed groups, so groups 2–4 are never
+applied on the way from 1 to 5. Cancel, the 30-second selection deadline, a lock
+turning on or the target disappearing all leave the playing group untouched.
+`contentKey` includes the picker target and the rotation, so the bar re-posts
+once per move.
 
 ### Photo switch feedback
 

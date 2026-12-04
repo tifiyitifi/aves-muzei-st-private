@@ -535,11 +535,12 @@ final List<SettingDef> _wallpaperDefs = [
     sortOrder: 16,
   ),
   SettingDef(
-    key: WallpaperGroupStore.keyNotification,
+    key: WallpaperGroupStore.keyNotificationSurfaces,
     category: SettingsCategory.wallpaper,
     widgetKind: SettingWidgetKind.custom,
-    title: (context) => context.l10n.wallpaperGroupNotification,
-    editorKey: MetaEditorKeys.wallpaperNotification,
+    title: (context) => context.l10n.wallpaperNotificationSurfaces,
+    subtitle: (context) => context.l10n.wallpaperNotificationSurfacesHint,
+    editorKey: MetaEditorKeys.wallpaperNotificationSurfaces,
     sortOrder: 20,
   ),
   SettingDef(

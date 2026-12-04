@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_state.dart';
 import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_state_store.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// `GroupedWallpaperStateStore`: the shared directory, atomic writes, the slot
@@ -222,11 +223,21 @@ void main() {
   });
 
   test('the notification switch travels with the state', () async {
-    await store.writeState(state.copyWith(notification: false));
+    await store.writeState(state.copyWith(notification: false, notificationSurfaces: const {}));
     expect((await store.readState())!.notification, isFalse);
+    expect((await store.readState())!.notificationSurfaces, isEmpty);
 
-    await store.writeState(state.copyWith(notification: true));
+    await store.writeState(state.copyWith(notification: true, notificationSurfaces: GroupedWallpaperNotificationSurface.all));
     expect((await store.readState())!.notification, isTrue);
+    expect((await store.readState())!.notificationSurfaces, GroupedWallpaperNotificationSurface.all);
+  });
+
+  test('the notification surfaces travel with the state', () async {
+    await store.writeState(state.copyWith(
+      notification: true,
+      notificationSurfaces: const {GroupedWallpaperNotificationSurface.lockScreen},
+    ));
+    expect((await store.readState())!.notificationSurfaces, {GroupedWallpaperNotificationSurface.lockScreen});
   });
 
   test('a state written before the switch existed reads as notification on', () async {

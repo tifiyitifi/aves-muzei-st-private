@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:aves/features/drift_db/app_database_provider.dart';
+import 'package:aves/features/grouped_wallpaper/model/wallpaper_group.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_engine_link.dart';
 import 'package:aves/features/wallpaper_lock/db/wallpaper_lock_store.dart';
 import 'package:aves/features/wallpaper_lock/log.dart';
@@ -129,7 +130,9 @@ class WallpaperLockService extends ChangeNotifier {
   /// refused, because there would be nothing to browse.
   Future<void> lockGroup(String groupId) async {
     final store = _store;
-    if (store == null || groupId.isEmpty) return;
+    // Group 0 is the "no group" placeholder: locking it would pin the whole
+    // library and leave nothing to browse away from.
+    if (store == null || groupId.isEmpty || groupId == wallpaperGroupNoneId) return;
     await store.writeGroupLock(locked: true, groupId: groupId);
     _groupSwitchLocked = true;
     _groupSwitchGroupId = groupId;

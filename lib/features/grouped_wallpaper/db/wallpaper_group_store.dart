@@ -9,6 +9,7 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_gestures
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_limit.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_nav_mode.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_ordering.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_pad_config.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
@@ -62,6 +63,13 @@ class WallpaperGroupStore {
   /// off means the service posts nothing and never promotes itself to a
   /// foreground service, not a hidden bar.
   static const keyNotification = 'wallpaper.groupedNotification';
+
+  /// AppMeta key of where the bar may be shown.
+  ///
+  /// A comma-separated list of [GroupedWallpaperNotificationSurface] wire names.
+  /// An empty value is a real choice ("no bar"); an absent value falls back to
+  /// [keyNotification] so an upgrade keeps the previous on/off answer.
+  static const keyNotificationSurfaces = 'wallpaper.groupedNotificationSurfaces';
 
   /// AppMeta key of the notification bar's default button set.
   ///
@@ -278,12 +286,32 @@ class WallpaperGroupStore {
   }
 
   /// Whether the wallpaper may show its notification bar.
+  ///
+  /// Kept for the surfaces fallback and for the view page's one-tap toggle; the
+  /// placement itself is [readNotificationSurfaces].
   Future<bool> readNotification() async {
     final values = await AppMetaStore(db).read({keyNotification});
     return values[keyNotification] != 'false';
   }
 
-  Future<void> writeNotification(bool enabled) => AppMetaStore(db).write({keyNotification: enabled ? 'true' : 'false'});
+  Future<void> writeNotification(bool enabled) => writeNotificationSurfaces(enabled ? GroupedWallpaperNotificationSurface.all : const {});
+
+  /// Where the bar may be shown; none means no bar at all.
+  ///
+  /// An absent surfaces value is an upgrade: the old boolean maps to both or to
+  /// none. A present but empty value is the user's explicit "nowhere".
+  Future<Set<GroupedWallpaperNotificationSurface>> readNotificationSurfaces() async {
+    final values = await AppMetaStore(db).read({keyNotificationSurfaces, keyNotification});
+    final raw = values[keyNotificationSurfaces];
+    if (raw == null) return values[keyNotification] != 'false' ? GroupedWallpaperNotificationSurface.all : const {};
+    return raw.split(',').map(GroupedWallpaperNotificationSurface.tryParse).whereType<GroupedWallpaperNotificationSurface>().toSet();
+  }
+
+  Future<void> writeNotificationSurfaces(Set<GroupedWallpaperNotificationSurface> surfaces) => AppMetaStore(db).write({
+        keyNotificationSurfaces: surfaces.map((surface) => surface.wireName).join(','),
+        // Keep the old key in sync so a rollback keeps the same on/off answer.
+        keyNotification: surfaces.isNotEmpty ? 'true' : 'false',
+      });
 
   /// The button set the unlocked bar offers.
   ///

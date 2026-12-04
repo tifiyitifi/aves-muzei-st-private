@@ -2,6 +2,7 @@ import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_state.d
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_retention.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_capability.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
@@ -235,6 +236,11 @@ class _FakeConnection implements WallpaperEngineConnection {
   Future<void> setNotification(bool enabled) async => notification = enabled;
 
   bool notification = true;
+
+  @override
+  Future<void> setNotificationSurfaces(Set<GroupedWallpaperNotificationSurface> surfaces) async => notificationSurfaces = surfaces;
+
+  Set<GroupedWallpaperNotificationSurface> notificationSurfaces = GroupedWallpaperNotificationSurface.all;
 
   @override
   Future<void> setNotificationActions(GroupedWallpaperNotificationActions actions) async => notificationActions = actions;

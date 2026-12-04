@@ -2,6 +2,7 @@ import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/grouped_wallpaper/db/wallpaper_group_store.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_artwork_open_target.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_group.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_group_controller.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_settings_page.dart';
@@ -60,13 +61,32 @@ void main() {
     expect(find.widgetWithText(ListTile, 'Auto-advance'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Automatic group switching'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Effects'), findsOneWidget);
-    expect(find.widgetWithText(SwitchListTile, 'Show notification'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Notification surfaces'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Gestures'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Wallpaper view buttons'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Grouped wallpaper batch preset'), findsOneWidget);
     // The page grew past one viewport: the share switches are below the fold.
     await tester.scrollUntilVisible(find.text('Run share copy silently'), 200);
     expect(find.widgetWithText(SwitchListTile, 'Run share copy silently'), findsOneWidget);
+  });
+
+  testWidgets('the notification surfaces are chosen with a multi-select', (tester) async {
+    await tester.pumpWidget(wrap(GroupedWallpaperSettingsPage(groupId: 'group-a', controller: controller)));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(ListTile, 'Notification surfaces'));
+    await tester.pumpAndSettle();
+    expect(find.text('Lock screen'), findsOneWidget);
+    expect(find.text('Notification shade'), findsOneWidget);
+
+    // Clearing a surface is a real answer, not a cancel.
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'Notification shade'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(await store.readNotificationSurfaces(), {GroupedWallpaperNotificationSurface.lockScreen});
+    expect(find.widgetWithText(ListTile, 'Notification surfaces'), findsOneWidget);
   });
 
   testWidgets('the artwork title target can be changed from the settings page', (tester) async {
@@ -99,10 +119,10 @@ void main() {
 
     final autoAdvance = tester.widget<ListTile>(find.widgetWithText(ListTile, 'Auto-advance'));
     final effects = tester.widget<ListTile>(find.widgetWithText(ListTile, 'Effects'));
-    final notification = tester.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Show notification'));
+    final notification = tester.widget<ListTile>(find.widgetWithText(ListTile, 'Notification surfaces'));
     expect(autoAdvance.enabled, isFalse);
     expect(effects.enabled, isFalse);
-    expect(notification.onChanged, isNotNull);
+    expect(notification.enabled, isTrue);
   });
 
   testWidgets('group settings are disabled without a playing group', (tester) async {

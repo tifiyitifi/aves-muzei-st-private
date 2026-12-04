@@ -28,6 +28,13 @@ enum GroupedWallpaperCommand {
   /// not a notification action: the bar never offers it.
   applyAutoSwitch;
 
+  /// The prefix of a confirmed group selection, followed by the target group id.
+  ///
+  /// It is not an enum value because the command carries the selected group:
+  /// the bar picks a target first and applies it once on confirm, so the id can
+  /// be resolved against the committed groups instead of replaying steps.
+  static const String switchGroupToPrefix = 'switchGroupTo:';
+
   static GroupedWallpaperCommand? tryParse(Object? value) {
     if (value is! String) return null;
     for (final command in values) {

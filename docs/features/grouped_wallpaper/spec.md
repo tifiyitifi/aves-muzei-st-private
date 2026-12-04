@@ -301,6 +301,47 @@ only when the playing group has a separate lock range.
 
 Rules: `HIST-3`, `HIST-4`.
 
+### FR-26 — The bar follows the chosen surfaces
+
+WHEN the notification surfaces are changed, THE SYSTEM SHALL post the bar only
+on the selected surfaces. No surface SHALL mean no bar and no foreground
+service; one surface SHALL keep the foreground service only while that surface
+is showing; both SHALL keep the previous always-on behaviour. The old on/off
+switch SHALL migrate to both or to none. The lock screen is the keyguard; the
+shade is the unlocked notification list, and a sleeping screen belongs to the
+lock screen because that is what comes next.
+
+Rules: `BAR-1`.
+
+### FR-27 — A group switch is confirmed before it applies
+
+WHEN a group switch button on the bar is tapped, THE SYSTEM SHALL select the
+adjacent group without changing the wallpaper; repeated taps SHALL walk the
+rotation and SHALL wrap from the first group back to the last and vice versa.
+The lock and the photo-step buttons SHALL become confirm and cancel. Confirm
+SHALL apply the selected group once; cancel or the selection deadline SHALL
+leave the playing group untouched.
+
+Rules: `BAR-2`, `BAR-5`.
+
+### FR-28 — The lock button describes the group on screen
+
+WHEN the group-switch lock is on and the group on screen is the locked one, THE
+SYSTEM SHALL offer unlocking. WHEN the lock was set on another group, the group
+buttons SHALL stay frozen by the switch lock and the lock button SHALL offer to
+lock the group on screen instead of pretending it already is.
+
+Rules: `BAR-3`.
+
+### FR-29 — The bar carries a standard title and text
+
+WHEN the bar is built, THE SYSTEM SHALL set the notification's standard title and
+text to the same group and photo description as the custom view, so a platform
+notification filter that reads those fields has content to score, and SHALL keep
+the notification public and ongoing.
+
+Rules: `BAR-4`.
+
 ## Regression requirements
 
 - WHEN the page and the headless worker write the same state root, THE SYSTEM SHALL serialize the read-modify-write.

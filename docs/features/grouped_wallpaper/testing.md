@@ -137,9 +137,34 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
 - **`SET-3`** — with group 0 selected, and again with a group that no longer
   resolves, auto-advance and effects must be disabled while notification, gestures,
   the title destination and view-page buttons remain usable.
-- **`SET-4`** — toggle **Show notification** in the settings page. The ongoing
-  notification must appear or disappear immediately, and the choice must survive
-  reopening the page.
+- **`SET-4` / `BAR-1`** — open **Notification surfaces** in the settings page.
+  Choose both: the bar is in the unlocked shade and on the lock screen. Choose
+  **Lock screen**: the bar appears on the lock screen, and unlocking removes it
+  from the shade. Choose **Notification shade**: the bar is in the shade, and the
+  lock screen has none. Clear both: no bar anywhere. Each change applies without
+  a new bake, and the choice survives reopening the page and a process restart;
+  the old on/off value must migrate to both or to none.
+- **`BAR-2`** — on a phone with several groups, tap **Next group** twice without
+  confirming: the badge and title must show the target group and the wallpaper
+  must not move. Tap **Cancel**: the playing group stays. Repeat, then tap
+  **Confirm**: the bar shows 「Switching groups」 and exactly one bake applies the
+  target, without the intermediate groups. Walk backward from the first group:
+  the target wraps to the last one. Leave the picker idle for 30 seconds: it must
+  cancel itself.
+- **`BAR-3`** — lock a group, then move to another group through an authorized
+  automatic switch (or group 0 with the lock set elsewhere). The group buttons
+  must stay frozen; the lock button must show an open lock and lock the group on
+  screen when tapped. On the locked group itself the button must show a closed
+  lock and open the PIN page, including on Android 12+ where a broadcast-started
+  activity would be blocked.
+- **`BAR-4`** — after choosing **Lock screen** above, lock the phone. The bar must
+  be visible on the lock screen on MIUI/HyperOS (the standard title/text and
+  `CATEGORY_SERVICE` keep it out of the "unimportant" fold); `dumpsys
+  notification` must show non-null `android.title`/`android.text`.
+- **`BAR-5`** — with one enabled group, tap previous/next group: no command may
+  run and the same group must not be re-baked. Run the rewind stack until
+  "previous" greys out, then let a new bake refill it: the button must re-enable
+  without waiting for an unrelated bar change.
 - **`NAV-4`** — step **Previous** a few times, then press **Next** (pad,
   notification or interval). It must show a photo not in the recent history, not
   the record the previous step left. The usage history page must still list the

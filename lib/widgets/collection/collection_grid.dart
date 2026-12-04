@@ -799,30 +799,31 @@ class _CollectionScrollViewState extends State<_CollectionScrollView> with Widge
             addAlbums(collection, sectionLayouts, crumbs);
           case .month:
           case .day:
-            final firstKey = sectionLayouts.first.sectionKey;
-            final lastKey = sectionLayouts.last.sectionKey;
-            if (firstKey is EntryDateSectionKey && lastKey is EntryDateSectionKey) {
-              if (firstKey != EntryDateSectionKey.unknown && lastKey != EntryDateSectionKey.unknown) {
-                final locale = settings.avesLocale;
-                final calendar = settings.calendar;
-                final calOps = calendar.ops;
+            // The No-date bucket has no position on the timeline, so it is
+            // skipped here instead of collapsing the date crumbs.
+            final dateKeys = sectionLayouts.map((section) => section.sectionKey).whereType<EntryDateSectionKey>().toList();
+            if (dateKeys.isNotEmpty) {
+              final firstKey = dateKeys.first;
+              final lastKey = dateKeys.last;
+              final locale = settings.avesLocale;
+              final calendar = settings.calendar;
+              final calOps = calendar.ops;
 
-                final oldest = calOps.fromYearMonthDay(firstKey.year, firstKey.month, firstKey.day);
-                final newest = calOps.fromYearMonthDay(lastKey.year, lastKey.month, lastKey.day);
+              final oldest = calOps.fromYearMonthDay(firstKey.year, firstKey.month, firstKey.day);
+              final newest = calOps.fromYearMonthDay(lastKey.year, lastKey.month, lastKey.day);
 
-                final dateFormatter = (newest.difference(oldest).inHumanDays).abs() > calendar.maxDaysInYear ? locale.y : locale.MMM;
-                String? lastLabel;
-                sectionLayouts.forEach((section) {
-                  final k = section.sectionKey as EntryDateSectionKey;
-                  if (k != EntryDateSectionKey.unknown) {
-                    final label = dateFormatter(calOps.fromYearMonthDay(k.year, k.month, k.day));
-                    if (label != lastLabel) {
-                      crumbs[section.minOffset / maxOffset] = label;
-                      lastLabel = label;
-                    }
+              final dateFormatter = (newest.difference(oldest).inHumanDays).abs() > calendar.maxDaysInYear ? locale.y : locale.MMM;
+              String? lastLabel;
+              sectionLayouts.forEach((section) {
+                final k = section.sectionKey;
+                if (k is EntryDateSectionKey) {
+                  final label = dateFormatter(calOps.fromYearMonthDay(k.year, k.month, k.day));
+                  if (label != lastLabel) {
+                    crumbs[section.minOffset / maxOffset] = label;
+                    lastLabel = label;
                   }
-                });
-              }
+                }
+              });
             }
           case .none:
             break;

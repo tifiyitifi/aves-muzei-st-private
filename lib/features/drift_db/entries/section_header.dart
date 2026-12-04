@@ -8,6 +8,10 @@ enum SectionGrouping {
   day,
   rating,
   single,
+
+  /// The catch-all bucket for entries without a usable date, appended last by
+  /// the month/day groupings instead of dropping those rows.
+  noDate,
 }
 
 /// One section header: its grouping key plus the entry count.
@@ -54,6 +58,8 @@ class SectionHeader extends Equatable {
       SectionHeader(grouping: SectionGrouping.rating, rating: rating, count: count);
 
   factory single({required int count}) => SectionHeader(grouping: SectionGrouping.single, count: count);
+
+  factory noDate({required int count}) => SectionHeader(grouping: SectionGrouping.noDate, count: count);
 
   @override
   List<Object?> get props => [grouping, directory, year, month, day, rating, count];

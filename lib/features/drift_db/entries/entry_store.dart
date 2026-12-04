@@ -290,6 +290,13 @@ class EntryStore {
     return (rows.firstOrNull?.data['n'] as int?) ?? 0;
   }
 
+  /// Counts the rows matching [predicate] that have no usable date.
+  Future<int> countUndated({CollectionWindowPredicate predicate = const CollectionWindowPredicate()}) async {
+    final where = _windowWhere(predicate: predicate, dateIsNull: true);
+    final rows = await db.customSelect('SELECT COUNT(*) AS n ${_from(predicate, dateTaken: true)} ${where.sql}', variables: where.variables).get();
+    return (rows.firstOrNull?.data['n'] as int?) ?? 0;
+  }
+
   /// Counts every row the folder [directory] holds, whatever the current view
   /// shows.
   ///
@@ -382,6 +389,7 @@ class EntryStore {
     int? dateFromMillis,
     int? dateToMillis,
     int? ratingEquals,
+    bool dateIsNull = false,
     required SortFactor sort,
     required bool reverse,
     required int limit,
@@ -395,6 +403,7 @@ class EntryStore {
       dateFromMillis: dateFromMillis,
       dateToMillis: dateToMillis,
       ratingEquals: ratingEquals,
+      dateIsNull: dateIsNull,
     );
     final key = _sortKey(sort);
     if (key == null) throw UnimplementedError('window loading is not defined for chip sorts: $sort');
@@ -564,9 +573,10 @@ class EntryStore {
       case SectionGrouping.month:
       case SectionGrouping.day:
         // `bestDateIfSetExpression`, not the `0`-falling-back `bestDateExpression`:
-        // an entry without a usable date has no month/day, and grouping it would
-        // invent a 1970 bucket the day window (which excludes those rows) never
-        // shows.
+        // an entry without a usable date has no month/day, and grouping it with
+        // that fallback would invent a 1970 bucket. Those rows get their own
+        // section instead of being dropped, so the header count still matches
+        // the total the lens reports.
         const bestDateSecs = '$bestDateIfSetExpression / 1000';
         final parts = grouping == SectionGrouping.month ? "strftime('%Y', $bestDateSecs, 'unixepoch', 'localtime') AS y, strftime('%m', $bestDateSecs, 'unixepoch', 'localtime') AS m" : "strftime('%Y', $bestDateSecs, 'unixepoch', 'localtime') AS y, strftime('%m', $bestDateSecs, 'unixepoch', 'localtime') AS m, strftime('%d', $bestDateSecs, 'unixepoch', 'localtime') AS d";
         final dir = reverse ? 'ASC' : 'DESC';
@@ -574,13 +584,28 @@ class EntryStore {
           'SELECT $parts, COUNT(*) AS n ${_from(predicate, dateTaken: true)} ${where.sql} AND $bestDateIfSetExpression IS NOT NULL GROUP BY y, m${grouping == SectionGrouping.day ? ', d' : ''} ORDER BY y $dir, m $dir${grouping == SectionGrouping.day ? ', d $dir' : ''}',
           variables: where.variables,
         ).get();
-        return [
+        final headers = [
           for (final row in rows)
             if (grouping == SectionGrouping.month)
               SectionHeader.month(year: int.parse(row.data['y'] as String), month: int.parse(row.data['m'] as String), count: (row.data['n'] as int?) ?? 0)
             else
               SectionHeader.day(year: int.parse(row.data['y'] as String), month: int.parse(row.data['m'] as String), day: int.parse(row.data['d'] as String), count: (row.data['n'] as int?) ?? 0),
         ];
+        // The catch-all follows the collection order's timeline edge: last when
+        // dates descend (newest first), first when they ascend. Keeping it on
+        // that edge is what makes its rows' global indexes agree with
+        // `countEntriesBefore`, which orders the same undated rows by the same
+        // date expression.
+        final undated = await countUndated(predicate: predicate);
+        if (undated > 0) {
+          final noDate = SectionHeader.noDate(count: undated);
+          if (reverse) {
+            headers.insert(0, noDate);
+          } else {
+            headers.add(noDate);
+          }
+        }
+        return headers;
       case SectionGrouping.rating:
         final rows = await db.customSelect(
           'SELECT COALESCE(m.rating, 0) AS k, COUNT(*) AS n ${_from(predicate, metadata: true)} ${where.sql} GROUP BY k ORDER BY k ${reverse ? 'ASC' : 'DESC'}',
@@ -589,6 +614,9 @@ class EntryStore {
         return [for (final row in rows) SectionHeader.rating(rating: (row.data['k'] as int?) ?? 0, count: (row.data['n'] as int?) ?? 0)];
       case SectionGrouping.single:
         return [SectionHeader.single(count: await count(predicate: predicate))];
+      case SectionGrouping.noDate:
+        final undated = await countUndated(predicate: predicate);
+        return undated > 0 ? [SectionHeader.noDate(count: undated)] : const [];
     }
   }
 
@@ -610,6 +638,7 @@ class EntryStore {
     int? dateFromMillis,
     int? dateToMillis,
     int? ratingEquals,
+    bool dateIsNull = false,
     required SortFactor sort,
     required bool reverse,
   }) async {
@@ -622,6 +651,7 @@ class EntryStore {
       dateFromMillis: dateFromMillis,
       dateToMillis: dateToMillis,
       ratingEquals: ratingEquals,
+      dateIsNull: dateIsNull,
     );
     final orderBy = 'ORDER BY ${key.map((k) => '${k.expr} ${_dir(descDefault: k.descDefault, reverse: reverse)}').join(', ')}';
     final joinTrash = key.any((k) => k.expr.contains('t.'));
@@ -800,6 +830,7 @@ class EntryStore {
     int? dateFromMillis,
     int? dateToMillis,
     int? ratingEquals,
+    bool dateIsNull = false,
   }) {
     final conditions = <String>[predicate.trashedOnly ? 'e.trashed != 0' : 'e.trashed = 0'];
     final variables = <Variable>[];
@@ -813,7 +844,9 @@ class EntryStore {
       conditions.add('e.directory = ?');
       variables.add(Variable(directoryEquals));
     }
-    if (dateFromMillis != null || dateToMillis != null) {
+    if (dateIsNull) {
+      conditions.add('$bestDateIfSetExpression IS NULL');
+    } else if (dateFromMillis != null || dateToMillis != null) {
       const bestDate = bestDateExpression;
       if (dateFromMillis != null) {
         conditions.add('$bestDate >= ?');

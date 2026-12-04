@@ -248,6 +248,7 @@ class _FakeDb extends FakeAvesDb {
     int? dateFromMillis,
     int? dateToMillis,
     int? ratingEquals,
+    bool dateIsNull = false,
     required SortFactor sort,
     required bool reverse,
     required int limit,

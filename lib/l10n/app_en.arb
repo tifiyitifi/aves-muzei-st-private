@@ -694,6 +694,7 @@
 
   "sectionNone": "No sections",
   "sectionUnknown": "Unknown",
+  "sectionNoDate": "No date",
   "dateToday": "Today",
   "dateYesterday": "Yesterday",
   "dateThisMonth": "This month",

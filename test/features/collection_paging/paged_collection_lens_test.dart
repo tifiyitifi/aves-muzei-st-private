@@ -98,6 +98,7 @@ void main() {
     int id, {
     String dir = '/album',
     int dateTaken = 0,
+    int dateModified = 2,
     bool trashed = false,
     String mimeType = 'image/jpeg',
   }) {
@@ -114,7 +115,7 @@ void main() {
       sizeBytes: 5,
       sourceTitle: 'title$id',
       dateAddedSecs: 1,
-      dateModifiedMillis: 2,
+      dateModifiedMillis: dateModified,
       sourceDateTakenMillis: dateTaken,
       durationMillis: 0,
       trashed: trashed,
@@ -874,6 +875,57 @@ void main() {
 
       expect(lens.sectionTrait(const SectionKey()), isNull);
       expect(lens.sectionTrait(const EntryDateSectionKey()), isNull);
+    });
+
+    test('entries without a date fill a trailing No-date section', () async {
+      final service = await drift();
+      await service.insertEntries({
+        entry(1, dateTaken: millis(2024, 1)),
+        entry(2, dateTaken: millis(2024, 3)),
+        entry(3, dateTaken: 0, dateModified: 0),
+      });
+      await collectionPagingPrefs.setLargeThreshold(1);
+      final lens = PagedCollectionLens(source: source, filters: {});
+      addTearDown(lens.dispose);
+      await settle(lens, done: () => lens.pagedActive && lens.entryCount == 3);
+
+      // The count line and the flat list agree: undated rows are not dropped.
+      expect(lens.sortedEntries.length, 3);
+      expect(lens.sections.keys.last, const EntryNoDateSectionKey());
+      expect(lens.sections[const EntryNoDateSectionKey()]!.length, 1);
+      // The position the viewer would open on matches the appended section.
+      expect(await lens.indexOfId(3), 2);
+
+      // Acting on the section header removes exactly its row from the mark.
+      final mark = lens.newSelectionMark()!;
+      mark.deselectTrait(lens.sectionTrait(const EntryNoDateSectionKey())!, label: 'no date');
+      await mark.recount();
+      expect(mark.count, 2);
+      final ids = <int>[];
+      await for (final batch in lens.declaredFeed(mark)!.batches()) {
+        ids.addAll(batch.map((entry) => entry.id));
+      }
+      expect(ids.toSet(), {1, 2});
+    });
+
+    test('a reversed date view puts the No-date section first', () async {
+      final service = await drift();
+      await service.insertEntries({
+        entry(1, dateTaken: millis(2024, 1)),
+        entry(2, dateTaken: millis(2024, 3)),
+        entry(3, dateTaken: 0, dateModified: 0),
+      });
+      settings.setStoredCollectionSortReverse({}, true);
+      addTearDown(() => settings.setStoredCollectionSortReverse({}, false));
+      await collectionPagingPrefs.setLargeThreshold(1);
+      final lens = PagedCollectionLens(source: source, filters: {});
+      addTearDown(lens.dispose);
+      await settle(lens, done: () => lens.pagedActive && lens.entryCount == 3);
+
+      // Oldest-first puts the undated rows on the collection order's first
+      // edge, so their global indexes still agree with the section position.
+      expect(lens.sections.keys.first, const EntryNoDateSectionKey());
+      expect(await lens.indexOfId(3), 0);
     });
 
     test('a feed walks a frozen scope: a row added later is not swept in', () async {

@@ -33,21 +33,17 @@ class const CollectionSectionHeader({
           case .album:
             return _buildAlbumHeader(context);
           case .month:
-            var k = sectionKey as EntryDateSectionKey;
-            final date = collection.calendar.ops.fromYearMonthDay(k.year, k.month, k.day);
             return MonthSectionHeader<AvesEntry>(
               key: ValueKey(sectionKey),
               sectionKey: sectionKey,
-              date: date,
+              date: _sectionDate(),
               selectable: selectable,
             );
           case .day:
-            var k = sectionKey as EntryDateSectionKey;
-            final date = collection.calendar.ops.fromYearMonthDay(k.year, k.month, k.day);
             return DaySectionHeader<AvesEntry>(
               key: ValueKey(sectionKey),
               sectionKey: sectionKey,
-              date: date,
+              date: _sectionDate(),
               selectable: selectable,
             );
           case .none:
@@ -75,6 +71,15 @@ class const CollectionSectionHeader({
         throw UnimplementedError();
     }
     return null;
+  }
+
+  /// The calendar date a month/day header stands for, or null for the No-date
+  /// section, whose rows have no date to render.
+  DateTime? _sectionDate() {
+    final key = sectionKey;
+    if (key is EntryNoDateSectionKey) return null;
+    final dateKey = key as EntryDateSectionKey;
+    return collection.calendar.ops.fromYearMonthDay(dateKey.year, dateKey.month, dateKey.day);
   }
 
   Widget _buildAlbumHeader(BuildContext context) {

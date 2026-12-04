@@ -541,10 +541,6 @@ class PagedCollectionLens extends CollectionLens {
         final range = _dateSectionRange(year: year, month: month, day: day);
         if (range == null) return null;
         final (from, to) = range;
-        // The calendar projection groups days that all carry a usable date;
-        // every other date section groups on the epoch fallback, which files an
-        // entry without any date under the first month of 1970.
-        final requiresDate = _pagedDayRows;
         return SelectionTrait(
           fragment: (
             sql: '($bestDateExpression >= ? AND $bestDateExpression < ?)',
@@ -553,11 +549,18 @@ class PagedCollectionLens extends CollectionLens {
           ),
           test: (entry) {
             final bestDate = entry.bestDate;
-            if (requiresDate && bestDate == null) return false;
-            // An entry with no usable date has the epoch fallback in SQL too.
-            final millis = bestDate?.millisecondsSinceEpoch ?? 0;
+            // A date section only ever holds rows with a usable date: the
+            // No-date rows have their own section, so the epoch fallback in SQL
+            // is deliberately out of every date range.
+            if (bestDate == null) return false;
+            final millis = bestDate.millisecondsSinceEpoch;
             return millis >= from && millis < to;
           },
+        );
+      case EntryNoDateSectionKey():
+        return SelectionTrait(
+          fragment: (sql: '$bestDateIfSetExpression IS NULL', variables: const [], requires: const {WindowTable.dateTaken}),
+          test: (entry) => entry.bestDate == null,
         );
       default:
         return null;
@@ -1445,6 +1448,7 @@ class PagedCollectionLens extends CollectionLens {
                 dateFromMillis: range.dateFromMillis,
                 dateToMillis: range.dateToMillis,
                 ratingEquals: range.ratingEquals,
+                dateIsNull: range.dateIsNull,
                 sort: sort,
                 reverse: reverse,
                 limit: limit,
@@ -1836,6 +1840,8 @@ class PagedCollectionLens extends CollectionLens {
         return EntryRatingSectionKey(header.rating ?? 0);
       case SectionGrouping.single:
         return const SectionKey();
+      case SectionGrouping.noDate:
+        return const EntryNoDateSectionKey();
     }
   }
 
@@ -1851,27 +1857,31 @@ class PagedCollectionLens extends CollectionLens {
         return SkeletonEntry.forRating(header.rating ?? 0, key as EntryRatingSectionKey);
       case SectionGrouping.single:
         return SkeletonEntry.forSingle(key);
+      case SectionGrouping.noDate:
+        return SkeletonEntry.forNoDate(key as EntryNoDateSectionKey);
     }
   }
 
   /// SQL section predicate matching [header], mirroring the header's `GROUP BY`.
-  ({String? directoryEquals, bool directoryEqualsNull, int? dateFromMillis, int? dateToMillis, int? ratingEquals}) _rangeFor(SectionHeader header) {
+  ({String? directoryEquals, bool directoryEqualsNull, int? dateFromMillis, int? dateToMillis, int? ratingEquals, bool dateIsNull}) _rangeFor(SectionHeader header) {
     switch (header.grouping) {
       case SectionGrouping.album:
         final dir = header.directory;
-        return (directoryEquals: dir, directoryEqualsNull: dir == null, dateFromMillis: null, dateToMillis: null, ratingEquals: null);
+        return (directoryEquals: dir, directoryEqualsNull: dir == null, dateFromMillis: null, dateToMillis: null, ratingEquals: null, dateIsNull: false);
       case SectionGrouping.month:
         final start = DateTime(header.year!, header.month!);
         final end = DateTime(header.year!, header.month! + 1);
-        return (directoryEquals: null, directoryEqualsNull: false, dateFromMillis: start.millisecondsSinceEpoch, dateToMillis: end.millisecondsSinceEpoch, ratingEquals: null);
+        return (directoryEquals: null, directoryEqualsNull: false, dateFromMillis: start.millisecondsSinceEpoch, dateToMillis: end.millisecondsSinceEpoch, ratingEquals: null, dateIsNull: false);
       case SectionGrouping.day:
         final start = DateTime(header.year!, header.month!, header.day!);
         final end = start.add(const Duration(days: 1));
-        return (directoryEquals: null, directoryEqualsNull: false, dateFromMillis: start.millisecondsSinceEpoch, dateToMillis: end.millisecondsSinceEpoch, ratingEquals: null);
+        return (directoryEquals: null, directoryEqualsNull: false, dateFromMillis: start.millisecondsSinceEpoch, dateToMillis: end.millisecondsSinceEpoch, ratingEquals: null, dateIsNull: false);
       case SectionGrouping.rating:
-        return (directoryEquals: null, directoryEqualsNull: false, dateFromMillis: null, dateToMillis: null, ratingEquals: header.rating ?? 0);
+        return (directoryEquals: null, directoryEqualsNull: false, dateFromMillis: null, dateToMillis: null, ratingEquals: header.rating ?? 0, dateIsNull: false);
       case SectionGrouping.single:
-        return (directoryEquals: null, directoryEqualsNull: false, dateFromMillis: null, dateToMillis: null, ratingEquals: null);
+        return (directoryEquals: null, directoryEqualsNull: false, dateFromMillis: null, dateToMillis: null, ratingEquals: null, dateIsNull: false);
+      case SectionGrouping.noDate:
+        return (directoryEquals: null, directoryEqualsNull: false, dateFromMillis: null, dateToMillis: null, ratingEquals: null, dateIsNull: true);
     }
   }
 
@@ -2106,6 +2116,7 @@ class PagedCollectionLens extends CollectionLens {
         dateFromMillis: range.dateFromMillis,
         dateToMillis: range.dateToMillis,
         ratingEquals: range.ratingEquals,
+        dateIsNull: range.dateIsNull,
         sort: sort,
         reverse: reverse,
       );

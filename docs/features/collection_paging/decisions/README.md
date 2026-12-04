@@ -10,3 +10,4 @@ Append-only records. A reversed decision keeps its text and gains a
 | [`0003-the-library-phase-moves-one-way.md`](0003-the-library-phase-moves-one-way.md) | One phase owns "browse or collection", and it never returns to browsing without a database reset |
 | [`0004-the-catalogue-is-consent-once-per-session.md`](0004-the-catalogue-is-consent-once-per-session.md) | The background catalogue asks once per session and may be handed to the system service |
 | [`0005-sync-advances-the-cursor-last.md`](0005-sync-advances-the-cursor-last.md) | The generation cursor advances only after changed rows and the retry list are persisted |
+| [`0006-undated-entries-get-their-own-section.md`](0006-undated-entries-get-their-own-section.md) | A month/day grouping gives rows without a usable date one No-date section, at the collection order's timeline edge |

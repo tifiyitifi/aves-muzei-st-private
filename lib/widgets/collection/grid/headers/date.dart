@@ -14,7 +14,7 @@ class const DaySectionHeader<T>({
 }) extends StatelessWidget {
   static String _formatDate(BuildContext context, DateTime? date) {
     final l10n = context.l10n;
-    if (date == null) return l10n.sectionUnknown;
+    if (date == null) return l10n.sectionNoDate;
 
     final locale = settings.avesLocale;
     final calOps = locale.calendar.ops;
@@ -45,7 +45,7 @@ class const MonthSectionHeader<T>({
 }) extends StatelessWidget {
   static String _formatDate(BuildContext context, DateTime? date) {
     final l10n = context.l10n;
-    if (date == null) return l10n.sectionUnknown;
+    if (date == null) return l10n.sectionNoDate;
 
     final locale = settings.avesLocale;
     final calOps = locale.calendar.ops;

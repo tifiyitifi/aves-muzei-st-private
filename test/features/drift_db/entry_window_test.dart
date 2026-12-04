@@ -244,6 +244,21 @@ void main() {
       final rated = await service.loadEntryWindow(ratingEquals: 4, sort: SortFactor.rating, reverse: false, limit: 10, offset: 0);
       expect(rated.map((e) => e.id), [3]);
     });
+
+    test('windows the entries without a usable date', () async {
+      await service.insertEntries({
+        entry(1, dateTaken: millis(2024, 1)),
+        entry(2, dateTaken: 0, modified: 0),
+        entry(3, dateTaken: 0, modified: 0, trashed: true),
+      });
+
+      final undated = await service.loadEntryWindow(dateIsNull: true, sort: SortFactor.date, reverse: false, limit: 10, offset: 0);
+      expect(undated.map((e) => e.id), [2]);
+      // The bucket is windowed like any other section, and the trash scope
+      // still applies.
+      expect((await service.loadEntryWindow(dateIsNull: true, sort: SortFactor.date, reverse: false, limit: 1, offset: 0)).map((e) => e.id), [2]);
+      expect(await service.countUndated(), 1);
+    });
   });
 
   group('compiled filter predicates', () {

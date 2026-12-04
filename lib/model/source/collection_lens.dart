@@ -336,6 +336,21 @@ class CollectionLens with ChangeNotifier {
     }
   }
 
+  /// Moves the No-date bucket to the collection order's timeline edge.
+  ///
+  /// The grouping map preserves encounter order, which already follows the
+  /// sorted list; this makes the edge explicit: the catch-all stays last when
+  /// dates descend (newest first) and first when they ascend. Matching that
+  /// order keeps the section's rows at the global indexes the database reports
+  /// for them.
+  static Map<SectionKey, List<AvesEntry>> _withNoDateAtEdge(Map<SectionKey, List<AvesEntry>> bySection, {required bool reverse}) {
+    final noDate = bySection.remove(const EntryNoDateSectionKey());
+    if (noDate == null) return bySection;
+    if (reverse) return {const EntryNoDateSectionKey(): noDate, ...bySection};
+    bySection[const EntryNoDateSectionKey()] = noDate;
+    return bySection;
+  }
+
   void _applySection() {
     if (fixedSort) {
       sections = Map.fromEntries([
@@ -349,20 +364,22 @@ class CollectionLens with ChangeNotifier {
               sections = groupBy<AvesEntry, EntryAlbumSectionKey>(_filteredSortedEntries, (entry) => EntryAlbumSectionKey(entry.directory));
             case .month:
               final calOps = calendar.ops;
-              sections = groupBy<AvesEntry, EntryDateSectionKey>(_filteredSortedEntries, (entry) {
+              final bySection = groupBy<AvesEntry, SectionKey>(_filteredSortedEntries, (entry) {
                 final d = entry.bestDate;
-                if (d == null) return EntryDateSectionKey.unknown;
+                if (d == null) return const EntryNoDateSectionKey();
                 final (year, month) = calOps.getYearMonth(d);
                 return EntryDateSectionKey(year: year, month: month);
               });
+              sections = _withNoDateAtEdge(bySection, reverse: sortReverse);
             case .day:
               final calOps = calendar.ops;
-              sections = groupBy<AvesEntry, EntryDateSectionKey>(_filteredSortedEntries, (entry) {
+              final bySection = groupBy<AvesEntry, SectionKey>(_filteredSortedEntries, (entry) {
                 final d = entry.bestDate;
-                if (d == null) return EntryDateSectionKey.unknown;
+                if (d == null) return const EntryNoDateSectionKey();
                 final (year, month, day) = calOps.getYearMonthDay(d);
                 return EntryDateSectionKey(year: year, month: month, day: day);
               });
+              sections = _withNoDateAtEdge(bySection, reverse: sortReverse);
             case .none:
               sections = Map.fromEntries([
                 MapEntry(const SectionKey(), _filteredSortedEntries),

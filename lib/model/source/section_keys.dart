@@ -61,8 +61,19 @@ class const EntryAlbumSectionKey(final String? directory) extends SectionKey wit
 class const EntryDateSectionKey({final int? year, final int? month, final int? day}) extends SectionKey with Equatable {
   @override
   List<Object?> get props => [year, month, day];
+}
 
-  static const EntryDateSectionKey unknown = EntryDateSectionKey();
+/// The section holding entries without a usable date.
+///
+/// Kept apart from [EntryDateSectionKey] on purpose: a date key would have to
+/// carry null calendar fields, which reads as "unknown date within the
+/// timeline" instead of "outside the timeline".
+class const EntryNoDateSectionKey() extends SectionKey with Equatable {
+  @override
+  List<Object?> get props => const [];
+
+  @override
+  String getTitle(BuildContext context) => context.l10n.sectionNoDate;
 }
 
 class const EntryRatingSectionKey(final int rating) extends SectionKey with Equatable {

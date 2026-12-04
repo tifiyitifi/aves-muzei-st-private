@@ -63,6 +63,12 @@ abstract class LocalMediaDb {
   /// [loadEntryWindow], so the total always matches a full walk of windows).
   Future<int> countEntries([CollectionWindowPredicate predicate = const CollectionWindowPredicate()]);
 
+  /// Counts the entries matching [predicate] that have no usable date.
+  ///
+  /// Those rows have no month or day to group by, so [loadSectionHeaders] gives
+  /// them one trailing No-date section instead of dropping them.
+  Future<int> countUndated([CollectionWindowPredicate predicate = const CollectionWindowPredicate()]);
+
   /// Counts every row the folder [directory] holds, ignoring the view
   /// predicate: a whole-folder rename moves the folder's contents, not the
   /// ones the view shows.
@@ -82,7 +88,7 @@ abstract class LocalMediaDb {
   /// [reverse]), for paged collection loading without full materialization.
   ///
   /// The optional section predicates restrict the window to one section,
-  /// matching [loadSectionHeaders].
+  /// matching [loadSectionHeaders]. [dateIsNull] selects the No-date section.
   Future<List<AvesEntry>> loadEntryWindow({
     CollectionWindowPredicate predicate = const CollectionWindowPredicate(),
     String? directoryEquals,
@@ -90,6 +96,7 @@ abstract class LocalMediaDb {
     int? dateFromMillis,
     int? dateToMillis,
     int? ratingEquals,
+    bool dateIsNull = false,
     required SortFactor sort,
     required bool reverse,
     required int limit,
@@ -159,6 +166,7 @@ abstract class LocalMediaDb {
     int? dateFromMillis,
     int? dateToMillis,
     int? ratingEquals,
+    bool dateIsNull,
     required SortFactor sort,
     required bool reverse,
   });

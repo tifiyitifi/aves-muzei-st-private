@@ -92,17 +92,29 @@ void main() {
       expect(days.map((h) => (h.year, h.month, h.day, h.count)).toList(), [(2024, 3, 5, 1), (2024, 1, 15, 2)]);
     });
 
-    test('a date-less entry does not invent a 1970 bucket', () async {
-      await service.insertEntries({entry(1), entry(2, dateModified: 0)});
+    test('date-less entries get a trailing No-date section instead of a 1970 bucket', () async {
+      await service.insertEntries({entry(1), entry(2, dateModified: 0), entry(3, dateModified: 0)});
       await service.saveCatalogMetadata({CatalogMetadata(id: 1, dateMillis: millis(2024, 1))});
 
       final months = await service.loadSectionHeaders(grouping: SectionGrouping.month, reverse: false);
-      expect(months.map((h) => (h.year, h.month, h.count)).toList(), [(2024, 1, 1)]);
+      expect(months.map((h) => (h.grouping, h.year, h.month, h.count)).toList(), [
+        (SectionGrouping.month, 2024, 1, 1),
+        (SectionGrouping.noDate, null, null, 2),
+      ]);
 
       final days = await service.loadSectionHeaders(grouping: SectionGrouping.day, reverse: false);
-      expect(days.map((h) => (h.year, h.month, h.day, h.count)).toList(), [(2024, 1, 15, 1)]);
-      // The header now agrees with the window it introduces.
-      expect(await service.countDays(predicate: const CollectionWindowPredicate()), 1);
+      expect(days.map((h) => (h.grouping, h.year, h.month, h.day, h.count)).toList(), [
+        (SectionGrouping.day, 2024, 1, 15, 1),
+        (SectionGrouping.noDate, null, null, null, 2),
+      ]);
+      // A reversed view puts the catch-all at the other edge, matching the
+      // database's own order for date-less rows.
+      final reversed = await service.loadSectionHeaders(grouping: SectionGrouping.day, reverse: true);
+      expect(reversed.map((h) => h.grouping).toList(), [SectionGrouping.noDate, SectionGrouping.day]);
+      expect(await service.countUndated(), 2);
+      // The header now agrees with the window it introduces: every row is
+      // accounted for by exactly one section.
+      expect(months.fold<int>(0, (sum, h) => sum + h.count), await service.countEntries());
     });
 
     test('groups ratings with unrated defaulting to zero', () async {

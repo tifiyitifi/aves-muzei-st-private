@@ -221,6 +221,9 @@ class DriftLocalMediaDb implements LocalMediaDb {
   Future<int> countEntries([CollectionWindowPredicate predicate = const CollectionWindowPredicate()]) => _entries.count(predicate: predicate);
 
   @override
+  Future<int> countUndated([CollectionWindowPredicate predicate = const CollectionWindowPredicate()]) => _entries.countUndated(predicate: predicate);
+
+  @override
   Future<int> countInDirectory(String directory) => _entries.countInDirectory(directory);
 
   @override
@@ -238,6 +241,7 @@ class DriftLocalMediaDb implements LocalMediaDb {
     int? dateFromMillis,
     int? dateToMillis,
     int? ratingEquals,
+    bool dateIsNull = false,
     required SortFactor sort,
     required bool reverse,
     required int limit,
@@ -250,6 +254,7 @@ class DriftLocalMediaDb implements LocalMediaDb {
         dateFromMillis: dateFromMillis,
         dateToMillis: dateToMillis,
         ratingEquals: ratingEquals,
+        dateIsNull: dateIsNull,
         sort: sort,
         reverse: reverse,
         limit: limit,
@@ -292,8 +297,8 @@ class DriftLocalMediaDb implements LocalMediaDb {
   Future<List<SectionHeader>> loadDaySectionHeaders({required CollectionWindowPredicate predicate, required bool reverse}) => _entries.loadDaySectionHeaders(predicate: predicate, reverse: reverse);
 
   @override
-  Future<Float32List> loadRatioChannel({required CollectionWindowPredicate predicate, String? directoryEquals, bool directoryEqualsNull = false, int? dateFromMillis, int? dateToMillis, int? ratingEquals, required SortFactor sort, required bool reverse}) =>
-      _entries.loadRatioChannel(predicate: predicate, directoryEquals: directoryEquals, directoryEqualsNull: directoryEqualsNull, dateFromMillis: dateFromMillis, dateToMillis: dateToMillis, ratingEquals: ratingEquals, sort: sort, reverse: reverse);
+  Future<Float32List> loadRatioChannel({required CollectionWindowPredicate predicate, String? directoryEquals, bool directoryEqualsNull = false, int? dateFromMillis, int? dateToMillis, int? ratingEquals, bool dateIsNull = false, required SortFactor sort, required bool reverse}) =>
+      _entries.loadRatioChannel(predicate: predicate, directoryEquals: directoryEquals, directoryEqualsNull: directoryEqualsNull, dateFromMillis: dateFromMillis, dateToMillis: dateToMillis, ratingEquals: ratingEquals, dateIsNull: dateIsNull, sort: sort, reverse: reverse);
 
   @override
   Future<int> countDaysBefore({required CollectionWindowPredicate predicate, required int id, required bool reverse}) => _entries.countDaysBefore(predicate: predicate, id: id, reverse: reverse);

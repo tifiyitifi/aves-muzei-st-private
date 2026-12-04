@@ -200,6 +200,9 @@ class SqfliteLocalMediaDb implements LocalMediaDb {
   Future<int> countEntries([CollectionWindowPredicate predicate = const CollectionWindowPredicate()]) => throw UnimplementedError('$runtimeType is retired; use the Drift backend');
 
   @override
+  Future<int> countUndated([CollectionWindowPredicate predicate = const CollectionWindowPredicate()]) => throw UnimplementedError('$runtimeType is retired; use the Drift backend');
+
+  @override
   Future<int> countInDirectory(String directory) => throw UnimplementedError('$runtimeType is retired; use the Drift backend');
 
   @override
@@ -216,6 +219,7 @@ class SqfliteLocalMediaDb implements LocalMediaDb {
     int? dateFromMillis,
     int? dateToMillis,
     int? ratingEquals,
+    bool dateIsNull = false,
     required SortFactor sort,
     required bool reverse,
     required int limit,
@@ -271,7 +275,7 @@ class SqfliteLocalMediaDb implements LocalMediaDb {
   Future<List<SectionHeader>> loadDaySectionHeaders({required CollectionWindowPredicate predicate, required bool reverse}) => throw UnimplementedError('$runtimeType is retired; use the Drift backend');
 
   @override
-  Future<Float32List> loadRatioChannel({required CollectionWindowPredicate predicate, String? directoryEquals, bool directoryEqualsNull = false, int? dateFromMillis, int? dateToMillis, int? ratingEquals, required SortFactor sort, required bool reverse}) =>
+  Future<Float32List> loadRatioChannel({required CollectionWindowPredicate predicate, String? directoryEquals, bool directoryEqualsNull = false, int? dateFromMillis, int? dateToMillis, int? ratingEquals, bool dateIsNull = false, required SortFactor sort, required bool reverse}) =>
       throw UnimplementedError('$runtimeType is retired; use the Drift backend');
 
   @override

@@ -70,6 +70,6 @@ evidence.
 
 - WHEN a legacy file reports the same media-store identity twice, THE SYSTEM SHALL keep the oldest row and still verify the import.
 - WHEN a legacy import finishes, THE SYSTEM SHALL fill the stack index before marking the import done.
-- WHEN month or day headers are built, THE SYSTEM SHALL exclude entries without a usable date.
+- WHEN month or day headers are built, THE SYSTEM SHALL group dated entries by their calendar month or day and SHALL give entries without a usable date one No-date section instead of a 1970 bucket.
 - WHEN a tag filter is compiled, THE SYSTEM SHALL match case-sensitively, like the in-memory filter.
 - WHEN both surfaces recorded the same applied target, THE SYSTEM SHALL keep one usage row and complete the v14 upgrade.

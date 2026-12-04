@@ -119,6 +119,14 @@ evidence.
   covering op decide, with a manual tap piercing every trait.
 - WHEN a section header is turned into a trait, THE SYSTEM SHALL cover the whole
   section, not the loaded rows.
+- WHEN month or day sections are built, THE SYSTEM SHALL give entries without a
+  usable date their own No-date section, so the section counts add up to the
+  view total instead of silently dropping those rows.
+- WHEN the No-date section is placed, THE SYSTEM SHALL keep it at the collection
+  order's timeline edge, so the global indexes the database reports for its rows
+  stay valid.
+- WHEN the No-date section header is turned into a trait, THE SYSTEM SHALL cover
+  exactly the rows without a usable date.
 - WHEN a viewer copy is asked for a position, THE SYSTEM SHALL resolve it across
   windows, keeping shuffle inverse to the global index.
 - WHEN a slideshow opens, THE SYSTEM SHALL keep a window-backed, seeded

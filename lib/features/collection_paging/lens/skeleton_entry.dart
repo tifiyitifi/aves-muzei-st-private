@@ -63,6 +63,8 @@ class SkeletonEntry extends AvesEntry {
 
   factory forSingle(SectionKey key) => SkeletonEntry._(sectionKey: key);
 
+  factory forNoDate(EntryNoDateSectionKey key) => SkeletonEntry._(sectionKey: key);
+
   /// Skeletons are never selectable.
   @override
   Set<AvesEntry> toSelectableItems() => const {};

@@ -34,6 +34,8 @@ evidence.
 - WHEN the batched move moves no entry, THE SYSTEM SHALL NOT move the album
   state to the new directory.
 - WHEN a folder only changes case, THE SYSTEM SHALL rename it through a
-  temporary name.
+  temporary name when a strategy can apply it.
+- WHEN no strategy can apply a case-only rename, THE SYSTEM SHALL report the
+  failure and SHALL NOT fall back to the batched move.
 - WHEN the visible range leaves rows behind, THE SYSTEM SHALL refuse the folder
   rename and offer a transfer of the visible set.

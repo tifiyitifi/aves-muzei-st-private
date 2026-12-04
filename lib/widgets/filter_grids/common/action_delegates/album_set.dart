@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:io';
 
 import 'package:aves/app_mode.dart';
+import 'package:aves/features/album_contents_transfer/model/album_contents_rename_plan.dart';
 import 'package:aves/features/album_contents_transfer/view/album_contents_delete_action.dart';
 import 'package:aves/features/album_contents_transfer/view/album_contents_rename_action.dart';
 import 'package:aves/features/album_contents_transfer/view/album_rename_guard.dart';
@@ -515,6 +516,16 @@ class AlbumChipSetActionDelegate extends ChipSetActionDelegate<AlbumBaseFilter> 
     // keeps the legacy path below, which moves one set and asks its guards once.
     if (await renameStoredAlbumFromDatabase(context, filter: albumFilter, newName: newName)) {
       if (context.mounted) browse(context);
+      return;
+    }
+
+    // A case-only rename cannot fall back to the batched move: on a
+    // case-insensitive filesystem the destination name already resolves to
+    // every item, so each move is skipped and the run reports success while
+    // nothing changed. Say it failed instead of pretending.
+    final plan = AlbumContentsRenamePlan.resolve(album: albumFilter.album, newName: newName);
+    if (plan.isCaseOnly) {
+      showFeedback(context, FeedbackType.warn, context.l10n.albumRenameCaseOnlyFailed);
       return;
     }
 

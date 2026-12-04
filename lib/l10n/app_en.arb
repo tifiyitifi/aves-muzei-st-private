@@ -507,6 +507,7 @@
 
   "renameAlbumDialogLabel": "New name",
   "renameAlbumDialogLabelAlreadyExistsHelper": "Directory already exists",
+  "albumRenameCaseOnlyFailed": "Could not rename: changing only the letter case needs folder access.",
   "renameTagDialogLabelAlreadyExistsHelper": "Tag already exists",
 
   "renameEntrySetPageTitle": "Rename",

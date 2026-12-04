@@ -30,6 +30,7 @@ token.
 | REN-9 | Batched fallback | WHEN every item of the batched move fails, THE SYSTEM SHALL not move the album state | `doQuickMove` also reports success with failures | `-:widget flow, no host fixture` |
 | REN-10 | Temporary name | WHEN a step of the two-step rename fails, THE SYSTEM SHALL leave the folder distinguishable | a rollback can fail too | `M` |
 | REN-11 | Nested folder | WHEN the album folder holds a subdirectory, THE SYSTEM SHALL use the batched move instead of the direct bulk rename | a bulk rename moves direct children only, while the row rewrite follows the subtree | `F:entry_directory_rename_test#detects a nested row so the instant rename can fall back` |
+| REN-12 | Case-only failure | A case-only rename with no app-storage or SAF strategy | WHEN no strategy can apply it, THE SYSTEM SHALL report a failure and SHALL NOT fall back to the batched move | a case-insensitive filesystem skips every item, so the fallback would report success while nothing changed | `-:widget flow, no host fixture` |
 
 ## Cleanup
 

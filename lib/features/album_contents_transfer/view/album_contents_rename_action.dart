@@ -9,6 +9,8 @@ import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/source/collection_source.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/widgets/collection/entry_set_action_delegate.dart';
+import 'package:aves/widgets/common/action_mixins/feedback.dart';
+import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves_model/aves_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
@@ -48,6 +50,17 @@ Future<bool> renameStoredAlbumFromDatabase(
   // rows follow it: no batch, no per-entry progress. Everything else keeps the
   // batched move below.
   if (await renameAlbumDirectoryInstantly(context, filter: filter, plan: plan, delegate: delegate)) return true;
+
+  if (plan.isCaseOnly) {
+    // A case-only rename cannot be expressed as a move: the target path differs
+    // only in case, so a case-insensitive filesystem already holds every item
+    // there. The batch would skip them all and still report success, so the
+    // failure must be explicit instead of falling through.
+    if (context.mounted) {
+      delegate.showFeedback(context, FeedbackType.warn, context.l10n.albumRenameCaseOnlyFailed);
+    }
+    return true;
+  }
 
   final scope = await AlbumContentsScope.resolve({filter});
   if (!context.mounted) return true;

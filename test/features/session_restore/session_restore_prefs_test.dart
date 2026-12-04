@@ -8,6 +8,45 @@ void main() {
   });
 
   group('SessionRestorePrefs', () {
+    test('defaults to off', () async {
+      final prefs = SessionRestorePrefs();
+      await prefs.init();
+      expect(prefs.enabled, isFalse);
+    });
+
+    test('round-trips the switch', () async {
+      final prefs = SessionRestorePrefs();
+      await prefs.init();
+      await prefs.setEnabled(true);
+      expect(prefs.enabled, isTrue);
+
+      final reloaded = SessionRestorePrefs();
+      await reloaded.init();
+      expect(reloaded.enabled, isTrue);
+    });
+
+    test('notifies listeners when the switch changes', () async {
+      final prefs = SessionRestorePrefs();
+      await prefs.init();
+      var notified = 0;
+      prefs.addListener(() => notified++);
+      await prefs.setEnabled(true);
+      await prefs.setEnabled(true);
+      expect(notified, 1);
+    });
+
+    test('clears the snapshot when the switch is turned off', () async {
+      var cleared = 0;
+      final prefs = SessionRestorePrefs(clearSnapshot: () async => cleared++);
+      await prefs.init();
+      await prefs.setEnabled(true);
+      expect(cleared, 0);
+      await prefs.setEnabled(false);
+      expect(cleared, 1);
+      await prefs.setEnabled(false);
+      expect(cleared, 1);
+    });
+
     test('defaults to thirty minutes', () async {
       final prefs = SessionRestorePrefs();
       await prefs.init();

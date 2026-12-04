@@ -17,14 +17,27 @@
 - WHEN the top page is any other route, THE SYSTEM SHALL record the shared-entry
   flag as off.
 
+## The switch
+
+- WHEN no switch value is stored, THE SYSTEM SHALL treat restore as off.
+- WHEN restore is off, THE SYSTEM SHALL not write a snapshot.
+- WHEN the user turns restore off, THE SYSTEM SHALL clear the stored snapshot.
+- WHEN restore is off and a plain launch loads a snapshot, THE SYSTEM SHALL
+  clear it and open the configured home page.
+- WHEN restore is off and a launcher tap arrives in main mode, THE SYSTEM SHALL
+  replace the current page with the configured home page.
+- WHEN the task is resumed from recents, THE SYSTEM SHALL keep the current page
+  even when restore is off.
+- WHEN restore is on, THE SYSTEM SHALL apply the window below as before.
+
 ## The staleness window
 
 - WHEN the app is in main mode and a restorable page is on top, THE SYSTEM SHALL
   record the time the snapshot was saved.
-- WHEN a plain launch loads a snapshot older than the configured window, THE
-  SYSTEM SHALL treat it as absent and clear it.
-- WHEN a plain launch loads a snapshot younger than the window, THE SYSTEM SHALL
-  reopen it.
+- WHEN restore is on and a plain launch loads a snapshot older than the
+  configured window, THE SYSTEM SHALL treat it as absent and clear it.
+- WHEN restore is on and a plain launch loads a snapshot younger than the
+  window, THE SYSTEM SHALL reopen it.
 - WHEN the configured window is "never", THE SYSTEM SHALL not apply an age limit.
 - WHEN the stored window is below five minutes, THE SYSTEM SHALL clamp it to five.
 - WHEN a stored snapshot has no save time, THE SYSTEM SHALL accept it; the next pause stamps it.
@@ -39,6 +52,7 @@
   saver), THE SYSTEM SHALL write no snapshot.
 - WHEN settings have not finished initializing, THE SYSTEM SHALL write no
   snapshot.
+- WHEN restore is off, THE SYSTEM SHALL write no snapshot.
 - WHEN no restorable page is on the stack, THE SYSTEM SHALL write no snapshot.
 - WHEN the snapshot is invalid, THE SYSTEM SHALL not persist it.
 - WHEN the user backs out of the main page, THE SYSTEM SHALL clear the snapshot.
@@ -46,8 +60,10 @@
 
 ## When it is restored
 
-- WHEN a launch carries no intent data, THE SYSTEM SHALL reopen the recorded
-  page.
+- WHEN restore is on and a launch carries no intent data, THE SYSTEM SHALL
+  reopen the recorded page.
+- WHEN restore is off and a launch carries no intent data, THE SYSTEM SHALL open
+  the configured home page and clear the snapshot.
 - WHEN a launch carries intent data, THE SYSTEM SHALL ignore the snapshot.
 - WHEN the recorded top page is the collection, THE SYSTEM SHALL reopen it with
   the recorded filters.

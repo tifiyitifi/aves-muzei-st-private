@@ -17,6 +17,7 @@ import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_share_pag
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_view_page.dart';
 import 'package:aves/features/muzei_wallpaper/view/muzei_wallpaper_page.dart';
 import 'package:aves/features/session_restore/log.dart';
+import 'package:aves/features/session_restore/session_restore_gate.dart';
 import 'package:aves/features/session_restore/session_restore_plan.dart';
 import 'package:aves/features/session_restore/session_restore_prefs.dart';
 import 'package:aves/features/session_restore/session_restore_store.dart';
@@ -189,17 +190,17 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
       if (isPlainLaunch) {
         await sessionRestorePrefs.init();
         final snapshot = await sessionRestoreStore.load();
-        if (snapshot != null) {
-          final maxAge = sessionRestorePrefs.maxAge;
-          if (!snapshot.isFresh(DateTime.now(), maxAge)) {
-            // The task outlived its usefulness: the user has forgotten the
-            // screen they were on, so start at the configured home instead.
-            sessionRestoreLog.i('discarding the session restore snapshot older than ${maxAge?.inMinutes} minutes');
-            unawaited(sessionRestoreStore.clear());
-          } else {
+        final decision = decideSessionRestore(
+          enabled: sessionRestorePrefs.enabled,
+          snapshot: snapshot,
+          now: DateTime.now(),
+          maxAge: sessionRestorePrefs.maxAge,
+        );
+        switch (decision) {
+          case .restore:
             // The plan also covers a snapshot saved before the base page was
             // recorded, which needs a page to go back to.
-            final plan = planSessionRestore(snapshot, homeRouteName: settings.homeNavItem.route);
+            final plan = planSessionRestore(snapshot!, homeRouteName: settings.homeNavItem.route);
             _initialRouteName = plan.routeName;
             _initialFilters = plan.filters;
             _restoredBaseRouteName = plan.baseRouteName;
@@ -208,7 +209,19 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
             // snapshot carries which one it was showing. A separate entry ignores
             // the value: its range entry always renders the range page.
             if (plan.rangeWallpaper) visibleRangeDestination.value = VisibleRangeDestination.wallpaper;
-          }
+          case .stale:
+            // The task outlived its usefulness: the user has forgotten the
+            // screen they were on, so start at the configured home instead.
+            final maxAge = sessionRestorePrefs.maxAge;
+            sessionRestoreLog.i('discarding the session restore snapshot older than ${maxAge?.inMinutes} minutes');
+            unawaited(sessionRestoreStore.clear());
+          case .disabled:
+            // The switch is off: an older snapshot must not come back if the
+            // user turns restore on later.
+            sessionRestoreLog.i('session restore is off, discarding any stored snapshot');
+            unawaited(sessionRestoreStore.clear());
+          case .absent:
+            break;
         }
       }
 

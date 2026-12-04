@@ -12,6 +12,7 @@ import 'package:aves/features/logging/log.dart';
 import 'package:aves/features/logging/log_keys.dart';
 import 'package:aves/features/nav_drawer/services/drawer_page_seed.dart';
 import 'package:aves/features/session_restore/session_restore_collection_state.dart';
+import 'package:aves/features/session_restore/session_restore_prefs.dart';
 import 'package:aves/features/session_restore/session_restore_route_observer.dart';
 import 'package:aves/features/session_restore/session_restore_snapshot.dart';
 import 'package:aves/features/session_restore/session_restore_store.dart';
@@ -431,11 +432,16 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
 
   /// Remembers the top-level page for the next cold start.
   ///
-  /// Only the main mode is restored: a pick, a viewer opened by another app or a
-  /// screen saver belongs to an intent that will not be there next time.
-  void _saveSessionRestore() {
+  /// Only the main mode is restored, and only when the user opted in: a pick, a
+  /// viewer opened by another app or a screen saver belongs to an intent that
+  /// will not be there next time.
+  void _saveSessionRestore() => unawaited(_writeSessionRestore());
+
+  Future<void> _writeSessionRestore() async {
     if (!settings.initialized) return;
     if (_appModeNotifier.value != .main) return;
+    await sessionRestorePrefs.init();
+    if (!sessionRestorePrefs.enabled) return;
     final route = sessionRestoreRouteObserver.currentRestorableRoute;
     if (route == null) return;
     final baseRoute = sessionRestoreRouteObserver.currentRestorableBaseRoute;
@@ -446,16 +452,14 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
     // One route hosts the range page and the wallpaper page in the shared mode,
     // so the route alone does not say which one the user was looking at.
     final rangeWallpaper = route == VisibleRangePage.routeName && visibleRangeDestination.value == VisibleRangeDestination.wallpaper;
-    unawaited(
-      sessionRestoreStore.save(
-        SessionRestoreSnapshot(
-          routeName: route,
-          filtersJson: [for (final filter in filters ?? const <CollectionFilter>{}) filter.toJsonString()],
-          baseRouteName: baseRoute,
-          baseFiltersJson: [for (final filter in baseFilters ?? const <CollectionFilter>{}) filter.toJsonString()],
-          rangeWallpaper: rangeWallpaper,
-          savedAtMillis: DateTime.now().millisecondsSinceEpoch,
-        ),
+    await sessionRestoreStore.save(
+      SessionRestoreSnapshot(
+        routeName: route,
+        filtersJson: [for (final filter in filters ?? const <CollectionFilter>{}) filter.toJsonString()],
+        baseRouteName: baseRoute,
+        baseFiltersJson: [for (final filter in baseFilters ?? const <CollectionFilter>{}) filter.toJsonString()],
+        rangeWallpaper: rangeWallpaper,
+        savedAtMillis: DateTime.now().millisecondsSinceEpoch,
       ),
     );
   }
@@ -529,6 +533,9 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
       _timed('device', device.init),
       _timed('mobile services', mobileServices.init),
       _timed('settings', () => settings.init(monitorPlatformSettings: true, shouldSanitize: false)),
+      // The restore switch is read by the lifecycle writer and the launcher
+      // intent handler, so it must be in memory before the app reaches main mode.
+      _timed('session restore', sessionRestorePrefs.init),
       // The import flag decides which surface the first page is: reading it
       // behind an async gap let a page built before it resolved treat a
       // complete library as unimported.
@@ -715,6 +722,15 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
       _exitedMainByPop = false;
 
       if (!shouldReset && _isDefaultIntentData(intentData)) {
+        if (!sessionRestorePrefs.enabled) {
+          // A launcher tap is a fresh open when restore is off: keeping the
+          // current page is how a wallpaper viewer used to stay on screen after
+          // the user asked for the album.
+          reportService.log('Launcher open with restore off, returning home');
+          unawaited(sessionRestoreStore.clear());
+          _openConfiguredHome();
+          return;
+        }
         reportService.log('Relaunch');
         return;
       }
@@ -738,6 +754,28 @@ class _AvesAppState extends State<AvesApp> with WidgetsBindingObserver {
       DirectMaterialPageRoute(
         settings: const RouteSettings(name: HomePage.routeName),
         builder: (_) => getFirstPage(intentData: intentData?.cast<String, Object?>()),
+      ),
+    );
+  }
+
+  /// Replaces the stack with the configured home page.
+  ///
+  /// The launcher intent is not an intent that names a page, so the page it
+  /// opens is the one the user configured. Pushing it as a new root also drops
+  /// any viewer or wallpaper page that was on top.
+  void _openConfiguredHome() {
+    final navigator = navigatorKey.currentState;
+    final navigatorContext = navigatorKey.currentContext;
+    if (navigator == null || navigatorContext == null) return;
+    final home = settings.homeNavItem;
+    if (getCurrentRouteName() == home.route) {
+      reportService.log('Launcher open already on the home page');
+      return;
+    }
+    unawaited(
+      navigator.pushAndRemoveUntil(
+        home.routeBuilder(navigatorContext, topLevel: true, collectionFilters: home.filters),
+        (route) => false,
       ),
     );
   }

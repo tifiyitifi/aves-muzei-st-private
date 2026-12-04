@@ -145,12 +145,13 @@ void main() {
 
     test('Visible & wallpaper is fully migrated', () {
       final keys = metaSettingsDefsFor(SettingsCategory.wallpaper).map((def) => def.key).toList();
-      expect(keys, hasLength(19));
+      expect(keys, hasLength(20));
       expect(
         keys,
         containsAll([
-          // The session-restore window applies app-wide, but the wallpaper page
-          // is the surface the user asked to keep from lingering.
+          // Restoring is opt-in, and the window only matters once it is on. The
+          // wallpaper page is the surface the user asked to keep from lingering.
+          SessionRestorePrefs.enabledKey,
           SessionRestorePrefs.maxAgeMinutesKey,
           // The wallpaper page's entry policy: shared, or temporary on either
           // side of the visible range.

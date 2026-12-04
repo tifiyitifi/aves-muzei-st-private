@@ -56,12 +56,18 @@ class _SessionRestoreWindowEditorState extends State<SessionRestoreWindowEditor>
 
   @override
   Widget build(BuildContext context) {
-    final minutes = _minutes;
-    return ListTile(
-      title: Text(widget.def.title(context)),
-      subtitle: minutes == null ? null : Text(_summary(context, minutes)),
-      enabled: minutes != null,
-      onTap: () => unawaited(_edit()),
+    return ListenableBuilder(
+      listenable: sessionRestorePrefs,
+      builder: (context, _) {
+        final minutes = _minutes;
+        final enabled = sessionRestorePrefs.enabled;
+        return ListTile(
+          title: Text(widget.def.title(context)),
+          subtitle: minutes == null ? null : Text(enabled ? _summary(context, minutes) : context.l10n.settingsSessionRestoreWindowDisabledSubtitle),
+          enabled: minutes != null && enabled,
+          onTap: minutes == null || !enabled ? null : () => unawaited(_edit()),
+        );
+      },
     );
   }
 }

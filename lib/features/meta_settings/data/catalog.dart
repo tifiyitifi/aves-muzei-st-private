@@ -482,13 +482,22 @@ final List<SettingDef> _navigationDefs = [
 /// the same actions as contextual shortcuts, and both read one store.
 final List<SettingDef> _wallpaperDefs = [
   SettingDef(
+    key: SessionRestorePrefs.enabledKey,
+    category: SettingsCategory.wallpaper,
+    widgetKind: SettingWidgetKind.custom,
+    title: (context) => context.l10n.settingsSessionRestoreEnabled,
+    subtitle: (context) => context.l10n.settingsSessionRestoreEnabledSubtitle,
+    editorKey: MetaEditorKeys.sessionRestoreEnabled,
+    sortOrder: 6,
+  ),
+  SettingDef(
     key: SessionRestorePrefs.maxAgeMinutesKey,
     category: SettingsCategory.wallpaper,
     widgetKind: SettingWidgetKind.custom,
     title: (context) => context.l10n.settingsSessionRestoreWindow,
     subtitle: (context) => context.l10n.settingsSessionRestoreWindowSubtitle,
     editorKey: MetaEditorKeys.sessionRestoreWindow,
-    sortOrder: 6,
+    sortOrder: 7,
   ),
   SettingDef(
     key: MetaPageKeys.visibleRangeGroups,

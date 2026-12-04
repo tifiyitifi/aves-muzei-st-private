@@ -87,3 +87,14 @@ token.
 | SRS-46 | Default | WHEN no window is stored, THE SYSTEM SHALL use thirty minutes | matching Android's task-stack reset | `F:session_restore_prefs_test#defaults to thirty minutes` |
 | SRS-47 | Older snapshot | WHEN a stored snapshot has no save time, THE SYSTEM SHALL accept it and let the next pause stamp it | an upgrade must not discard the current page | `F:session_restore_store_test#accepts a snapshot without a save time` |
 | SRS-48 | Malformed time | WHEN the stored save time is not a positive integer, THE SYSTEM SHALL ignore it and keep the page | a bad timestamp must not cost the restore | `F:session_restore_store_test#ignores a malformed save time instead of rejecting the page` |
+
+## Opt-in switch
+
+| ID | Case | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- |
+| SRS-49 | Default off | WHEN no switch value is stored, THE SYSTEM SHALL treat restore as off | an accidental launcher tap must not reopen a page the user no longer remembers | `F:session_restore_prefs_test#defaults to off` |
+| SRS-50 | Disabled launch | WHEN restore is off and a plain launch finds a snapshot, THE SYSTEM SHALL open the configured home page and clear it | the stored page must not come back until the user opts in | `F:session_restore_gate_test#does not restore when the switch is off`; `M` |
+| SRS-51 | No write while off | WHEN restore is off, THE SYSTEM SHALL not persist a snapshot | the switch is also the off switch for the stored page | `M` |
+| SRS-52 | Launcher tap | WHEN restore is off and a launcher tap arrives in main mode, THE SYSTEM SHALL replace the current page with the configured home page; a recents return SHALL keep the page | the user asked for the album, not the wallpaper viewer | `M` |
+| SRS-53 | Switch off clears | WHEN the user turns restore off, THE SYSTEM SHALL clear the stored snapshot | an old page must not return when the switch is turned back on | `F:session_restore_prefs_test#clears the snapshot when the switch is turned off` |
+| SRS-54 | Enabled keeps the window | WHEN restore is on, THE SYSTEM SHALL apply the configured window as before | opting in must not change the window's meaning | `F:session_restore_gate_test#restores a fresh snapshot when the switch is on`; `F:session_restore_gate_test#discards an old snapshot when the switch is on`; `F:session_restore_gate_test#never keeps any age when the window is null` |

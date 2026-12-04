@@ -11,6 +11,7 @@ import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_wifi_acce
 import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_switch_labels.dart';
 import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_switch_rule_editor_page.dart';
 import 'package:aves/features/wallpaper_auto_switch/view/widgets/wallpaper_switch_condition_editor.dart';
+import 'package:aves/features/wallpaper_auto_switch/view/widgets/wallpaper_wifi_rationale_dialog.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
@@ -148,24 +149,30 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> with 
     if (_wifiPermanentlyDenied) {
       return WallpaperWifiAccessState(
         access: WallpaperWifiAccess.permanentlyDenied,
-        needsLocation: access.needsLocation,
         locationServicesEnabled: access.locationServicesEnabled,
       );
     }
     return access;
   }
 
-  /// Requests the Wi-Fi permission, or opens the app settings when the platform
-  /// will not show the dialog again.
+  /// Requests the Wi-Fi permission, opens the system location settings when the
+  /// granted read is only blocked by that switch, or opens the app settings when
+  /// the platform will not show the dialog again.
   Future<void> _fixWifiAccess() async {
     if (_fixingWifi) return;
     setState(() => _fixingWifi = true);
     try {
       final state = _wifiAccess;
-      if (state?.access == WallpaperWifiAccess.permanentlyDenied) {
+      if (state == null) return;
+      if (state.access == WallpaperWifiAccess.permanentlyDenied) {
         await wallpaperWifiAccess.openSettings();
         return;
       }
+      if (state.access == WallpaperWifiAccess.granted && !state.canReadName) {
+        await wallpaperWifiAccess.openLocationSettings();
+        return;
+      }
+      if (!await showWallpaperWifiPermissionRationale(context)) return;
       final requested = await wallpaperWifiAccess.request();
       if (requested.access == WallpaperWifiAccess.permanentlyDenied) {
         _wifiPermanentlyDenied = true;
@@ -234,7 +241,11 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> with 
             final wifiAccess = _wifiAccess;
             final wifiAction = wifiAccess?.access == WallpaperWifiAccess.permanentlyDenied
                 ? l10n.wallpaperAutoSwitchConditionWifiOpenSettings
-                : wifiAccess?.access == WallpaperWifiAccess.granted
+                : wifiAccess != null && wifiAccess.access == WallpaperWifiAccess.granted
+                ? wifiAccess.canReadName
+                      ? null
+                      : l10n.wallpaperAutoSwitchConditionWifiOpenLocation
+                : wifiAccess == null
                 ? null
                 : l10n.wallpaperAutoSwitchConditionWifiPermissionGrant;
             final wifiText = wifiAccess != null && wifiAccess.access == WallpaperWifiAccess.granted && !wifiAccess.canReadName

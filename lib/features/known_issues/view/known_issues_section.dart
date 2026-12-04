@@ -75,5 +75,6 @@ List<String> knownIssues(BuildContext context) {
     l10n.aboutKnownIssues7,
     l10n.aboutKnownIssues8,
     l10n.aboutKnownIssues9,
+    l10n.aboutKnownIssues10,
   ];
 }

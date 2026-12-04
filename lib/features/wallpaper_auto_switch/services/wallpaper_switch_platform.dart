@@ -33,6 +33,22 @@ Future<String?> readWallpaperWifiFingerprint() async {
   }
 }
 
+/// Opens the system location settings page, where the toggle that unredacts the
+/// connected Wi-Fi name lives.
+///
+/// False means the page could not be opened (desktop host, missing plugin or a
+/// platform that refused the intent); the caller keeps the explanatory text.
+Future<bool> openWallpaperLocationSettings() async {
+  try {
+    final opened = await _identityChannel.invokeMethod<bool>('openLocationSettings');
+    return opened == true;
+  } on MissingPluginException {
+    return false;
+  } on PlatformException {
+    return false;
+  }
+}
+
 /// Schedules the next background evaluation with the native worker.
 ///
 /// [nextAtMillis] is a wall-clock instant; null means "no clock boundary".

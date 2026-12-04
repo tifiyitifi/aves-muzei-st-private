@@ -144,15 +144,20 @@ Rules: `STO-1`, `STO-2`, `STO-3`.
 WHEN the user opens a Wi-Fi condition, THE SYSTEM SHALL show whether the current
 Wi-Fi name can be read, which permission or location service stands in the way,
 and the one action that removes it. WHEN the permission is missing, THE SYSTEM
-SHALL request it; WHEN the platform will not show the dialog again, THE SYSTEM
-SHALL offer the app settings. WHEN the permission is granted, THE SYSTEM SHALL
-offer the connected name, and a read that still fails SHALL be explained as no
-Wi-Fi, hidden location services or a hidden name, not as one generic error.
+SHALL explain, before the system dialog, why precise location is needed, what is
+read, and what stops working without it; THE SYSTEM SHALL ask only after that
+explanation is accepted, and SHALL require precise location on every release
+plus nearby Wi-Fi devices on Android 13 and newer. WHEN the platform will not
+show the dialog again, THE SYSTEM SHALL offer the app settings. WHEN location
+services are off, THE SYSTEM SHALL name that switch and offer the system
+location settings. WHEN the permission is granted, THE SYSTEM SHALL offer the
+connected name, and a read that still fails SHALL be explained as no Wi-Fi,
+hidden location services or a hidden name, not as one generic error.
 
 WHEN the permission is missing, THE SYSTEM SHALL still save the rule and SHALL
 mark it as unable to judge that condition.
 
-Rules: `PERM-1`, `PERM-2`, `PERM-3`, `PERM-4`, `PERM-5`.
+Rules: `PERM-1`, `PERM-2`, `PERM-3`, `PERM-4`, `PERM-5`, `PERM-7`.
 
 ### FR-13 — The rules are reachable from the wallpaper surfaces
 
@@ -172,6 +177,8 @@ identity on later evaluations.
 
 WHEN the identity came from another device, THE SYSTEM SHALL never match it. WHEN
 the platform exposes no identity, THE SYSTEM SHALL not match the hidden network
-and SHALL say so instead of offering an action that cannot work.
+and SHALL say so instead of offering an action that cannot work. The identity
+SHALL need the same precise location access as the name (FR-12); a redacted
+read SHALL NOT be captured as an identity.
 
 Rules: `NET-5`, `NET-6`, `NET-7`, `PERM-6`.

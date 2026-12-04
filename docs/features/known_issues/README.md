@@ -15,7 +15,7 @@ In scope:
 - the About section and the Advanced page render the same entries;
 - a numbered entry whose number is a widget of its own, so RTL keeps it on the
   correct side;
-- entries come from `lib/l10n/app_en.arb` (`aboutKnownIssues1` … `9`).
+- entries come from `lib/l10n/app_en.arb` (`aboutKnownIssues1` … `10`).
 
 Out of scope:
 
@@ -29,7 +29,7 @@ Out of scope:
 
 | Fact | Value |
 | --- | --- |
-| Entries | 9 (`aboutKnownIssues1` … `aboutKnownIssues9`) |
+| Entries | 10 (`aboutKnownIssues1` … `aboutKnownIssues10`) |
 | Readers | About (mobile + TV) and the Advanced settings page |
 | Route | `KnownIssuesPage.routeName` (`/settings/known_issues`) |
 | Settings key | `MetaPageKeys.knownIssues` |

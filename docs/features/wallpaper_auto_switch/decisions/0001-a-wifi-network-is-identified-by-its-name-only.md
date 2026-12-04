@@ -3,6 +3,7 @@
 Date: 2026-11-28
 
 Superseded by: [0008](0008-a-hidden-network-is-matched-by-a-device-local-identity.md) for the hidden-network case; a readable network is still matched by its name.
+The permission facts in Consequences are corrected by [0009](0009-reading-the-connected-ssid-stays-location-gated.md): precise location and location services are needed on every release.
 
 ## Context
 

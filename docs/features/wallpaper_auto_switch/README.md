@@ -41,7 +41,16 @@ Out of scope:
 | Worker command | `applyAutoSwitch` (`GroupedWallpaperCommand.applyAutoSwitch`) |
 | WorkManager names | `live_wallpaper_grouped_auto_switch`, `live_wallpaper_grouped_auto_switch_now` |
 | Page route | `/wallpaper_auto_switch`; rule editor `/wallpaper_auto_switch/rule` |
-| Permissions | `NEARBY_WIFI_DEVICES` (API 33+, never for location), `ACCESS_FINE_LOCATION` (max API 32), `ACCESS_NETWORK_STATE` (read the active transport, no prompt) |
+| Permissions | `ACCESS_FINE_LOCATION` + `ACCESS_COARSE_LOCATION` (every release; precise location and location services are required to unredact the SSID and identity), `NEARBY_WIFI_DEVICES` (API 33+, never for location, also required on some OEM builds), `ACCESS_NETWORK_STATE` (read the active transport, no prompt) |
+
+## Known limitation
+
+Android redacts the connected Wi-Fi name and the saved-network identity unless
+the app holds precise location and location services are on, on every release
+(decision 0009). Without them, SSID and hidden-network conditions fail closed;
+「Any Wi-Fi」, mobile data, time, weekday and date conditions keep working. The
+permission rationale dialog and the in-app Known issue (entry 10) tell the user
+the same thing.
 
 ## Reading order
 

@@ -70,6 +70,9 @@ so instead of offering an action that cannot work.
   13+ that is `NEARBY_WIFI_DEVICES` (`neverForLocation`); if a device still returns
   no identity, the editor says so and the rule fails closed. Widening the
   permission model is a separate decision, not an implicit consequence of this one.
+  *Corrected by [0009](0009-reading-the-connected-ssid-stays-location-gated.md):
+  the identity is unredacted by precise location plus location services on every
+  release; `NEARBY_WIFI_DEVICES` alone does not expose it.*
 - Forgetting and re-adding a network creates a new configuration, so the stored
   identity stops matching; the user captures the network again. A network-settings
   reset has the same effect, and could theoretically reuse an id; the salt keeps

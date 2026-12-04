@@ -12,8 +12,10 @@ The likely causes, in the order to check them:
    the PIN changed and the override is stale (`LOCK-4`). The list names both.
 3. The target group was disabled or deleted (`TARGET-1`/`TARGET-2`).
 4. The Wi-Fi name cannot be read, so a named condition never matches (`NET-3`).
-   A hidden network needs a captured identity (`NET-5`); without one, or after the
-   network was forgotten and re-added, the rule fails closed (`NET-6`/`NET-7`).
+   Check precise location and location services first (decision 0009): without
+   both, every SSID and identity read is redacted, even on Android 13+. A hidden
+   network needs a captured identity (`NET-5`); without one, or after the network
+   was forgotten and re-added, the rule fails closed (`NET-6`/`NET-7`).
 5. The boundary passed while the device slept; it is applied on the next show
    (`SCHED-4`).
 
@@ -56,5 +58,7 @@ registered in both the app engine and `LiveWallpaperRefillEngine.registerChannel
 a missing registration makes hidden-network rules fire only while the app is open.
 The stored fingerprint is `SHA-256(ANDROID_ID + ":" + networkId)`: changing the
 shape, the salt or the id source silently invalidates every captured identity, and
-a rule keeps failing closed without an error. Bump a decision record with any such
+a rule keeps failing closed without an error. The id is location sensitive like the
+SSID: without precise location and location services it is redacted to `-1`, so
+the capture action must not be offered then (decision 0009). Bump a decision record with any such
 change, and add the device step from `testing.md` that re-captures a hidden network.

@@ -39,17 +39,18 @@
     <!-- to access media with original metadata with scoped storage (API >=29) -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
     <!--
-    to read the connected Wi-Fi network's name for the automatic group switch.
-    Android 13 gained the near-by Wi-Fi permission, which is enough and does not
-    require location services; older releases only expose the name to an app
-    holding fine location. The app never asks for or stores a location.
+    to read the connected Wi-Fi network's name and saved-network identity for the
+    automatic group switch. The platform unredacts both only to an app holding
+    precise location while location services are on, on every release: the nearby
+    permission alone is not enough (decision 0009). Android 13+ still needs it on
+    some OEM builds, so both are requested from API 33. The app reads only Wi-Fi
+    information, never a location fix, and stores no location.
     -->
     <uses-permission
         android:name="android.permission.NEARBY_WIFI_DEVICES"
         android:usesPermissionFlags="neverForLocation" />
-    <uses-permission
-        android:name="android.permission.ACCESS_FINE_LOCATION"
-        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <!--
     to identify the connected Wi-Fi network's saved configuration for the
     automatic group switch: the transport and the active network come from

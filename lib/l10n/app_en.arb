@@ -2956,12 +2956,17 @@
   "wallpaperAutoSwitchConditionIdentityTitle": "Name this network",
   "wallpaperAutoSwitchConditionIdentityLabel": "Name",
   "wallpaperAutoSwitchConditionIdentityUnavailable": "Connected, but this device does not expose the network's identity.",
-  "wallpaperAutoSwitchConditionWifiPermission": "Reading the Wi-Fi name needs the nearby Wi-Fi permission on Android 13 and newer, or location on Android 12 and older.",
+  "wallpaperAutoSwitchConditionWifiPermission": "Android needs precise location access to read the Wi-Fi name, plus nearby Wi-Fi devices on Android 13 and newer. Aves reads only the Wi-Fi name; it never requests your location.",
   "wallpaperAutoSwitchConditionWifiPermissionGrant": "Grant permission",
   "wallpaperAutoSwitchConditionWifiPermissionGranted": "Permission granted.",
   "wallpaperAutoSwitchConditionWifiPermissionNeeded": "Permission is needed to read the Wi-Fi name.",
   "wallpaperAutoSwitchConditionWifiPermissionOff": "Permission is turned off for Aves.",
   "wallpaperAutoSwitchConditionWifiOpenSettings": "Open app settings",
+  "wallpaperAutoSwitchConditionWifiOpenLocation": "Open location settings",
+  "wallpaperAutoSwitchWifiRationaleTitle": "Why Aves needs location access for Wi-Fi rules",
+  "wallpaperAutoSwitchWifiRationaleBody": "Android only reveals the connected Wi-Fi name, and the saved-network identity used for hidden networks, to apps that hold precise location access, and only while location services are on.\n\nAves reads that Wi-Fi information solely to compare the current network with the names or identity saved in your rule. It never requests your location and never sends the result anywhere.\n\nIf you deny precise location, choose approximate location, or turn location services off, Wi-Fi conditions that name a network and hidden-network rules cannot match. 「Any Wi-Fi」, mobile data, time, weekday and date conditions still work. Your rules stay saved and start matching again once access is restored.\n\nAndroid may also ask for nearby Wi-Fi devices; both permissions are used only for this Wi-Fi information.",
+  "wallpaperAutoSwitchWifiRationaleContinue": "Continue",
+  "wallpaperAutoSwitchWifiRationaleCancel": "Not now",
   "wallpaperAutoSwitchConditionWifiChecking": "Checking the Wi-Fi name…",
   "wallpaperAutoSwitchConditionWifiCurrent": "Current Wi-Fi: {name}",
   "@wallpaperAutoSwitchConditionWifiCurrent": {
@@ -2972,7 +2977,7 @@
     }
   },
   "wallpaperAutoSwitchConditionWifiNotConnected": "Not connected to Wi-Fi.",
-  "wallpaperAutoSwitchConditionWifiLocationOff": "Turn on location services: Android 12 and older hide Wi-Fi names without them.",
+  "wallpaperAutoSwitchConditionWifiLocationOff": "Turn on location services: Android hides the Wi-Fi name without them.",
   "wallpaperAutoSwitchConditionSsidHidden": "Connected, but the network hides its name.",
   "wallpaperAutoSwitchConditionTime": "Time of day",
   "wallpaperAutoSwitchConditionTimeStart": "From",
@@ -3511,6 +3516,7 @@
   "aboutKnownIssues7": "Batch results are not a backup: replacing an original overwrites it with the processed copy. Move a result back to its source folder when the original should stay.",
   "aboutKnownIssues8": "On some OEM launchers (MIUI observed), after the app is updated, swiping up to the home screen can briefly show the wallpaper that was set before the grouped one. The launcher keeps a cached transition frame that a silent rebind does not refresh, so changing photos does not update it either. Setting the current group as wallpaper once refreshes that frame; afterwards photos follow the live wallpaper. This is the launcher's cache, not the grouped renderer.",
   "aboutKnownIssues9": "Previous and next are not a history walk. Previous shows the photo the wallpaper used before; next always takes a new photo as the group's ordering decides, so it never replays recent photos. To browse the photos the wallpaper already showed, open the usage history from the wallpaper page or its pad.",
+  "aboutKnownIssues10": "Automatic group switching recognises a Wi-Fi network only with precise location access. Android hides the connected Wi-Fi name, and the saved-network identity used for hidden networks, from apps without it, and hides both while location services are off. On Android 13 and newer the app also asks for nearby Wi-Fi devices. Aves reads only that Wi-Fi information to compare it with the network saved in a rule; it never requests your location and never sends it anywhere. If precise location is denied (approximate is not enough) or location services are off, Wi-Fi rules that name a network and hidden-network rules cannot match; 「Any Wi-Fi」, mobile data, time, weekday and date conditions keep working, and the stored rules resume once access is restored.",
   "batchRunSheetOutputFolder": "Results go to {path}",
   "@batchRunSheetOutputFolder": {
     "placeholders": {

@@ -1,3 +1,4 @@
+import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_switch_platform.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
@@ -16,34 +17,36 @@ enum WallpaperWifiReadFailure {
   /// The device is not on Wi-Fi, so there is no name to match.
   notOnWifi,
 
-  /// The nearby-Wi-Fi (13+) or location (12-) permission is missing.
+  /// The precise location or nearby-Wi-Fi permission is missing.
   permission,
 
-  /// Android 12 and older redact the name while location services are off.
+  /// Android redacts the name while location services are off.
   locationServicesOff,
 
-  /// The network does not broadcast its name, or the platform still redacts it.
+  /// The platform still redacts the name although access was granted.
   hidden,
 }
 
 /// The permission and location-service facts behind one read.
+///
+/// The connected name and the saved-network identity are location sensitive on
+/// every Android release: `WifiServiceImpl` only unredacts them when the caller
+/// holds precise location and location services are on (decision 0009). Android
+/// 13+ additionally needs nearby Wi-Fi devices on some OEM builds.
 @immutable
 class WallpaperWifiAccessState extends Equatable {
   final WallpaperWifiAccess access;
 
-  /// Whether this Android release reads the name through fine location.
-  final bool needsLocation;
-
-  /// Whether location services are on; only meaningful when [needsLocation].
+  /// Whether location services are on; a read is redacted without them.
   final bool locationServicesEnabled;
 
-  const new({required this.access, this.needsLocation = false, this.locationServicesEnabled = true});
+  const new({required this.access, this.locationServicesEnabled = true});
 
   /// Whether a granted permission is enough to read the name right now.
-  bool get canReadName => access == WallpaperWifiAccess.granted && (!needsLocation || locationServicesEnabled);
+  bool get canReadName => access == WallpaperWifiAccess.granted && locationServicesEnabled;
 
   @override
-  List<Object?> get props => [access, needsLocation, locationServicesEnabled];
+  List<Object?> get props => [access, locationServicesEnabled];
 }
 
 /// The platform seam, so the editor's states are host-testable.
@@ -56,20 +59,53 @@ abstract interface class WallpaperWifiAccessGateway {
 
   /// Opens this app's system settings page.
   Future<bool> openSettings();
+
+  /// Opens the system location settings, where the toggle that unredacts the
+  /// Wi-Fi name lives.
+  Future<bool> openLocationSettings();
 }
 
-/// Android 13 (API 33) replaced the location requirement with nearby Wi-Fi.
+/// Android 13 (API 33) added `NEARBY_WIFI_DEVICES`, required by some OEM builds
+/// in addition to the location permission every release needs.
 const int wallpaperWifiNearbyPermissionSdk = 33;
 
-/// The permission that exposes the connected Wi-Fi name on [sdkInt].
-Permission wallpaperWifiPermissionForSdk(int sdkInt) => sdkInt >= wallpaperWifiNearbyPermissionSdk ? Permission.nearbyWifiDevices : Permission.location;
+/// The permissions that expose the connected Wi-Fi name and identity on [sdkInt].
+///
+/// Precise location is required on every release, not only before Android 13:
+/// the platform gates `WifiInfo.getSSID()` (and `networkId`) on the same access
+/// check as scan results. The nearby permission is requested from Android 13 on
+/// because some OEM builds hide the name without it.
+List<Permission> wallpaperWifiPermissionsForSdk(int sdkInt) {
+  final permissions = <Permission>[Permission.location];
+  if (sdkInt >= wallpaperWifiNearbyPermissionSdk) {
+    permissions.add(Permission.nearbyWifiDevices);
+  }
+  return permissions;
+}
 
-/// Maps a platform status to what the editor can tell the user.
+/// Maps one platform status to what the editor can tell the user.
 WallpaperWifiAccess wallpaperWifiAccessOf(PermissionStatus status) => switch (status) {
   PermissionStatus.granted || PermissionStatus.limited || PermissionStatus.provisional => WallpaperWifiAccess.granted,
   PermissionStatus.denied => WallpaperWifiAccess.denied,
   PermissionStatus.restricted || PermissionStatus.permanentlyDenied => WallpaperWifiAccess.permanentlyDenied,
 };
+
+/// Combines the statuses of the permissions a read needs.
+///
+/// A permanent denial wins because asking again is a dead end; any other denial
+/// keeps the request path available. An empty set is a denial: a read must never
+/// look granted without evidence.
+WallpaperWifiAccess wallpaperWifiAccessOfAll(Iterable<PermissionStatus> statuses) {
+  var access = WallpaperWifiAccess.granted;
+  var any = false;
+  for (final status in statuses) {
+    any = true;
+    final value = wallpaperWifiAccessOf(status);
+    if (value == WallpaperWifiAccess.permanentlyDenied) return WallpaperWifiAccess.permanentlyDenied;
+    if (value == WallpaperWifiAccess.denied) access = WallpaperWifiAccess.denied;
+  }
+  return any ? access : WallpaperWifiAccess.denied;
+}
 
 /// Classifies a failed read, or null when [name] is usable.
 WallpaperWifiReadFailure? classifyWallpaperWifiReadFailure({
@@ -80,7 +116,7 @@ WallpaperWifiReadFailure? classifyWallpaperWifiReadFailure({
   if (name != null && name.isNotEmpty) return null;
   if (!onWifi) return WallpaperWifiReadFailure.notOnWifi;
   if (state.access != WallpaperWifiAccess.granted) return WallpaperWifiReadFailure.permission;
-  if (state.needsLocation && !state.locationServicesEnabled) return WallpaperWifiReadFailure.locationServicesOff;
+  if (!state.locationServicesEnabled) return WallpaperWifiReadFailure.locationServicesOff;
   return WallpaperWifiReadFailure.hidden;
 }
 
@@ -92,18 +128,18 @@ class PlatformWallpaperWifiAccessGateway implements WallpaperWifiAccessGateway {
 
   Future<int> _androidSdk() async => _sdkInt ??= (await DeviceInfoPlugin().androidInfo).version.sdkInt;
 
-  Future<WallpaperWifiAccessState> _stateOf({required int sdkInt, required PermissionStatus status}) async {
-    final needsLocation = sdkInt < wallpaperWifiNearbyPermissionSdk;
+  Future<WallpaperWifiAccessState> _stateOf(Iterable<PermissionStatus> statuses) async {
     var locationServicesEnabled = true;
-    if (needsLocation) {
-      // The name is redacted without location services even when the permission
-      // is granted, and the user has to turn the system switch on themselves.
-      final service = await Permission.location.serviceStatus;
-      locationServicesEnabled = service == ServiceStatus.enabled;
+    try {
+      // Android redacts the connected name while location services are off, on
+      // every release. The user has to turn the system switch on themselves.
+      locationServicesEnabled = await Permission.location.serviceStatus == ServiceStatus.enabled;
+    } catch (_) {
+      // An unreadable service status must not block a request; the read itself
+      // reports the failure when the name stays hidden.
     }
     return WallpaperWifiAccessState(
-      access: wallpaperWifiAccessOf(status),
-      needsLocation: needsLocation,
+      access: wallpaperWifiAccessOfAll(statuses),
       locationServicesEnabled: locationServicesEnabled,
     );
   }
@@ -112,8 +148,9 @@ class PlatformWallpaperWifiAccessGateway implements WallpaperWifiAccessGateway {
   Future<WallpaperWifiAccessState> read() async {
     try {
       final sdkInt = await _androidSdk();
-      final permission = wallpaperWifiPermissionForSdk(sdkInt);
-      return await _stateOf(sdkInt: sdkInt, status: await permission.status);
+      final permissions = wallpaperWifiPermissionsForSdk(sdkInt);
+      final statuses = await Future.wait(permissions.map((permission) => permission.status));
+      return await _stateOf(statuses);
     } catch (_) {
       // An unreadable status is "not granted": the user can still request it.
       return const WallpaperWifiAccessState(access: WallpaperWifiAccess.denied);
@@ -124,8 +161,9 @@ class PlatformWallpaperWifiAccessGateway implements WallpaperWifiAccessGateway {
   Future<WallpaperWifiAccessState> request() async {
     try {
       final sdkInt = await _androidSdk();
-      final permission = wallpaperWifiPermissionForSdk(sdkInt);
-      return await _stateOf(sdkInt: sdkInt, status: await permission.request());
+      final permissions = wallpaperWifiPermissionsForSdk(sdkInt);
+      final statuses = await permissions.request();
+      return await _stateOf(statuses.values);
     } catch (_) {
       return const WallpaperWifiAccessState(access: WallpaperWifiAccess.denied);
     }
@@ -135,6 +173,15 @@ class PlatformWallpaperWifiAccessGateway implements WallpaperWifiAccessGateway {
   Future<bool> openSettings() async {
     try {
       return await openAppSettings();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<bool> openLocationSettings() async {
+    try {
+      return await openWallpaperLocationSettings();
     } catch (_) {
       return false;
     }

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_condition.dart';
 import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_switch_network.dart';
 import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_wifi_access.dart';
+import 'package:aves/features/wallpaper_auto_switch/view/widgets/wallpaper_wifi_rationale_dialog.dart';
 import 'package:aves/model/settings/settings.dart';
 import 'package:aves/theme/format.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
@@ -280,19 +281,24 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
     if (_wifiPermanentlyDenied) {
       return WallpaperWifiAccessState(
         access: WallpaperWifiAccess.permanentlyDenied,
-        needsLocation: access.needsLocation,
         locationServicesEnabled: access.locationServicesEnabled,
       );
     }
     return access;
   }
 
+  /// Opens the system location settings after the user asked for the name.
+  Future<void> _openLocationSettings() async {
+    await _wifiAccess.openLocationSettings();
+  }
+
   /// Reads the connected network's name, asking for the permission it needs.
   ///
-  /// Android 13+ uses the nearby-Wi-Fi permission and hides the name without it;
-  /// older releases need fine location (and the system location switch). The
-  /// app only reads the name, never the phone's location. A platform that will
-  /// not ask again is sent to the app settings, where the permission lives.
+  /// Android redacts the name without precise location and location services on
+  /// every release; Android 13+ also needs nearby Wi-Fi devices on some OEM
+  /// builds. The app only reads Wi-Fi information, never a location fix. A
+  /// platform that will not ask again is sent to the app settings, where the
+  /// permission lives.
   Future<void> _useCurrentWifi() async {
     if (_readingWifi) return;
     setState(() {
@@ -302,6 +308,10 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
     try {
       var access = await _wifiAccess.read();
       if (access.access != WallpaperWifiAccess.granted) {
+        // The system prompt cannot explain why the name is location sensitive;
+        // the request is introduced by the feature's own dialog.
+        if (!mounted) return;
+        if (!await showWallpaperWifiPermissionRationale(context)) return;
         access = await _wifiAccess.request();
         if (access.access == WallpaperWifiAccess.permanentlyDenied) {
           // Android stops showing the dialog after a permanent denial; the app
@@ -365,6 +375,8 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
         await _wifiAccess.openSettings();
         return;
       }
+      if (!mounted) return;
+      if (!await showWallpaperWifiPermissionRationale(context)) return;
       final requested = await _wifiAccess.request();
       if (requested.access == WallpaperWifiAccess.permanentlyDenied) {
         _wifiPermanentlyDenied = true;
@@ -458,6 +470,15 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
         ),
       );
     }
+    // A readable name wins over a missing permission: some OEM builds expose it
+    // with precise location even when the nearby permission is still denied.
+    final name = _currentSsid;
+    if (name != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(l10n.wallpaperAutoSwitchConditionWifiCurrent(name), style: theme.textTheme.bodySmall),
+      );
+    }
     if (state.access == WallpaperWifiAccess.permanentlyDenied) {
       return _statusRow(
         context,
@@ -476,19 +497,18 @@ class _WallpaperSwitchConditionDialogState extends State<_WallpaperSwitchConditi
         onAction: () => unawaited(_fixWifiAccess()),
       );
     }
-    final name = _currentSsid;
-    if (name != null) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Text(l10n.wallpaperAutoSwitchConditionWifiCurrent(name), style: theme.textTheme.bodySmall),
-      );
-    }
     final failure = _wifiFailure;
     if (failure == WallpaperWifiReadFailure.notOnWifi) {
       return _statusRow(context, icon: Icons.wifi_off, text: l10n.wallpaperAutoSwitchConditionWifiNotConnected);
     }
     if (!state.canReadName) {
-      return _statusRow(context, icon: Icons.location_off, text: l10n.wallpaperAutoSwitchConditionWifiLocationOff);
+      return _statusRow(
+        context,
+        icon: Icons.location_off,
+        text: l10n.wallpaperAutoSwitchConditionWifiLocationOff,
+        action: l10n.wallpaperAutoSwitchConditionWifiOpenLocation,
+        onAction: () => unawaited(_openLocationSettings()),
+      );
     }
     final fingerprint = _currentFingerprint;
     if (fingerprint == null) {

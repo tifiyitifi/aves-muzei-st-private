@@ -13,22 +13,25 @@
 
 ## Device checks
 
-1. **Current Wi-Fi name (PERM-1).** Open a rule, add a network condition. The row
-   shows whether the name can be read and offers 「Grant permission」. Grant it:
-   Android 13+ asks for nearby Wi-Fi devices; Android 12 and older ask for location
-   and need location services on. The connected name appears without quotes, and
+1. **Current Wi-Fi name (PERM-1, PERM-7).** Open a rule, add a network condition.
+   The row shows whether the name can be read and offers 「Grant permission」.
+   Tapping it first shows the rationale dialog (why precise location, what is read,
+   what stops working without it); continuing asks for precise location on every
+   release and, on Android 13+, also for nearby Wi-Fi devices. Choose Precise and
+   turn location services on. The connected name appears without quotes, and
    「Use current Wi-Fi」 adds it as a chip.
 2. **Permanent denial (PERM-3).** Deny the request twice (or choose 「Don't ask
    again」). The action becomes 「Open app settings」, the settings page opens on
    this app, and granting there and returning fills the name without reopening the
    dialog.
-3. **Location services (PERM-4).** On Android 12 or older, grant location and turn
+3. **Location services (PERM-4).** On any release, grant precise location and turn
    location services off: the row says to turn them on instead of blaming the
-   permission; turning them on and returning fills the name.
+   permission and offers 「Open location settings」; turning them on and returning
+   fills the name.
 4. **Hidden name (PERM-5).** With the permission granted, disconnect from Wi-Fi:
    the row says no Wi-Fi. Join a network that hides its SSID: the row says the name
    is hidden, and either offers 「Use this network」 or says the identity is
-   unavailable. With location services off on Android 12- the row names location
+   unavailable. With location services off on any release the row names location
    services instead. None of these is reported as a permission problem.
 5. **Hidden network capture (NET-5).** On the hidden network, press 「Use this
    network」: a dialog asks for a label (prefilled 「Hidden Wi-Fi」). Saving adds a

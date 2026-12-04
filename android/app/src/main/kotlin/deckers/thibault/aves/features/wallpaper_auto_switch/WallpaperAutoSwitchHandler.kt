@@ -16,13 +16,20 @@
 
 package deckers.thibault.aves.features.wallpaper_auto_switch
 
+import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
 import deckers.thibault.aves.BuildConfig
 import deckers.thibault.aves.channel.calls.Coresult.Companion.safe
 import deckers.thibault.aves.utils.LogUtils
@@ -56,6 +63,7 @@ class WallpaperAutoSwitchHandler(private val context: Context) : MethodChannel.M
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "wifiIdentity" -> safe(call, result, ::wifiIdentity)
+            "openLocationSettings" -> safe(call, result, ::openLocationSettings)
             else -> result.notImplemented()
         }
     }
@@ -67,9 +75,39 @@ class WallpaperAutoSwitchHandler(private val context: Context) : MethodChannel.M
         val fingerprint = if (networkId >= 0) fingerprintOf(networkId) else null
         if (BuildConfig.DEBUG) {
             // The raw id stays in the debug log: the stored form is only the hash.
-            Log.d(LOG_TAG, "wifiIdentity networkId=$networkId ssid=${ssid != null} fingerprint=${fingerprint != null}")
+            // The permission and location facts say why a read came back redacted.
+            val fineLocation = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val locationManager = context.getSystemService(LocationManager::class.java)
+            val locationServices = try {
+                locationManager != null && LocationManagerCompat.isLocationEnabled(locationManager)
+            } catch (_: Throwable) {
+                false
+            }
+            Log.d(LOG_TAG, "wifiIdentity networkId=$networkId ssid=${ssid != null} fingerprint=${fingerprint != null} fineLocation=$fineLocation locationServices=$locationServices")
         }
         result.success(mapOf("ssid" to ssid, "fingerprint" to fingerprint))
+    }
+
+    /**
+     * Opens the system location settings.
+     *
+     * Android redacts the connected SSID and `networkId` while location services
+     * are off, so a granted permission alone is not enough; the system switch is
+     * the only remaining user action, and an app cannot toggle it.
+     */
+    private fun openLocationSettings(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
+        val intent = Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val started = try {
+            context.startActivity(intent)
+            true
+        } catch (e: ActivityNotFoundException) {
+            Log.w(LOG_TAG, "location settings unavailable", e)
+            false
+        } catch (e: SecurityException) {
+            Log.w(LOG_TAG, "location settings denied", e)
+            false
+        }
+        result.success(started)
     }
 
     /**

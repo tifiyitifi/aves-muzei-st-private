@@ -13,3 +13,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0006](0006-rules-live-in-appmeta.md) | Rules live in AppMeta JSON, not in a new table |
 | [0007](0007-a-denied-wifi-permission-is-repaired-in-place.md) | A denied Wi-Fi permission is repaired in the condition editor, with the app settings as the permanent-denial path |
 | [0008](0008-a-hidden-network-is-matched-by-a-device-local-identity.md) | A hidden network is matched by a device-local identity, not by its name or by 「Any Wi-Fi」 |
+| [0009](0009-reading-the-connected-ssid-stays-location-gated.md) | The connected SSID and identity need precise location and location services on every release, not only before Android 13 |

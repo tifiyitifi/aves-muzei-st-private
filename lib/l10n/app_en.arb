@@ -3701,8 +3701,8 @@
   "batchSettingsProfileActive": "Used by default",
   "batchSettingsProfileInactive": "Tap to use by default",
   "batchSettingsProfilesHint": "Tap a profile to make it the default for Batch process; use the pencil to edit its name, description and actions.",
-  "entryActionBatchShare": "Copy & share",
-  "batchShareRunSheetTitle": "Copy & share",
+  "entryActionBatchShare": "Share copy",
+  "batchShareRunSheetTitle": "Share copy",
   "batchShareRunSheetExplanation": "Enable the actions to run, in order, on a copy of every selected photo. The copies are kept in a separate folder for sharing.",
   "batchShareRunSheetOutputFolder": "Copies go to {path}",
   "@batchShareRunSheetOutputFolder": {
@@ -3712,7 +3712,7 @@
       }
     }
   },
-  "batchShareNoImageFeedback": "Copy & share only handles photos.",
+  "batchShareNoImageFeedback": "Share copy only handles photos.",
   "batchShareReady": "{count, plural, =1{{count} copy ready to share} other{{count} copies ready to share}}",
   "@batchShareReady": {
     "placeholders": {
@@ -3736,9 +3736,9 @@
   "batchShareIntroNotBackup": "It is not a backup. Deleting a copy never affects the original, and the original is never replaced from here.",
   "batchShareIntroSettings": "Settings",
   "batchShareIntroContinue": "Continue",
-  "batchShareSettingsTitle": "Copy & share",
+  "batchShareSettingsTitle": "Share copy",
   "batchShareSettingsSubtitle": "Copy, process and share without changing the originals.",
-  "batchShareSettingsExplanation": "Copy & share runs the same actions as batch processing, but writes to its own folder. Every finished copy is recorded, so it can be found again or moved back from the batch results. Use the share album to send the copies with the normal share action.",
+  "batchShareSettingsExplanation": "Share copy runs the same actions as batch processing, but writes to its own folder. Every finished copy is recorded, so it can be found again or moved back from the batch results. Use the share album to send the copies with the normal share action.",
   "batchShareSettingsOutputFolder": "Share folder",
   "batchShareSettingsOpenAlbum": "Open share album",
   "batchShareSettingsRetentionSection": "Automatic cleanup",

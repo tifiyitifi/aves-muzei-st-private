@@ -101,6 +101,7 @@ class SettingsDefaults {
     .rotateScreen,
     .toggleFavourite,
     .share,
+    .batchShare,
     .delete,
   ];
   static const showOverlayOnOpening = true;

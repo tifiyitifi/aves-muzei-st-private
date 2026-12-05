@@ -101,7 +101,7 @@ void main() {
 
     expect(find.text('Share chain'), findsOneWidget);
     expect(find.text('Batch chain'), findsOneWidget);
-    expect(find.text('Share copy'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Share copy'), findsOneWidget);
     expect(find.text('Wallpaper copy'), findsOneWidget);
     expect(find.text('sample move 1'), findsOneWidget);
     expect(find.text('A note that does not fit in the name'), findsOneWidget);

@@ -16,7 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../common.dart';
 import '../../../helpers/sqlite3_loader.dart';
 
-/// Copy & share writes a temporary folder, so the first run explains it before
+/// Share copy writes a temporary folder, so the first run explains it before
 /// anything is configured, and the explainer can open its settings page.
 void main() {
   late AppDatabase db;
@@ -62,13 +62,13 @@ void main() {
     expect(find.text('Sharing works on a copy'), findsOneWidget);
     expect(find.textContaining('not a backup'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Copy & share'), findsNothing, reason: 'the sheet waits for the explainer');
+    expect(find.text('Share copy'), findsNothing, reason: 'the sheet waits for the explainer');
 
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
     expect(find.text('Sharing works on a copy'), findsNothing);
-    expect(find.text('Copy & share'), findsWidgets, reason: 'the sheet opens once the explainer is read');
+    expect(find.text('Share copy'), findsWidgets, reason: 'the sheet opens once the explainer is read');
   });
 
   testWidgets('dismissing the explainer does not continue', (tester) async {
@@ -81,7 +81,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Sharing works on a copy'), findsNothing);
-    expect(find.text('Copy & share'), findsNothing);
+    expect(find.text('Share copy'), findsNothing);
   });
 
   testWidgets('reports the retention the explainer will honour', (tester) async {

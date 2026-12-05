@@ -24,6 +24,9 @@ class _ViewerActionEditorPageState extends State<ViewerActionEditorPage> {
   static final allAvailableActions = <List<EntryAction>>[
     [
       .share,
+      .batchProcess,
+      .batchShare,
+      .sortMode,
       .openAlbum,
       .edit,
       .rename,

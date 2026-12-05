@@ -35,6 +35,16 @@ void main() {
     expect(SettingsDefaults.slideshowTransition, ViewerTransition.random);
   });
 
+  test('a fresh viewer shows share copy between share and delete', () {
+    expect(SettingsDefaults.viewerQuickActions, [
+      EntryAction.rotateScreen,
+      EntryAction.toggleFavourite,
+      EntryAction.share,
+      EntryAction.batchShare,
+      EntryAction.delete,
+    ]);
+  });
+
   test('a fresh install steps video frames and uses the full gesture set', () {
     expect(video.SettingsDefaults.videoControlActions, [
       EntryAction.videoShowPreviousFrame,

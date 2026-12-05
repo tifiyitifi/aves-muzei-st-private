@@ -1,6 +1,7 @@
 import 'package:aves/features/collection_paging/engine/collection_engine.dart';
 import 'package:aves/features/collection_paging/engine/collection_paging_keys.dart';
 import 'package:aves/features/collection_paging/engine/collection_paging_prefs.dart';
+import 'package:aves/features/collection_paging/model/collection_placeholder_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
@@ -27,10 +28,28 @@ void main() {
     });
   });
 
+  group('CollectionPlaceholderMode', () {
+    test('defaults to neutral', () {
+      expect(CollectionPlaceholderMode.defaultMode, CollectionPlaceholderMode.neutral);
+    });
+
+    test('tryParse round-trips member names', () {
+      for (final mode in CollectionPlaceholderMode.values) {
+        expect(CollectionPlaceholderMode.tryParse(mode.name), mode);
+      }
+    });
+
+    test('tryParse rejects unknown and null', () {
+      expect(CollectionPlaceholderMode.tryParse('mosaic'), isNull);
+      expect(CollectionPlaceholderMode.tryParse(null), isNull);
+    });
+  });
+
   group('CollectionPagingPrefs', () {
     Future<void> clearKeys() async {
       final store = await SharedPreferences.getInstance();
       await store.remove(CollectionPagingKeys.engine);
+      await store.remove(CollectionPagingKeys.placeholderMode);
       await store.remove(CollectionPagingKeys.windowSize);
       await store.remove(CollectionPagingKeys.prefetchScreens);
       await store.remove(CollectionPagingKeys.largeThreshold);
@@ -45,6 +64,7 @@ void main() {
       final prefs = CollectionPagingPrefs();
       await prefs.init();
       expect(prefs.engine, CollectionEngine.auto);
+      expect(prefs.placeholderMode, CollectionPlaceholderMode.neutral);
       expect(prefs.windowSize, CollectionPagingPrefs.defaultWindowSize);
       expect(prefs.prefetchScreens, CollectionPagingPrefs.defaultPrefetchScreens);
       expect(prefs.largeThreshold, CollectionPagingPrefs.defaultLargeThreshold);
@@ -81,6 +101,7 @@ void main() {
       final prefs = CollectionPagingPrefs();
       await prefs.init();
       await prefs.setEngine(CollectionEngine.legacy);
+      await prefs.setPlaceholderMode(CollectionPlaceholderMode.section);
       await prefs.setWindowSize(400);
       await prefs.setPrefetchScreens(0);
       await prefs.setLargeThreshold(50000);
@@ -90,6 +111,7 @@ void main() {
       final reloaded = CollectionPagingPrefs();
       await reloaded.init();
       expect(reloaded.engine, CollectionEngine.legacy);
+      expect(reloaded.placeholderMode, CollectionPlaceholderMode.section);
       expect(reloaded.windowSize, 400);
       expect(reloaded.prefetchScreens, 0);
       expect(reloaded.largeThreshold, 50000);
@@ -100,6 +122,7 @@ void main() {
     test('falls back to defaults on garbage', () async {
       final store = await SharedPreferences.getInstance();
       await store.setString(CollectionPagingKeys.engine, 'nope');
+      await store.setString(CollectionPagingKeys.placeholderMode, 'mosaic');
       await store.setInt(CollectionPagingKeys.windowSize, -12);
       await store.setInt(CollectionPagingKeys.prefetchScreens, 99);
       await store.setInt(CollectionPagingKeys.largeThreshold, -7);
@@ -107,6 +130,7 @@ void main() {
       final prefs = CollectionPagingPrefs();
       await prefs.init();
       expect(prefs.engine, CollectionEngine.auto);
+      expect(prefs.placeholderMode, CollectionPlaceholderMode.neutral);
       expect(prefs.windowSize, 1);
       expect(prefs.prefetchScreens, CollectionPagingPrefs.maxPrefetchScreens);
       expect(prefs.largeThreshold, 1);
@@ -137,10 +161,14 @@ void main() {
       expect(notified, 1);
       await prefs.setEngine(CollectionEngine.legacy);
       expect(notified, 1);
-      await prefs.setBrowseOnlyBar(false);
+      await prefs.setPlaceholderMode(CollectionPlaceholderMode.slot);
+      expect(notified, 2);
+      await prefs.setPlaceholderMode(CollectionPlaceholderMode.slot);
       expect(notified, 2);
       await prefs.setBrowseOnlyBar(false);
-      expect(notified, 2);
+      expect(notified, 3);
+      await prefs.setBrowseOnlyBar(false);
+      expect(notified, 3);
       prefs.dispose();
     });
   });

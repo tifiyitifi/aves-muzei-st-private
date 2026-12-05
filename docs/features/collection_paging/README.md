@@ -40,6 +40,7 @@ Out of scope:
 | Default window | 200 (`maxWindowSize` 1000) |
 | Default prefetch | 2 screens (max 3) |
 | Default large threshold | 20 000 (max 10 000 000) |
+| Placeholder modes | `neutral` (default), `section`, `slot` |
 | Import flag | `collection_paging.import_complete` |
 | Sync cursor | `collection_paging.media_generation` + `pending_sync_uris` |
 | Rule check | `scripts/check-collection-paging-rules.ps1` |
@@ -58,6 +59,7 @@ Out of scope:
 | Layer | Path |
 | --- | --- |
 | Engine decision | `lib/features/collection_paging/engine/` |
+| Placeholder mode | `lib/features/collection_paging/model/` |
 | Lens and scope | `lib/features/collection_paging/lens/` |
 | SQL predicate and cache keys | `lib/features/collection_paging/query/` |
 | MediaStore sync | `lib/features/collection_paging/sync/` |

@@ -12,6 +12,9 @@ abstract final class CollectionPagingKeys {
 
   static const String largeThreshold = 'collection_paging.large_threshold';
 
+  /// How the unloaded grid positions are tinted while their windows load.
+  static const String placeholderMode = 'collection_paging.placeholder_mode';
+
   /// Whether the background catalogue asks before sweeping a large backlog.
   static const String askBeforeCatalog = 'collection_paging.ask_before_catalog';
 

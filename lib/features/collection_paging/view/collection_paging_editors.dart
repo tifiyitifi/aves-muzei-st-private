@@ -1,5 +1,6 @@
 import 'package:aves/features/collection_paging/engine/collection_engine.dart';
 import 'package:aves/features/collection_paging/engine/collection_paging_prefs.dart';
+import 'package:aves/features/collection_paging/model/collection_placeholder_mode.dart';
 import 'package:aves/features/collection_paging/view/collection_background_work_page.dart';
 import 'package:aves/features/collection_paging/view/collection_paging_labels.dart';
 import 'package:aves/features/meta_settings/model/setting_def.dart';
@@ -39,6 +40,39 @@ class CollectionEngineEditor extends StatelessWidget {
               optionSubtitleBuilder: (v) => v == engine ? null : collectionEngineDescription(context, v),
             ),
             onSelection: collectionPagingPrefs.setEngine,
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Custom editor for the loading-placeholder shade of unloaded grid positions.
+class CollectionPlaceholderModeEditor extends StatelessWidget {
+  final SettingDef def;
+
+  const new({super.key, required this.def});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: collectionPagingPrefs,
+      builder: (context, child) {
+        final mode = collectionPagingPrefs.placeholderMode;
+        return ListTile(
+          title: Text(def.title(context)),
+          subtitle: AvesListSubtitle(collectionPlaceholderModeName(context, mode)),
+          onTap: () => showSelectionDialog<CollectionPlaceholderMode>(
+            context: context,
+            builder: (context) => AvesSingleSelectionDialog<CollectionPlaceholderMode>(
+              initialValue: mode,
+              options: {
+                for (final v in CollectionPlaceholderMode.values) v: collectionPlaceholderModeName(context, v),
+              },
+              title: context.l10n.settingsCollectionPlaceholderModeDialogTitle,
+              optionSubtitleBuilder: (v) => v == mode ? null : collectionPlaceholderModeDescription(context, v),
+            ),
+            onSelection: collectionPagingPrefs.setPlaceholderMode,
           ),
         );
       },

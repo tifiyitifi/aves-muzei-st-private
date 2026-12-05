@@ -37,6 +37,7 @@ final Map<String, MetaEditorBuilder> metaEditorRegistry = {
   MetaEditorKeys.burstPatterns: (context, def) => BurstPatternsEditor(def: def),
   MetaEditorKeys.homePage: (context, def) => HomePageEditor(def: def),
   MetaEditorKeys.collectionEngine: (context, def) => CollectionEngineEditor(def: def),
+  MetaEditorKeys.collectionPlaceholderMode: (context, def) => CollectionPlaceholderModeEditor(def: def),
   MetaEditorKeys.collectionWindowSize: (context, def) => CollectionWindowSizeEditor(def: def),
   MetaEditorKeys.collectionPrefetchScreens: (context, def) => CollectionPrefetchScreensEditor(def: def),
   MetaEditorKeys.collectionThreshold: (context, def) => CollectionThresholdEditor(def: def),

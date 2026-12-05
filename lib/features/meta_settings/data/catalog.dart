@@ -404,6 +404,14 @@ final List<SettingDef> _thumbnailsDefs = [
     sortOrder: 20,
   ),
   SettingDef(
+    key: CollectionPagingKeys.placeholderMode,
+    category: SettingsCategory.thumbnails,
+    widgetKind: SettingWidgetKind.custom,
+    title: (context) => context.l10n.settingsCollectionPlaceholderModeTile,
+    editorKey: MetaEditorKeys.collectionPlaceholderMode,
+    sortOrder: 25,
+  ),
+  SettingDef(
     key: SettingKeys.collectionBurstPatternsKey,
     category: SettingsCategory.thumbnails,
     widgetKind: SettingWidgetKind.custom,

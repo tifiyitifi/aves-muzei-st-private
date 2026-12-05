@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:aves/features/collection_paging/engine/collection_engine.dart';
 import 'package:aves/features/collection_paging/engine/collection_paging_keys.dart';
+import 'package:aves/features/collection_paging/model/collection_placeholder_mode.dart';
 import 'package:aves/features/logging/log.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -72,6 +73,8 @@ class CollectionPagingPrefs extends ChangeNotifier {
 
   CollectionEngine _engine = CollectionEngine.defaultEngine;
 
+  CollectionPlaceholderMode _placeholderMode = CollectionPlaceholderMode.defaultMode;
+
   int _windowSize = defaultWindowSize;
 
   int _prefetchScreens = defaultPrefetchScreens;
@@ -93,6 +96,9 @@ class CollectionPagingPrefs extends ChangeNotifier {
   }
 
   CollectionEngine get engine => _engine;
+
+  /// How unloaded grid positions are tinted while their windows load.
+  CollectionPlaceholderMode get placeholderMode => _placeholderMode;
 
   int get windowSize => _windowSize;
 
@@ -119,6 +125,7 @@ class CollectionPagingPrefs extends ChangeNotifier {
     try {
       final prefs = await SharedPreferences.getInstance();
       _engine = CollectionEngine.tryParse(prefs.getString(CollectionPagingKeys.engine)) ?? CollectionEngine.defaultEngine;
+      _placeholderMode = CollectionPlaceholderMode.tryParse(prefs.getString(CollectionPagingKeys.placeholderMode)) ?? CollectionPlaceholderMode.defaultMode;
       _windowSize = clampWindowSize(prefs.getInt(CollectionPagingKeys.windowSize) ?? defaultWindowSize);
       _prefetchScreens = (prefs.getInt(CollectionPagingKeys.prefetchScreens) ?? defaultPrefetchScreens).clamp(0, maxPrefetchScreens);
       _largeThreshold = clampLargeThreshold(prefs.getInt(CollectionPagingKeys.largeThreshold) ?? defaultLargeThreshold);
@@ -141,6 +148,17 @@ class CollectionPagingPrefs extends ChangeNotifier {
       await (await SharedPreferences.getInstance()).setString(CollectionPagingKeys.engine, engine.name);
     } catch (error, stack) {
       _log.e('failed to persist collection engine=${engine.name}', error, stack);
+    }
+  }
+
+  Future<void> setPlaceholderMode(CollectionPlaceholderMode mode) async {
+    if (mode == _placeholderMode) return;
+    _placeholderMode = mode;
+    notifyListeners();
+    try {
+      await (await SharedPreferences.getInstance()).setString(CollectionPagingKeys.placeholderMode, mode.name);
+    } catch (error, stack) {
+      _log.e('failed to persist collection placeholder mode=${mode.name}', error, stack);
     }
   }
 

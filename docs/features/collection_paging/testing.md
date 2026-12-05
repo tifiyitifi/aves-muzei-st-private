@@ -52,6 +52,9 @@ comes back empty, and the paged lens blocks instead of showing rows. See
 8. Select a section header in a narrow date layout, then open the selection.
    Expect the trait to cover the whole section, not only the visible rows.
    (`SEL-11`, `SEL-12`)
+9. Fast-drag the scrollbar in a large library, in bright and dark themes, in each
+   placeholder mode. Expect the unloaded tiles to keep their shade while windows
+   land, never to flash a new pattern per fill. (`PLH-1`, `PLH-4`)
 
 ## Privacy
 

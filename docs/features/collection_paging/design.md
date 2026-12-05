@@ -61,6 +61,18 @@ The lens keeps the total, the scope identity and the window cache. Scrolling is 
 series of `peek`/`ensure` calls; a lookup (`entryAt`) materializes one row when it
 is outside the loaded windows, which is what the viewer needs.
 
+## Placeholders are stable
+
+An unloaded window position paints a `SkeletonTile` at the exact tile extent, so
+the sliver geometry never shifts. Its shade is seeded from the placeholder mode
+(a constant, the section key, or the tile element's identity), never from the
+widget instance: a window fill rebuilds every live row, and an instance seed
+repainted the whole sheet with new greys on every fill — the fast-scroll flicker.
+The border is painted in the foreground like `DecoratedThumbnail`, because a
+sub-pixel border in `decoration` scintillates while scrolling. The mode lives in
+the paging prefs (`collection_paging.placeholder_mode`) so it survives a
+settings-engine switch; the Thumbnails category exposes it.
+
 ## First import is resumable
 
 `PagedDiscoverer.importAll` streams every MediaStore row once, upserts per chunk
@@ -135,3 +147,5 @@ rows.
   the rest of the library.
 - **Leaving the phase to a per-lens flag.** Multiple signals disagree for a
   frame, which is enough to flicker between browsing and the collection.
+- **Seeding a skeleton shade from the widget instance.** A window fill rebuilds
+  every live row, so the whole placeholder sheet reshuffles its greys.

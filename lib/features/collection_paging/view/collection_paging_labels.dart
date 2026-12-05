@@ -1,4 +1,5 @@
 import 'package:aves/features/collection_paging/engine/collection_engine.dart';
+import 'package:aves/features/collection_paging/model/collection_placeholder_mode.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:flutter/widgets.dart';
 
@@ -13,4 +14,18 @@ String collectionEngineName(BuildContext context, CollectionEngine engine) => sw
 String collectionEngineDescription(BuildContext context, CollectionEngine engine) => switch (engine) {
       CollectionEngine.auto => context.l10n.collectionEngineAutoDescription,
       _ => context.l10n.collectionEngineDescription,
+    };
+
+/// Localized name of a loading-placeholder mode.
+String collectionPlaceholderModeName(BuildContext context, CollectionPlaceholderMode mode) => switch (mode) {
+      .neutral => context.l10n.collectionPlaceholderModeNeutral,
+      .section => context.l10n.collectionPlaceholderModeSection,
+      .slot => context.l10n.collectionPlaceholderModeSlot,
+    };
+
+/// Localized description of a loading-placeholder mode, shown for the non-current options.
+String collectionPlaceholderModeDescription(BuildContext context, CollectionPlaceholderMode mode) => switch (mode) {
+      .neutral => context.l10n.collectionPlaceholderModeNeutralDescription,
+      .section => context.l10n.collectionPlaceholderModeSectionDescription,
+      .slot => context.l10n.collectionPlaceholderModeSlotDescription,
     };

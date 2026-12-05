@@ -183,6 +183,17 @@ One row per case the feature has to get right. Coverage tokens are defined in
 | LEN-37 | Append to media set | WHEN albums are appended, THE SYSTEM SHALL fold them with the media set's albums into one deduplicated union and keep every other condition | a repeated append must not duplicate an album or drop a condition | `F:media_set_append_test#appending to an empty set opens the selection alone`; `F:media_set_append_test#several selected albums are folded into one deduplicated union`; `F:media_set_append_test#an album already in the media set is not added twice`; `F:media_set_append_test#the other conditions of the media set are kept alongside the union`; `F:media_set_append_test#repeated appends of overlapping albums compose without duplicates`; `F:media_set_append_test#a reversed album scope is kept intact instead of being flattened`; `F:media_set_append_test#an empty union is kept as a condition instead of disappearing` |
 | LEN-38 | No-date section | A month/day grouping of a view with rows that have no usable date | WHEN sections are built, THE SYSTEM SHALL give those rows one No-date section with their own count, placed at the collection order's timeline edge | dropping them hid them and made the count disagree with the grid; keeping them on the same edge keeps their global indexes valid | `F:entry_section_test#date-less entries get a trailing No-date section instead of a 1970 bucket`; `F:entry_window_test#windows the entries without a usable date`; `F:paged_collection_lens_test#entries without a date fill a trailing No-date section`; `F:paged_collection_lens_test#a reversed date view puts the No-date section first` |
 
+## Placeholders
+
+| ID | Case | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- |
+| PLH-1 | Stable shade | WHEN a window fill rebuilds the visible rows, THE SYSTEM SHALL keep every skeleton's shade | an instance seed flashed the whole sheet on every fill | `F:skeleton_tile_test#keeps its neutral shade across a rebuild`; `F:skeleton_tile_test#keeps its section shade across a rebuild`; `F:skeleton_tile_test#keeps its slot shade across a rebuild` |
+| PLH-2 | Uniform default | WHEN no mode is stored, THE SYSTEM SHALL use one uniform shade | a fresh install starts calm | `F:collection_paging_prefs_test#starts on defaults when nothing is persisted`; `F:skeleton_tile_test#neutral ignores the section and the slot` |
+| PLH-3 | Section shade | WHEN the mode is by section, THE SYSTEM SHALL keep one shade per section | sections read as blocks without flicker | `F:skeleton_tile_test#section keeps one seed per section and separates sections` |
+| PLH-4 | Slot shade | WHEN the mode is by tile, THE SYSTEM SHALL vary the shade per position and keep it while the position is on screen | a mosaic look without per-fill reshuffling | `F:skeleton_tile_test#slot separates the tiles of one section`; `F:skeleton_tile_test#keeps its slot shade across a rebuild` |
+| PLH-5 | Unreadable mode | WHEN the stored mode is unknown, THE SYSTEM SHALL fall back to uniform | a bad value must not change the look | `F:collection_paging_prefs_test#falls back to defaults on garbage`; `F:collection_paging_prefs_test#tryParse rejects unknown and null` |
+| PLH-6 | Mode round trip | WHEN the mode is stored and read, THE SYSTEM SHALL keep the member | the choice outlives a restart | `F:collection_paging_prefs_test#persists and reloads values`; `F:collection_paging_prefs_test#tryParse round-trips member names` |
+
 ## Counts
 
 | ID | Case | Behaviour | Why | Coverage |

@@ -1,3 +1,4 @@
+import 'package:aves/features/collection_paging/engine/collection_paging_keys.dart';
 import 'package:aves/features/grouped_wallpaper/db/wallpaper_group_store.dart';
 import 'package:aves/features/meta_settings/data/catalog.dart';
 import 'package:aves/features/meta_settings/model/enum/setting_widget_kind.dart';
@@ -127,6 +128,7 @@ void main() {
       expect(keys, {
         MetaPageKeys.collectionActions,
         MetaPageKeys.thumbnailOverlay,
+        CollectionPagingKeys.placeholderMode,
         SettingKeys.collectionBurstPatternsKey,
       });
     });

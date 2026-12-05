@@ -1,3 +1,4 @@
+import 'package:aves/features/collection_paging/view/skeleton_shade.dart';
 import 'package:aves/widgets/common/thumbnail/image.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,9 +14,12 @@ class ViewerSkeletonPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brightness = Theme.of(context).brightness;
+    // A viewer page has no section or grid slot to vary by: one stable shade,
+    // not the page instance's identity, so a pager rebuild cannot flash it.
+    final seed = skeletonShadeSeed(mode: .neutral, sectionSeed: 0, slotSeed: 0);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: ThumbnailImage.computeLoadingBackgroundColor(hashCode * 10, brightness).withValues(alpha: .9),
+        color: ThumbnailImage.computeLoadingBackgroundColor(seed, brightness).withValues(alpha: .9),
       ),
       child: const Center(
         child: CircularProgressIndicator(),

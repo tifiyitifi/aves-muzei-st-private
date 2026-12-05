@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:aves/app_mode.dart';
 import 'package:aves/features/batch_ops/model/batch_view_scope.dart';
 import 'package:aves/features/batch_ops/view/batch_results_banner.dart';
+import 'package:aves/features/collection_paging/engine/collection_paging_prefs.dart';
 import 'package:aves/features/collection_paging/lens/paged_collection_lens.dart';
 import 'package:aves/features/collection_paging/lens/skeleton_entry.dart';
 import 'package:aves/features/collection_paging/selection/selection_mark.dart';
@@ -215,60 +216,72 @@ class _CollectionGridContentState extends State<_CollectionGridContent> {
                           },
                           child: StreamBuilder<AspectRatioChangedEvent>(
                             stream: source.eventBus.on<AspectRatioChangedEvent>(),
-                            builder: (context, _) => SectionedEntryListLayoutProvider(
-                              collection: collection,
-                              selectable: selectable,
-                              scrollableWidth: scrollableWidth,
-                              tileLayout: tileLayout,
-                              columnCount: columnCount,
-                              spacing: tileSpacing,
-                              horizontalPadding: horizontalPadding,
-                              tileExtent: thumbnailExtent,
-                              tileBuilder: (entry, tileSize) {
-                                // Unloaded positions render an inert shimmer at the exact
-                                // tile extent, so the sliver geometry never shifts while
-                                // windows fetch in the background.
-                                if (entry is SkeletonEntry) return SkeletonTile(tileSize: tileSize);
-                                final extent = tileSize.shortestSide;
-                                return ListenableBuilder(
-                                  listenable: favourites,
-                                  builder: (context, child) {
-                                    Widget tile = InteractiveTile(
-                                      key: ValueKey(entry.id),
-                                      collection: collection,
-                                      entry: entry,
-                                      thumbnailExtent: extent,
-                                      tileLayout: tileLayout,
-                                      isScrollingNotifier: _isScrollingNotifier,
-                                    );
-                                    if (!settings.useTvLayout) return tile;
+                            builder: (context, _) => ListenableBuilder(
+                              listenable: collectionPagingPrefs,
+                              builder: (context, _) {
+                                final placeholderMode = collectionPagingPrefs.placeholderMode;
+                                return SectionedEntryListLayoutProvider(
+                                  collection: collection,
+                                  selectable: selectable,
+                                  scrollableWidth: scrollableWidth,
+                                  tileLayout: tileLayout,
+                                  columnCount: columnCount,
+                                  spacing: tileSpacing,
+                                  horizontalPadding: horizontalPadding,
+                                  tileExtent: thumbnailExtent,
+                                  tileBuilder: (entry, tileSize) {
+                                    // Unloaded positions render an inert placeholder at the
+                                    // exact tile extent, so the sliver geometry never shifts
+                                    // while windows fetch in the background.
+                                    if (entry is SkeletonEntry) {
+                                      return SkeletonTile(
+                                        tileSize: tileSize,
+                                        mode: placeholderMode,
+                                        sectionSeed: entry.sectionKey.hashCode,
+                                      );
+                                    }
+                                    final extent = tileSize.shortestSide;
+                                    return ListenableBuilder(
+                                      listenable: favourites,
+                                      builder: (context, child) {
+                                        Widget tile = InteractiveTile(
+                                          key: ValueKey(entry.id),
+                                          collection: collection,
+                                          entry: entry,
+                                          thumbnailExtent: extent,
+                                          tileLayout: tileLayout,
+                                          isScrollingNotifier: _isScrollingNotifier,
+                                        );
+                                        if (!settings.useTvLayout) return tile;
 
-                                    return Focus(
-                                      onFocusChange: (focused) {
-                                        if (focused) {
-                                          _focusedItemNotifier.value = entry;
-                                        } else if (_focusedItemNotifier.value == entry) {
-                                          _focusedItemNotifier.value = null;
-                                        }
+                                        return Focus(
+                                          onFocusChange: (focused) {
+                                            if (focused) {
+                                              _focusedItemNotifier.value = entry;
+                                            } else if (_focusedItemNotifier.value == entry) {
+                                              _focusedItemNotifier.value = null;
+                                            }
+                                          },
+                                          child: ValueListenableBuilder<AvesEntry?>(
+                                            valueListenable: _focusedItemNotifier,
+                                            builder: (context, focusedItem, child) {
+                                              return AnimatedScale(
+                                                scale: focusedItem == entry ? 1 : .9,
+                                                curve: Curves.fastOutSlowIn,
+                                                duration: context.select<DurationsData, Duration>((v) => v.tvImageFocusAnimation),
+                                                child: child!,
+                                              );
+                                            },
+                                            child: tile,
+                                          ),
+                                        );
                                       },
-                                      child: ValueListenableBuilder<AvesEntry?>(
-                                        valueListenable: _focusedItemNotifier,
-                                        builder: (context, focusedItem, child) {
-                                          return AnimatedScale(
-                                            scale: focusedItem == entry ? 1 : .9,
-                                            curve: Curves.fastOutSlowIn,
-                                            duration: context.select<DurationsData, Duration>((v) => v.tvImageFocusAnimation),
-                                            child: child!,
-                                          );
-                                        },
-                                        child: tile,
-                                      ),
                                     );
                                   },
+                                  tileAnimationDelay: tileAnimationDelay,
+                                  child: child!,
                                 );
                               },
-                              tileAnimationDelay: tileAnimationDelay,
-                              child: child!,
                             ),
                           ),
                         );

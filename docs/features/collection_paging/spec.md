@@ -142,6 +142,20 @@ evidence.
 - WHEN a borrowed view owns the media set, THE SYSTEM SHALL append to that set
   instead of the app-wide slot.
 
+## Placeholders
+
+- WHEN an unloaded window position is painted, THE SYSTEM SHALL keep its shade
+  stable across rebuilds, window fills and scrolls.
+- WHEN the placeholder mode is uniform, THE SYSTEM SHALL use one shade for every
+  skeleton.
+- WHEN the placeholder mode is by section, THE SYSTEM SHALL use one shade per
+  section.
+- WHEN the placeholder mode is by position, THE SYSTEM SHALL keep each visible
+  position's shade fixed while it is on screen.
+- WHEN the placeholder mode is unreadable, THE SYSTEM SHALL fall back to uniform.
+- WHEN the placeholder mode changes, THE SYSTEM SHALL apply it without reloading
+  the window.
+
 ## Counts
 
 - WHEN stats are grouped, THE SYSTEM SHALL read the catalogued metadata when it

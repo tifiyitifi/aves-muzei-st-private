@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/services/batch_result_recorder.dart';
 import 'package:aves/features/batch_ops/services/batch_run_controller.dart';
 import 'package:aves/features/batch_ops/services/batch_service.dart';
@@ -44,8 +45,9 @@ void main() {
     required bool autoCloseOnDone,
     ValueChanged<bool>? onAutoCloseChanged,
     List<BatchAction>? actions,
+    BatchOutput output = const BatchOutput(),
   }) async {
-    await controller.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: actions ?? [BatchActions.rotate()]);
+    await controller.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: actions ?? [BatchActions.rotate()], output: output);
     await tester.pumpWidget(_host());
     unawaited(
       _showProgressDialog(
@@ -102,7 +104,7 @@ void main() {
 
   testWidgets('a completed run keeps its completion page until it is closed', (tester) async {
     final choices = <bool>[];
-    await openDialog(tester, autoCloseOnDone: false, onAutoCloseChanged: choices.add, actions: [BatchActions.copyName()]);
+    await openDialog(tester, autoCloseOnDone: false, onAutoCloseChanged: choices.add, actions: [BatchActions.copyName()], output: const BatchOutput(sinkId: BatchSink.noneId));
     await tester.pumpAndSettle();
 
     expect(find.byType(AlertDialog), findsOneWidget);

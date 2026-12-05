@@ -1,5 +1,6 @@
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_meta/app_meta_store.dart';
 import 'package:collection/collection.dart';
@@ -13,19 +14,22 @@ import 'package:drift/drift.dart';
 /// bindings live in `BatchSettings`.
 ///
 /// The normal batch seed is empty ("choose the actions"), while the share and
-/// grouped wallpaper seeds start from refresh-time-only because their shortcuts
-/// are a no-op copy with a fresh date.
+/// grouped wallpaper seeds also start empty: with a share sink an empty chain is
+/// already "copy the bytes", and the sink stamps the copy's time.
 class BatchProfileStore {
   /// Stable id of the seeded default profile.
   static const String defaultProfileId = 'default';
 
   static String defaultIdFor(BatchProfileKind kind) => kind == BatchProfileKind.batch ? defaultProfileId : '$defaultProfileId-${kind.name}';
 
+  /// The sink a fresh kind starts with.
+  static String defaultSinkIdFor(BatchProfileKind kind) => BatchSink.defaultIdForKind(kind.name);
+
   /// The action chain a fresh kind starts from.
   static String defaultActionsJsonFor(BatchProfileKind kind) => switch (kind) {
     BatchProfileKind.batch => '[]',
     BatchProfileKind.triage => encodeBatchActions([BatchActions.moveTo(triageSeedRelativePath(1))]),
-    BatchProfileKind.share || BatchProfileKind.groupedWallpaper => encodeBatchActions([BatchActions.refreshTime()]),
+    BatchProfileKind.share || BatchProfileKind.groupedWallpaper => '[]',
   };
 
   /// The three move buckets a fresh sorting pad binds.
@@ -93,6 +97,7 @@ class BatchProfileStore {
         name: '',
         actionsJson: Value(defaultActionsJsonFor(kind)),
         kind: Value(kind.name),
+        sinkId: Value(defaultSinkIdFor(kind)),
         sortOrder: Value(kind.index),
         // Legacy: the binding is what selects a preset now. Keep the seed marked
         // so an old install can migrate its active row on first read.
@@ -125,6 +130,7 @@ class BatchProfileStore {
           name: '',
           actionsJson: Value(encodeBatchActions([BatchActions.moveTo(triageSeedRelativePath(bucket))])),
           kind: Value(BatchProfileKind.triage.name),
+          sinkId: const Value(BatchSink.noneId),
           sortOrder: Value(index),
           isActive: const Value(false),
           createdAt: now,
@@ -156,15 +162,25 @@ class BatchProfileStore {
     }
   }
 
-  /// The share kinds used to be seeded with an empty chain before their preset
-  /// became the pad/share shortcut. Only the untouched seeded row is upgraded;
-  /// a profile the user saved is never rewritten.
+  /// The share kinds used to be seeded with a refresh-time-only chain before the
+  /// sink itself became the copy. Only the untouched seeded row is upgraded: a
+  /// profile the user saved is never rewritten.
+  ///
+  /// The old chain is recognised both as the empty list (pre-refresh seed) and as
+  /// the single refresh-time action (the seed this change replaces), so an
+  /// upgrade from either build converges on "empty chain + the kind's sink".
   Future<void> _upgradeSeededDefault(BatchProfileKind kind, BatchProfileRow existing) async {
-    if (kind == BatchProfileKind.batch) return;
-    if (existing.id != defaultIdFor(kind) || existing.actionsJson != '[]') return;
+    if (existing.id != defaultIdFor(kind)) return;
+    final legacyRefresh = encodeBatchActions([BatchActions.refreshTime()]);
+    final isSeedChain = existing.actionsJson == '[]' || existing.actionsJson == legacyRefresh;
+    final expectedActions = defaultActionsJsonFor(kind);
+    final expectedSink = defaultSinkIdFor(kind);
+    if (!isSeedChain && existing.actionsJson != expectedActions) return;
+    if (isSeedChain && existing.actionsJson == expectedActions && existing.sinkId == expectedSink) return;
     await (db.update(db.batchProfileRows)..where((t) => t.id.equals(existing.id))).write(
       BatchProfileRowsCompanion(
-        actionsJson: Value(defaultActionsJsonFor(kind)),
+        actionsJson: isSeedChain ? Value(expectedActions) : const Value.absent(),
+        sinkId: Value(expectedSink),
         updatedAt: Value(DateTime.now().millisecondsSinceEpoch),
       ),
     );
@@ -219,6 +235,7 @@ class BatchProfileStore {
         serial: Value(profile.serial),
         actionsJson: Value(profile.actionsJson),
         kind: Value(profile.kind.name),
+        sinkId: Value(profile.sinkId),
         sortOrder: Value(profile.sortOrder),
         isActive: Value(profile.isActive),
         createdAt: profile.createdAt.millisecondsSinceEpoch,

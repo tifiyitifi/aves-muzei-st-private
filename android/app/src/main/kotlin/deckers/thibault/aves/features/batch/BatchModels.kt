@@ -12,6 +12,8 @@ data class BatchItem(
     val uri: String,
     val displayName: String,
     val mimeType: String?,
+    /** The source's modification time, when Dart already knew it. */
+    val dateModifiedMillis: Long?,
 )
 
 /** One configured tool in the job's ordered chain. */
@@ -24,14 +26,18 @@ data class BatchToolSpec(
  * Where and how the processed image is written.
  *
  * [relativePath] is a MediaStore relative path such as `Pictures/aves_batch`.
- * [namePattern] supports `{name}` (source base name) and `{date}` (run time).
+ * [namePattern] supports `{name}` (source base name) and `{date}` (the output
+ * time: the run time, or the source's modification time when the sink asks to
+ * keep it).
  * [format] is `keep` or an explicit encoder key (`jpeg`, `png`, `webp`, ...).
+ * [outputTime] is `now` (the default) or `sourceModified`.
  */
 data class BatchOutputSpec(
     val relativePath: String,
     val namePattern: String,
     val format: String,
     val quality: Int,
+    val outputTime: String,
 )
 
 data class BatchJob(
@@ -88,6 +94,8 @@ object BatchIssueReason {
 
 object BatchJobParser {
     const val DEFAULT_RELATIVE_PATH = "Pictures/aves_batch_results"
+    const val OUTPUT_TIME_NOW = "now"
+    const val OUTPUT_TIME_SOURCE_MODIFIED = "sourceModified"
 
     fun parse(arguments: Any?): BatchJob? {
         val args = arguments as? Map<*, *> ?: return null
@@ -104,6 +112,7 @@ object BatchJobParser {
                 uri = uri,
                 displayName = map["displayName"] as? String ?: uri.substringAfterLast('/'),
                 mimeType = map["mimeType"] as? String,
+                dateModifiedMillis = (map["dateModifiedMillis"] as? Number)?.toLong()?.takeIf { it > 0 },
             )
         }
         if (items.isEmpty()) return null
@@ -123,6 +132,7 @@ object BatchJobParser {
                 namePattern = (rawOutput["namePattern"] as? String)?.takeIf { it.isNotBlank() } ?: "{name}",
                 format = rawOutput["format"] as? String ?: "keep",
                 quality = ((rawOutput["quality"] as? Number)?.toInt() ?: 100).coerceIn(1, 100),
+                outputTime = (rawOutput["outputTime"] as? String)?.takeIf { it == OUTPUT_TIME_SOURCE_MODIFIED } ?: OUTPUT_TIME_NOW,
             ),
         )
     }

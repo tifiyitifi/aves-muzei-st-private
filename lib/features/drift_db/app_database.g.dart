@@ -10043,6 +10043,16 @@ class $BatchResultRowsTable extends BatchResultRows
     requiredDuringInsert: false,
     defaultValue: const Constant('pending'),
   );
+  static const VerificationMeta _sinkIdMeta = const VerificationMeta('sinkId');
+  @override
+  late final GeneratedColumn<String> sinkId = GeneratedColumn<String>(
+    'sinkId',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -10060,6 +10070,7 @@ class $BatchResultRowsTable extends BatchResultRows
     actionsJson,
     createdAt,
     status,
+    sinkId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -10192,6 +10203,12 @@ class $BatchResultRowsTable extends BatchResultRows
         status.isAcceptableOrUnknown(data['status']!, _statusMeta),
       );
     }
+    if (data.containsKey('sinkId')) {
+      context.handle(
+        _sinkIdMeta,
+        sinkId.isAcceptableOrUnknown(data['sinkId']!, _sinkIdMeta),
+      );
+    }
     return context;
   }
 
@@ -10261,6 +10278,10 @@ class $BatchResultRowsTable extends BatchResultRows
         DriftSqlType.string,
         data['${effectivePrefix}status'],
       )!,
+      sinkId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sinkId'],
+      )!,
     );
   }
 
@@ -10297,6 +10318,10 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
 
   /// `pending`, `applied` or `discarded`.
   final String status;
+
+  /// The output container the run wrote into. Empty only on rows recorded
+  /// before sinks existed, which fall back to their path.
+  final String sinkId;
   const BatchResultRow({
     required this.id,
     required this.jobId,
@@ -10313,6 +10338,7 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
     required this.actionsJson,
     required this.createdAt,
     required this.status,
+    required this.sinkId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -10334,6 +10360,7 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
     map['actionsJson'] = Variable<String>(actionsJson);
     map['createdAt'] = Variable<int>(createdAt);
     map['status'] = Variable<String>(status);
+    map['sinkId'] = Variable<String>(sinkId);
     return map;
   }
 
@@ -10356,6 +10383,7 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
       actionsJson: Value(actionsJson),
       createdAt: Value(createdAt),
       status: Value(status),
+      sinkId: Value(sinkId),
     );
   }
 
@@ -10380,6 +10408,7 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
       actionsJson: serializer.fromJson<String>(json['actionsJson']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       status: serializer.fromJson<String>(json['status']),
+      sinkId: serializer.fromJson<String>(json['sinkId']),
     );
   }
   @override
@@ -10401,6 +10430,7 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
       'actionsJson': serializer.toJson<String>(actionsJson),
       'createdAt': serializer.toJson<int>(createdAt),
       'status': serializer.toJson<String>(status),
+      'sinkId': serializer.toJson<String>(sinkId),
     };
   }
 
@@ -10420,6 +10450,7 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
     String? actionsJson,
     int? createdAt,
     String? status,
+    String? sinkId,
   }) => BatchResultRow(
     id: id ?? this.id,
     jobId: jobId ?? this.jobId,
@@ -10438,6 +10469,7 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
     actionsJson: actionsJson ?? this.actionsJson,
     createdAt: createdAt ?? this.createdAt,
     status: status ?? this.status,
+    sinkId: sinkId ?? this.sinkId,
   );
   BatchResultRow copyWithCompanion(BatchResultRowsCompanion data) {
     return BatchResultRow(
@@ -10474,6 +10506,7 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
           : this.actionsJson,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
       status: data.status.present ? data.status.value : this.status,
+      sinkId: data.sinkId.present ? data.sinkId.value : this.sinkId,
     );
   }
 
@@ -10494,7 +10527,8 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
           ..write('resultSizeBytes: $resultSizeBytes, ')
           ..write('actionsJson: $actionsJson, ')
           ..write('createdAt: $createdAt, ')
-          ..write('status: $status')
+          ..write('status: $status, ')
+          ..write('sinkId: $sinkId')
           ..write(')'))
         .toString();
   }
@@ -10516,6 +10550,7 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
     actionsJson,
     createdAt,
     status,
+    sinkId,
   );
   @override
   bool operator ==(Object other) =>
@@ -10535,7 +10570,8 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
           other.resultSizeBytes == this.resultSizeBytes &&
           other.actionsJson == this.actionsJson &&
           other.createdAt == this.createdAt &&
-          other.status == this.status);
+          other.status == this.status &&
+          other.sinkId == this.sinkId);
 }
 
 class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
@@ -10554,6 +10590,7 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
   final Value<String> actionsJson;
   final Value<int> createdAt;
   final Value<String> status;
+  final Value<String> sinkId;
   final Value<int> rowid;
   const BatchResultRowsCompanion({
     this.id = const Value.absent(),
@@ -10571,6 +10608,7 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
     this.actionsJson = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.status = const Value.absent(),
+    this.sinkId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   BatchResultRowsCompanion.insert({
@@ -10589,6 +10627,7 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
     this.actionsJson = const Value.absent(),
     required int createdAt,
     this.status = const Value.absent(),
+    this.sinkId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        jobId = Value(jobId),
@@ -10613,6 +10652,7 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
     Expression<String>? actionsJson,
     Expression<int>? createdAt,
     Expression<String>? status,
+    Expression<String>? sinkId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -10631,6 +10671,7 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
       if (actionsJson != null) 'actionsJson': actionsJson,
       if (createdAt != null) 'createdAt': createdAt,
       if (status != null) 'status': status,
+      if (sinkId != null) 'sinkId': sinkId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -10651,6 +10692,7 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
     Value<String>? actionsJson,
     Value<int>? createdAt,
     Value<String>? status,
+    Value<String>? sinkId,
     Value<int>? rowid,
   }) {
     return BatchResultRowsCompanion(
@@ -10669,6 +10711,7 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
       actionsJson: actionsJson ?? this.actionsJson,
       createdAt: createdAt ?? this.createdAt,
       status: status ?? this.status,
+      sinkId: sinkId ?? this.sinkId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -10721,6 +10764,9 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
     if (status.present) {
       map['status'] = Variable<String>(status.value);
     }
+    if (sinkId.present) {
+      map['sinkId'] = Variable<String>(sinkId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -10745,6 +10791,7 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
           ..write('actionsJson: $actionsJson, ')
           ..write('createdAt: $createdAt, ')
           ..write('status: $status, ')
+          ..write('sinkId: $sinkId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -10819,6 +10866,16 @@ class $BatchProfileRowsTable extends BatchProfileRows
     requiredDuringInsert: false,
     defaultValue: const Constant('batch'),
   );
+  static const VerificationMeta _sinkIdMeta = const VerificationMeta('sinkId');
+  @override
+  late final GeneratedColumn<String> sinkId = GeneratedColumn<String>(
+    'sinkId',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('results'),
+  );
   static const VerificationMeta _sortOrderMeta = const VerificationMeta(
     'sortOrder',
   );
@@ -10876,6 +10933,7 @@ class $BatchProfileRowsTable extends BatchProfileRows
     serial,
     actionsJson,
     kind,
+    sinkId,
     sortOrder,
     isActive,
     createdAt,
@@ -10934,6 +10992,12 @@ class $BatchProfileRowsTable extends BatchProfileRows
       context.handle(
         _kindMeta,
         kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    if (data.containsKey('sinkId')) {
+      context.handle(
+        _sinkIdMeta,
+        sinkId.isAcceptableOrUnknown(data['sinkId']!, _sinkIdMeta),
       );
     }
     if (data.containsKey('sortOrder')) {
@@ -10997,6 +11061,10 @@ class $BatchProfileRowsTable extends BatchProfileRows
         DriftSqlType.string,
         data['${effectivePrefix}kind'],
       )!,
+      sinkId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sinkId'],
+      )!,
       sortOrder: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}sortOrder'],
@@ -11033,8 +11101,11 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
   final int serial;
   final String actionsJson;
 
-  /// `batch` or `share`.
+  /// `batch`, `share`, `groupedWallpaper` or `triage`.
   final String kind;
+
+  /// The output container the preset runs into.
+  final String sinkId;
   final int sortOrder;
   final bool isActive;
   final int createdAt;
@@ -11046,6 +11117,7 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
     required this.serial,
     required this.actionsJson,
     required this.kind,
+    required this.sinkId,
     required this.sortOrder,
     required this.isActive,
     required this.createdAt,
@@ -11060,6 +11132,7 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
     map['serial'] = Variable<int>(serial);
     map['actionsJson'] = Variable<String>(actionsJson);
     map['kind'] = Variable<String>(kind);
+    map['sinkId'] = Variable<String>(sinkId);
     map['sortOrder'] = Variable<int>(sortOrder);
     map['isActive'] = Variable<bool>(isActive);
     map['createdAt'] = Variable<int>(createdAt);
@@ -11075,6 +11148,7 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
       serial: Value(serial),
       actionsJson: Value(actionsJson),
       kind: Value(kind),
+      sinkId: Value(sinkId),
       sortOrder: Value(sortOrder),
       isActive: Value(isActive),
       createdAt: Value(createdAt),
@@ -11094,6 +11168,7 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
       serial: serializer.fromJson<int>(json['serial']),
       actionsJson: serializer.fromJson<String>(json['actionsJson']),
       kind: serializer.fromJson<String>(json['kind']),
+      sinkId: serializer.fromJson<String>(json['sinkId']),
       sortOrder: serializer.fromJson<int>(json['sortOrder']),
       isActive: serializer.fromJson<bool>(json['isActive']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
@@ -11110,6 +11185,7 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
       'serial': serializer.toJson<int>(serial),
       'actionsJson': serializer.toJson<String>(actionsJson),
       'kind': serializer.toJson<String>(kind),
+      'sinkId': serializer.toJson<String>(sinkId),
       'sortOrder': serializer.toJson<int>(sortOrder),
       'isActive': serializer.toJson<bool>(isActive),
       'createdAt': serializer.toJson<int>(createdAt),
@@ -11124,6 +11200,7 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
     int? serial,
     String? actionsJson,
     String? kind,
+    String? sinkId,
     int? sortOrder,
     bool? isActive,
     int? createdAt,
@@ -11135,6 +11212,7 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
     serial: serial ?? this.serial,
     actionsJson: actionsJson ?? this.actionsJson,
     kind: kind ?? this.kind,
+    sinkId: sinkId ?? this.sinkId,
     sortOrder: sortOrder ?? this.sortOrder,
     isActive: isActive ?? this.isActive,
     createdAt: createdAt ?? this.createdAt,
@@ -11152,6 +11230,7 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
           ? data.actionsJson.value
           : this.actionsJson,
       kind: data.kind.present ? data.kind.value : this.kind,
+      sinkId: data.sinkId.present ? data.sinkId.value : this.sinkId,
       sortOrder: data.sortOrder.present ? data.sortOrder.value : this.sortOrder,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
@@ -11168,6 +11247,7 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
           ..write('serial: $serial, ')
           ..write('actionsJson: $actionsJson, ')
           ..write('kind: $kind, ')
+          ..write('sinkId: $sinkId, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('isActive: $isActive, ')
           ..write('createdAt: $createdAt, ')
@@ -11184,6 +11264,7 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
     serial,
     actionsJson,
     kind,
+    sinkId,
     sortOrder,
     isActive,
     createdAt,
@@ -11199,6 +11280,7 @@ class BatchProfileRow extends DataClass implements Insertable<BatchProfileRow> {
           other.serial == this.serial &&
           other.actionsJson == this.actionsJson &&
           other.kind == this.kind &&
+          other.sinkId == this.sinkId &&
           other.sortOrder == this.sortOrder &&
           other.isActive == this.isActive &&
           other.createdAt == this.createdAt &&
@@ -11212,6 +11294,7 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
   final Value<int> serial;
   final Value<String> actionsJson;
   final Value<String> kind;
+  final Value<String> sinkId;
   final Value<int> sortOrder;
   final Value<bool> isActive;
   final Value<int> createdAt;
@@ -11224,6 +11307,7 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
     this.serial = const Value.absent(),
     this.actionsJson = const Value.absent(),
     this.kind = const Value.absent(),
+    this.sinkId = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.isActive = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -11237,6 +11321,7 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
     this.serial = const Value.absent(),
     this.actionsJson = const Value.absent(),
     this.kind = const Value.absent(),
+    this.sinkId = const Value.absent(),
     this.sortOrder = const Value.absent(),
     this.isActive = const Value.absent(),
     required int createdAt,
@@ -11253,6 +11338,7 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
     Expression<int>? serial,
     Expression<String>? actionsJson,
     Expression<String>? kind,
+    Expression<String>? sinkId,
     Expression<int>? sortOrder,
     Expression<bool>? isActive,
     Expression<int>? createdAt,
@@ -11266,6 +11352,7 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
       if (serial != null) 'serial': serial,
       if (actionsJson != null) 'actionsJson': actionsJson,
       if (kind != null) 'kind': kind,
+      if (sinkId != null) 'sinkId': sinkId,
       if (sortOrder != null) 'sortOrder': sortOrder,
       if (isActive != null) 'isActive': isActive,
       if (createdAt != null) 'createdAt': createdAt,
@@ -11281,6 +11368,7 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
     Value<int>? serial,
     Value<String>? actionsJson,
     Value<String>? kind,
+    Value<String>? sinkId,
     Value<int>? sortOrder,
     Value<bool>? isActive,
     Value<int>? createdAt,
@@ -11294,6 +11382,7 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
       serial: serial ?? this.serial,
       actionsJson: actionsJson ?? this.actionsJson,
       kind: kind ?? this.kind,
+      sinkId: sinkId ?? this.sinkId,
       sortOrder: sortOrder ?? this.sortOrder,
       isActive: isActive ?? this.isActive,
       createdAt: createdAt ?? this.createdAt,
@@ -11323,6 +11412,9 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
     if (kind.present) {
       map['kind'] = Variable<String>(kind.value);
     }
+    if (sinkId.present) {
+      map['sinkId'] = Variable<String>(sinkId.value);
+    }
     if (sortOrder.present) {
       map['sortOrder'] = Variable<int>(sortOrder.value);
     }
@@ -11350,6 +11442,7 @@ class BatchProfileRowsCompanion extends UpdateCompanion<BatchProfileRow> {
           ..write('serial: $serial, ')
           ..write('actionsJson: $actionsJson, ')
           ..write('kind: $kind, ')
+          ..write('sinkId: $sinkId, ')
           ..write('sortOrder: $sortOrder, ')
           ..write('isActive: $isActive, ')
           ..write('createdAt: $createdAt, ')
@@ -11395,6 +11488,16 @@ class $BatchRunHistoryRowsTable extends BatchRunHistoryRows
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _sinkIdMeta = const VerificationMeta('sinkId');
+  @override
+  late final GeneratedColumn<String> sinkId = GeneratedColumn<String>(
+    'sinkId',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('results'),
+  );
   static const VerificationMeta _fileCountMeta = const VerificationMeta(
     'fileCount',
   );
@@ -11422,6 +11525,7 @@ class $BatchRunHistoryRowsTable extends BatchRunHistoryRows
     id,
     actionsJson,
     target,
+    sinkId,
     fileCount,
     createdAt,
   ];
@@ -11461,6 +11565,12 @@ class $BatchRunHistoryRowsTable extends BatchRunHistoryRows
     } else if (isInserting) {
       context.missing(_targetMeta);
     }
+    if (data.containsKey('sinkId')) {
+      context.handle(
+        _sinkIdMeta,
+        sinkId.isAcceptableOrUnknown(data['sinkId']!, _sinkIdMeta),
+      );
+    }
     if (data.containsKey('fileCount')) {
       context.handle(
         _fileCountMeta,
@@ -11498,6 +11608,10 @@ class $BatchRunHistoryRowsTable extends BatchRunHistoryRows
         DriftSqlType.string,
         data['${effectivePrefix}target'],
       )!,
+      sinkId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sinkId'],
+      )!,
       fileCount: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}fileCount'],
@@ -11521,8 +11635,11 @@ class BatchRunHistoryRow extends DataClass
   final String id;
   final String actionsJson;
 
-  /// `BatchRunTarget.name`; only [BatchRunTarget.batchResults] is recorded today.
+  /// The legacy `BatchRunTarget.name` the row was written with.
   final String target;
+
+  /// The output container the run used; the history restores it on replay.
+  final String sinkId;
 
   /// How many images the run was started on.
   final int fileCount;
@@ -11531,6 +11648,7 @@ class BatchRunHistoryRow extends DataClass
     required this.id,
     required this.actionsJson,
     required this.target,
+    required this.sinkId,
     required this.fileCount,
     required this.createdAt,
   });
@@ -11540,6 +11658,7 @@ class BatchRunHistoryRow extends DataClass
     map['id'] = Variable<String>(id);
     map['actionsJson'] = Variable<String>(actionsJson);
     map['target'] = Variable<String>(target);
+    map['sinkId'] = Variable<String>(sinkId);
     map['fileCount'] = Variable<int>(fileCount);
     map['createdAt'] = Variable<int>(createdAt);
     return map;
@@ -11550,6 +11669,7 @@ class BatchRunHistoryRow extends DataClass
       id: Value(id),
       actionsJson: Value(actionsJson),
       target: Value(target),
+      sinkId: Value(sinkId),
       fileCount: Value(fileCount),
       createdAt: Value(createdAt),
     );
@@ -11564,6 +11684,7 @@ class BatchRunHistoryRow extends DataClass
       id: serializer.fromJson<String>(json['id']),
       actionsJson: serializer.fromJson<String>(json['actionsJson']),
       target: serializer.fromJson<String>(json['target']),
+      sinkId: serializer.fromJson<String>(json['sinkId']),
       fileCount: serializer.fromJson<int>(json['fileCount']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
     );
@@ -11575,6 +11696,7 @@ class BatchRunHistoryRow extends DataClass
       'id': serializer.toJson<String>(id),
       'actionsJson': serializer.toJson<String>(actionsJson),
       'target': serializer.toJson<String>(target),
+      'sinkId': serializer.toJson<String>(sinkId),
       'fileCount': serializer.toJson<int>(fileCount),
       'createdAt': serializer.toJson<int>(createdAt),
     };
@@ -11584,12 +11706,14 @@ class BatchRunHistoryRow extends DataClass
     String? id,
     String? actionsJson,
     String? target,
+    String? sinkId,
     int? fileCount,
     int? createdAt,
   }) => BatchRunHistoryRow(
     id: id ?? this.id,
     actionsJson: actionsJson ?? this.actionsJson,
     target: target ?? this.target,
+    sinkId: sinkId ?? this.sinkId,
     fileCount: fileCount ?? this.fileCount,
     createdAt: createdAt ?? this.createdAt,
   );
@@ -11600,6 +11724,7 @@ class BatchRunHistoryRow extends DataClass
           ? data.actionsJson.value
           : this.actionsJson,
       target: data.target.present ? data.target.value : this.target,
+      sinkId: data.sinkId.present ? data.sinkId.value : this.sinkId,
       fileCount: data.fileCount.present ? data.fileCount.value : this.fileCount,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -11611,6 +11736,7 @@ class BatchRunHistoryRow extends DataClass
           ..write('id: $id, ')
           ..write('actionsJson: $actionsJson, ')
           ..write('target: $target, ')
+          ..write('sinkId: $sinkId, ')
           ..write('fileCount: $fileCount, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -11619,7 +11745,7 @@ class BatchRunHistoryRow extends DataClass
 
   @override
   int get hashCode =>
-      Object.hash(id, actionsJson, target, fileCount, createdAt);
+      Object.hash(id, actionsJson, target, sinkId, fileCount, createdAt);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -11627,6 +11753,7 @@ class BatchRunHistoryRow extends DataClass
           other.id == this.id &&
           other.actionsJson == this.actionsJson &&
           other.target == this.target &&
+          other.sinkId == this.sinkId &&
           other.fileCount == this.fileCount &&
           other.createdAt == this.createdAt);
 }
@@ -11635,6 +11762,7 @@ class BatchRunHistoryRowsCompanion extends UpdateCompanion<BatchRunHistoryRow> {
   final Value<String> id;
   final Value<String> actionsJson;
   final Value<String> target;
+  final Value<String> sinkId;
   final Value<int> fileCount;
   final Value<int> createdAt;
   final Value<int> rowid;
@@ -11642,6 +11770,7 @@ class BatchRunHistoryRowsCompanion extends UpdateCompanion<BatchRunHistoryRow> {
     this.id = const Value.absent(),
     this.actionsJson = const Value.absent(),
     this.target = const Value.absent(),
+    this.sinkId = const Value.absent(),
     this.fileCount = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
@@ -11650,6 +11779,7 @@ class BatchRunHistoryRowsCompanion extends UpdateCompanion<BatchRunHistoryRow> {
     required String id,
     required String actionsJson,
     required String target,
+    this.sinkId = const Value.absent(),
     required int fileCount,
     required int createdAt,
     this.rowid = const Value.absent(),
@@ -11662,6 +11792,7 @@ class BatchRunHistoryRowsCompanion extends UpdateCompanion<BatchRunHistoryRow> {
     Expression<String>? id,
     Expression<String>? actionsJson,
     Expression<String>? target,
+    Expression<String>? sinkId,
     Expression<int>? fileCount,
     Expression<int>? createdAt,
     Expression<int>? rowid,
@@ -11670,6 +11801,7 @@ class BatchRunHistoryRowsCompanion extends UpdateCompanion<BatchRunHistoryRow> {
       if (id != null) 'id': id,
       if (actionsJson != null) 'actionsJson': actionsJson,
       if (target != null) 'target': target,
+      if (sinkId != null) 'sinkId': sinkId,
       if (fileCount != null) 'fileCount': fileCount,
       if (createdAt != null) 'createdAt': createdAt,
       if (rowid != null) 'rowid': rowid,
@@ -11680,6 +11812,7 @@ class BatchRunHistoryRowsCompanion extends UpdateCompanion<BatchRunHistoryRow> {
     Value<String>? id,
     Value<String>? actionsJson,
     Value<String>? target,
+    Value<String>? sinkId,
     Value<int>? fileCount,
     Value<int>? createdAt,
     Value<int>? rowid,
@@ -11688,6 +11821,7 @@ class BatchRunHistoryRowsCompanion extends UpdateCompanion<BatchRunHistoryRow> {
       id: id ?? this.id,
       actionsJson: actionsJson ?? this.actionsJson,
       target: target ?? this.target,
+      sinkId: sinkId ?? this.sinkId,
       fileCount: fileCount ?? this.fileCount,
       createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
@@ -11705,6 +11839,9 @@ class BatchRunHistoryRowsCompanion extends UpdateCompanion<BatchRunHistoryRow> {
     }
     if (target.present) {
       map['target'] = Variable<String>(target.value);
+    }
+    if (sinkId.present) {
+      map['sinkId'] = Variable<String>(sinkId.value);
     }
     if (fileCount.present) {
       map['fileCount'] = Variable<int>(fileCount.value);
@@ -11724,8 +11861,631 @@ class BatchRunHistoryRowsCompanion extends UpdateCompanion<BatchRunHistoryRow> {
           ..write('id: $id, ')
           ..write('actionsJson: $actionsJson, ')
           ..write('target: $target, ')
+          ..write('sinkId: $sinkId, ')
           ..write('fileCount: $fileCount, ')
           ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $BatchSinkRowsTable extends BatchSinkRows
+    with TableInfo<$BatchSinkRowsTable, BatchSinkRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $BatchSinkRowsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  @override
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _relativePathMeta = const VerificationMeta(
+    'relativePath',
+  );
+  @override
+  late final GeneratedColumn<String> relativePath = GeneratedColumn<String>(
+    'relativePath',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _namePatternMeta = const VerificationMeta(
+    'namePattern',
+  );
+  @override
+  late final GeneratedColumn<String> namePattern = GeneratedColumn<String>(
+    'namePattern',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{name}'),
+  );
+  static const VerificationMeta _retentionDaysMeta = const VerificationMeta(
+    'retentionDays',
+  );
+  @override
+  late final GeneratedColumn<int> retentionDays = GeneratedColumn<int>(
+    'retentionDays',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _capacityMeta = const VerificationMeta(
+    'capacity',
+  );
+  @override
+  late final GeneratedColumn<int> capacity = GeneratedColumn<int>(
+    'capacity',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _outputTimeMeta = const VerificationMeta(
+    'outputTime',
+  );
+  @override
+  late final GeneratedColumn<String> outputTime = GeneratedColumn<String>(
+    'outputTime',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('now'),
+  );
+  static const VerificationMeta _builtInMeta = const VerificationMeta(
+    'builtIn',
+  );
+  @override
+  late final GeneratedColumn<bool> builtIn = GeneratedColumn<bool>(
+    'builtIn',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("builtIn" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'createdAt',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updatedAt',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    relativePath,
+    namePattern,
+    retentionDays,
+    capacity,
+    outputTime,
+    builtIn,
+    createdAt,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'batch_sinks';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BatchSinkRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    }
+    if (data.containsKey('relativePath')) {
+      context.handle(
+        _relativePathMeta,
+        relativePath.isAcceptableOrUnknown(
+          data['relativePath']!,
+          _relativePathMeta,
+        ),
+      );
+    }
+    if (data.containsKey('namePattern')) {
+      context.handle(
+        _namePatternMeta,
+        namePattern.isAcceptableOrUnknown(
+          data['namePattern']!,
+          _namePatternMeta,
+        ),
+      );
+    }
+    if (data.containsKey('retentionDays')) {
+      context.handle(
+        _retentionDaysMeta,
+        retentionDays.isAcceptableOrUnknown(
+          data['retentionDays']!,
+          _retentionDaysMeta,
+        ),
+      );
+    }
+    if (data.containsKey('capacity')) {
+      context.handle(
+        _capacityMeta,
+        capacity.isAcceptableOrUnknown(data['capacity']!, _capacityMeta),
+      );
+    }
+    if (data.containsKey('outputTime')) {
+      context.handle(
+        _outputTimeMeta,
+        outputTime.isAcceptableOrUnknown(data['outputTime']!, _outputTimeMeta),
+      );
+    }
+    if (data.containsKey('builtIn')) {
+      context.handle(
+        _builtInMeta,
+        builtIn.isAcceptableOrUnknown(data['builtIn']!, _builtInMeta),
+      );
+    }
+    if (data.containsKey('createdAt')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['createdAt']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('updatedAt')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updatedAt']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  BatchSinkRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BatchSinkRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      relativePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}relativePath'],
+      )!,
+      namePattern: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}namePattern'],
+      )!,
+      retentionDays: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}retentionDays'],
+      )!,
+      capacity: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}capacity'],
+      )!,
+      outputTime: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}outputTime'],
+      )!,
+      builtIn: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}builtIn'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}createdAt'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updatedAt'],
+      )!,
+    );
+  }
+
+  @override
+  $BatchSinkRowsTable createAlias(String alias) {
+    return $BatchSinkRowsTable(attachedDatabase, alias);
+  }
+}
+
+class BatchSinkRow extends DataClass implements Insertable<BatchSinkRow> {
+  final String id;
+
+  /// Empty for a built-in seed: the view resolves its localized label from [id].
+  final String name;
+
+  /// MediaStore relative path below the primary storage root; empty for `none`.
+  final String relativePath;
+  final String namePattern;
+
+  /// Delete results older than this many days; `0` turns the rule off.
+  final int retentionDays;
+
+  /// Keep at most this many results, oldest first; `0` means unlimited.
+  final int capacity;
+
+  /// `BatchOutputTime.name`: `now` or `sourceModified`.
+  final String outputTime;
+  final bool builtIn;
+  final int createdAt;
+  final int updatedAt;
+  const BatchSinkRow({
+    required this.id,
+    required this.name,
+    required this.relativePath,
+    required this.namePattern,
+    required this.retentionDays,
+    required this.capacity,
+    required this.outputTime,
+    required this.builtIn,
+    required this.createdAt,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['relativePath'] = Variable<String>(relativePath);
+    map['namePattern'] = Variable<String>(namePattern);
+    map['retentionDays'] = Variable<int>(retentionDays);
+    map['capacity'] = Variable<int>(capacity);
+    map['outputTime'] = Variable<String>(outputTime);
+    map['builtIn'] = Variable<bool>(builtIn);
+    map['createdAt'] = Variable<int>(createdAt);
+    map['updatedAt'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  BatchSinkRowsCompanion toCompanion(bool nullToAbsent) {
+    return BatchSinkRowsCompanion(
+      id: Value(id),
+      name: Value(name),
+      relativePath: Value(relativePath),
+      namePattern: Value(namePattern),
+      retentionDays: Value(retentionDays),
+      capacity: Value(capacity),
+      outputTime: Value(outputTime),
+      builtIn: Value(builtIn),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory BatchSinkRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BatchSinkRow(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      relativePath: serializer.fromJson<String>(json['relativePath']),
+      namePattern: serializer.fromJson<String>(json['namePattern']),
+      retentionDays: serializer.fromJson<int>(json['retentionDays']),
+      capacity: serializer.fromJson<int>(json['capacity']),
+      outputTime: serializer.fromJson<String>(json['outputTime']),
+      builtIn: serializer.fromJson<bool>(json['builtIn']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'relativePath': serializer.toJson<String>(relativePath),
+      'namePattern': serializer.toJson<String>(namePattern),
+      'retentionDays': serializer.toJson<int>(retentionDays),
+      'capacity': serializer.toJson<int>(capacity),
+      'outputTime': serializer.toJson<String>(outputTime),
+      'builtIn': serializer.toJson<bool>(builtIn),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  BatchSinkRow copyWith({
+    String? id,
+    String? name,
+    String? relativePath,
+    String? namePattern,
+    int? retentionDays,
+    int? capacity,
+    String? outputTime,
+    bool? builtIn,
+    int? createdAt,
+    int? updatedAt,
+  }) => BatchSinkRow(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    relativePath: relativePath ?? this.relativePath,
+    namePattern: namePattern ?? this.namePattern,
+    retentionDays: retentionDays ?? this.retentionDays,
+    capacity: capacity ?? this.capacity,
+    outputTime: outputTime ?? this.outputTime,
+    builtIn: builtIn ?? this.builtIn,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  BatchSinkRow copyWithCompanion(BatchSinkRowsCompanion data) {
+    return BatchSinkRow(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      relativePath: data.relativePath.present
+          ? data.relativePath.value
+          : this.relativePath,
+      namePattern: data.namePattern.present
+          ? data.namePattern.value
+          : this.namePattern,
+      retentionDays: data.retentionDays.present
+          ? data.retentionDays.value
+          : this.retentionDays,
+      capacity: data.capacity.present ? data.capacity.value : this.capacity,
+      outputTime: data.outputTime.present
+          ? data.outputTime.value
+          : this.outputTime,
+      builtIn: data.builtIn.present ? data.builtIn.value : this.builtIn,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BatchSinkRow(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('relativePath: $relativePath, ')
+          ..write('namePattern: $namePattern, ')
+          ..write('retentionDays: $retentionDays, ')
+          ..write('capacity: $capacity, ')
+          ..write('outputTime: $outputTime, ')
+          ..write('builtIn: $builtIn, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    name,
+    relativePath,
+    namePattern,
+    retentionDays,
+    capacity,
+    outputTime,
+    builtIn,
+    createdAt,
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BatchSinkRow &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.relativePath == this.relativePath &&
+          other.namePattern == this.namePattern &&
+          other.retentionDays == this.retentionDays &&
+          other.capacity == this.capacity &&
+          other.outputTime == this.outputTime &&
+          other.builtIn == this.builtIn &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt);
+}
+
+class BatchSinkRowsCompanion extends UpdateCompanion<BatchSinkRow> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> relativePath;
+  final Value<String> namePattern;
+  final Value<int> retentionDays;
+  final Value<int> capacity;
+  final Value<String> outputTime;
+  final Value<bool> builtIn;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const BatchSinkRowsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.relativePath = const Value.absent(),
+    this.namePattern = const Value.absent(),
+    this.retentionDays = const Value.absent(),
+    this.capacity = const Value.absent(),
+    this.outputTime = const Value.absent(),
+    this.builtIn = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BatchSinkRowsCompanion.insert({
+    required String id,
+    this.name = const Value.absent(),
+    this.relativePath = const Value.absent(),
+    this.namePattern = const Value.absent(),
+    this.retentionDays = const Value.absent(),
+    this.capacity = const Value.absent(),
+    this.outputTime = const Value.absent(),
+    this.builtIn = const Value.absent(),
+    required int createdAt,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt);
+  static Insertable<BatchSinkRow> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? relativePath,
+    Expression<String>? namePattern,
+    Expression<int>? retentionDays,
+    Expression<int>? capacity,
+    Expression<String>? outputTime,
+    Expression<bool>? builtIn,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (relativePath != null) 'relativePath': relativePath,
+      if (namePattern != null) 'namePattern': namePattern,
+      if (retentionDays != null) 'retentionDays': retentionDays,
+      if (capacity != null) 'capacity': capacity,
+      if (outputTime != null) 'outputTime': outputTime,
+      if (builtIn != null) 'builtIn': builtIn,
+      if (createdAt != null) 'createdAt': createdAt,
+      if (updatedAt != null) 'updatedAt': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BatchSinkRowsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? relativePath,
+    Value<String>? namePattern,
+    Value<int>? retentionDays,
+    Value<int>? capacity,
+    Value<String>? outputTime,
+    Value<bool>? builtIn,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return BatchSinkRowsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      relativePath: relativePath ?? this.relativePath,
+      namePattern: namePattern ?? this.namePattern,
+      retentionDays: retentionDays ?? this.retentionDays,
+      capacity: capacity ?? this.capacity,
+      outputTime: outputTime ?? this.outputTime,
+      builtIn: builtIn ?? this.builtIn,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (relativePath.present) {
+      map['relativePath'] = Variable<String>(relativePath.value);
+    }
+    if (namePattern.present) {
+      map['namePattern'] = Variable<String>(namePattern.value);
+    }
+    if (retentionDays.present) {
+      map['retentionDays'] = Variable<int>(retentionDays.value);
+    }
+    if (capacity.present) {
+      map['capacity'] = Variable<int>(capacity.value);
+    }
+    if (outputTime.present) {
+      map['outputTime'] = Variable<String>(outputTime.value);
+    }
+    if (builtIn.present) {
+      map['builtIn'] = Variable<bool>(builtIn.value);
+    }
+    if (createdAt.present) {
+      map['createdAt'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updatedAt'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BatchSinkRowsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('relativePath: $relativePath, ')
+          ..write('namePattern: $namePattern, ')
+          ..write('retentionDays: $retentionDays, ')
+          ..write('capacity: $capacity, ')
+          ..write('outputTime: $outputTime, ')
+          ..write('builtIn: $builtIn, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11780,6 +12540,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $BatchRunHistoryRowsTable batchRunHistoryRows =
       $BatchRunHistoryRowsTable(this);
+  late final $BatchSinkRowsTable batchSinkRows = $BatchSinkRowsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -11810,6 +12571,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     batchResultRows,
     batchProfileRows,
     batchRunHistoryRows,
+    batchSinkRows,
   ];
 }
 
@@ -17317,6 +18079,7 @@ typedef $$BatchResultRowsTableCreateCompanionBuilder =
       Value<String> actionsJson,
       required int createdAt,
       Value<String> status,
+      Value<String> sinkId,
       Value<int> rowid,
     });
 typedef $$BatchResultRowsTableUpdateCompanionBuilder =
@@ -17336,6 +18099,7 @@ typedef $$BatchResultRowsTableUpdateCompanionBuilder =
       Value<String> actionsJson,
       Value<int> createdAt,
       Value<String> status,
+      Value<String> sinkId,
       Value<int> rowid,
     });
 
@@ -17420,6 +18184,11 @@ class $$BatchResultRowsTableFilterComposer
 
   ColumnFilters<String> get status => $composableBuilder(
     column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sinkId => $composableBuilder(
+    column: $table.sinkId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -17507,6 +18276,11 @@ class $$BatchResultRowsTableOrderingComposer
     column: $table.status,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get sinkId => $composableBuilder(
+    column: $table.sinkId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$BatchResultRowsTableAnnotationComposer
@@ -17580,6 +18354,9 @@ class $$BatchResultRowsTableAnnotationComposer
 
   GeneratedColumn<String> get status =>
       $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<String> get sinkId =>
+      $composableBuilder(column: $table.sinkId, builder: (column) => column);
 }
 
 class $$BatchResultRowsTableTableManager
@@ -17634,6 +18411,7 @@ class $$BatchResultRowsTableTableManager
                 Value<String> actionsJson = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<String> status = const Value.absent(),
+                Value<String> sinkId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BatchResultRowsCompanion(
                 id: id,
@@ -17651,6 +18429,7 @@ class $$BatchResultRowsTableTableManager
                 actionsJson: actionsJson,
                 createdAt: createdAt,
                 status: status,
+                sinkId: sinkId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -17670,6 +18449,7 @@ class $$BatchResultRowsTableTableManager
                 Value<String> actionsJson = const Value.absent(),
                 required int createdAt,
                 Value<String> status = const Value.absent(),
+                Value<String> sinkId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => BatchResultRowsCompanion.insert(
                 id: id,
@@ -17687,6 +18467,7 @@ class $$BatchResultRowsTableTableManager
                 actionsJson: actionsJson,
                 createdAt: createdAt,
                 status: status,
+                sinkId: sinkId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -17731,6 +18512,7 @@ typedef $$BatchProfileRowsTableCreateCompanionBuilder =
       Value<int> serial,
       Value<String> actionsJson,
       Value<String> kind,
+      Value<String> sinkId,
       Value<int> sortOrder,
       Value<bool> isActive,
       required int createdAt,
@@ -17745,6 +18527,7 @@ typedef $$BatchProfileRowsTableUpdateCompanionBuilder =
       Value<int> serial,
       Value<String> actionsJson,
       Value<String> kind,
+      Value<String> sinkId,
       Value<int> sortOrder,
       Value<bool> isActive,
       Value<int> createdAt,
@@ -17788,6 +18571,11 @@ class $$BatchProfileRowsTableFilterComposer
 
   ColumnFilters<String> get kind => $composableBuilder(
     column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sinkId => $composableBuilder(
+    column: $table.sinkId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -17851,6 +18639,11 @@ class $$BatchProfileRowsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sinkId => $composableBuilder(
+    column: $table.sinkId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get sortOrder => $composableBuilder(
     column: $table.sortOrder,
     builder: (column) => ColumnOrderings(column),
@@ -17902,6 +18695,9 @@ class $$BatchProfileRowsTableAnnotationComposer
 
   GeneratedColumn<String> get kind =>
       $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get sinkId =>
+      $composableBuilder(column: $table.sinkId, builder: (column) => column);
 
   GeneratedColumn<int> get sortOrder =>
       $composableBuilder(column: $table.sortOrder, builder: (column) => column);
@@ -17959,6 +18755,7 @@ class $$BatchProfileRowsTableTableManager
                 Value<int> serial = const Value.absent(),
                 Value<String> actionsJson = const Value.absent(),
                 Value<String> kind = const Value.absent(),
+                Value<String> sinkId = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
@@ -17971,6 +18768,7 @@ class $$BatchProfileRowsTableTableManager
                 serial: serial,
                 actionsJson: actionsJson,
                 kind: kind,
+                sinkId: sinkId,
                 sortOrder: sortOrder,
                 isActive: isActive,
                 createdAt: createdAt,
@@ -17985,6 +18783,7 @@ class $$BatchProfileRowsTableTableManager
                 Value<int> serial = const Value.absent(),
                 Value<String> actionsJson = const Value.absent(),
                 Value<String> kind = const Value.absent(),
+                Value<String> sinkId = const Value.absent(),
                 Value<int> sortOrder = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 required int createdAt,
@@ -17997,6 +18796,7 @@ class $$BatchProfileRowsTableTableManager
                 serial: serial,
                 actionsJson: actionsJson,
                 kind: kind,
+                sinkId: sinkId,
                 sortOrder: sortOrder,
                 isActive: isActive,
                 createdAt: createdAt,
@@ -18042,6 +18842,7 @@ typedef $$BatchRunHistoryRowsTableCreateCompanionBuilder =
       required String id,
       required String actionsJson,
       required String target,
+      Value<String> sinkId,
       required int fileCount,
       required int createdAt,
       Value<int> rowid,
@@ -18051,6 +18852,7 @@ typedef $$BatchRunHistoryRowsTableUpdateCompanionBuilder =
       Value<String> id,
       Value<String> actionsJson,
       Value<String> target,
+      Value<String> sinkId,
       Value<int> fileCount,
       Value<int> createdAt,
       Value<int> rowid,
@@ -18077,6 +18879,11 @@ class $$BatchRunHistoryRowsTableFilterComposer
 
   ColumnFilters<String> get target => $composableBuilder(
     column: $table.target,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sinkId => $composableBuilder(
+    column: $table.sinkId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -18115,6 +18922,11 @@ class $$BatchRunHistoryRowsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get sinkId => $composableBuilder(
+    column: $table.sinkId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get fileCount => $composableBuilder(
     column: $table.fileCount,
     builder: (column) => ColumnOrderings(column),
@@ -18145,6 +18957,9 @@ class $$BatchRunHistoryRowsTableAnnotationComposer
 
   GeneratedColumn<String> get target =>
       $composableBuilder(column: $table.target, builder: (column) => column);
+
+  GeneratedColumn<String> get sinkId =>
+      $composableBuilder(column: $table.sinkId, builder: (column) => column);
 
   GeneratedColumn<int> get fileCount =>
       $composableBuilder(column: $table.fileCount, builder: (column) => column);
@@ -18199,6 +19014,7 @@ class $$BatchRunHistoryRowsTableTableManager
                 Value<String> id = const Value.absent(),
                 Value<String> actionsJson = const Value.absent(),
                 Value<String> target = const Value.absent(),
+                Value<String> sinkId = const Value.absent(),
                 Value<int> fileCount = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
@@ -18206,6 +19022,7 @@ class $$BatchRunHistoryRowsTableTableManager
                 id: id,
                 actionsJson: actionsJson,
                 target: target,
+                sinkId: sinkId,
                 fileCount: fileCount,
                 createdAt: createdAt,
                 rowid: rowid,
@@ -18215,6 +19032,7 @@ class $$BatchRunHistoryRowsTableTableManager
                 required String id,
                 required String actionsJson,
                 required String target,
+                Value<String> sinkId = const Value.absent(),
                 required int fileCount,
                 required int createdAt,
                 Value<int> rowid = const Value.absent(),
@@ -18222,6 +19040,7 @@ class $$BatchRunHistoryRowsTableTableManager
                 id: id,
                 actionsJson: actionsJson,
                 target: target,
+                sinkId: sinkId,
                 fileCount: fileCount,
                 createdAt: createdAt,
                 rowid: rowid,
@@ -18264,6 +19083,318 @@ typedef $$BatchRunHistoryRowsTableProcessedTableManager =
         >,
       ),
       BatchRunHistoryRow,
+      PrefetchHooks Function()
+    >;
+typedef $$BatchSinkRowsTableCreateCompanionBuilder =
+    BatchSinkRowsCompanion Function({
+      required String id,
+      Value<String> name,
+      Value<String> relativePath,
+      Value<String> namePattern,
+      Value<int> retentionDays,
+      Value<int> capacity,
+      Value<String> outputTime,
+      Value<bool> builtIn,
+      required int createdAt,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$BatchSinkRowsTableUpdateCompanionBuilder =
+    BatchSinkRowsCompanion Function({
+      Value<String> id,
+      Value<String> name,
+      Value<String> relativePath,
+      Value<String> namePattern,
+      Value<int> retentionDays,
+      Value<int> capacity,
+      Value<String> outputTime,
+      Value<bool> builtIn,
+      Value<int> createdAt,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+class $$BatchSinkRowsTableFilterComposer
+    extends Composer<_$AppDatabase, $BatchSinkRowsTable> {
+  $$BatchSinkRowsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get relativePath => $composableBuilder(
+    column: $table.relativePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get namePattern => $composableBuilder(
+    column: $table.namePattern,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get retentionDays => $composableBuilder(
+    column: $table.retentionDays,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get capacity => $composableBuilder(
+    column: $table.capacity,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outputTime => $composableBuilder(
+    column: $table.outputTime,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get builtIn => $composableBuilder(
+    column: $table.builtIn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$BatchSinkRowsTableOrderingComposer
+    extends Composer<_$AppDatabase, $BatchSinkRowsTable> {
+  $$BatchSinkRowsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get relativePath => $composableBuilder(
+    column: $table.relativePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get namePattern => $composableBuilder(
+    column: $table.namePattern,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get retentionDays => $composableBuilder(
+    column: $table.retentionDays,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get capacity => $composableBuilder(
+    column: $table.capacity,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outputTime => $composableBuilder(
+    column: $table.outputTime,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get builtIn => $composableBuilder(
+    column: $table.builtIn,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$BatchSinkRowsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $BatchSinkRowsTable> {
+  $$BatchSinkRowsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get relativePath => $composableBuilder(
+    column: $table.relativePath,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get namePattern => $composableBuilder(
+    column: $table.namePattern,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get retentionDays => $composableBuilder(
+    column: $table.retentionDays,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get capacity =>
+      $composableBuilder(column: $table.capacity, builder: (column) => column);
+
+  GeneratedColumn<String> get outputTime => $composableBuilder(
+    column: $table.outputTime,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get builtIn =>
+      $composableBuilder(column: $table.builtIn, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+}
+
+class $$BatchSinkRowsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $BatchSinkRowsTable,
+          BatchSinkRow,
+          $$BatchSinkRowsTableFilterComposer,
+          $$BatchSinkRowsTableOrderingComposer,
+          $$BatchSinkRowsTableAnnotationComposer,
+          $$BatchSinkRowsTableCreateCompanionBuilder,
+          $$BatchSinkRowsTableUpdateCompanionBuilder,
+          (
+            BatchSinkRow,
+            BaseReferences<_$AppDatabase, $BatchSinkRowsTable, BatchSinkRow>,
+          ),
+          BatchSinkRow,
+          PrefetchHooks Function()
+        > {
+  $$BatchSinkRowsTableTableManager(_$AppDatabase db, $BatchSinkRowsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$BatchSinkRowsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$BatchSinkRowsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$BatchSinkRowsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> relativePath = const Value.absent(),
+                Value<String> namePattern = const Value.absent(),
+                Value<int> retentionDays = const Value.absent(),
+                Value<int> capacity = const Value.absent(),
+                Value<String> outputTime = const Value.absent(),
+                Value<bool> builtIn = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BatchSinkRowsCompanion(
+                id: id,
+                name: name,
+                relativePath: relativePath,
+                namePattern: namePattern,
+                retentionDays: retentionDays,
+                capacity: capacity,
+                outputTime: outputTime,
+                builtIn: builtIn,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                Value<String> name = const Value.absent(),
+                Value<String> relativePath = const Value.absent(),
+                Value<String> namePattern = const Value.absent(),
+                Value<int> retentionDays = const Value.absent(),
+                Value<int> capacity = const Value.absent(),
+                Value<String> outputTime = const Value.absent(),
+                Value<bool> builtIn = const Value.absent(),
+                required int createdAt,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => BatchSinkRowsCompanion.insert(
+                id: id,
+                name: name,
+                relativePath: relativePath,
+                namePattern: namePattern,
+                retentionDays: retentionDays,
+                capacity: capacity,
+                outputTime: outputTime,
+                builtIn: builtIn,
+                createdAt: createdAt,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$BatchSinkRowsTable, BatchSinkRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $BatchSinkRowsTable,
+                    BatchSinkRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$BatchSinkRowsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $BatchSinkRowsTable,
+      BatchSinkRow,
+      $$BatchSinkRowsTableFilterComposer,
+      $$BatchSinkRowsTableOrderingComposer,
+      $$BatchSinkRowsTableAnnotationComposer,
+      $$BatchSinkRowsTableCreateCompanionBuilder,
+      $$BatchSinkRowsTableUpdateCompanionBuilder,
+      (
+        BatchSinkRow,
+        BaseReferences<_$AppDatabase, $BatchSinkRowsTable, BatchSinkRow>,
+      ),
+      BatchSinkRow,
       PrefetchHooks Function()
     >;
 
@@ -18330,4 +19461,6 @@ class $AppDatabaseManager {
       $$BatchProfileRowsTableTableManager(_db, _db.batchProfileRows);
   $$BatchRunHistoryRowsTableTableManager get batchRunHistoryRows =>
       $$BatchRunHistoryRowsTableTableManager(_db, _db.batchRunHistoryRows);
+  $$BatchSinkRowsTableTableManager get batchSinkRows =>
+      $$BatchSinkRowsTableTableManager(_db, _db.batchSinkRows);
 }

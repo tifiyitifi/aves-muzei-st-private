@@ -4,15 +4,16 @@ import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
 import 'package:aves/features/batch_ops/db/batch_run_history_store.dart';
 import 'package:aves/features/batch_ops/log.dart';
-import 'package:aves/features/batch_ops/model/batch_paths.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
+import 'package:aves/features/batch_ops/services/batch_cleanup_service.dart';
 import 'package:aves/features/batch_ops/services/batch_entry_actions.dart';
 import 'package:aves/features/batch_ops/services/batch_placement_permissions.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_run_controller.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
-import 'package:aves/features/batch_ops/services/batch_share_service.dart';
+import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_progress_dialog.dart';
@@ -48,24 +49,27 @@ Future<bool> ensureBatchShareIntro(BuildContext context) async {
 
 /// Runs one batch job and owns the progress dialog and the result feedback.
 ///
-/// The target decides the output folder, the name pattern and whether the share
-/// retention runs first. Both targets record their finished items; the caller
-/// only chooses which action chain to pass.
+/// The sink decides the output folder, the name pattern, the retention and the
+/// output time; the caller only chooses which action chain to pass. Both a
+/// record sink and a temporary one record their finished items, so the search
+/// assist can find them by cleanup tag.
 Future<void> runBatchSelection(
   BuildContext context,
   Set<AvesEntry> entries, {
-  required BatchRunTarget target,
+  required BatchSink sink,
   required List<BatchAction> actions,
   bool recordHistory = false,
 }) async {
   final l10n = context.l10n;
-  final share = target.isShareCopy;
+  final share = sink.id == BatchSink.shareId || sink.id == BatchSink.wallpaperId;
   final images = entries.where((entry) => entry.isImage && !entry.isRaw).toSet();
   if (images.isEmpty) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(share ? l10n.batchShareNoImageFeedback : l10n.batchNoImageFeedback)));
     return;
   }
-  if (actions.isEmpty) return;
+  // An empty chain is a copy when the sink writes. Only a request that does
+  // nothing at all is ignored.
+  if (actions.isEmpty && sink.isNone) return;
 
   await batchSettings.ensureLoaded();
 
@@ -73,15 +77,18 @@ Future<void> runBatchSelection(
   // greys the row; this is the last gate for a preset saved before the setting
   // changed.
   final effectiveActions = actions.where((action) => action.kind != BatchToolKind.fileTrash || settings.enableBin).toList(growable: false);
-  if (effectiveActions.isEmpty) {
+  if (effectiveActions.isEmpty && sink.isNone) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(l10n.batchEditorTrashBinDisabled)));
     return;
   }
 
-  // Only a writing tool puts a file in the run's output folder. A clipboard-,
-  // metadata- or move-only chain reports its own outcome and leaves the target
-  // folder (and the share retention) alone.
-  final writesResults = effectiveActions.any((action) => action.enabled && action.producesRunOutput);
+  // The native writer is asked for a file when a process tool needs somewhere to
+  // write, or when the sink itself is the request (an empty or clipboard-only
+  // chain). A metadata- or move-only chain acts on the source and leaves the
+  // sink folder alone.
+  final perEntryActions = effectiveActions.where((action) => action.enabled && action.runsInDart && action.stage != BatchActionStage.clipboard);
+  final hasProcess = effectiveActions.any((action) => action.enabled && action.producesRunOutput);
+  final writesResults = !sink.isNone && (hasProcess || perEntryActions.isEmpty);
 
   // A file action needs write access to its destination and, for a move or a
   // trash, to its origin. A metadata action needs the origin too. Ask once for
@@ -110,32 +117,35 @@ Future<void> runBatchSelection(
     if (!context.mounted) return;
   }
 
-  if (share && writesResults) {
-    if (!await ensureBatchShareIntro(context)) return;
-    if (!context.mounted) return;
-    // Share output expires; the cleanup is bounded to the share folder and must
-    // never delay or fail the run it precedes. Dropping the rows of the files it
-    // just removed keeps the results page from offering an action on a gone copy.
-    await batchShareService.pruneExpired();
+  if (writesResults) {
+    // Cleanup is bounded to this sink and must never delay or fail the run it
+    // precedes. Dropping the rows of the files it just removed keeps the results
+    // page and the assist from offering an action on a gone copy.
+    await batchCleanupService.pruneSink(sink);
     await batchResultsService.pruneMissingResults();
+    if (share && !await ensureBatchShareIntro(context)) return;
+    if (!context.mounted) return;
   }
 
+  // A share run has no supersede pass, so the sink's own name pattern dates the
+  // copy. A normal run keeps the plain source name in replace-previous mode;
+  // keep-versions needs a distinct name per run.
+  final keepVersions = sink.id == BatchSink.resultsId && batchSettings.resultMode == BatchResultMode.keepVersions;
   final output = BatchOutput(
-    relativePath: share ? batchShareRelativeRoot : batchResultsRelativeRoot,
-    // A share run has no supersede pass, so it always dates the copy. Replace-
-    // previous in a normal run keeps the plain source name; keep-versions needs
-    // a distinct name per run so the older result is not overwritten in place.
-    namePattern: share || batchSettings.resultMode == BatchResultMode.keepVersions ? '{name}_{date}' : '{name}',
+    relativePath: sink.relativePath,
+    namePattern: keepVersions && !sink.datesNames ? '{name}_{date}' : sink.namePattern,
+    sinkId: sink.id,
+    outputTime: sink.outputTime,
   );
 
   // An ad-hoc normal batch is recorded when it starts, not when it finishes: a
   // cancelled run still used the configuration and may need to be retried.
-  if (recordHistory && !share) {
+  if (recordHistory && !share && sink.isActionable) {
     try {
       final db = await getIt<AppDatabaseProvider>().open();
       await BatchRunHistoryStore(db).record(
         actions: effectiveActions,
-        target: target,
+        sinkId: sink.id,
         fileCount: images.length,
         limit: batchSettings.runHistoryLimit,
       );
@@ -164,11 +174,15 @@ Future<void> runBatchSelection(
   final total = controller.total;
   final copiedNames = controller.copiedNames;
   controller.dispose();
-  if (!share && writesResults) unawaited(batchResultsService.pruneSupersededFiles());
+  if (writesResults) {
+    // Enforces the capacity rule on the rows this run just added.
+    unawaited(batchCleanupService.pruneSink(sink));
+  }
+  if (sink.isActionable) unawaited(batchResultsService.pruneSupersededFiles());
   if (!context.mounted || done == 0) return;
 
   // A run that wrote no result has nothing to offer in the results page or the
-  // share album: report what it actually did, so the bar never opens an empty
+  // sink album: report what it actually did, so the bar never opens an empty
   // page.
   if (!writesResults) {
     final content = copiedNames > 0 ? l10n.batchNamesCopied(copiedNames) : l10n.batchDoneSummary(done, total);
@@ -179,6 +193,7 @@ Future<void> runBatchSelection(
   if (share) {
     final navigator = Navigator.maybeOf(context);
     final source = context.read<CollectionSource>();
+    final directory = batchSinkService.directoryOf(sink);
     ScaffoldMessenger.of(context).showSnackBar(
       batchShareDoneSnackBar(
         context,
@@ -188,7 +203,7 @@ Future<void> runBatchSelection(
             settings: const RouteSettings(name: CollectionPage.routeName),
             builder: (_) => CollectionPage(
               source: source,
-              filters: {StoredAlbumFilter(batchShareService.directory, null)},
+              filters: {StoredAlbumFilter(directory, null)},
             ),
           ),
         ),
@@ -224,10 +239,11 @@ Future<void> runGroupedWallpaperShare(BuildContext context, AvesEntry entry) asy
 
   var actions = await batchPresetService.boundActions(BatchProfileKind.groupedWallpaper);
   var profile = await batchPresetService.boundProfile(BatchProfileKind.groupedWallpaper);
+  var sink = await batchPresetService.boundSink(BatchProfileKind.groupedWallpaper);
   if (!context.mounted) return;
 
   if (batchSettings.groupedShareCopySilent) {
-    await runBatchSelection(context, {entry}, target: BatchRunTarget.shareCopy, actions: actions);
+    await runBatchSelection(context, {entry}, sink: sink, actions: actions);
     return;
   }
 
@@ -239,13 +255,14 @@ Future<void> runGroupedWallpaperShare(BuildContext context, AvesEntry entry) asy
       presetDescription: batchPresetDisplayDescription(context, profile),
       actions: actions,
       groupedWallpaper: true,
+      sink: sink,
     );
     if (result == null || !context.mounted) return;
     switch (result.action) {
       case BatchShareConfirmAction.run:
         if (result.remember) await batchSettings.setGroupedShareCopySilent(true);
         if (!context.mounted) return;
-        await runBatchSelection(context, {entry}, target: BatchRunTarget.shareCopy, actions: actions);
+        await runBatchSelection(context, {entry}, sink: sink, actions: actions);
         return;
       case BatchShareConfirmAction.editPreset:
       case BatchShareConfirmAction.editActions:
@@ -267,5 +284,6 @@ Future<void> runGroupedWallpaperShare(BuildContext context, AvesEntry entry) asy
     if (!context.mounted) return;
     actions = await batchPresetService.boundActions(BatchProfileKind.groupedWallpaper);
     profile = await batchPresetService.boundProfile(BatchProfileKind.groupedWallpaper);
+    sink = await batchPresetService.boundSink(BatchProfileKind.groupedWallpaper);
   }
 }

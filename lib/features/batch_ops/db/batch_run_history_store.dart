@@ -1,6 +1,7 @@
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/model/batch_run_history.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:drift/drift.dart';
 
@@ -21,7 +22,7 @@ class BatchRunHistoryStore {
   /// moment the run started.
   Future<void> record({
     required List<BatchAction> actions,
-    required BatchRunTarget target,
+    required String sinkId,
     required int fileCount,
     required int limit,
     DateTime? now,
@@ -33,7 +34,10 @@ class BatchRunHistoryStore {
       BatchRunHistoryRowsCompanion.insert(
         id: 'history-${at.microsecondsSinceEpoch}',
         actionsJson: encodeBatchActions(actions),
-        target: target.name,
+        // Kept for an older build that reads only the target; the sink is what
+        // this build restores.
+        target: sinkId == BatchSink.shareId ? 'shareCopy' : 'batchResults',
+        sinkId: Value(sinkId),
         fileCount: fileCount,
         createdAt: at.millisecondsSinceEpoch,
       ),

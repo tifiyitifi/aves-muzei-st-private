@@ -6,11 +6,12 @@ import 'package:aves/model/db/db.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/utils/android_file_utils.dart';
 
-/// Owns the copy & share output folder: where it is and when its files expire.
+/// Legacy copy & share folder helper, kept for one release.
 ///
-/// Share copies are temporary by design. The batch results service is not
-/// reused here because nothing about a share copy is actionable: there is no
-/// row, no replace and no move back, only a folder that must not grow forever.
+/// Production cleanup now runs through `BatchCleanupService.pruneSink`, which
+/// scopes by sink id and uses the row's creation time. This class stays so an
+/// existing caller or test does not break in the same change; do not add a new
+/// call site.
 class BatchShareService {
   final LocalMediaDb? db;
   final BatchService native;

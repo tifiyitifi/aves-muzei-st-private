@@ -1,14 +1,21 @@
 import 'dart:async';
 
+import 'package:aves/features/batch_ops/db/batch_sink_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
+import 'package:aves/features/batch_ops/services/batch_cleanup_service.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
-import 'package:aves/features/batch_ops/services/batch_share_service.dart';
+import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_share_intro_dialog.dart';
+import 'package:aves/features/batch_ops/view/batch_sink_name.dart';
+import 'package:aves/features/batch_ops/view/batch_sink_settings_page.dart';
+import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/model/filters/covered/stored_album.dart';
 import 'package:aves/model/source/collection_source.dart';
+import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/collection/collection_page.dart';
 import 'package:aves/widgets/common/basic/divider.dart';
@@ -34,7 +41,7 @@ class BatchShareSettingsPage extends StatefulWidget {
 
 class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
   List<BatchProfile>? _profiles;
-  int _retention = BatchSettings.defaultShareRetentionDays;
+  BatchSink? _sink;
 
   @override
   void initState() {
@@ -44,20 +51,36 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
 
   Future<void> _load({bool prune = false}) async {
     await batchSettings.ensureLoaded();
-    // Opening the page is a natural moment to honour the retention setting.
-    if (prune) await batchShareService.pruneExpired();
+    final sink = await batchSinkService.resolve(BatchSink.shareId);
+    // Opening the page is a natural moment to honour the sink's retention policy.
+    if (prune) await batchCleanupService.pruneSink(sink);
     final profiles = await batchPresetService.profiles();
     if (!mounted) return;
     setState(() {
       _profiles = profiles;
-      _retention = batchSettings.shareRetentionDays;
+      _sink = sink;
     });
   }
 
-  Future<void> _setRetention(int days) async {
-    await batchSettings.setShareRetentionDays(days);
-    if (mounted) setState(() => _retention = days);
-    await batchShareService.pruneExpired();
+  Future<void> _editPolicy() async {
+    final sink = _sink;
+    if (sink == null) return;
+    final updated = await showBatchSinkPolicyDialog(context, sink);
+    if (updated == null || !mounted) return;
+    final store = BatchSinkStore(await getIt<AppDatabaseProvider>().open());
+    await store.updatePolicy(updated.id, retentionDays: updated.retentionDays, capacity: updated.capacity, outputTime: updated.outputTime);
+    await batchCleanupService.pruneSink(updated);
+    if (mounted) await _load();
+  }
+
+  Future<void> _openAllSinks() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: BatchSinkSettingsPage.routeName),
+        builder: (_) => const BatchSinkSettingsPage(),
+      ),
+    );
+    if (mounted) await _load();
   }
 
   Future<void> _activate(BatchProfile profile) async {
@@ -95,12 +118,14 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
 
   void _openAlbum() {
     final source = context.read<CollectionSource>();
+    final directory = _sink == null ? '' : batchSinkService.directoryOf(_sink!);
+    if (directory.isEmpty) return;
     Navigator.of(context).push(
       MaterialPageRoute(
         settings: const RouteSettings(name: CollectionPage.routeName),
         builder: (_) => CollectionPage(
           source: source,
-          filters: {StoredAlbumFilter(batchShareService.directory, null)},
+          filters: {StoredAlbumFilter(directory, null)},
         ),
       ),
     );
@@ -113,6 +138,8 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final profiles = _profiles;
+    final sink = _sink;
+    final directory = sink == null ? '' : batchSinkService.directoryOf(sink);
 
     return AvesScaffold(
       appBar: AppBar(title: Text(l10n.batchShareSettingsTitle)),
@@ -126,7 +153,7 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
             ListTile(
               leading: const Icon(AIcons.folder),
               title: Text(l10n.batchShareSettingsOutputFolder),
-              subtitle: Text(batchShareService.directory),
+              subtitle: Text(directory),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
@@ -139,24 +166,29 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: Text(l10n.batchShareSettingsRetentionSection, style: theme.textTheme.titleMedium),
             ),
-            RadioGroup<int>(
-              groupValue: _retention,
-              onChanged: (value) {
-                if (value != null) unawaited(_setRetention(value));
-              },
-              child: Column(
-                children: [
-                  for (final days in BatchSettings.shareRetentionOptions)
-                    RadioListTile<int>(
-                      value: days,
-                      title: Text(days <= 0 ? l10n.batchShareRetentionOff : l10n.batchShareRetentionDays(days)),
-                    ),
-                ],
+            ListTile(
+              leading: const Icon(AIcons.date),
+              title: Text(sink == null ? '' : batchSinkDisplayName(context, sink)),
+              subtitle: Text(
+                sink == null
+                    ? ''
+                    : '${sink.hasRetention ? batchSinkPolicyLabel(context, sink) : l10n.batchSinkRetentionOff}\n'
+                        '${sink.outputTime == BatchOutputTime.now ? l10n.batchSinkOutputTimeNow : l10n.batchSinkOutputTimeSource}',
               ),
+              isThreeLine: true,
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => unawaited(_editPolicy()),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: Text(l10n.batchShareSettingsRetentionHint, style: theme.textTheme.bodySmall),
+            ),
+            ListTile(
+              leading: const Icon(AIcons.settings),
+              title: Text(l10n.batchSinkSettingsTitle),
+              subtitle: Text(l10n.batchSinkSettingsExplanation, maxLines: 2, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => unawaited(_openAllSinks()),
             ),
             const ThinDivider(),
             Padding(

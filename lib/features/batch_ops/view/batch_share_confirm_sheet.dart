@@ -1,6 +1,7 @@
 import 'package:aves/features/batch_ops/model/batch_action.dart';
-import 'package:aves/features/batch_ops/services/batch_settings.dart';
-import 'package:aves/features/batch_ops/services/batch_share_service.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
+import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
+import 'package:aves/features/batch_ops/view/batch_sink_name.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
@@ -45,6 +46,7 @@ Future<BatchShareConfirmResult?> showBatchShareConfirmSheet(
   required String presetDescription,
   required List<BatchAction> actions,
   required bool groupedWallpaper,
+  required BatchSink sink,
 }) {
   return showModalBottomSheet<BatchShareConfirmResult>(
     context: context,
@@ -56,6 +58,7 @@ Future<BatchShareConfirmResult?> showBatchShareConfirmSheet(
       presetDescription: presetDescription,
       actions: actions,
       groupedWallpaper: groupedWallpaper,
+      sink: sink,
     ),
   );
 }
@@ -66,6 +69,7 @@ class _BatchShareConfirmSheet extends StatefulWidget {
   final String presetDescription;
   final List<BatchAction> actions;
   final bool groupedWallpaper;
+  final BatchSink sink;
 
   const new({
     required this.title,
@@ -73,6 +77,7 @@ class _BatchShareConfirmSheet extends StatefulWidget {
     required this.presetDescription,
     required this.actions,
     required this.groupedWallpaper,
+    required this.sink,
   });
 
   @override
@@ -93,7 +98,8 @@ class _BatchShareConfirmSheetState extends State<_BatchShareConfirmSheet> {
     final actionSummary = widget.actions.isEmpty
         ? l10n.batchShareConfirmNoActions
         : widget.actions.map((action) => batchToolInfo(action.kind).title(context)).join(' · ');
-    final days = batchSettings.shareRetentionDays;
+    final sink = widget.sink;
+    final directory = batchSinkService.directoryOf(sink);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
       child: Column(
@@ -134,7 +140,7 @@ class _BatchShareConfirmSheetState extends State<_BatchShareConfirmSheet> {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(AIcons.folder),
             title: Text(l10n.batchShareConfirmTarget),
-            subtitle: Text(batchShareService.directory),
+            subtitle: Text(sink.isNone ? l10n.batchSinkNoOutput : directory),
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _pop(context, BatchShareConfirmAction.openTarget),
           ),
@@ -142,7 +148,13 @@ class _BatchShareConfirmSheetState extends State<_BatchShareConfirmSheet> {
             contentPadding: EdgeInsets.zero,
             leading: const Icon(AIcons.date),
             title: Text(l10n.batchShareConfirmRetention),
-            subtitle: Text(days <= 0 ? l10n.batchShareRetentionOff : l10n.batchShareRetentionDays(days)),
+            subtitle: Text(
+              sink.hasRetention
+                  ? '${batchSinkPolicyLabel(context, sink)}\n'
+                      '${sink.outputTime == BatchOutputTime.now ? l10n.batchSinkOutputTimeNow : l10n.batchSinkOutputTimeSource}'
+                  : l10n.batchSinkRetentionOff,
+            ),
+            isThreeLine: sink.hasRetention,
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _pop(context, BatchShareConfirmAction.openCleanup),
           ),

@@ -4,6 +4,7 @@ import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_issue.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
 import 'package:aves/features/batch_ops/model/batch_paths.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/services/batch_entry_actions.dart';
 import 'package:aves/features/batch_ops/services/batch_result_recorder.dart';
 import 'package:aves/features/batch_ops/services/batch_run_controller.dart';
@@ -92,7 +93,7 @@ void main() {
     await controller.run(
       entries: {_entry(1, 'IMG_0001.jpg')},
       actions: [BatchActions.refreshTime()],
-      output: const BatchOutput(relativePath: batchShareRelativeRoot),
+      output: const BatchOutput(relativePath: batchShareRelativeRoot, sinkId: BatchSink.shareId),
     );
 
     service
@@ -138,11 +139,15 @@ void main() {
     expect(controller.copiedNames, 2);
   });
 
-  test('a copy-name-only chain runs no native job and records no result', () async {
-    await controller.run(entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')}, actions: [BatchActions.copyName()]);
+  test('a copy-name-only chain with no sink runs no native job and records no result', () async {
+    await controller.run(
+      entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')},
+      actions: [BatchActions.copyName()],
+      output: const BatchOutput(sinkId: BatchSink.noneId),
+    );
 
-    // The names are display text, not photos: nothing is copied into the
-    // results folder and no result row is written.
+    // The names are display text, not photos: with no output sink nothing is
+    // copied and no result row is written.
     expect(service.job, isNull);
     expect(recorder.recorded, isEmpty);
     expect(controller.state, BatchRunState.done);
@@ -151,8 +156,49 @@ void main() {
     expect((appService as FakeAppService).lastCopiedText, 'IMG_0001\n\nIMG_0002');
   });
 
+  test('a copy-name-only chain with a sink copies and records', () async {
+    await controller.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: [BatchActions.copyName()]);
+
+    expect(service.job, isNotNull);
+
+    service
+      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10'))
+      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 1));
+    await controller.recordsSettled;
+    await pumpEventQueue();
+
+    expect(recorder.recorded, hasLength(1));
+    expect(controller.copiedNames, 1);
+  });
+
+  test('an empty chain with a sink asks the native job to copy', () async {
+    await controller.run(
+      entries: {_entry(1, 'IMG_0001.jpg')},
+      actions: const [],
+      output: const BatchOutput(relativePath: batchShareRelativeRoot, sinkId: BatchSink.shareId),
+    );
+
+    expect(service.job, isNotNull);
+  });
+
+  test('a pixel action with the none sink fails without writing', () async {
+    await controller.run(
+      entries: {_entry(1, 'IMG_0001.jpg')},
+      actions: [BatchActions.rotate()],
+      output: const BatchOutput(sinkId: BatchSink.noneId),
+    );
+
+    expect(service.job, isNull);
+    expect(controller.state, BatchRunState.failed);
+    expect(controller.error, 'needs-sink');
+  });
+
   test('copy-name can pack the names one per line', () async {
-    await controller.run(entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')}, actions: [BatchActions.copyName(blankLineBetween: false)]);
+    await controller.run(
+      entries: {_entry(1, 'IMG_0001.jpg'), _entry(2, 'IMG_0002.jpg')},
+      actions: [BatchActions.copyName(blankLineBetween: false)],
+      output: const BatchOutput(sinkId: BatchSink.noneId),
+    );
 
     await pumpEventQueue();
 

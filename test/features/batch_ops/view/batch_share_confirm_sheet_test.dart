@@ -1,5 +1,5 @@
 import 'package:aves/features/batch_ops/model/batch_action.dart';
-import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/view/batch_share_confirm_sheet.dart';
 import 'package:aves/l10n/l10n.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,9 +14,16 @@ void main() {
 
   tearDownAll(tearDownAllServices);
 
-  setUp(() async {
-    await batchSettings.setShareRetentionDays(7);
-  });
+  final sink = BatchSink(
+    id: BatchSink.shareId,
+    relativePath: 'Pictures/aves_copied_to_share',
+    namePattern: '{name}_{date}',
+    retentionDays: 7,
+    capacity: 500,
+    builtIn: true,
+    createdAt: DateTime(2026),
+    updatedAt: DateTime(2026),
+  );
 
   Future<void> open(WidgetTester tester, void Function(BatchShareConfirmResult?) onResult) async {
     await tester.pumpWidget(
@@ -35,6 +42,7 @@ void main() {
                   presetDescription: '2026-01-02',
                   actions: [BatchActions.refreshTime()],
                   groupedWallpaper: false,
+                  sink: sink,
                 ),
               ),
               child: const Text('open'),
@@ -57,7 +65,8 @@ void main() {
     expect(find.text('Target folder'), findsOneWidget);
     expect(find.textContaining('Pictures/aves_copied_to_share'), findsOneWidget);
     expect(find.text('Cleanup'), findsOneWidget);
-    expect(find.text('After 7 days'), findsOneWidget);
+    expect(find.textContaining('Keep 7 days'), findsOneWidget);
+    expect(find.textContaining('at most 500 files'), findsOneWidget);
     expect(find.text("Don't show this again"), findsOneWidget);
   });
 

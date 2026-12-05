@@ -2,13 +2,16 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:aves/features/batch_ops/db/batch_result_store.dart';
+import 'package:aves/features/batch_ops/db/batch_sink_store.dart';
 import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_paths.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/model/tool_album_pins.dart';
 import 'package:aves/features/batch_ops/services/batch_result_recorder.dart';
 import 'package:aves/features/batch_ops/services/batch_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
 import 'package:aves/features/batch_ops/services/batch_transfer_sync.dart';
 import 'package:aves/features/collection_paging/summary/paged_summary_registry.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
@@ -61,6 +64,16 @@ class BatchResultsService implements BatchResultRecorder {
 
   Future<BatchResultStore> store() async => BatchResultStore(await _provider.open());
 
+  /// Reads one sink through the caller's database, so a test that injects a
+  /// provider does not fall back to the process-wide one.
+  Future<BatchSink> _resolveSink(String id) async {
+    final sinkStore = BatchSinkStore(await _provider.open());
+    final existing = await sinkStore.getSink(id);
+    if (existing != null) return existing;
+    await sinkStore.ensureSeeded();
+    return await sinkStore.getSink(id) ?? BatchSink.none();
+  }
+
   /// Absolute path of the results folder on primary storage.
   String get resultsDirectory => pContext.join(androidFileUtils.primaryStorage, batchResultsRelativeRoot);
 
@@ -68,16 +81,27 @@ class BatchResultsService implements BatchResultRecorder {
 
   @override
   Future<void> record(BatchRecordedItem recorded) async {
-    final output = recorded.outputRelativePath;
     final absolute = recorded.resultPath;
-    // Both feature-owned roots are recorded: a copy & share output is just as
-    // actionable as a batch result, and the path is what scopes its album. Any
-    // other destination (a source folder, another app's tree) stays out.
-    final outputIsShare = output != null && isBatchShareRelativePath(output);
-    final outputIsBatch = output != null && isBatchResultsRelativePath(output);
-    if (!outputIsShare && !outputIsBatch) return;
-    if (absolute != null && absolute.isNotEmpty && !isBatchResultsPath(absolute) && !isBatchSharePath(absolute)) return;
-    final isShare = outputIsShare || (absolute != null && absolute.isNotEmpty && isBatchSharePath(absolute));
+
+    // The sink is the identity now. A caller from before the schema (a test, or
+    // an in-flight run across an upgrade) can still name only the old folder;
+    // resolve that to the matching seed so no row is lost.
+    var sinkId = recorded.sinkId;
+    if (sinkId.isEmpty) {
+      final output = recorded.outputRelativePath;
+      final outputIsShare = output != null && isBatchShareRelativePath(output);
+      final outputIsBatch = output != null && isBatchResultsRelativePath(output);
+      if (!outputIsShare && !outputIsBatch) return;
+      sinkId = outputIsShare ? BatchSink.shareId : BatchSink.resultsId;
+    }
+
+    final sink = await _resolveSink(sinkId);
+    if (sink.isNone) return;
+    // A result is only recorded when it landed in the sink it claims: a file the
+    // native writer put elsewhere is not this container's to clean.
+    final directory = BatchSinkService.absoluteDirectory(sink);
+    if (directory.isNotEmpty && absolute != null && absolute.isNotEmpty && !BatchSinkService.isUnderDirectory(absolute, directory)) return;
+    final isTemporary = sink.isTemporary;
 
     await _settings.ensureLoaded();
     final source = await _resolveEntry(recorded.item.uri);
@@ -98,16 +122,17 @@ class BatchResultsService implements BatchResultRecorder {
       actionsJson: encodeBatchActions(recorded.actions),
       createdAt: DateTime.now(),
       status: BatchResultStatus.pending,
+      sinkId: sink.id,
     );
 
     final resultStore = await store();
     await resultStore.insertResult(result);
-    // A share copy has a dated name and no plain name to free; superseding would
-    // delete a previous share output the user may still be about to send.
-    if (!isShare && _settings.resultMode == BatchResultMode.replacePrevious) {
+    // A temporary sink has a dated name and no plain name to free; superseding
+    // would delete a previous share output the user may still be about to send.
+    if (!isTemporary && _settings.resultMode == BatchResultMode.replacePrevious) {
       await _supersedeOlder(result, resultStore);
     }
-    if (!isShare) await _pinResultsFolderOnce();
+    if (!isTemporary) await _pinResultsFolderOnce();
   }
 
   /// Frees the plain name for [keep] by parking and deleting the result it
@@ -115,12 +140,11 @@ class BatchResultsService implements BatchResultRecorder {
   ///
   /// The old file is renamed to `<name>-to-remove` first, so the new result can
   /// take `<name>` without a MediaStore `(1)` suffix; only then is the parked
-  /// file deleted. A failure at any step leaves both files in place.
+  /// file deleted. A failure at any step leaves both files in place. Only rows of
+  /// the same sink are candidates: a batch run must never park or delete a share
+  /// copy of the same source (and the reverse).
   Future<void> _supersedeOlder(BatchResult keep, BatchResultStore resultStore) async {
-    // Only rows in the same output tree are candidates: now that share copies
-    // are recorded too, a batch run must never park or delete a share copy of the
-    // same source (and the reverse).
-    final older = (await resultStore.getPendingBySource(keep.sourceUri, exceptId: keep.id)).where((old) => isBatchSharePath(old.resultPath) == isBatchSharePath(keep.resultPath)).toList(growable: false);
+    final older = await resultStore.getPendingBySource(keep.sourceUri, exceptId: keep.id, sinkId: keep.sinkId);
     if (older.isEmpty) return;
 
     final base = keep.sourceBaseName;

@@ -43,6 +43,13 @@ In scope:
   page and the settings page, with a "show in album" action in the viewer;
 - copy & share: the same chain into a temporary share folder, with retention;
   its copies are recorded and the same results page can apply them back;
+- named output sinks: a folder, a name pattern, a retention window, a capacity
+  and an output time, with `share` / `wallpaper` as separate 7-day / 500-file
+  identities over one album;
+- cleanup by age OR capacity, oldest first, only the sink's direct children;
+- a cleanup-tag condition in the search assist, snapshotting a sink's entries;
+- an empty chain with a non-`none` sink as the copy, and the source-time action
+  for a run that must not copy;
 - the three tool-owned albums (batch results, copy & share output and the
   copy-first edit staging tree) pinned by default on a fresh install, through
   the album page's existing pin list.
@@ -60,14 +67,18 @@ Out of scope for v1:
 
 | Fact | Value |
 | --- | --- |
-| Database schema | 23 (`batch_results`, `batch_profiles`, `batch_run_history`) |
+| Database schema | 26 (`batch_results`, `batch_profiles`, `batch_run_history`, `batch_sinks`) |
 | Stream channel | `deckers.thibault/aves/batch_stream` |
 | Method channel | `deckers.thibault/aves/batch` |
 | Results folder | `Pictures/aves_batch_results` |
 | Share folder | `Pictures/aves_copied_to_share` |
 | Edit staging folder | `Pictures/aves_refra_edit` |
 | Default pinned albums | fresh install: results, share and edit staging; a stored pin list replaces them |
-| Share retention | off / 1 / 7 / 30 days, default 7 |
+| Share retention | the `share` and `wallpaper` sinks each keep 7 days and 500 files; both live in `Pictures/aves_copied_to_share` |
+| Output sinks | `results` (record only), `share`, `wallpaper`, `none`; a user sink points at an album |
+| Output time | sink policy `now` (default) or `sourceModified`; `{date}` follows it |
+| Source-time action | `refreshSourceTime` (`file.timeSource`), metadata stage, writes no result |
+| Legacy refresh time | `refreshTime` (`file.time`) stays parseable but is not offered |
 | Supersede suffix | `-to-remove` |
 | Name pattern, replace previous | `{name}` |
 | Name pattern, keep versions | `{name}_{date}` |
@@ -83,7 +94,7 @@ Out of scope for v1:
 | Settings page | `/settings/batch` |
 | Results page | `/settings/batch/results` |
 | Share settings page | `/settings/batch/share` |
-| Run targets | `batchResults`, `shareCopy` |
+| Run targets | a preset stores its `sinkId`; the sheet can switch it for one run |
 | Presets | one global pool; per-entry bindings (`batch`, `share`, `groupedWallpaper`) |
 | Seeded presets | `default` (Default), `default-share` (Share copy), `default-groupedWallpaper` (Wallpaper copy), `triage-1..3` (`sample move 1..3`) |
 | Action order | global default in `batch.actionOrder`; a preset keeps its own order |
@@ -113,7 +124,7 @@ says where the change belongs.
 | Dart services | `lib/features/batch_ops/services/` |
 | Dart views | `lib/features/batch_ops/view/` (including `batch_issue_text.dart`) |
 | Native engine | `android/app/src/main/kotlin/deckers/thibault/aves/features/batch/` |
-| Schema | `lib/features/drift_db/migration/migration_v17.dart`, `migration_v22.dart` |
+| Schema | `lib/features/drift_db/migration/migration_v17.dart`, `migration_v22.dart`, `migration_v26.dart` |
 | Tests | `test/features/batch_ops/` (including `batch_names_test.dart`), `test/features/drift_db/migration_v17_test.dart`, `migration_v22_test.dart`, `test/utils/android_file_utils_test.dart`, `android/app/src/test/kotlin/deckers/thibault/aves/features/batch/` (including `BatchNamesTest` for the footer/output name rule) |
 | L10n keys | `lib/l10n/app_en.arb` (`batch*`, `batchShare*`, `settingsBatch*`, `aboutKnownIssues5..7`) |
 

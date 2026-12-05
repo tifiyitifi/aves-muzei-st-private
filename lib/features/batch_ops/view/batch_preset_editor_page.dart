@@ -4,12 +4,15 @@ import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/model/preset_save_binding.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
 import 'package:aves/features/batch_ops/view/batch_action_editor.dart';
 import 'package:aves/features/batch_ops/view/batch_action_list.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
+import 'package:aves/features/batch_ops/view/batch_sink_name.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/services/common/services.dart';
@@ -68,6 +71,8 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
   int? _suggestedSerial;
   List<BatchAction> _actions = const [];
   String? _boundId;
+  List<BatchSink>? _sinks;
+  String _sinkId = BatchSink.resultsId;
 
   /// The row this page last saved, returned to the caller on exit. The triage
   /// pad uses it to fill the slot that opened the editor.
@@ -120,9 +125,11 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
     try {
       await batchSettings.ensureLoaded();
       final profiles = await batchPresetService.profiles();
+      final sinks = await batchSinkService.sinks();
       if (!mounted) return;
       setState(() {
         _profiles = profiles;
+        _sinks = sinks;
         _boundId = _canBind ? batchSettings.boundPresetId(widget.kind) : null;
         // A caller can pass a row the pool read has not seen yet (a row just
         // created on another page); keep it selectable instead of dropping it.
@@ -167,6 +174,7 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
     _name.text = profile == null ? '' : (profile.name.isEmpty ? batchPresetDisplayName(context, profile) : profile.name);
     _description.text = profile == null ? _defaultDescriptionText : (profile.description.isNotEmpty ? profile.description : _defaultDescriptionText);
     _actions = _initialActions(profile);
+    _sinkId = profile?.sinkId ?? BatchSink.defaultIdForKind(widget.kind.name);
     _suggestedSerial = null;
     _dirty = false;
     _applying = false;
@@ -191,21 +199,17 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
     return _orderedDefaults(batchSettings.actionOrder);
   }
 
-  /// One row per runnable tool, in the user's global order, with the share
-  /// roles starting from refresh time.
+  /// One row per runnable tool, in the user's global order.
   List<BatchAction> _orderedDefaults(List<BatchToolKind> order) {
     final byKind = {for (final info in batchRunnableCatalog) info.kind: info};
-    // Only the share shortcuts need a meaningful default: a triage preset is
-    // built from the buttons the user binds, not from a fresh copy.
-    final startsWithRefresh = widget.kind == BatchProfileKind.share || widget.kind == BatchProfileKind.groupedWallpaper;
     final actions = <BatchAction>[];
     for (final kind in order) {
       final info = byKind.remove(kind);
-      if (info != null) actions.add(info.createDefault().copyWith(enabled: startsWithRefresh && kind == BatchToolKind.refreshTime));
+      if (info != null) actions.add(info.createDefault());
     }
     for (final info in batchRunnableCatalog) {
       final current = byKind.remove(info.kind);
-      if (current != null) actions.add(current.createDefault().copyWith(enabled: startsWithRefresh && info.kind == BatchToolKind.refreshTime));
+      if (current != null) actions.add(current.createDefault());
     }
     return actions;
   }
@@ -284,6 +288,7 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
         // Preserve a row's seed origin even when it is edited from a page for a
         // different entry point; the pool is global, the origin is not.
         kind: existing?.kind ?? widget.kind,
+        sinkId: _sinkId,
         sortOrder: existing?.sortOrder ?? profiles.length + 1,
         isActive: false,
         createdAt: existing?.createdAt ?? now,
@@ -561,6 +566,26 @@ class _BatchPresetEditorPageState extends State<BatchPresetEditorPage> {
                     minLines: 1,
                     maxLines: 3,
                     decoration: InputDecoration(labelText: l10n.batchProfileDescriptionLabel, border: const OutlineInputBorder()),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(l10n.batchSinkLabel, style: theme.textTheme.labelLarge),
+                  DropdownButton<String>(
+                    isExpanded: true,
+                    value: _sinks?.any((sink) => sink.id == _sinkId) == true ? _sinkId : null,
+                    items: [
+                      for (final sink in _sinks ?? const <BatchSink>[])
+                        DropdownMenuItem(value: sink.id, child: Text(batchSinkDisplayName(context, sink))),
+                    ],
+                    onChanged: _saving
+                        ? null
+                        : (id) {
+                            if (id != null) {
+                              setState(() {
+                                _sinkId = id;
+                                _dirty = true;
+                              });
+                            }
+                          },
                   ),
                 ],
               ),

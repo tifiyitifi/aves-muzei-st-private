@@ -83,7 +83,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(BatchPresetEditorPage), findsOneWidget);
-    expect(find.byType(DropdownButton<String>), findsOneWidget);
+    // One picker for the preset pool and one for the output sink.
+    expect(find.byType(DropdownButton<String>), findsNWidgets(2));
     expect(find.text('Edit preset'), findsOneWidget);
   });
 

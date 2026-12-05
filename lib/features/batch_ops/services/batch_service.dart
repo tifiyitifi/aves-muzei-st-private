@@ -97,4 +97,21 @@ class BatchService {
       return false;
     }
   }
+
+  /// Sets a file's modification time without touching its bytes.
+  ///
+  /// The source-time action and the undo path both write the value the caller
+  /// already knows, so this is one call rather than a native clock read.
+  Future<bool> setModifiedTime({required String uri, required int modifiedMillis}) async {
+    try {
+      final applied = await _platform.invokeMethod<bool>('setModifiedTime', <String, Object?>{
+        'uri': uri,
+        'modifiedMillis': modifiedMillis,
+      });
+      return applied == true;
+    } on PlatformException catch (error, stack) {
+      batchLog.w('failed to set the modification time of $uri', error, stack);
+      return false;
+    }
+  }
 }

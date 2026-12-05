@@ -5,6 +5,7 @@ import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_issue.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
 import 'package:aves/features/batch_ops/model/batch_names.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/services/batch_entry_actions.dart';
 import 'package:aves/features/batch_ops/services/batch_result_recorder.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
@@ -122,6 +123,18 @@ class BatchRunController extends ChangeNotifier {
       return;
     }
 
+    // A process tool needs somewhere to write. The run sheet refuses this, so
+    // reaching it here means a caller bypassed the gate; fail loudly rather than
+    // report items as done without a result.
+    final hasProcess = actions.any((action) => action.enabled && action.producesRunOutput);
+    if (hasProcess && output.sinkId == BatchSink.noneId) {
+      _state = BatchRunState.failed;
+      _error = 'needs-sink';
+      _completeSettled();
+      notifyListeners();
+      return;
+    }
+
     _jobId = DateTime.now().microsecondsSinceEpoch.toString();
     _actions = actions;
     _output = output;
@@ -129,7 +142,13 @@ class BatchRunController extends ChangeNotifier {
     _items = images.map((entry) {
       final path = entry.path;
       final displayName = path != null && path.isNotEmpty ? pContext.basename(path) : (entry.bestTitle ?? 'image');
-      return BatchItem(entryId: entry.id, uri: entry.uri, displayName: displayName, mimeType: entry.mimeType);
+      return BatchItem(
+        entryId: entry.id,
+        uri: entry.uri,
+        displayName: displayName,
+        mimeType: entry.mimeType,
+        dateModifiedMillis: entry.dateModifiedMillis,
+      );
     }).toList(growable: false);
 
     _total = _items.length;
@@ -149,10 +168,14 @@ class BatchRunController extends ChangeNotifier {
     _state = BatchRunState.running;
     notifyListeners();
 
-    // A chain with no output-writing tool needs no native job at all. Running it
-    // directly is what makes "move", "copy", "trash", metadata and copy-name
-    // presets cheap: no file is copied into the results folder first.
-    if (!actions.any((action) => action.enabled && action.producesRunOutput)) {
+    // A non-`none` sink copies when the chain either writes pixels or does no
+    // per-item work beyond the run-level clipboard: "copy with fresh dates" is an
+    // empty chain, and "copy the names" still needs the copy. A metadata- or
+    // move-only chain keeps acting on the source, so a tag preset does not
+    // silently start duplicating photos when the sink changes.
+    final perEntryActions = actions.where((action) => action.enabled && action.runsInDart && action.stage != BatchActionStage.clipboard);
+    final copiesSource = output.sinkId != BatchSink.noneId && (hasProcess || perEntryActions.isEmpty);
+    if (!copiesSource) {
       await _runDartOnly(images, actions);
       return;
     }
@@ -339,6 +362,7 @@ class BatchRunController extends ChangeNotifier {
         resultSize: recorded?.sizeBytes ?? event.size,
         resultMimeType: recorded?.mimeType ?? event.mimeType,
         outputRelativePath: _output.relativePath,
+        sinkId: _output.sinkId,
       ),
     );
   }

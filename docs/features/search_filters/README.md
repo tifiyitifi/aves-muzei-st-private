@@ -18,6 +18,7 @@ In scope:
 - `SearchAssist`, the immutable value the sheets edit and the section renders;
 - `WallpaperUsageFilter`, the snapshot of photos actually shown by the grouped
   wallpaper;
+- `CleanupTagFilter`, the snapshot of entries a batch output sink still records;
 - SQL parity for the filter types, so a paged browse and a legacy browse select
   the same entries;
 - the three sheets (path, "more filters" and wallpaper usage) and the assist
@@ -40,6 +41,7 @@ Out of scope:
 | Range fields | `takenDate`, `size`, `width`, `height`, `contentId` |
 | Extension filters | `QueryFilter('EXT=<ext>')`, OR-ed as `SetOrFilter` |
 | Usage type | `wallpaper_usage` (`entryIds` snapshot + display-only groups/surfaces) |
+| Cleanup type | `cleanup_tag` (`entryIds` snapshot + sink id/name) |
 | SQL seam | `lib/features/collection_paging/query/collection_filter_sql.dart` |
 | Rule check | `scripts/check-search-filters-rules.ps1` |
 
@@ -60,6 +62,7 @@ Out of scope:
 | Relative window | `lib/features/search_filters/model/relative_time_filter.dart` |
 | Numeric range | `lib/features/search_filters/model/range_assist_filter.dart` |
 | Wallpaper usage | `lib/features/search_filters/model/wallpaper_usage_filter.dart` |
+| Cleanup tag | `lib/features/search_filters/model/cleanup_tag_filter.dart` |
 | Token | `lib/features/search_filters/model/time_to_now.dart` |
 | Size units | `lib/features/search_filters/model/size_assist_unit.dart` |
 | Count debouncer | `lib/features/search_filters/services/count_debouncer.dart` |

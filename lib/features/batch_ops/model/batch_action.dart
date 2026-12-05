@@ -17,6 +17,7 @@ enum BatchToolKind {
   footer('decorate.footer'),
   footerTrim('decorate.footer.trim'),
   refreshTime('file.time'),
+  refreshSourceTime('file.timeSource'),
   copyName('file.copyName'),
   fileMove('file.move'),
   fileCopy('file.copy'),
@@ -54,7 +55,7 @@ enum BatchActionStage {
   /// otherwise the source).
   placement,
 
-  /// Tags, rating and favourite on the current file.
+  /// Tags, rating, favourite and the source's modification time.
   metadata,
 
   /// Move the source to the recycle bin, always after the other stages.
@@ -86,7 +87,7 @@ class BatchAction {
   /// The stage this action runs in, independent of its row order.
   BatchActionStage get stage => switch (kind) {
     .fileMove || .fileCopy => BatchActionStage.placement,
-    .tagAdd || .tagRemove || .rating || .favourite => BatchActionStage.metadata,
+    .tagAdd || .tagRemove || .rating || .favourite || .refreshSourceTime => BatchActionStage.metadata,
     .fileTrash => BatchActionStage.trash,
     .copyName => BatchActionStage.clipboard,
     .recipe ||
@@ -301,6 +302,13 @@ abstract final class BatchActions {
   );
 
   static BatchAction refreshTime() => const BatchAction(kind: BatchToolKind.refreshTime, settings: {'enabled': true});
+
+  /// Updates the source file's modification time without writing a copy.
+  ///
+  /// Other apps that sort by "last modified" then show the original as new.
+  /// The capture time and the pixels are untouched, and a run with this action
+  /// and the `none` sink writes no result and records no row.
+  static BatchAction refreshSourceTime() => const BatchAction(kind: BatchToolKind.refreshSourceTime, settings: {'enabled': true});
 
   /// Copies the source file names of the finished items to the clipboard.
   ///

@@ -7,16 +7,17 @@ import 'package:aves/features/batch_ops/model/batch_job.dart';
 import 'package:aves/features/batch_ops/model/batch_presets.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/model/batch_run_history.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
-import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
-import 'package:aves/features/batch_ops/services/batch_share_service.dart';
+import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
 import 'package:aves/features/batch_ops/view/batch_action_editor.dart';
 import 'package:aves/features/batch_ops/view/batch_action_list.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_catalog.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_run_history_dialog.dart';
 import 'package:aves/features/batch_ops/view/batch_share_runner.dart';
+import 'package:aves/features/batch_ops/view/batch_sink_name.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/model/entry/entry.dart';
@@ -30,34 +31,35 @@ import 'package:material_ui/material_ui.dart';
 
 /// Entry point for the normal Batch process action.
 ///
-/// The sheet only selects and configures actions; the run itself lives in
-/// [runBatchSelection] so the same flow can be driven by a saved preset or by a
-/// quick share shortcut without a second engine. The target decides only where
-/// the output goes; the preset is a run parameter, and every preset is listed.
+/// The sheet selects the action chain and the output sink; the run itself lives
+/// in [runBatchSelection] so the same flow can be driven by a saved preset or by
+/// a quick share shortcut without a second engine.
 Future<void> startBatch(
   BuildContext context,
   Set<AvesEntry> entries, {
-  BatchRunTarget initialTarget = BatchRunTarget.batchResults,
+  String initialSinkId = BatchSink.resultsId,
   String? initialPresetId,
   List<BatchAction>? presetActions,
 }) async {
   final l10n = context.l10n;
   final images = entries.where((entry) => entry.isImage && !entry.isRaw).toSet();
   if (images.isEmpty) {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(initialTarget.isShareCopy ? l10n.batchShareNoImageFeedback : l10n.batchNoImageFeedback)));
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(initialSinkId == BatchSink.resultsId ? l10n.batchNoImageFeedback : l10n.batchShareNoImageFeedback)));
     return;
   }
 
   await batchSettings.ensureLoaded();
-  final selection = await showBatchRunSheet(context, images.length, initialTarget: initialTarget, initialPresetId: initialPresetId, presetActions: presetActions);
-  if (selection == null || selection.actions.isEmpty || !context.mounted) return;
-  await runBatchSelection(context, images, target: selection.target, actions: selection.actions, recordHistory: selection.recordHistory);
+  final selection = await showBatchRunSheet(context, images.length, initialSinkId: initialSinkId, initialPresetId: initialPresetId, presetActions: presetActions);
+  if (selection == null || !context.mounted) return;
+  final sink = await batchSinkService.resolve(selection.sinkId);
+  if (!context.mounted) return;
+  await runBatchSelection(context, images, sink: sink, actions: selection.actions, recordHistory: selection.recordHistory);
 }
 
 Future<BatchRunSelection?> showBatchRunSheet(
   BuildContext context,
   int entryCount, {
-  BatchRunTarget initialTarget = BatchRunTarget.batchResults,
+  String initialSinkId = BatchSink.resultsId,
   String? initialPresetId,
   List<BatchAction>? presetActions,
 }) {
@@ -65,20 +67,20 @@ Future<BatchRunSelection?> showBatchRunSheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (context) => BatchRunSheet(entryCount: entryCount, initialTarget: initialTarget, initialPresetId: initialPresetId, presetActions: presetActions),
+    builder: (context) => BatchRunSheet(entryCount: entryCount, initialSinkId: initialSinkId, initialPresetId: initialPresetId, presetActions: presetActions),
   );
 }
 
 class BatchRunSheet extends StatefulWidget {
   final int entryCount;
-  final BatchRunTarget initialTarget;
+  final String initialSinkId;
   final String? initialPresetId;
   final List<BatchAction>? presetActions;
 
   const new({
     super.key,
     required this.entryCount,
-    this.initialTarget = BatchRunTarget.batchResults,
+    this.initialSinkId = BatchSink.resultsId,
     this.initialPresetId,
     this.presetActions,
   });
@@ -89,7 +91,9 @@ class BatchRunSheet extends StatefulWidget {
 
 class _BatchRunSheetState extends State<BatchRunSheet> {
   final List<BatchAction> _actions = [];
-  late BatchRunTarget _target = widget.initialTarget;
+  late String _sinkId = widget.initialSinkId;
+  BatchSink? _sink;
+  List<BatchSink>? _sinks;
   List<BatchProfile>? _profiles;
   List<BatchRunHistoryEntry>? _history;
   String? _selectedProfileId;
@@ -143,10 +147,14 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
   Future<void> _load() async {
     try {
       await batchSettings.ensureLoaded();
+      final sinks = await batchSinkService.sinks();
       final profiles = await batchPresetService.profiles();
       if (!mounted) return;
       setState(() {
+        _sinks = sinks;
         _profiles = profiles;
+        _sinkId = sinks.any((sink) => sink.id == widget.initialSinkId) ? widget.initialSinkId : BatchSink.resultsId;
+        _sink = sinks.firstWhereOrNull((sink) => sink.id == _sinkId);
         _actions..clear()..addAll(_orderedDefaults(batchSettings.actionOrder));
       });
 
@@ -167,7 +175,6 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
             _baseProfileId = widget.initialPresetId;
           }
         });
-        _ensureShareBaseline();
         return;
       }
 
@@ -175,37 +182,59 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
       final requestedId = widget.initialPresetId;
       if (requestedId != null) bound = profiles.firstWhereOrNull((profile) => profile.id == requestedId);
       // The shortcut's bound preset is the starting point; the user can still
-      // change every row before running.
-      bound ??= await batchPresetService.boundProfile(widget.initialTarget.profileKind);
+      // change every row and the sink before running.
+      bound ??= await batchPresetService.boundProfile(_kindForInitialSink());
       if (!mounted) return;
       if (bound != null) _applyProfile(bound);
-      _ensureShareBaseline();
     } catch (_) {
       if (mounted) setState(() => _profiles = const []);
     }
   }
+
+  BatchProfileKind _kindForInitialSink() => switch (widget.initialSinkId) {
+    BatchSink.shareId => BatchProfileKind.share,
+    BatchSink.wallpaperId => BatchProfileKind.groupedWallpaper,
+    _ => BatchProfileKind.batch,
+  };
 
   Future<void> _refreshProfiles() async {
     final profiles = await batchPresetService.profiles();
     if (mounted) setState(() => _profiles = profiles);
   }
 
-  /// A share run with no enabled action would be refused by the run button.
-  /// Refresh time is the meaningful default: copy the bytes and make the copy
-  /// visible to other apps' recent pickers.
-  void _ensureShareBaseline() {
-    if (!_target.isShareCopy || _enabledActions.isNotEmpty) return;
-    final index = _actions.indexWhere((action) => action.kind == BatchToolKind.refreshTime);
-    if (index < 0) return;
-    setState(() => _actions[index] = _actions[index].copyWith(enabled: true));
+  /// Switches the output container without touching the chain.
+  ///
+  /// The preset carries its own sink, but the user can still run the same chain
+  /// into another container for this run; saving the profile stores the choice.
+  void _changeSink(BatchSink sink) {
+    if (_sinkId == sink.id) return;
+    setState(() {
+      _sinkId = sink.id;
+      _sink = sink;
+    });
   }
 
-  void _changeTarget(BatchRunTarget target) {
-    if (_target == target) return;
-    // The preset is a run parameter, not part of the target: keep the chain the
-    // user sees and only switch the destination.
-    setState(() => _target = target);
-    _ensureShareBaseline();
+  bool get _hasProcessAction => _enabledActions.any((action) => action.producesRunOutput);
+
+  /// Whether the current chain and sink form a runnable request.
+  ///
+  /// An empty chain is a real request when the sink writes: it copies the bytes.
+  /// With the `none` sink the chain has to do something, and a pixel tool needs a
+  /// sink to write its output into.
+  bool get _canRun {
+    final sink = _sink;
+    if (sink == null) return false;
+    if (sink.isNone) return _enabledActions.isNotEmpty && !_hasProcessAction;
+    return true;
+  }
+
+  String? get _runBlockedReason {
+    final sink = _sink;
+    if (sink == null) return null;
+    if (!sink.isNone) return null;
+    if (_enabledActions.isEmpty) return context.l10n.batchRunNothingSelected;
+    if (_hasProcessAction) return context.l10n.batchRunNeedsSink;
+    return null;
   }
 
   Future<void> _edit(int index) async {
@@ -261,6 +290,11 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
       _baseProfileId = profile.id;
       _selectedPreset = null;
       _actions..clear()..addAll(_orderedFromChain(profile.actions));
+      final sink = _sinks?.firstWhereOrNull((candidate) => candidate.id == profile.sinkId);
+      if (sink != null) {
+        _sinkId = sink.id;
+        _sink = sink;
+      }
     });
   }
 
@@ -269,7 +303,8 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     final entry = await showBatchRunHistoryDialog(context, entries: entries);
     if (entry == null || !mounted) return;
     setState(() {
-      _target = entry.target;
+      _sinkId = entry.sinkId;
+      _sink = _sinks?.firstWhereOrNull((sink) => sink.id == entry.sinkId) ?? _sink;
       _selectedProfileId = null;
       _baseProfileId = null;
       _selectedPreset = null;
@@ -288,7 +323,7 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     if (base == null) return;
     final l10n = context.l10n;
     final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
-    final updated = base.copyWith(actionsJson: encodeBatchActions(_actions), updatedAt: DateTime.now());
+    final updated = base.copyWith(actionsJson: encodeBatchActions(_actions), sinkId: _sinkId, updatedAt: DateTime.now());
     await store.saveProfile(updated);
     if (!mounted) return;
     setState(() {
@@ -317,7 +352,7 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
     final name = entered.isEmpty || entered == defaultName ? batchPresetDefaultName(context, serial) : entered.trim();
     if (name.isEmpty) return;
 
-    final role = _target.profileKind;
+    final role = _profileKindForSink();
     final store = BatchProfileStore(await getIt<AppDatabaseProvider>().open());
     final now = DateTime.now();
     final profile = BatchProfile(
@@ -328,6 +363,7 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
       serial: serial,
       actionsJson: encodeBatchActions(_actions),
       kind: role,
+      sinkId: _sinkId,
       sortOrder: (_profiles?.length ?? 0) + 1,
       isActive: false,
       createdAt: now,
@@ -347,12 +383,19 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
 
   String _profileName(BatchProfile? profile) => batchPresetDisplayName(context, profile);
 
+  BatchProfileKind _profileKindForSink() => switch (_sinkId) {
+    BatchSink.shareId => BatchProfileKind.share,
+    BatchSink.wallpaperId => BatchProfileKind.groupedWallpaper,
+    _ => BatchProfileKind.batch,
+  };
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final share = _target.isShareCopy;
     final profiles = _profiles;
-    final retention = batchSettings.shareRetentionDays;
+    final sinks = _sinks ?? const <BatchSink>[];
+    final sink = _sink;
+    final share = sink?.id == BatchSink.shareId || sink?.id == BatchSink.wallpaperId;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -365,35 +408,31 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
               const SizedBox(height: 4),
               Text(share ? l10n.batchShareRunSheetExplanation : l10n.batchRunSheetExplanation),
               const SizedBox(height: 12),
-              SegmentedButton<BatchRunTarget>(
-                segments: [
-                  ButtonSegment(
-                    value: BatchRunTarget.batchResults,
-                    icon: const Icon(AIcons.folder),
-                    label: Text(l10n.batchTargetBatchResults),
-                  ),
-                  ButtonSegment(
-                    value: BatchRunTarget.shareCopy,
-                    icon: const Icon(AIcons.copy),
-                    label: Text(l10n.batchTargetShareCopy),
-                  ),
+              Text(l10n.batchSinkLabel, style: Theme.of(context).textTheme.labelLarge),
+              DropdownButton<String>(
+                isExpanded: true,
+                value: sinks.any((candidate) => candidate.id == _sinkId) ? _sinkId : null,
+                items: [
+                  for (final candidate in sinks)
+                    DropdownMenuItem(value: candidate.id, child: Text(batchSinkDisplayName(context, candidate))),
                 ],
-                selected: {_target},
-                onSelectionChanged: (selection) {
-                  final target = selection.firstOrNull;
-                  if (target != null) _changeTarget(target);
+                onChanged: (id) {
+                  final selected = sinks.firstWhereOrNull((candidate) => candidate.id == id);
+                  if (selected != null) _changeSink(selected);
                 },
               ),
-              const SizedBox(height: 8),
-              Text(
-                share ? l10n.batchShareRunSheetOutputFolder(batchShareService.directory) : l10n.batchRunSheetOutputFolder(batchResultsService.resultsDirectory),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-              if (share)
+              if (sink != null)
                 Text(
-                  retention <= 0 ? l10n.batchTargetNoExpiry : l10n.batchTargetRetention(retention),
+                  sink.isNone ? l10n.batchSinkNoOutput : l10n.batchSinkFolder(batchSinkService.directoryOf(sink)),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
+              if (sink != null && !sink.isNone) ...[
+                Text(batchSinkPolicyLabel(context, sink), style: Theme.of(context).textTheme.bodySmall),
+                Text(
+                  sink.outputTime == BatchOutputTime.now ? l10n.batchSinkOutputTimeNow : l10n.batchSinkOutputTimeSource,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ],
             ],
           ),
         ),
@@ -539,23 +578,22 @@ class _BatchRunSheetState extends State<BatchRunSheet> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(l10n.batchRunSelectedCount(widget.entryCount)),
-                    if (_enabledActions.isEmpty)
-                      Text(l10n.batchRunNothingSelected, style: Theme.of(context).textTheme.bodySmall),
+                    if (_runBlockedReason != null) Text(_runBlockedReason!, style: Theme.of(context).textTheme.bodySmall),
                   ],
                 ),
               ),
               const SizedBox(width: 12),
               FilledButton(
-                onPressed: _enabledActions.isEmpty
-                    ? null
-                    : () => Navigator.pop(
+                onPressed: _canRun
+                    ? () => Navigator.pop(
                           context,
                           BatchRunSelection(
                             actions: _enabledActions,
-                            target: _target,
-                            recordHistory: shouldRecordBatchRunHistory(target: _target, fromSavedPreset: _selectedProfileId != null),
+                            sinkId: _sinkId,
+                            recordHistory: shouldRecordBatchRunHistory(sinkId: _sinkId, fromSavedPreset: _selectedProfileId != null),
                           ),
-                        ),
+                        )
+                    : null,
                 child: Text(l10n.batchRunButton),
               ),
             ],

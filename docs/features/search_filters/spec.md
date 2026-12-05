@@ -120,3 +120,14 @@
 ## Regression requirements
 
 - WHEN a container holding a relative-time filter is reversed, THE SYSTEM SHALL keep the filter's cutoff.
+
+## Cleanup tag
+
+- WHEN the user opens the cleanup-tag condition, THE SYSTEM SHALL offer every
+  output sink that is not `none`.
+- WHEN the user confirms a sink, THE SYSTEM SHALL snapshot the entry ids of its
+  recorded results and SHALL apply a filter that matches exactly those entries.
+- WHEN the sink's retention later deletes a row, THE SYSTEM SHALL NOT change a
+  filter that is already in the query.
+- WHEN the filter is reversed, THE SYSTEM SHALL select the entries outside the
+  snapshot.

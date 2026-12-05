@@ -115,6 +115,15 @@ void main() {
       expect(BatchActions.addTag('Trip').producesRunOutput, isFalse);
       expect(BatchActions.setRating(4).producesRunOutput, isFalse);
       expect(BatchActions.setFavourite(true).producesRunOutput, isFalse);
+      expect(BatchActions.refreshSourceTime().producesRunOutput, isFalse);
+    });
+
+    test('the source-time action runs in metadata and writes no output', () {
+      final action = BatchActions.refreshSourceTime();
+
+      expect(action.stage, BatchActionStage.metadata);
+      expect(action.runsInDart, isTrue);
+      expect(action.producesRunOutput, isFalse);
     });
 
     test('a file or tag action is not configured until its target is chosen', () {

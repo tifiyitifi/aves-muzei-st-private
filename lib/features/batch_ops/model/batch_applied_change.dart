@@ -22,6 +22,9 @@ enum BatchAppliedChangeKind {
   /// Bring a file back from the recycle bin.
   restoreFromBin,
 
+  /// Restore the modification time a file had before the action.
+  restoreModifiedTime,
+
   /// Remove a file this action produced (a copy, a processed result).
   deleteFile,
 }
@@ -47,6 +50,9 @@ class BatchAppliedChange extends Equatable {
   /// File to remove for [deleteFile].
   final String? uri;
 
+  /// Previous modification time for [restoreModifiedTime].
+  final int? modifiedMillis;
+
   const new({
     required this.kind,
     this.entryUri,
@@ -55,6 +61,7 @@ class BatchAppliedChange extends Equatable {
     this.rating,
     this.favourite,
     this.uri,
+    this.modifiedMillis,
   });
 
   static BatchAppliedChange moveBack(String entryUri, String directory) =>
@@ -74,6 +81,9 @@ class BatchAppliedChange extends Equatable {
 
   static BatchAppliedChange deleteFile(String uri) => BatchAppliedChange(kind: BatchAppliedChangeKind.deleteFile, uri: uri);
 
+  static BatchAppliedChange restoreModifiedTime(String entryUri, int modifiedMillis) =>
+      BatchAppliedChange(kind: BatchAppliedChangeKind.restoreModifiedTime, entryUri: entryUri, modifiedMillis: modifiedMillis);
+
   Map<String, Object?> toJson() => {
     'kind': kind.name,
     if (entryUri != null) 'entryUri': entryUri,
@@ -82,6 +92,7 @@ class BatchAppliedChange extends Equatable {
     if (rating != null) 'rating': rating,
     if (favourite != null) 'favourite': favourite,
     if (uri != null) 'uri': uri,
+    if (modifiedMillis != null) 'modifiedMillis': modifiedMillis,
   };
 
   static BatchAppliedChange? tryFromJson(Map<Object?, Object?> json) {
@@ -97,9 +108,10 @@ class BatchAppliedChange extends Equatable {
       rating: (json['rating'] as num?)?.toInt(),
       favourite: json['favourite'] as bool?,
       uri: json['uri'] as String?,
+      modifiedMillis: (json['modifiedMillis'] as num?)?.toInt(),
     );
   }
 
   @override
-  List<Object?> get props => [kind, entryUri, directory, tags == null ? null : (tags!.toList()..sort()), rating, favourite, uri];
+  List<Object?> get props => [kind, entryUri, directory, tags == null ? null : (tags!.toList()..sort()), rating, favourite, uri, modifiedMillis];
 }

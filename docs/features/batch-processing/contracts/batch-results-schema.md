@@ -31,6 +31,7 @@ One row per file the feature wrote into either output root (results or share). T
 | `actionsJson` | TEXT | no | `''` | the action chain that produced it |
 | `createdAt` | INTEGER | no | — | epoch milliseconds |
 | `status` | TEXT | no | `'pending'` | `pending`, `applied` or `discarded` |
+| `sinkId` | TEXT | no | `''` | the output container; empty only on a pre-sink row, which falls back to its path |
 
 Indexes:
 
@@ -50,6 +51,7 @@ One global pool of saved action chains. Every picker lists the whole table; a sh
 | `serial` | INTEGER | no | `0` | user-preset number; seeded rows keep `0` |
 | `actionsJson` | TEXT | no | `'[]'` | the chain, including disabled rows |
 | `kind` | TEXT | no | `'batch'` | origin: `batch`, `share`, `groupedWallpaper` or `triage` |
+| `sinkId` | TEXT | no | `'results'` | the output container the preset runs into |
 | `sortOrder` | INTEGER | no | `0` | display order |
 | `isActive` | BOOLEAN | no | `0` | legacy: read once to seed a binding |
 | `createdAt` | INTEGER | no | — | epoch milliseconds |
@@ -58,6 +60,24 @@ One global pool of saved action chains. Every picker lists the whole table; a sh
 Index:
 
 - `idx_batch_profiles_kind` — seed/migration lookup by origin only; the global list does not filter on it.
+
+## `batch_sinks`
+
+One named output container. `share` and `wallpaper` deliberately share a folder
+and differ only by id, so their cleanup and result scope stay separate.
+
+| Column | Type | Null | Default | Meaning |
+| --- | --- | --- | --- | --- |
+| `id` | TEXT | no | — | primary key: `results`, `share`, `wallpaper`, `none`, `sink-<microseconds>` |
+| `name` | TEXT | no | `''` | user name; empty means the localized seed label |
+| `relativePath` | TEXT | no | `''` | MediaStore relative folder; empty for `none` |
+| `namePattern` | TEXT | no | `'{name}'` | `{name}` / `{name}_{date}` |
+| `retentionDays` | INTEGER | no | `0` | delete older results; `0` is off |
+| `capacity` | INTEGER | no | `0` | keep the newest N results; `0` is unlimited |
+| `outputTime` | TEXT | no | `'now'` | `now` or `sourceModified` |
+| `builtIn` | BOOLEAN | no | `0` | a seed the feature installs itself |
+| `createdAt` | INTEGER | no | — | epoch milliseconds |
+| `updatedAt` | INTEGER | no | — | epoch milliseconds |
 
 ## `batch_run_history`
 
@@ -68,7 +88,8 @@ count, so no localized text or user name is stored.
 | --- | --- | --- | --- | --- |
 | `id` | TEXT | no | — | primary key, `history-<microseconds>` |
 | `actionsJson` | TEXT | no | — | the chain the run started with |
-| `target` | TEXT | no | — | `BatchRunTarget.name`; only `batchResults` is recorded today |
+| `target` | TEXT | no | — | legacy target name kept for an older build |
+| `sinkId` | TEXT | no | `'results'` | the output container the run used |
 | `fileCount` | INTEGER | no | — | selected image count when the run started |
 | `createdAt` | INTEGER | no | — | epoch milliseconds |
 

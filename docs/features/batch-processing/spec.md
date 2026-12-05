@@ -529,13 +529,14 @@ the run is clean, THE SYSTEM MAY auto-close it.
 
 Rules: `RUN-22`, `RUN-23`.
 
-### FR-59 — A copy-name-only run writes no file
+### FR-59 — A copy-name-only run with no output writes no file
 
-WHEN the only enabled tool is the copy-name tool, THE SYSTEM SHALL run no native
-job, SHALL NOT write a result below either output folder, SHALL NOT record a
-result, and SHALL report the copied names instead of ready results.
+WHEN the only enabled tool is the copy-name tool and the output is `none`, THE
+SYSTEM SHALL run no native job, SHALL NOT write a result below either output
+folder, SHALL NOT record a result, and SHALL report the copied names instead of
+ready results. With a writing sink the run SHALL also copy the source (`FR-63`).
 
-Rules: `RUN-27`.
+Rules: `RUN-27`, `RUN-28`.
 
 ### FR-60 — The preset editor edits the whole pool
 
@@ -563,15 +564,93 @@ preset binding.
 
 Rules: `PRF-29`, `PRF-30`, `PRF-31`, `PRF-32`.
 
+### FR-62 — Output sinks name where a run writes and how it is cleaned
+
+WHEN a run starts, THE SYSTEM SHALL write into the preset's output sink. A sink
+SHALL carry a MediaStore relative folder, a name pattern, a retention window, a
+capacity and an output time policy. THE SYSTEM SHALL install four built-in sinks:
+
+- `results` (record only, no retention),
+- `share` and `wallpaper` (one folder, 7 days and 500 files each),
+- `none` (no folder, nothing recorded).
+
+A built-in sink's policy SHALL be editable. A user sink SHALL point at an album
+the user chose.
+
+Rules: `SINK-1`, `SINK-2`, `SINK-3`.
+
+### FR-63 — A run copies when its sink writes
+
+WHEN a run's sink is not `none` and the chain has no per-file Dart stage, THE
+SYSTEM SHALL copy the source bytes into the sink without an explicit action.
+WHEN a chain writes pixels, THE SYSTEM SHALL write the processed output into the
+sink. WHEN a chain only places or edits metadata, THE SYSTEM SHALL act on the
+source and SHALL NOT copy it. WHEN the sink is `none`, a pixel action SHALL be
+refused, and a metadata/placement chain SHALL run in Dart without a result row.
+
+Rules: `RUN-28`, `RUN-29`, `RUN-30`.
+
+### FR-64 — Cleanup follows the sink policy
+
+WHEN a sink has a retention window or a capacity, THE SYSTEM SHALL delete a
+recorded result older than the window OR older than the newest `capacity` results,
+oldest first. A result exactly at the cutoff SHALL be kept. A delete SHALL only
+touch a direct child of that sink's folder, SHALL never touch a source, and a
+failed delete SHALL keep the row for a later pass. Two sinks sharing one folder
+SHALL NOT clean each other.
+
+Rules: `CLN-1`, `CLN-2`, `CLN-3`, `CLN-4`, `CLN-5`, `CLN-6`, `CLN-7`.
+
+### FR-65 — A cleanup tag lists what a sink still records
+
+WHEN the user adds a cleanup-tag condition in the search assist, THE SYSTEM SHALL
+snapshot the result entry ids of the chosen sink and SHALL filter by that
+snapshot. The filter SHALL serialize with its sink, SHALL compile to
+`e.id IN (...)`, and SHALL NOT change when the sink's retention later deletes a
+row.
+
+Rules: `FLT-1`, `FLT-2`, `FLT-3`.
+
+### FR-66 — The output file's modification time is a sink policy
+
+WHEN a sink's output time is `now`, THE SYSTEM SHALL stamp the result with the
+run time. WHEN it is `sourceModified`, THE SYSTEM SHALL keep the source's
+modification time and SHALL fall back to the run time when the source time is
+unknown. The `{date}` name token SHALL use the same instant. THE SYSTEM SHALL NOT
+change the pixels, the capture time or EXIF.
+
+Rules: `TIME-1`, `TIME-2`, `TIME-3`.
+
+### FR-67 — Refreshing the original time writes no copy
+
+WHEN the "Refresh original time" action runs, THE SYSTEM SHALL update the
+source's modification time and SHALL write no result. The capture time and EXIF
+SHALL stay unchanged. Triage undo SHALL restore the previous time. The legacy
+`refreshTime` action SHALL remain parseable for an old preset but SHALL NOT be
+offered by the run sheet.
+
+Rules: `TIME-4`, `TIME-5`, `SINK-4`.
+
+### FR-68 — A preset carries its sink
+
+WHEN a preset is saved, THE SYSTEM SHALL store the chosen sink with it. WHEN a
+shortcut starts, THE SYSTEM SHALL run its bound preset's chain and sink. The
+confirmation SHALL show the sink's folder, its retention/capacity and its output
+time.
+
+Rules: `PRF-36`, `PRF-37`, `SINK-5`.
+
 ## Non-goals
 
 - Editing pixels of a source during a run.
 - RAW development, markup, cut-out, or video processing in batch.
 - Undo/redo of an applied result.
 - Automatic sharing or any network step.
-- A retention policy for batch results (only copy & share gets one).
+- Offsets, explicit dates, batch-relative order, `DATE_ADDED` or EXIF capture
+  time; v1 has only `now` and `sourceModified`.
 - A separate results list for share output: the share copies appear in the same
   results page, and each output album's banner only acts on its own rows.
+- A second item ledger: cleanup reuses `batch_results` with the sink id.
 
 ## Regression requirements
 

@@ -14,8 +14,11 @@ class BatchRunHistoryRows extends Table {
 
   TextColumn get actionsJson => text().named('actionsJson')();
 
-  /// `BatchRunTarget.name`; only [BatchRunTarget.batchResults] is recorded today.
+  /// The legacy `BatchRunTarget.name` the row was written with.
   TextColumn get target => text()();
+
+  /// The output container the run used; the history restores it on replay.
+  TextColumn get sinkId => text().named('sinkId').withDefault(const Constant('results'))();
 
   /// How many images the run was started on.
   IntColumn get fileCount => integer().named('fileCount')();

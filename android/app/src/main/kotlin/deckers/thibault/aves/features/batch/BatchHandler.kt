@@ -1,6 +1,8 @@
 package deckers.thibault.aves.features.batch
 
+import android.content.ContentValues
 import android.content.Context
+import android.provider.MediaStore
 import android.util.Log
 import androidx.core.net.toUri
 import deckers.thibault.aves.channel.calls.Coresult.Companion.safe
@@ -23,6 +25,7 @@ class BatchHandler(private val context: Context) : MethodChannel.MethodCallHandl
             "cancel" -> safe(call, result, ::cancel)
             "replaceWithResult" -> ioScope.launch { safeSuspend(call, result, ::replaceWithResult) }
             "deleteResult" -> ioScope.launch { safe(call, result, ::deleteResult) }
+            "setModifiedTime" -> ioScope.launch { safe(call, result, ::setModifiedTime) }
             "requestWriteAccess" -> ioScope.launch { safe(call, result, ::requestWriteAccess) }
             else -> result.notImplemented()
         }
@@ -61,6 +64,30 @@ class BatchHandler(private val context: Context) : MethodChannel.MethodCallHandl
             return
         }
         result.success(BatchResultFiles.deleteResult(context, resultUri))
+    }
+
+    /**
+     * Writes the modified time of a source file, for the source-time action and
+     * its undo. Only the modified column is touched: the bytes, the capture time
+     * and EXIF stay as they were.
+     */
+    private fun setModifiedTime(call: MethodCall, result: MethodChannel.Result) {
+        val uri = call.argument<String>("uri")
+        val modifiedMillis = call.argument<Number>("modifiedMillis")?.toLong()
+        if (uri == null || modifiedMillis == null) {
+            result.error("setModifiedTime-args", "missing arguments", null)
+            return
+        }
+        val seconds = (modifiedMillis / 1000L).coerceAtLeast(0L)
+        val updated = runCatching {
+            context.contentResolver.update(
+                uri.toUri(),
+                ContentValues().apply { put(MediaStore.MediaColumns.DATE_MODIFIED, seconds) },
+                null,
+                null,
+            )
+        }.getOrDefault(0)
+        result.success(updated > 0)
     }
 
     /**

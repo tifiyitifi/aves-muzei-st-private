@@ -1,7 +1,9 @@
 import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:collection/collection.dart';
@@ -62,11 +64,18 @@ class BatchPresetService {
   }
 
   /// The actions a shortcut should run when it has no edge to edit.
+  ///
+  /// An empty chain is a real configuration now: with a non-`none` sink it copies
+  /// the bytes, and the sink stamps the copy's time.
   Future<List<BatchAction>> boundActions(BatchProfileKind role) async {
     final profile = await boundProfile(role);
-    final actions = profile?.actions.where((action) => action.enabled).toList(growable: false) ?? const <BatchAction>[];
-    if (actions.isNotEmpty) return actions;
-    return role == BatchProfileKind.batch ? const <BatchAction>[] : [BatchActions.refreshTime()];
+    return profile?.actions.where((action) => action.enabled).toList(growable: false) ?? const <BatchAction>[];
+  }
+
+  /// The output container the shortcut's bound preset writes into.
+  Future<BatchSink> boundSink(BatchProfileKind role) async {
+    final profile = await boundProfile(role);
+    return batchSinkService.sinkForProfile(profile);
   }
 
   Future<void> bind(BatchProfileKind role, String id) async {

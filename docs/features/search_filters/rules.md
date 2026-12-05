@@ -129,3 +129,15 @@ token.
 | ID | Case | Scenario | Behaviour | Why | Coverage |
 | --- | --- | --- | --- | --- | --- |
 | RTF-REG-1 | Container reversal | A relative-time filter inside an AND/OR container | WHEN the container is reversed, THE SYSTEM SHALL keep the member's cutoff | the JSON round-trip re-anchored the window and broke the positive/exclusion partition | `F:relative_time_filter_test#reversing a container keeps the member anchor` |
+
+## The cleanup tag
+
+| ID | Case | Behaviour | Why | Coverage |
+| --- | --- | --- | --- | --- |
+| CTF-1 | Match the snapshot | WHEN a cleanup tag tests an entry, THE SYSTEM SHALL accept exactly the entry ids resolved from the chosen sink | `batch-processing/0045`: the assist is a synchronous value | `F:cleanup_tag_filter_test#only the recorded entries match` |
+| CTF-2 | Reverse | WHEN the filter is reversed, THE SYSTEM SHALL keep the entries outside the snapshot | reversed is a filter property, not a second condition | `F:cleanup_tag_filter_test#a reversed filter keeps the other entries` |
+| CTF-3 | Empty snapshot | WHEN the sink records nothing, THE SYSTEM SHALL select no entry | an empty set is a real answer, not "everything" | `F:cleanup_tag_filter_test#an empty snapshot matches nothing` |
+| CTF-4 | Content is a set | WHEN the ids are captured, THE SYSTEM SHALL sort and deduplicate them | two rows of one entry must not change the filter's identity | `F:cleanup_tag_filter_test#the ids are sorted and deduplicated` |
+| CTF-5 | JSON | WHEN the filter round-trips, THE SYSTEM SHALL keep its ids, sink id and display name | a restored search must name the same container | `F:cleanup_tag_filter_test#JSON round-trips the snapshot and its sink` |
+| CTF-6 | SQL parity | WHEN the window compiles the filter, THE SYSTEM SHALL emit `e.id IN (...)` like a media set | the in-memory and paged windows must agree | `-:same fragment shape as WallpaperUsageFilter, covered by its SQL parity test` |
+| CTF-7 | The sheet resolves the sink | WHEN the user confirms a sink, THE SYSTEM SHALL resolve its recorded entries before returning | the filter cannot await a database | `M` |

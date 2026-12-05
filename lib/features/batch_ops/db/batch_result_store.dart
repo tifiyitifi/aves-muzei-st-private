@@ -27,14 +27,35 @@ class BatchResultStore {
   /// Older pending results of [sourceUri], newest first, excluding [exceptId].
   ///
   /// Used by the replace-previous mode to decide what the new result supersedes.
-  Future<List<BatchResult>> getPendingBySource(String sourceUri, {String? exceptId}) async {
+  /// A [sinkId] scopes the lookup to one output container, so a batch run never
+  /// parks a share copy of the same source (and the reverse).
+  Future<List<BatchResult>> getPendingBySource(String sourceUri, {String? exceptId, String? sinkId}) async {
     final query = db.select(db.batchResultRows)
       ..where((t) {
-        final base = t.sourceUri.equals(sourceUri) & t.status.equals(BatchResultStatus.pending.name);
+        var base = t.sourceUri.equals(sourceUri) & t.status.equals(BatchResultStatus.pending.name);
+        if (sinkId != null) base = base & t.sinkId.equals(sinkId);
         return exceptId == null ? base : base & t.id.equals(exceptId).not();
       })
       ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
     return _mapRows(await query.get());
+  }
+
+  /// Every recorded result of one sink, oldest first.
+  ///
+  /// Cleanup walks this order so the capacity rule drops the oldest first.
+  Future<List<BatchResult>> getBySink(String sinkId) async {
+    final query = db.select(db.batchResultRows)
+      ..where((t) => t.sinkId.equals(sinkId))
+      ..orderBy([(t) => OrderingTerm.asc(t.createdAt), (t) => OrderingTerm.asc(t.id)]);
+    return _mapRows(await query.get());
+  }
+
+  Future<int> countBySink(String sinkId) async {
+    final count = db.batchResultRows.id.count();
+    final query = db.selectOnly(db.batchResultRows)
+      ..addColumns([count])
+      ..where(db.batchResultRows.sinkId.equals(sinkId));
+    return (await query.getSingle()).read(count) ?? 0;
   }
 
   Future<void> insertResult(BatchResult result) async {
@@ -55,6 +76,7 @@ class BatchResultStore {
         actionsJson: Value(result.actionsJson),
         createdAt: result.createdAt.millisecondsSinceEpoch,
         status: Value(result.status.name),
+        sinkId: Value(result.sinkId),
       ),
       mode: InsertMode.insertOrReplace,
     );

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:aves/features/batch_ops/log.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_applied_change.dart';
+import 'package:aves/features/batch_ops/services/batch_service.dart';
 import 'package:aves/features/batch_ops/services/batch_transfer_sync.dart';
 import 'package:aves/features/media_ops/media_op_outcome.dart';
 import 'package:aves/model/entry/entry.dart';
@@ -98,7 +99,7 @@ class BatchEntryActionsService {
         if (action.kind == BatchToolKind.fileMove) mayBeRemoved = true;
       }
       for (final action in enabled.where((action) => action.stage == BatchActionStage.metadata)) {
-        final applied = await _applyMetadata(current, action, changes);
+        final applied = await _applyMetadata(current, action, changes, source: source);
         // null is a failure; false is a no-op such as a tag that is already
         // there, which must not fail the rest of the chain.
         if (applied == null) return const BatchEntryActionResult.failure(message: 'metadata');
@@ -209,7 +210,7 @@ class BatchEntryActionsService {
 
   /// Returns null on failure, false when the value was already what the action
   /// asked for, true when it changed.
-  Future<bool?> _applyMetadata(AvesEntry entry, BatchAction action, List<BatchAppliedChange> changes) async {
+  Future<bool?> _applyMetadata(AvesEntry entry, BatchAction action, List<BatchAppliedChange> changes, {AvesEntry? source}) async {
     switch (action.kind) {
       case BatchToolKind.tagAdd:
       case BatchToolKind.tagRemove:
@@ -243,6 +244,28 @@ class BatchEntryActionsService {
           await entry.removeFromFavourites();
         }
         changes.add(BatchAppliedChange.restoreFavourite(entry.uri, previous));
+        return true;
+      case BatchToolKind.refreshSourceTime:
+        // The action is about the original, even when the chain also produced a
+        // result: stamping the output would misname the action.
+        final target = source ?? entry;
+        final previous = target.dateModifiedMillis;
+        final now = DateTime.now().millisecondsSinceEpoch;
+        if (previous == now) return false;
+        final applied = await const BatchService().setModifiedTime(uri: target.uri, modifiedMillis: now);
+        if (!applied) return null;
+        target.dateModifiedMillis = now;
+        // The native write already changed the MediaStore row; mirroring it in the
+        // app's table keeps the current page from showing the old date until the
+        // next scan.
+        try {
+          await localMediaDb.updateEntry(target.id, target);
+        } catch (error, stack) {
+          batchLog.w('failed to persist the refreshed time of ${target.uri}', error, stack);
+        }
+        if (previous != null && previous > 0) {
+          changes.add(BatchAppliedChange.restoreModifiedTime(target.uri, previous));
+        }
         return true;
       case BatchToolKind.fileMove:
       case BatchToolKind.fileCopy:

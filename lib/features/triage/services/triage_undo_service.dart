@@ -130,6 +130,18 @@ class TriageUndoService {
           await entry.removeFromFavourites();
         }
         return true;
+      case BatchAppliedChangeKind.restoreModifiedTime:
+        final uri = change.entryUri;
+        final millis = change.modifiedMillis;
+        if (uri == null || uri.isEmpty || millis == null) return false;
+        final restored = await native.setModifiedTime(uri: uri, modifiedMillis: millis);
+        if (!restored) return false;
+        final entries = await localMediaDb.loadEntriesByUris({uri});
+        for (final entry in entries) {
+          entry.dateModifiedMillis = millis;
+          await localMediaDb.updateEntry(entry.id, entry);
+        }
+        return true;
     }
   }
 

@@ -1,3 +1,4 @@
+import 'package:aves/features/search_filters/model/cleanup_tag_filter.dart';
 import 'package:aves/features/search_filters/model/range_assist_filter.dart';
 import 'package:aves/features/search_filters/model/relative_time_filter.dart';
 import 'package:aves/features/search_filters/model/time_to_now.dart';
@@ -11,7 +12,7 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 
 /// One removable condition of the search assist.
-enum AssistField { path, takenDate, size, dimension, contentId, recent, extension, wallpaperUsage }
+enum AssistField { path, takenDate, size, dimension, contentId, recent, extension, wallpaperUsage, cleanupTag }
 
 /// Whether a path condition keeps only that directory or hides it.
 enum PathAssistMode {
@@ -132,6 +133,25 @@ class WallpaperUsageAssist extends Equatable {
   List<Object?> get props => [entryIds, groupIds, surfaces];
 }
 
+/// "Files a batch sink still records" condition.
+///
+/// [entryIds] is the snapshot resolved when the sheet confirms, for the same
+/// reason the wallpaper usage condition is a snapshot: applying the assist is
+/// synchronous. [sinkId] and [sinkName] are display-only.
+@immutable
+class CleanupTagAssist extends Equatable {
+  final List<int> entryIds;
+  final String sinkId;
+  final String sinkName;
+
+  const new({required this.entryIds, required this.sinkId, required this.sinkName});
+
+  CleanupTagFilter toFilter() => CleanupTagFilter(entryIds, sinkId: sinkId, sinkName: sinkName);
+
+  @override
+  List<Object?> get props => [entryIds, sinkId, sinkName];
+}
+
 /// The whole assist state: the conditions the user added on the search page.
 ///
 /// It is a plain value so the sheets can hand a new copy back, a chip can drop
@@ -145,6 +165,7 @@ class SearchAssist extends Equatable {
   final AssistIntRange? contentId;
   final AssistRecent? recent;
   final WallpaperUsageAssist? wallpaperUsage;
+  final CleanupTagAssist? cleanupTag;
 
   /// Lowercase extensions without the dot, OR-ed together.
   final Set<String> extensions;
@@ -157,6 +178,7 @@ class SearchAssist extends Equatable {
     this.contentId,
     this.recent,
     this.wallpaperUsage,
+    this.cleanupTag,
     this.extensions = const {},
   });
 
@@ -170,6 +192,7 @@ class SearchAssist extends Equatable {
       contentId == null &&
       recent == null &&
       wallpaperUsage == null &&
+      cleanupTag == null &&
       extensions.isEmpty;
 
   bool get isNotEmpty => !isEmpty;
@@ -216,6 +239,9 @@ class SearchAssist extends Equatable {
     final wallpaperUsage = this.wallpaperUsage;
     if (wallpaperUsage != null) result.add(wallpaperUsage.toFilter());
 
+    final cleanupTag = this.cleanupTag;
+    if (cleanupTag != null) result.add(cleanupTag.toFilter());
+
     if (extensions.isNotEmpty) {
       final byExtension = {
         for (final extension in extensions) QueryFilter('${QueryFilter.keyContentExtension}=$extension', calendar),
@@ -234,6 +260,7 @@ class SearchAssist extends Equatable {
         contentId: contentId,
         recent: recent,
         wallpaperUsage: wallpaperUsage,
+        cleanupTag: cleanupTag,
         extensions: extensions,
       );
 
@@ -245,6 +272,7 @@ class SearchAssist extends Equatable {
         contentId: contentId,
         recent: recent,
         wallpaperUsage: wallpaperUsage,
+        cleanupTag: cleanupTag,
         extensions: extensions,
       );
 
@@ -256,6 +284,7 @@ class SearchAssist extends Equatable {
         contentId: contentId,
         recent: recent,
         wallpaperUsage: wallpaperUsage,
+        cleanupTag: cleanupTag,
         extensions: extensions,
       );
 
@@ -267,6 +296,7 @@ class SearchAssist extends Equatable {
         contentId: contentId,
         recent: recent,
         wallpaperUsage: wallpaperUsage,
+        cleanupTag: cleanupTag,
         extensions: extensions,
       );
 
@@ -278,6 +308,7 @@ class SearchAssist extends Equatable {
         contentId: value,
         recent: recent,
         wallpaperUsage: wallpaperUsage,
+        cleanupTag: cleanupTag,
         extensions: extensions,
       );
 
@@ -289,6 +320,7 @@ class SearchAssist extends Equatable {
         contentId: contentId,
         recent: value,
         wallpaperUsage: wallpaperUsage,
+        cleanupTag: cleanupTag,
         extensions: extensions,
       );
 
@@ -300,6 +332,7 @@ class SearchAssist extends Equatable {
         contentId: contentId,
         recent: recent,
         wallpaperUsage: value,
+        cleanupTag: cleanupTag,
         extensions: extensions,
       );
 
@@ -311,12 +344,25 @@ class SearchAssist extends Equatable {
         contentId: contentId,
         recent: recent,
         wallpaperUsage: wallpaperUsage,
+        cleanupTag: cleanupTag,
         extensions: {for (final extension in value) extension.toLowerCase().replaceFirst('.', '')},
       );
 
-  /// Drops everything the "other" sheet owns, keeping the path and wallpaper
-  /// usage conditions, which have their own chips.
-  SearchAssist clearOther() => SearchAssist(path: path, wallpaperUsage: wallpaperUsage);
+  SearchAssist withCleanupTag(CleanupTagAssist? value) => SearchAssist(
+        path: path,
+        takenDate: takenDate,
+        size: size,
+        dimension: dimension,
+        contentId: contentId,
+        recent: recent,
+        wallpaperUsage: wallpaperUsage,
+        cleanupTag: value,
+        extensions: extensions,
+      );
+
+  /// Drops everything the "other" sheet owns, keeping the conditions that have
+  /// their own chips.
+  SearchAssist clearOther() => SearchAssist(path: path, wallpaperUsage: wallpaperUsage, cleanupTag: cleanupTag);
 
   SearchAssist without(AssistField field) => switch (field) {
         AssistField.path => withPath(null),
@@ -327,8 +373,9 @@ class SearchAssist extends Equatable {
         AssistField.recent => withRecent(null),
         AssistField.extension => withExtensions(const {}),
         AssistField.wallpaperUsage => withWallpaperUsage(null),
+        AssistField.cleanupTag => withCleanupTag(null),
       };
 
   @override
-  List<Object?> get props => [path, takenDate, size, dimension, contentId, recent, wallpaperUsage, extensions];
+  List<Object?> get props => [path, takenDate, size, dimension, contentId, recent, wallpaperUsage, cleanupTag, extensions];
 }

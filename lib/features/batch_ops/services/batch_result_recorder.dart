@@ -20,9 +20,12 @@ class BatchRecordedItem {
   final int? resultSize;
   final String? resultMimeType;
 
+  /// The output container the job was told to write into. The recorder uses it
+  /// to scope the row, its cleanup and the search assist.
+  final String sinkId;
+
   /// The output folder the job was told to write to, as a MediaStore relative
-  /// path. The recorder uses it to accept only normal batch runs, before the
-  /// absolute path of the file is known.
+  /// path. A legacy caller that names no sink keeps the path fallback.
   final String? outputRelativePath;
 
   const new({
@@ -31,6 +34,7 @@ class BatchRecordedItem {
     required this.item,
     required this.actions,
     required this.resultUri,
+    this.sinkId = '',
     this.resultPath,
     this.resultName,
     this.resultSize,

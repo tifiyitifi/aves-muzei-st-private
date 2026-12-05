@@ -70,8 +70,8 @@ void main() {
 
     expect((await service.boundProfile(BatchProfileKind.share))?.id, share.id);
     expect((await service.boundProfile(BatchProfileKind.groupedWallpaper))?.id, grouped.id);
-    expect(await service.boundActions(BatchProfileKind.share), hasLength(1));
-    expect((await service.boundActions(BatchProfileKind.share)).single.kind, BatchToolKind.refreshTime);
+    // A share seed is an empty chain now: the sink itself is the copy.
+    expect(await service.boundActions(BatchProfileKind.share), isEmpty);
   });
 
   test('the same preset can serve two entry points without a copy', () async {
@@ -94,7 +94,7 @@ void main() {
 
     expect(settings.boundPresetId(BatchProfileKind.share), isNull);
     expect(await service.boundProfile(BatchProfileKind.share), isNull);
-    expect((await service.boundActions(BatchProfileKind.share)).single.kind, BatchToolKind.refreshTime);
+    expect(await service.boundActions(BatchProfileKind.share), isEmpty);
   });
 
   test('migrates the old active row into the binding once', () async {

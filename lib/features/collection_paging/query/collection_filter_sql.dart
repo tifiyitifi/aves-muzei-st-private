@@ -1,3 +1,4 @@
+import 'package:aves/features/search_filters/model/cleanup_tag_filter.dart';
 import 'package:aves/features/search_filters/model/range_assist_filter.dart';
 import 'package:aves/features/search_filters/model/relative_time_filter.dart';
 import 'package:aves/features/search_filters/model/wallpaper_usage_filter.dart';
@@ -95,6 +96,11 @@ WindowFragment? _positiveFragment(CollectionFilter filter) {
     case WallpaperUsageFilter(entryIds: final ids):
       // The usage history is resolved to entry ids when the condition is
       // applied, so this is the same shape as an explicit media set.
+      if (ids.isEmpty) return (sql: '0 = 1', variables: const [], requires: const {});
+      return (sql: 'e.id IN (${ids.join(',')})', variables: const [], requires: const {});
+    case CleanupTagFilter(entryIds: final ids):
+      // A cleanup tag is the same snapshot shape: the sink's result entry ids
+      // are resolved when the condition is applied, never queried here.
       if (ids.isEmpty) return (sql: '0 = 1', variables: const [], requires: const {});
       return (sql: 'e.id IN (${ids.join(',')})', variables: const [], requires: const {});
     case StoredAlbumFilter(album: final album):

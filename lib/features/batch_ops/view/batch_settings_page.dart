@@ -14,6 +14,7 @@ import 'package:aves/features/batch_ops/view/batch_results_navigation.dart';
 import 'package:aves/features/batch_ops/view/batch_run_history_limit_dialog.dart';
 import 'package:aves/features/batch_ops/view/batch_results_page.dart';
 import 'package:aves/features/batch_ops/view/batch_share_settings_page.dart';
+import 'package:aves/features/batch_ops/view/batch_sink_settings_page.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/services/common/services.dart';
@@ -222,6 +223,16 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
     if (mounted) await _load();
   }
 
+  Future<void> _openSinkSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: BatchSinkSettingsPage.routeName),
+        builder: (_) => const BatchSinkSettingsPage(),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   Future<void> _delete(BatchProfile profile) async {
     final l10n = context.l10n;
     final confirmed = await showDialog<bool>(
@@ -268,6 +279,13 @@ class _BatchSettingsPageState extends State<BatchSettingsPage> {
               title: Text(l10n.batchResultsOpenAlbum),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => unawaited(openBatchResultsAlbum(context)),
+            ),
+            ListTile(
+              leading: const Icon(AIcons.settings),
+              title: Text(l10n.batchSinkSettingsTitle),
+              subtitle: Text(l10n.batchSinkSettingsExplanation, maxLines: 2, overflow: TextOverflow.ellipsis),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => unawaited(_openSinkSettings()),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),

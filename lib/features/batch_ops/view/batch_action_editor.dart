@@ -137,7 +137,9 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
       case BatchToolKind.copyName:
         return _buildCopyName(l10n);
       case BatchToolKind.refreshTime:
-        return const SizedBox.shrink();
+        return Text(l10n.batchEditorRefreshTimeLegacy);
+      case BatchToolKind.refreshSourceTime:
+        return Text(l10n.batchEditorRefreshSourceTimeDescription);
       case BatchToolKind.recipe:
         return Text(l10n.batchEditorRecipeReadOnly);
       case BatchToolKind.fileMove:

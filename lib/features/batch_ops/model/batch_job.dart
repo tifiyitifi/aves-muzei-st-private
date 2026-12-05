@@ -1,6 +1,6 @@
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_paths.dart';
-import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:flutter/foundation.dart';
 
 /// One source image in a job.
@@ -11,11 +11,18 @@ class BatchItem {
   final String displayName;
   final String? mimeType;
 
+  /// The source's modification time, when known.
+  ///
+  /// A sink that keeps the source time needs it at write time; passing it with
+  /// the item avoids a second MediaStore lookup on the native side.
+  final int? dateModifiedMillis;
+
   const new({
     required this.entryId,
     required this.uri,
     required this.displayName,
     this.mimeType,
+    this.dateModifiedMillis,
   });
 
   Map<String, Object?> toMap() => {
@@ -23,6 +30,7 @@ class BatchItem {
     'uri': uri,
     'displayName': displayName,
     'mimeType': mimeType,
+    'dateModifiedMillis': dateModifiedMillis,
   };
 }
 
@@ -30,14 +38,15 @@ class BatchItem {
 ///
 /// Share output and an untouched saved preset are already recoverable from their
 /// own lists, so only a normal batch started from a temporary chain is recorded.
-bool shouldRecordBatchRunHistory({required BatchRunTarget target, required bool fromSavedPreset}) =>
-    target == BatchRunTarget.batchResults && !fromSavedPreset;
+bool shouldRecordBatchRunHistory({required String sinkId, required bool fromSavedPreset}) => sinkId == BatchSink.resultsId && !fromSavedPreset;
 
 /// What the run sheet hands back: the action chain and where it writes.
 @immutable
 class BatchRunSelection {
   final List<BatchAction> actions;
-  final BatchRunTarget target;
+
+  /// The output container the run writes into.
+  final String sinkId;
 
   /// Whether this chain is an ad-hoc normal batch run worth remembering.
   ///
@@ -45,13 +54,10 @@ class BatchRunSelection {
   /// sheet leaves this false for them.
   final bool recordHistory;
 
-  const new({required this.actions, required this.target, this.recordHistory = false});
+  const new({required this.actions, required this.sinkId, this.recordHistory = false});
 }
 
 /// Where the processed images go and how they are named.
-///
-/// The default is the fork's batch results folder. Copy-share will later pass its
-/// own folder without changing the engine.
 @immutable
 class BatchOutput {
   static const String defaultRelativePath = batchResultsRelativeRoot;
@@ -61,18 +67,35 @@ class BatchOutput {
   final String format;
   final int quality;
 
+  /// The output container that owns the file, recorded with the result so
+  /// cleanup and the search assist can scope it.
+  final String sinkId;
+
+  /// Whether the writer stamps the result with the run time or the source time.
+  final BatchOutputTime outputTime;
+
   const new({
     this.relativePath = defaultRelativePath,
     this.namePattern = '{name}',
     this.format = 'keep',
     this.quality = 100,
+    this.sinkId = BatchSink.resultsId,
+    this.outputTime = BatchOutputTime.now,
   });
+
+  factory fromSink(BatchSink sink) => BatchOutput(
+        relativePath: sink.relativePath,
+        namePattern: sink.namePattern,
+        sinkId: sink.id,
+        outputTime: sink.outputTime,
+      );
 
   Map<String, Object?> toMap() => {
     'relativePath': relativePath,
     'namePattern': namePattern,
     'format': format,
     'quality': quality,
+    'outputTime': outputTime.name,
   };
 }
 

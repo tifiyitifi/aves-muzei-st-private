@@ -17,10 +17,10 @@ void main() {
       expect(actions.single.settings['includeExtension'], isFalse);
     });
 
-    test('the fresh-dates preset changes no pixels', () {
+    test('the fresh-dates preset needs no action: the sink copies', () {
       final actions = batchPresetActions(BatchPreset.copyWithFreshDates);
 
-      expect(actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
+      expect(actions, isEmpty);
     });
 
     test('the removal preset detects the band per image', () {
@@ -34,8 +34,8 @@ void main() {
     test('the fresh-dates-and-names preset copies the names too', () {
       final actions = batchPresetActions(BatchPreset.copyNameWithFreshDates);
 
-      expect(actions.map((action) => action.kind), [BatchToolKind.refreshTime, BatchToolKind.copyName]);
-      expect(actions.last.settings['includeExtension'], isFalse);
+      expect(actions.map((action) => action.kind), [BatchToolKind.copyName]);
+      expect(actions.single.settings['includeExtension'], isFalse);
     });
 
     test('the footer-and-names preset keeps the footer first', () {

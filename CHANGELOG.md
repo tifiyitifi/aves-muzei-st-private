@@ -7,6 +7,13 @@ All notable changes to this project will be documented in this file.
 ### Added
 
 - Viewer/Info: show invisible characters in title and path
+- Batch: named output sinks with per-sink retention (age or count) and an output time (run time or source time)
+- Batch: "Refresh original time" action, and a "No output" mode for runs that only change the originals
+- Search assist: a cleanup tag listing the files a batch output still holds
+
+### Changed
+
+- Batch: copy & share and wallpaper copy are now an empty chain into their own sink; the old refresh-time tool is no longer offered but saved presets keep working
 
 ## <a id="v1.15.13"></a>[v1.15.13] - 2026-11-28
 

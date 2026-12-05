@@ -2,6 +2,7 @@ import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/db/batch_result_store.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -112,13 +113,15 @@ void main() {
       );
     });
 
-    test('the share and grouped seeds start from refresh time', () async {
+    test('the share and grouped seeds start with their sink and no action', () async {
       await profiles.ensureAllSeeded();
 
       final share = (await profiles.getProfilesOf(BatchProfileKind.share)).single;
       final grouped = (await profiles.getProfilesOf(BatchProfileKind.groupedWallpaper)).single;
-      expect(share.actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
-      expect(grouped.actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
+      expect(share.actions, isEmpty);
+      expect(grouped.actions, isEmpty);
+      expect(share.sinkId, BatchSink.shareId);
+      expect(grouped.sinkId, BatchSink.wallpaperId);
     });
 
     test('a preset added from one origin is in the global list', () async {
@@ -160,10 +163,11 @@ void main() {
 
       expect((await profiles.getProfilesOf(BatchProfileKind.share)).single.id, share.id);
       final grouped = (await profiles.getProfilesOf(BatchProfileKind.groupedWallpaper)).single;
-      expect(grouped.actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
+      expect(grouped.actions, isEmpty);
+      expect(grouped.sinkId, BatchSink.wallpaperId);
     });
 
-    test('the untouched seeded share profile is upgraded to refresh time', () async {
+    test('the untouched seeded share profile gains its share sink', () async {
       final now = DateTime(2026);
       await profiles.saveProfile(
         BatchProfile(
@@ -180,7 +184,8 @@ void main() {
 
       await profiles.ensureAllSeeded();
       final share = (await profiles.getProfilesOf(BatchProfileKind.share)).single;
-      expect(share.actions.map((action) => action.kind), [BatchToolKind.refreshTime]);
+      expect(share.actions, isEmpty);
+      expect(share.sinkId, BatchSink.shareId);
     });
 
     test('round-trips a preset description and serial', () async {

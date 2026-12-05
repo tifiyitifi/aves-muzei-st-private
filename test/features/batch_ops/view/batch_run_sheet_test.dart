@@ -4,6 +4,7 @@ import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/db/batch_run_history_store.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/view/batch_run_sheet.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
@@ -45,34 +46,35 @@ void main() {
     await getIt.unregister<AppDatabaseProvider>();
   });
 
-  Widget wrap({BatchRunTarget target = BatchRunTarget.shareCopy}) => MaterialApp(
+  Widget wrap({String sinkId = BatchSink.shareId}) => MaterialApp(
         locale: const Locale('en'),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
-          body: BatchRunSheet(entryCount: 1, initialTarget: target),
+          body: BatchRunSheet(entryCount: 1, initialSinkId: sinkId),
         ),
       );
 
-  testWidgets('the target selector offers the results and share folders', (tester) async {
-    await batchSettings.setShareRetentionDays(BatchSettings.defaultShareRetentionDays);
+  testWidgets('the sink selector offers the results and share folders', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(wrap(target: BatchRunTarget.batchResults));
+    await tester.pumpWidget(wrap(sinkId: BatchSink.resultsId));
     await tester.pumpAndSettle();
 
     expect(find.text('Batch results'), findsWidgets);
-    expect(find.text('Share copy'), findsWidgets);
     expect(find.textContaining('Pictures/aves_batch_results'), findsOneWidget);
-    expect(find.textContaining('older than'), findsNothing);
+    expect(find.textContaining('Keep 7 days'), findsNothing);
 
-    await tester.tap(find.text('Share copy').first);
+    await tester.tap(find.byType(DropdownButton<String>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share copy').last);
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Pictures/aves_copied_to_share'), findsOneWidget);
-    expect(find.textContaining('older than 7 days'), findsOneWidget);
+    expect(find.textContaining('Keep 7 days'), findsOneWidget);
+    expect(find.textContaining('at most 500 files'), findsOneWidget);
   });
 
   testWidgets('ignores a profile action this build cannot show', (tester) async {
@@ -100,7 +102,7 @@ void main() {
       ),
     );
 
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(sinkId: BatchSink.shareId));
     await tester.pumpAndSettle();
 
     // One row per runnable tool, and only the action this build knows is on.
@@ -113,20 +115,20 @@ void main() {
     expect(runButton.onPressed, isNotNull, reason: 'the rest of the chain still runs');
   });
 
-  testWidgets('a run history entry restores its chain and target', (tester) async {
+  testWidgets('a run history entry restores its chain and sink', (tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
     await BatchRunHistoryStore(db).record(
       actions: [BatchActions.copyName()],
-      target: BatchRunTarget.batchResults,
+      sinkId: BatchSink.resultsId,
       fileCount: 5,
       limit: 10,
       now: DateTime(2026, 1, 1, 12),
     );
 
-    await tester.pumpWidget(wrap(target: BatchRunTarget.batchResults));
+    await tester.pumpWidget(wrap(sinkId: BatchSink.resultsId));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Open run history'));
@@ -145,7 +147,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(sinkId: BatchSink.shareId));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Copy with fresh dates'));
@@ -155,15 +157,17 @@ void main() {
           find.descendant(of: find.widgetWithText(ListTile, title), matching: find.byType(Switch)),
         );
 
-    expect(switchFor('Refresh time').value, isTrue);
     expect(switchFor('Add filename band').value, isFalse);
     expect(switchFor('Resize').value, isFalse);
+    // An empty chain with a non-`none` sink is a copy: the run stays available.
+    final copyRun = tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Run'));
+    expect(copyRun.onPressed, isNotNull);
 
     await tester.tap(find.text('Filename band (bottom)'));
     await tester.pumpAndSettle();
 
     expect(switchFor('Add filename band').value, isTrue);
-    expect(switchFor('Refresh time').value, isFalse, reason: 'the band preset does not change dates');
+    expect(switchFor('Resize').value, isFalse);
   });
 
   testWidgets('updating a preset overwrites its chain and keeps its identity', (tester) async {
@@ -189,7 +193,7 @@ void main() {
     );
     await batchSettings.setBoundPresetId(BatchProfileKind.share, 'share-1');
 
-    await tester.pumpWidget(wrap());
+    await tester.pumpWidget(wrap(sinkId: BatchSink.shareId));
     await tester.pumpAndSettle();
 
     // The sheet starts from the bound preset; enable a tool so the chain differs.

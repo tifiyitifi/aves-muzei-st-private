@@ -32,10 +32,11 @@ Future<void> startBatchShare(BuildContext context, Set<AvesEntry> entries) async
 
   var actions = await batchPresetService.boundActions(BatchProfileKind.share);
   var profile = await batchPresetService.boundProfile(BatchProfileKind.share);
+  var sink = await batchPresetService.boundSink(BatchProfileKind.share);
   if (!context.mounted) return;
 
   if (batchSettings.shareCopySilent) {
-    await runBatchSelection(context, entries, target: BatchRunTarget.shareCopy, actions: actions);
+    await runBatchSelection(context, entries, sink: sink, actions: actions);
     return;
   }
 
@@ -47,13 +48,14 @@ Future<void> startBatchShare(BuildContext context, Set<AvesEntry> entries) async
       presetDescription: batchPresetDisplayDescription(context, profile),
       actions: actions,
       groupedWallpaper: false,
+      sink: sink,
     );
     if (result == null || !context.mounted) return;
     switch (result.action) {
       case BatchShareConfirmAction.run:
         if (result.remember) await batchSettings.setShareCopySilent(true);
         if (!context.mounted) return;
-        await runBatchSelection(context, entries, target: BatchRunTarget.shareCopy, actions: actions);
+        await runBatchSelection(context, entries, sink: sink, actions: actions);
         return;
       case BatchShareConfirmAction.editPreset:
         await Navigator.of(context).push(
@@ -63,7 +65,7 @@ Future<void> startBatchShare(BuildContext context, Set<AvesEntry> entries) async
           ),
         );
       case BatchShareConfirmAction.editActions:
-        await startBatch(context, entries, initialTarget: BatchRunTarget.shareCopy, initialPresetId: profile?.id, presetActions: actions);
+        await startBatch(context, entries, initialSinkId: sink.id, initialPresetId: profile?.id, presetActions: actions);
         return;
       case BatchShareConfirmAction.openTarget:
       case BatchShareConfirmAction.openCleanup:
@@ -76,8 +78,9 @@ Future<void> startBatchShare(BuildContext context, Set<AvesEntry> entries) async
     }
     if (!context.mounted) return;
     // The editor or the settings page can change the binding, the chain or the
-    // retention; re-read before showing the panel again.
+    // sink policy; re-read before showing the panel again.
     actions = await batchPresetService.boundActions(BatchProfileKind.share);
     profile = await batchPresetService.boundProfile(BatchProfileKind.share);
+    sink = await batchPresetService.boundSink(BatchProfileKind.share);
   }
 }

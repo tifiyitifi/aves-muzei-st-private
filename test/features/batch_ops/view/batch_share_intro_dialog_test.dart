@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/db/batch_sink_store.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/view/batch_share_flow.dart';
 import 'package:aves/features/batch_ops/view/batch_share_intro_dialog.dart';
 import 'package:aves/features/drift_db/app_database.dart';
@@ -84,25 +85,19 @@ void main() {
     expect(find.text('Share copy'), findsNothing);
   });
 
-  testWidgets('reports the retention the explainer will honour', (tester) async {
-    await batchSettings.setShareRetentionDays(BatchSettings.defaultShareRetentionDays);
+  testWidgets('reports the sink retention the explainer will honour', (tester) async {
+    final store = BatchSinkStore(db);
+    await store.ensureSeeded();
+    await store.updatePolicy(BatchSink.shareId, retentionDays: 0, capacity: BatchSink.defaultCapacity, outputTime: BatchOutputTime.now);
     await tester.pumpWidget(
       wrap((context) => unawaited(showBatchShareIntroDialog(context))),
     );
 
     await tester.tap(find.text('share'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('older than 7 days'), findsOneWidget);
-
-    // The dialog can open the settings page, so its sentence has to follow a
-    // change made there without being closed and reopened.
-    await batchSettings.setShareRetentionDays(0);
-    await tester.pumpAndSettle();
 
     expect(find.textContaining('older than'), findsNothing);
     expect(find.textContaining('copies stay until you delete them'), findsOneWidget);
-
-    await batchSettings.setShareRetentionDays(BatchSettings.defaultShareRetentionDays);
   });
 }
 

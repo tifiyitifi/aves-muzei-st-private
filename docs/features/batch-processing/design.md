@@ -140,20 +140,20 @@ which source a copy came from, so "replace the original" and "move it back"
 would be guesses. A file dropped into the folder by another app has no row and
 is therefore never touched.
 
-### Run target and presets
+### Output sink and presets
 
-A run has a `BatchRunTarget`: `batchResults` writes below the results folder;
-`shareCopy` writes below the share folder and runs the retention first. Both
-targets record. The target is a run choice, not a preset property: the sheet
-lists the whole preset pool and changing the target keeps the chosen chain.
+A run writes into a `BatchSink`: `results` records, `share`/`wallpaper` keep 7
+days and 500 files in one album, and `none` writes nothing. A preset stores its
+`sinkId`; the sheet may switch it for one run. The sink is the container, not a
+tool: an empty chain with a writing sink is a copy.
 
 Presets are one global pool; each entry point owns a binding:
 
 | Role | Owner | Bound default | Shortcut |
 | --- | --- | --- | --- |
-| `batch` | normal batch | `default` ("Default") | Batch process, target results |
-| `share` | normal copy & share | `default-share` ("Share copy") | Share copy action, target share |
-| `groupedWallpaper` | grouped wallpaper settings | `default-groupedWallpaper` ("Wallpaper copy") | view page pad, target share |
+| `batch` | normal batch | `default` ("Default") | Batch process, sink results |
+| `share` | normal copy & share | `default-share` ("Share copy") | Share copy action, sink share |
+| `groupedWallpaper` | grouped wallpaper settings | `default-groupedWallpaper` ("Wallpaper copy") | view page pad, sink wallpaper |
 
 A new preset saved from any page joins the pool and is selectable everywhere.
 The same row may be bound to several roles; the defaults are distinct rows, so
@@ -547,7 +547,7 @@ itself differs only in:
 - output: `Pictures/aves_copied_to_share`, named `{name}_{date}`;
 - recording: both roots record; a share row keeps its dated name and skips the
   supersede pass;
-- housekeeping: `BatchShareService.pruneExpired` runs before the run, followed by
+- housekeeping: `BatchCleanupService.pruneSink` runs before the run, followed by
   `pruneMissingResults` so expired copies lose their rows; the run does not prune
   superseded files (there are none);
 - the end: a snackbar with VIEW opens the share album; it auto-dismisses after
@@ -564,3 +564,38 @@ Retention is the only destructive operation here. It reads the share folder's
 direct children from the app's entry table, keeps a file exactly at the cutoff,
 keeps a file with an unknown modified time, and deletes through `deleteResult`.
 A failure keeps the row, so the next prune can retry.
+
+## Output sinks, cleanup and time
+
+A run writes into a **sink**: a `batch_sinks` row with a relative folder, a name
+pattern, `retentionDays`, `capacity` and `outputTime`. A preset stores `sinkId`;
+the run sheet may switch the sink for one run and saving the preset keeps the
+choice. The four seeds are `results`, `share`, `wallpaper` and `none`; `share`
+and `wallpaper` point at one album while staying separate identities, so their
+cleanup, their result scope and their assist labels never mix.
+
+The native decision is the sink, not a tool. A non-`none` sink asks the writer for
+a file when the chain writes pixels or has no per-file Dart work; an empty chain
+is therefore a byte copy, and a clipboard-only chain copies while it writes the
+names. A placement/metadata-only chain keeps acting on the source. With the `none`
+sink a process action is refused and a metadata/placement chain runs in Dart with
+no result row.
+
+`batch_results.sinkId` is the scope of cleanup, supersede and the assist. Cleanup
+(`BatchCleanupService.pruneSink`) deletes a row older than the window OR beyond
+the newest `capacity` rows, oldest first; it only deletes a direct child of that
+sink's folder and keeps the row when the native delete fails. The cutoff uses the
+row's `createdAt`, never the file's modified time, so an output-time policy cannot
+reset the countdown. `BatchShareService` and its path-based retention are retired.
+
+`outputTime` is `now` (default) or `sourceModified`; the writer stamps
+`DATE_MODIFIED` accordingly and uses the same instant for `{date}`. `BatchItem`
+carries the source modification time so the writer does not query it again. The
+source-time action `refreshSourceTime` is a metadata-stage Dart action: it writes
+the source's `DATE_MODIFIED`, records an undo change, and produces no result. The
+old `refreshTime` tool stays parseable so an old profile still runs, but the run
+sheet no longer offers it.
+
+`CleanupTagFilter` is a snapshot: the assist sheet resolves the sink's recorded
+entry ids, the filter tests that set and the SQL compiler emits `e.id IN (...)`,
+exactly like `WallpaperUsageFilter`.

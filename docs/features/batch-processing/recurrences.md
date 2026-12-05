@@ -65,3 +65,11 @@ touches. `decisions/` records the ones that needed a judgement, not a fix.
 | C15 | The section layout origin | selection hit test, item tracker pivot, every sliver a page puts above the sections | Derive it from the sectioned sliver's `precedingScrollExtent`; never reintroduce a page-measured header height, and keep the sliver as a direct child of the scroll view | `0034` |
 | C16 | The reason-code vocabulary | native `BatchItemOutcome`, the channel `message`, `BatchIssue`, the report rows | Add a code to both sides and its ARB key; never display a raw message, and keep an unknown code on the generic fallback | `0036` |
 | C17 | The pin list provenance | `pinnedFilters` getter fallback, the setter's first-write marker, the results auto-pin guard | The default fallback applies only while the key is absent; the first write records its provenance, and the auto-pin reads it | A new reader writes defaults into the key without going through the setter, or the flag is cleared while the list remains | default pins |
+
+## C14 — One share folder, two output identities
+
+`share` and `wallpaper` write to `Pictures/aves_copied_to_share`. The folder is
+shared; the identity is not. Cleanup, supersede, the result banner and the
+cleanup tag scope by `sinkId`, never by path. A path comparison would let the
+wallpaper shortcut delete a share copy that is still about to be sent. Regression:
+`batch_cleanup_service_test#two sinks sharing a folder do not clean each other`.

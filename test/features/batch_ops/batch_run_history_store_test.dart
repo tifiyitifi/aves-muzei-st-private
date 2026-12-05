@@ -1,8 +1,8 @@
 import 'package:aves/features/batch_ops/db/batch_run_history_store.dart';
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_job.dart';
-import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/model/batch_run_history.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,17 +25,17 @@ void main() {
   BatchRunHistoryStore store() => BatchRunHistoryStore(db);
 
   test('only an ad-hoc normal batch run is recorded', () {
-    expect(shouldRecordBatchRunHistory(target: BatchRunTarget.batchResults, fromSavedPreset: false), isTrue);
-    expect(shouldRecordBatchRunHistory(target: BatchRunTarget.batchResults, fromSavedPreset: true), isFalse);
-    expect(shouldRecordBatchRunHistory(target: BatchRunTarget.shareCopy, fromSavedPreset: false), isFalse);
-    expect(shouldRecordBatchRunHistory(target: BatchRunTarget.shareCopy, fromSavedPreset: true), isFalse);
+    expect(shouldRecordBatchRunHistory(sinkId: BatchSink.resultsId, fromSavedPreset: false), isTrue);
+    expect(shouldRecordBatchRunHistory(sinkId: BatchSink.resultsId, fromSavedPreset: true), isFalse);
+    expect(shouldRecordBatchRunHistory(sinkId: BatchSink.shareId, fromSavedPreset: false), isFalse);
+    expect(shouldRecordBatchRunHistory(sinkId: BatchSink.shareId, fromSavedPreset: true), isFalse);
   });
 
   test('records a run and lists it newest first', () async {
     final first = DateTime(2026, 1, 1, 10);
     final second = DateTime(2026, 1, 1, 11);
-    await store().record(actions: [BatchActions.refreshTime()], target: BatchRunTarget.batchResults, fileCount: 3, limit: 10, now: first);
-    await store().record(actions: [BatchActions.copyName()], target: BatchRunTarget.batchResults, fileCount: 8, limit: 10, now: second);
+    await store().record(actions: [BatchActions.refreshTime()], sinkId: BatchSink.resultsId, fileCount: 3, limit: 10, now: first);
+    await store().record(actions: [BatchActions.copyName()], sinkId: BatchSink.resultsId, fileCount: 8, limit: 10, now: second);
 
     final rows = await store().list(limit: 10);
 
@@ -50,7 +50,7 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await store().record(
         actions: [BatchActions.refreshTime()],
-        target: BatchRunTarget.batchResults,
+        sinkId: BatchSink.resultsId,
         fileCount: i,
         limit: 3,
         now: DateTime(2026, 1, 1, i),
@@ -66,7 +66,7 @@ void main() {
   test('a zero limit turns recording off without deleting old rows', () async {
     await store().record(
       actions: [BatchActions.refreshTime()],
-      target: BatchRunTarget.batchResults,
+      sinkId: BatchSink.resultsId,
       fileCount: 1,
       limit: 10,
       now: DateTime(2026, 1, 1),
@@ -74,7 +74,7 @@ void main() {
 
     await store().record(
       actions: [BatchActions.copyName()],
-      target: BatchRunTarget.batchResults,
+      sinkId: BatchSink.resultsId,
       fileCount: 2,
       limit: 0,
       now: DateTime(2026, 1, 2),
@@ -88,7 +88,7 @@ void main() {
   test('clear removes every row', () async {
     await store().record(
       actions: [BatchActions.refreshTime()],
-      target: BatchRunTarget.batchResults,
+      sinkId: BatchSink.resultsId,
       fileCount: 1,
       limit: BatchRunHistoryLimit.defaultLimit,
       now: DateTime(2026, 1, 1),

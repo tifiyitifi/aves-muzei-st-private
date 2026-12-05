@@ -1,6 +1,7 @@
 import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
+import 'package:aves/features/batch_ops/db/batch_sink_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
-import 'package:aves/features/batch_ops/services/batch_settings.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/view/batch_share_settings_page.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
@@ -49,22 +50,30 @@ void main() {
         home: BatchShareSettingsPage(),
       );
 
-  testWidgets('the retention radio group writes the chosen value', (tester) async {
-    await batchSettings.setShareRetentionDays(BatchSettings.defaultShareRetentionDays);
+  testWidgets('the policy editor writes the share sink retention', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final sinkStore = BatchSinkStore(db);
+    await sinkStore.ensureSeeded();
     await tester.pumpWidget(wrap());
     await tester.pumpAndSettle();
 
-    expect(find.text('Keep until I delete'), findsOneWidget);
-    expect(find.text('After 7 days'), findsOneWidget);
+    expect(find.textContaining('Keep 7 days'), findsOneWidget);
 
-    await tester.tap(find.text('After 1 day'));
+    await tester.tap(find.textContaining('Keep 7 days'));
     await tester.pumpAndSettle();
 
-    expect(batchSettings.shareRetentionDays, 1);
-    // A reload must see the choice, not the in-memory default.
-    final reloaded = BatchSettings(provider: provider);
-    await reloaded.ensureLoaded();
-    expect(reloaded.shareRetentionDays, 1);
+    await tester.tap(find.byType(DropdownButtonFormField<int>).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Keep 1 day').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    final sink = await sinkStore.getSink(BatchSink.shareId);
+    expect(sink?.retentionDays, 1);
   });
 
   testWidgets('lists every preset in the global pool', (tester) async {
@@ -101,7 +110,7 @@ void main() {
 
     expect(find.text('Share chain'), findsOneWidget);
     expect(find.text('Batch chain'), findsOneWidget);
-    expect(find.widgetWithText(ListTile, 'Share copy'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Share copy'), findsWidgets);
     expect(find.text('Wallpaper copy'), findsOneWidget);
     expect(find.text('sample move 1'), findsOneWidget);
     expect(find.text('A note that does not fit in the name'), findsOneWidget);

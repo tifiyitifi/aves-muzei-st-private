@@ -31,11 +31,22 @@ class BatchToolInfo {
 /// remembered.
 final List<BatchToolInfo> batchToolCatalog = [
   BatchToolInfo(
+    kind: BatchToolKind.refreshSourceTime,
+    title: (context) => context.l10n.batchToolRefreshSourceTime,
+    description: (context) => context.l10n.batchToolRefreshSourceTimeDescription,
+    icon: AIcons.date,
+    createDefault: BatchActions.refreshSourceTime,
+  ),
+  // The output file's time is the sink's policy now, not an action. The row
+  // stays in the catalog so a profile saved before the change still resolves,
+  // but the run sheet no longer offers it.
+  BatchToolInfo(
     kind: BatchToolKind.refreshTime,
     title: (context) => context.l10n.batchToolRefreshTime,
     description: (context) => context.l10n.batchToolRefreshTimeDescription,
     icon: AIcons.date,
     createDefault: BatchActions.refreshTime,
+    creatableFromRunSheet: false,
   ),
   BatchToolInfo(
     kind: BatchToolKind.footer,

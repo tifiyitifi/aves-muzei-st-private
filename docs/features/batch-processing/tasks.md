@@ -70,3 +70,15 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
   album remains the surface linked by the snackbar (`0013`, `0020`).
 - Presets are one global pool with per-entry bindings; the old per-kind active
   flag is migrated once and then ignored (`0021`).
+
+## Output sinks and cleanup (v26)
+
+- [x] `batch_sinks` table, seeds, store and migration.
+- [x] `sinkId` on results, profiles and run history.
+- [x] Sink-driven copy: empty chain + sink, clipboard-only + sink.
+- [x] Cleanup by age OR capacity, direct-child gate, failed delete keeps the row.
+- [x] Output time `now` / `sourceModified` and the source-time action.
+- [x] Cleanup tag in the search assist.
+- [ ] Device pass: MediaStore time writes and cleanup deletes (`M`).
+- [ ] A daily housekeeping pass on app start (accepted gap; cleanup runs before
+      and after a run and when the settings page opens).

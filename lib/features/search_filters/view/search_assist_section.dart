@@ -1,5 +1,6 @@
 import 'package:aves/features/search_filters/model/range_assist_filter.dart';
 import 'package:aves/features/search_filters/model/search_assist.dart';
+import 'package:aves/features/search_filters/view/cleanup_tag_assist_sheet.dart';
 import 'package:aves/features/search_filters/view/other_assist_sheet.dart';
 import 'package:aves/features/search_filters/view/path_assist_sheet.dart';
 import 'package:aves/features/search_filters/view/wallpaper_usage_assist_sheet.dart';
@@ -79,6 +80,12 @@ class SearchAssistSection extends StatelessWidget {
                     selected: value.wallpaperUsage != null,
                     onSelected: (_) => _openWallpaperUsage(context, value),
                   ),
+                  FilterChip(
+                    avatar: const Icon(AIcons.history, size: 18),
+                    label: Text(l10n.searchAssistCleanupTag),
+                    selected: value.cleanupTag != null,
+                    onSelected: (_) => _openCleanupTag(context, value),
+                  ),
                 ],
               ),
             ),
@@ -133,6 +140,11 @@ class SearchAssistSection extends StatelessWidget {
 
   Future<void> _openWallpaperUsage(BuildContext context, SearchAssist value) async {
     final next = await showWallpaperUsageAssistSheet(context, initial: value);
+    if (next != null) assist.value = next;
+  }
+
+  Future<void> _openCleanupTag(BuildContext context, SearchAssist value) async {
+    final next = await showCleanupTagAssistSheet(context, initial: value);
     if (next != null) assist.value = next;
   }
 
@@ -198,6 +210,14 @@ class SearchAssistSection extends StatelessWidget {
       conditions.add((
         field: AssistField.wallpaperUsage,
         label: l10n.searchAssistWallpaperUsageLabel(groups, surfaces),
+      ));
+    }
+
+    final cleanupTag = value.cleanupTag;
+    if (cleanupTag != null) {
+      conditions.add((
+        field: AssistField.cleanupTag,
+        label: l10n.cleanupTagFilterLabel(cleanupTag.sinkName),
       ));
     }
 

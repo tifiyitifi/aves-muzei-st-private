@@ -46,6 +46,10 @@ class BatchResultRows extends Table {
   /// `pending`, `applied` or `discarded`.
   TextColumn get status => text().withDefault(const Constant('pending'))();
 
+  /// The output container the run wrote into. Empty only on rows recorded
+  /// before sinks existed, which fall back to their path.
+  TextColumn get sinkId => text().named('sinkId').withDefault(const Constant(''))();
+
   @override
   Set<Column> get primaryKey => {id};
 }
@@ -70,8 +74,11 @@ class BatchProfileRows extends Table {
 
   TextColumn get actionsJson => text().named('actionsJson').withDefault(const Constant('[]'))();
 
-  /// `batch` or `share`.
+  /// `batch`, `share`, `groupedWallpaper` or `triage`.
   TextColumn get kind => text().withDefault(const Constant('batch'))();
+
+  /// The output container the preset runs into.
+  TextColumn get sinkId => text().named('sinkId').withDefault(const Constant('results'))();
 
   IntColumn get sortOrder => integer().named('sortOrder').withDefault(const Constant(0))();
 

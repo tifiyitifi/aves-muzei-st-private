@@ -49,11 +49,14 @@ class RefraBakeRunner(private val context: Context) {
 
     suspend fun run(item: BatchItem, pipeline: BatchPipeline, output: BatchOutputSpec): BatchItemOutcome {
         val requestedFormat = (pipeline.format ?: output.format).ifBlank { "keep" }
+        // The name token and the file's modified time must agree: a sink that
+        // keeps the source time must not produce `..._2026...` in the name.
+        val outputMillis = outputDateMillis(item, output, pipeline)
         // A chain with no pixel work is a copy. Re-encoding it would throw away
         // quality for nothing; copying the bytes is both lossless and fast.
         if (canCopyBytes(pipeline, output)) {
-            copyBytes(item, output)?.let { copied ->
-                if (pipeline.refreshTime) refreshModifiedTime(copied.uri)
+            copyBytes(item, output, outputMillis)?.let { copied ->
+                setModifiedTime(copied.uri, outputMillis)
                 return BatchItemOutcome.Done(describe(copied.uri, copied.displayName))
             }
         }
@@ -63,7 +66,7 @@ class RefraBakeRunner(private val context: Context) {
             mode = ImageReencoder.QualityMode.MANUAL,
             lossyQuality = (pipeline.quality ?: output.quality).coerceIn(1, 100),
         )
-        val displayName = buildDisplayName(output.namePattern, item.displayName, writeFormat)
+        val displayName = buildDisplayName(output.namePattern, item.displayName, writeFormat, outputMillis)
         val relativePath = output.relativePath.ifBlank { BatchJobParser.DEFAULT_RELATIVE_PATH }
         val adjustments = pipeline.adjustments.toList()
         val hasGeometry = adjustments.any { it.tileBehavior is TileBehavior.Geometry }
@@ -84,9 +87,7 @@ class RefraBakeRunner(private val context: Context) {
                 // carry its capture time, camera and location, whether it stays
                 // here or replaces the original later.
                 runCatching { context.contentResolver.copyExifToUri(item.uri.toUri(), written.uri) }
-                if (pipeline.refreshTime) {
-                    refreshModifiedTime(written.uri)
-                }
+                setModifiedTime(written.uri, outputMillis)
                 BatchItemOutcome.Done(describe(written.uri, displayName))
             }
             WriteOutcome.NoFooter -> BatchItemOutcome.Skipped(BatchIssueReason.NO_FOOTER_BAND)
@@ -127,14 +128,14 @@ class RefraBakeRunner(private val context: Context) {
      * name. `null` means the provider or the source name made a byte copy
      * impossible, so the caller can retry through the encoder.
      */
-    private suspend fun copyBytes(item: BatchItem, output: BatchOutputSpec): CopiedFile? {
+    private suspend fun copyBytes(item: BatchItem, output: BatchOutputSpec, outputMillis: Long): CopiedFile? {
         val sourceName = item.displayName
         val extension = sourceName.substringAfterLast('.', "")
         val mimeType = item.mimeType
         if (extension.isEmpty() || mimeType.isNullOrBlank()) return null
         if (BatchNames.KNOWN_EXTENSIONS.none { extension.equals(it, ignoreCase = true) }) return null
 
-        val displayName = buildCopyName(output.namePattern, sourceName, extension)
+        val displayName = buildCopyName(output.namePattern, sourceName, extension, outputMillis)
         val sourceUri = item.uri.toUri()
         val uri = runCatching {
             context.contentResolver.saveImageStreaming(
@@ -500,25 +501,42 @@ class RefraBakeRunner(private val context: Context) {
         }
     }
 
-    private fun applyNamePattern(pattern: String, base: String): String {
-        val date = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+    private fun applyNamePattern(pattern: String, base: String, dateMillis: Long): String {
+        val date = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(dateMillis))
         return pattern.replace("{name}", base).replace("{date}", date).ifBlank { base }
     }
 
-    private fun buildDisplayName(pattern: String, sourceName: String, format: ImageReencoder.ImageWriteFormat): String {
+    private fun buildDisplayName(pattern: String, sourceName: String, format: ImageReencoder.ImageWriteFormat, dateMillis: Long): String {
         val base = sourceName.substringBeforeLast('.', sourceName).ifBlank { "batch" }
-        val name = applyNamePattern(pattern, base)
+        val name = applyNamePattern(pattern, base, dateMillis)
         // A dot anywhere is not an extension: `2024.05.vacation` used to be left
         // without one. Only a known image extension at the end counts.
         val lower = name.lowercase(Locale.US)
         return if (BatchNames.KNOWN_EXTENSIONS.any { lower.endsWith(".$it") }) name else "$name.${format.fileExtension}"
     }
 
-    private fun buildCopyName(pattern: String, sourceName: String, extension: String): String {
+    private fun buildCopyName(pattern: String, sourceName: String, extension: String, dateMillis: Long): String {
         val base = sourceName.substringBeforeLast('.', sourceName).ifBlank { "batch" }
-        val name = applyNamePattern(pattern, base)
+        val name = applyNamePattern(pattern, base, dateMillis)
         val lower = name.lowercase(Locale.US)
         return if (BatchNames.KNOWN_EXTENSIONS.any { lower.endsWith(".$it") }) name else "$name.$extension"
+    }
+
+    /**
+     * The modification time the sink asks for, in milliseconds.
+     *
+     * A legacy `refreshTime` tool still means "now": a profile saved before the
+     * sink policy existed keeps its behaviour. Otherwise the sink's policy
+     * decides, and an unknown source time falls back to the run time so the copy
+     * never ends up with an epoch date.
+     */
+    private fun outputDateMillis(item: BatchItem, output: BatchOutputSpec, pipeline: BatchPipeline): Long {
+        if (pipeline.refreshTime) return System.currentTimeMillis()
+        if (output.outputTime == BatchJobParser.OUTPUT_TIME_SOURCE_MODIFIED) {
+            val source = item.dateModifiedMillis
+            if (source != null && source > 0) return source
+        }
+        return System.currentTimeMillis()
     }
 
     /**
@@ -567,7 +585,7 @@ class RefraBakeRunner(private val context: Context) {
     }
 
     /**
-     * Makes the copy the newest file in the MediaStore, for other apps.
+     * Writes a file's modified time for other apps.
      *
      * A wallpaper, chat or avatar picker that lists the newest page first then
      * shows the copy without scrolling, even when the photo itself is old. Only
@@ -576,12 +594,12 @@ class RefraBakeRunner(private val context: Context) {
      * when bytes are streamed into a new row, so the timestamp is written
      * explicitly rather than assumed.
      */
-    private fun refreshModifiedTime(uri: Uri) {
-        val now = System.currentTimeMillis() / 1000L
+    private fun setModifiedTime(uri: Uri, modifiedMillis: Long) {
+        val seconds = (modifiedMillis / 1000L).coerceAtLeast(0L)
         runCatching {
             context.contentResolver.update(
                 uri,
-                ContentValues().apply { put(MediaStore.MediaColumns.DATE_MODIFIED, now) },
+                ContentValues().apply { put(MediaStore.MediaColumns.DATE_MODIFIED, seconds) },
                 null,
                 null,
             )

@@ -1,5 +1,6 @@
 import 'package:aves/features/batch_ops/db/batch_result_tables.dart';
 import 'package:aves/features/batch_ops/db/batch_run_history_table.dart';
+import 'package:aves/features/batch_ops/db/batch_sink_table.dart';
 import 'package:aves/features/drift_db/addresses/address_table.dart';
 import 'package:aves/features/drift_db/app_meta/app_meta_table.dart';
 import 'package:aves/features/drift_db/catalog/catalog_tables.dart';
@@ -31,6 +32,7 @@ import 'package:aves/features/drift_db/migration/migration_v22.dart';
 import 'package:aves/features/drift_db/migration/migration_v23.dart';
 import 'package:aves/features/drift_db/migration/migration_v24.dart';
 import 'package:aves/features/drift_db/migration/migration_v25.dart';
+import 'package:aves/features/drift_db/migration/migration_v26.dart';
 import 'package:aves/features/drift_db/migration/migration_v9.dart';
 import 'package:aves/features/drift_db/trash/trash_table.dart';
 import 'package:aves/features/drift_db/vaults/vault_table.dart';
@@ -82,6 +84,7 @@ part 'app_database.g.dart';
     BatchResultRows,
     BatchProfileRows,
     BatchRunHistoryRows,
+    BatchSinkRows,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -92,13 +95,16 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
           await _createIndexes();
+          // The seeds are part of the schema's meaning: a run always has a sink
+          // to resolve, even before the settings page is ever opened.
+          await MigrationV26.seedSinks(this);
         },
         onUpgrade: (m, from, to) async {
           // Forward-only, per-version migration chain (iris-style).
@@ -126,6 +132,7 @@ class AppDatabase extends _$AppDatabase {
           if (from < 23) await MigrationV23(this).run(m);
           if (from < 24) await MigrationV24(this).run(m);
           if (from < 25) await MigrationV25(this).run(m);
+          if (from < 26) await MigrationV26(this).run(m);
         },
         beforeOpen: (details) async {
           // The main isolate and the analysis background isolate each open
@@ -154,5 +161,6 @@ class AppDatabase extends _$AppDatabase {
     await MigrationV17.createNewIndexes(this);
     await MigrationV18.createNewIndexes(this);
     await MigrationV22.createNewIndexes(this);
+    await MigrationV26.createNewIndexes(this);
   }
 }

@@ -1123,5 +1123,2928 @@
     "searchAssistCleanupTagTitle": "某個輸出仍保有的檔案",
     "searchAssistCleanupTagSinksTitle": "輸出",
     "searchAssistCleanupTagCount": "{count, plural, other{{count} 個檔案}}",
-    "searchAssistCleanupTagEmpty": "還沒有任何輸出記錄過檔案。"
+    "searchAssistCleanupTagEmpty": "還沒有任何輸出記錄過檔案。",
+    "dbImportTitle": "正在匯入媒體庫",
+    "dbImportPreparing": "正在準備…",
+    "dbImportProgress": "{copied} / {total}",
+    "@dbImportProgress": {
+        "placeholders": {
+            "copied": {
+                "type": "String"
+            },
+            "total": {
+                "type": "String"
+            }
+        }
+    },
+    "chipActionShowCollectionAppend": "追加到媒體集",
+    "chipActionCopyCenterCoordinates": "複製中心座標",
+    "entryActionOpenAlbum": "在相簿中顯示",
+    "filterCredentialsValidityUnknownLabel": "未知",
+    "filterCredentialsValidityInvalidLabel": "無效",
+    "filterCredentialsValidityValidLabel": "有效",
+    "filterCredentialsValidityTrustedLabel": "受信任",
+    "calendarHijriTabular": "伊斯蘭曆（表格）",
+    "calendarHijriUmalqura": "伊斯蘭曆（烏姆庫拉）",
+    "videoThumbnailMethodEmbeddedImage": "嵌入的圖片",
+    "videoThumbnailMethodPreviewFrame": "預覽幀",
+    "videoThumbnailMethodFirstFrame": "首幀",
+    "newAlbumDialogParentFolderLabel": "上級資料夾",
+    "renameTagDialogLabelAlreadyExistsHelper": "標籤已存在",
+    "exportEntryDialogDimension": "尺寸：",
+    "aboutCreditsWorldAtlas": "本應用使用來自 [World Atlas]({link}) 的 TopoJSON 檔案，遵循 ISC 許可證。",
+    "@aboutCreditsWorldAtlas": {
+        "placeholders": {
+            "link": {
+                "type": "String"
+            }
+        }
+    },
+    "aboutCreditsStateFlags": "州旗來自 Wikimedia Commons，屬於公有領域，但以下除外：",
+    "collectionActionClearFilters": "清空篩選條件",
+    "sortByTrashDate": "按刪除時間",
+    "sortRandomly": "隨機",
+    "sortOrderNewestDeletedFirst": "最近刪除優先",
+    "sortOrderOldestDeletedFirst": "最早刪除優先",
+    "albumContentsMoveAction": "移動相簿內容",
+    "albumContentsMoveTitle": "移動相簿內容",
+    "albumContentsMoveSummary": "{count, plural, =1{將 1 項移動到目標相簿。} other{將 {count} 項移動到目標相簿。}}",
+    "@albumContentsMoveSummary": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "albumContentsMoveSelectedAlbums": "已選相簿：{count}",
+    "@albumContentsMoveSelectedAlbums": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "albumContentsMoveDestination": "目標相簿",
+    "albumContentsMoveDestinationNone": "未選擇",
+    "albumContentsMoveDeleteEmptyFolders": "刪除已清空的相簿資料夾",
+    "albumContentsMoveDeleteEmptyFoldersHint": "僅刪除本次移動後變空、且完全為空的已選相簿。任何檔案、隱藏專案或子資料夾（即使是空資料夾）都會保留該資料夾。",
+    "albumContentsMoveDeleteEmptyFoldersUnavailable": "只有普通相簿資料夾可以刪除。應用、相機、下載和保險庫資料夾會保留。",
+    "albumContentsMoveEmpty": "所選相簿中沒有可移動的可見專案。",
+    "albumContentsMoveDestinationInsideSource": "請選擇所選相簿之外的目標。",
+    "albumContentsMoveDestinationIsSource": "請選擇其他相簿。目標是唯一選中的相簿。",
+    "albumContentsMoveInvalidDestination": "無法使用此目標，請選擇其他相簿。",
+    "albumContentsMoveButtonLabel": "移動",
+    "albumContentsCopyAction": "複製相簿內容",
+    "albumContentsCopyTitle": "複製相簿內容",
+    "albumContentsCopySummary": "{count, plural, =1{將 1 項複製到目標相簿。} other{將 {count} 項複製到目標相簿。}}",
+    "@albumContentsCopySummary": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "albumContentsCopyEmpty": "所選相簿中沒有可複製的可見專案。",
+    "albumContentsCopyButtonLabel": "複製",
+    "albumRenameUnseenContents": "{count, plural, =1{此相簿資料夾中有 1 項不在當前檢視內，重新命名會重新命名整個資料夾。} other{此相簿資料夾中有 {count} 項不在當前檢視內，重新命名會重新命名整個資料夾。}}",
+    "@albumRenameUnseenContents": {
+        "description": "Explains why renaming is refused for an album whose folder holds items the current view does not show.",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "albumRenameGrantFolderAccess": "此相簿包含許多專案。是否授予對其資料夾的訪問權限，以便重新命名立即完成，而無需逐個移動專案？",
+    "@albumRenameGrantFolderAccess": {
+        "description": "Offered before renaming a large album, when a folder access grant would let the app rename the folder in one step. Declining falls back to moving the items one by one."
+    },
+    "muzeiWallpaperPageTitle": "Muzei 桌布",
+    "muzeiWallpaperSetAction": "設為動態桌布",
+    "muzeiWallpaperActive": "動態桌布已啟用",
+    "muzeiWallpaperNextAction": "下一張作品",
+    "muzeiWallpaperOpenArtwork": "開啟作品",
+    "muzeiWallpaperTouchToView": "觸控檢視（長按其它方式開啟）",
+    "muzeiWallpaperTitleMode": "標題行",
+    "muzeiWallpaperTitleFileName": "檔名",
+    "muzeiWallpaperTitleSourceName": "源名",
+    "muzeiWallpaperAbout": "關於",
+    "muzeiWallpaperAboutPorted": "移植自 Muzei（Apache-2.0，net.nurik.roman.muzei）。",
+    "muzeiWallpaperAboutMuzeiSection": "以下內容原樣使用 Muzei 關於頁。",
+    "muzeiWallpaperAboutMuzeiVersion": "Muzei v{version}",
+    "@muzeiWallpaperAboutMuzeiVersion": {
+        "placeholders": {
+            "version": {
+                "type": "String"
+            }
+        }
+    },
+    "muzeiWallpaperAboutMuzeiBody": "由 Roman Nurik 和 Ian Lake 以及來自[開源社群](http://code.muzei.co)的重要貢獻製作。\n\n*Muzei* 是俄語詞 [*музей*](http://translate.google.com/#en/ru/museum) 的轉寫，意為“博物館”。\n\n版權所有 2013–2018 Google Inc。保留所有權利。\n\n[服務條款](http://m.google.com/utos)，[隱私政策](http://www.google.com/policies/privacy/)\n\n非常感謝這些開源專案：\n\n- [**OkHttp**](http://square.github.io/okhttp/) and [**Picasso**](http://square.github.io/picasso/) by Square\n- [**GLWallpaperService**](https://github.com/GLWallpaperService/GLWallpaperService) by Robert Green, Mark F. Guerra, and others\n",
+    "muzeiWallpaperChooserUnavailable": "沒有可用的動態桌布選擇器",
+    "muzeiWallpaperRefreshStatus": "重新整理狀態",
+    "muzeiWallpaperSyncRuntime": "同步執行時狀態",
+    "muzeiWallpaperDebugInfo": "除錯資訊",
+    "muzeiWallpaperEmpty": "沒有可顯示的作品",
+    "muzeiWallpaperUnsupported": "此來源需要後臺查詢無法執行的篩選條件",
+    "muzeiWallpaperMissing": "所選作品已不可用",
+    "muzeiWallpaperErrorTitle": "桌布不可用",
+    "muzeiWallpaperLoadError": "準備桌布失敗：{error}",
+    "@muzeiWallpaperLoadError": {
+        "placeholders": {
+            "error": {
+                "type": "String"
+            }
+        }
+    },
+    "muzeiWallpaperSources": "來源",
+    "muzeiWallpaperSourcesMyPhotos": "圖片集",
+    "muzeiWallpaperSourcesSingle": "單張圖片",
+    "muzeiWallpaperSourcesAllPhotos": "全部圖片",
+    "muzeiWallpaperSourceMoreFilters": "{label} +{count}",
+    "@muzeiWallpaperSourceMoreFilters": {
+        "placeholders": {
+            "label": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "muzeiWallpaperSourcesChooseArtwork": "選擇圖片",
+    "muzeiWallpaperSourcesEditPhotos": "編輯圖片集",
+    "muzeiWallpaperSourcesUseAllPhotos": "使用所有圖片",
+    "muzeiWallpaperSourcesPhotosOnly": "桌布只使用圖片，影片會被自動跳過。",
+    "muzeiWallpaperSourcesSingleCopyHint": "單張圖片會複製圖片，刪除原圖不會影響桌布。",
+    "muzeiWallpaperSourcesSingleDeleteHint": "副本只在本頁提供顯式刪除\n當單張圖片的原圖和副本都不存在時，桌布將停止工作。",
+    "muzeiWallpaperSourcesDeleteCopy": "刪除已複製的圖片",
+    "muzeiWallpaperSourcesDeleteCopyTitle": "刪除已複製的圖片？",
+    "muzeiWallpaperSourcesDeleteCopyMessage": "只會刪除為桌布儲存的副本。原圖仍保留在“圖片集”中；如果原圖已被刪除，桌布將停止工作。",
+    "muzeiWallpaperSourcesDeleteCopyMissingOriginal": "原圖已經不存在。刪除這個副本後桌布將停止工作。",
+    "muzeiWallpaperSourceUseFilters": "使用這些篩選",
+    "muzeiWallpaperSourceUsePickedPhoto": "使用這張圖片",
+    "muzeiWallpaperSourceCopying": "正在複製圖片",
+    "muzeiWallpaperSourceCopyErrorTitle": "無法使用這張圖片",
+    "muzeiWallpaperSourceCopyNoSpace": "空間不足，無法複製這張圖片。請清理一些空間後重試；當前來源保持不變。",
+    "muzeiWallpaperSourceCopyFailed": "複製這張圖片失敗，當前來源保持不變。",
+    "muzeiWallpaperViewerDeleteOriginalTitle": "刪除原圖？",
+    "muzeiWallpaperViewerDeleteOriginalMessage": "只會刪除原圖。桌布使用的副本會保留，桌布繼續工作。",
+    "muzeiWallpaperViewerDeleteCopyTitle": "刪除桌布副本？",
+    "muzeiWallpaperViewerDeleteCopyMessage": "這會刪除桌布使用的副本，桌布將停止工作。原圖不受影響。",
+    "muzeiWallpaperSourceResetTitle": "清除“圖片集”的篩選？",
+    "muzeiWallpaperSourceResetMessage": "會清除為“圖片集”設定的篩選。若桌布正在使用“圖片集”，會回到全部圖片。不會刪除任何圖片，也不影響單張圖片。",
+    "muzeiWallpaperSourcesCount": "{count, plural, =1{1 張圖片} other{{count} 張圖片}}",
+    "@muzeiWallpaperSourcesCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "muzeiWallpaperEffects": "特效",
+    "muzeiWallpaperEffectsHome": "主畫面",
+    "muzeiWallpaperEffectsLock": "鎖屏",
+    "muzeiWallpaperEffectsBlur": "模糊",
+    "muzeiWallpaperEffectsDim": "變暗",
+    "muzeiWallpaperEffectsGrey": "灰度",
+    "muzeiWallpaperEffectsLink": "主螢幕與鎖屏聯動",
+    "muzeiWallpaperEffectsResetZero": "全部歸零",
+    "muzeiWallpaperEffectsMuzeiDefaults": "Muzei 預設值",
+    "muzeiWallpaperGestures": "手勢",
+    "muzeiWallpaperGesturesDoubleTap": "雙擊",
+    "muzeiWallpaperGesturesThreeFinger": "三指輕觸",
+    "muzeiWallpaperTapTemporaryDisable": "臨時停用特效",
+    "muzeiWallpaperTapNextArtwork": "下一張作品",
+    "muzeiWallpaperTapViewArtwork": "開啟檢視",
+    "muzeiWallpaperTapNone": "不做任何事",
+    "muzeiWallpaperGesturesDesktopOnly": "這些手勢只作用於桌面桌布。",
+    "muzeiWallpaperAutoAdvance": "自動前進",
+    "muzeiWallpaperAutoAdvanceOff": "關閉",
+    "muzeiWallpaperAutoAdvanceMinutes": "{count, plural, =1{每分鐘} other{每 {count} 分鐘}}",
+    "@muzeiWallpaperAutoAdvanceMinutes": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "muzeiWallpaperAutoAdvanceHours": "{count, plural, =1{每小時} other{每 {count} 小時}}",
+    "@muzeiWallpaperAutoAdvanceHours": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "muzeiWallpaperAutoAdvanceDays": "{count, plural, =1{每天} other{每 {count} 天}}",
+    "@muzeiWallpaperAutoAdvanceDays": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "muzeiWallpaperAutoAdvanceSeconds": "{count, plural, =1{每秒} other{每 {count} 秒}}",
+    "@muzeiWallpaperAutoAdvanceSeconds": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "muzeiWallpaperAutoAdvanceOrdering": "排序方式",
+    "muzeiWallpaperAutoAdvanceOrderingInOrder": "總是按順序",
+    "muzeiWallpaperAutoAdvanceOrderingInOrderHint": "按拍攝時間依次輪播，播完從頭開始。",
+    "muzeiWallpaperAutoAdvanceOrderingNewThenRandom": "新圖片按順序，然後隨機",
+    "muzeiWallpaperAutoAdvanceOrderingNewThenRandomHint": "優先展示設定桌布之後新增的圖片，之後隨機挑選。",
+    "muzeiWallpaperAutoAdvanceOrderingRandom": "總是隨機",
+    "muzeiWallpaperAutoAdvanceOrderingRandomHint": "避開當前作品和最近展示過的作品。",
+    "muzeiWallpaperAutoAdvanceInterval": "時間間隔",
+    "settingsMuzeiWallpaperPrefetchAhead": "實時桌布：預先準備兩張作品",
+    "settingsMuzeiWallpaperPrefetchAheadSubtitle": "前兩次切換桌布會立即完成。會多佔用約 13 MB 儲存，併為三張作品（而非兩張）重新生成特效。",
+    "settingsMuzeiWallpaperSourceResetConfirm": "實時桌布：清除“圖片集”篩選前確認",
+    "settingsMuzeiWallpaperSourceResetConfirmSubtitle": "在清除為“圖片集”設定的篩選之前詢問。",
+    "settingsMuzeiWallpaperSourceDeleteConfirm": "實時桌布：刪除已複製圖片前確認",
+    "settingsMuzeiWallpaperSourceDeleteConfirmSubtitle": "在刪除桌布使用的副本之前詢問。",
+    "settingsMuzeiWallpaperViewerDeleteConfirm": "實時桌布：刪除原圖前確認",
+    "settingsMuzeiWallpaperViewerDeleteConfirmSubtitle": "在刪除從桌布檢視器開啟的圖片之前詢問。",
+    "searchCredentialsSectionTitle": "內容憑據",
+    "appExportVisibleRanges": "可見範圍",
+    "appExportGroupedWallpaper": "桌布分組",
+    "visibleRangeTransferExport": "匯出可見範圍",
+    "visibleRangeTransferImport": "匯入可見範圍",
+    "groupedWallpaperTransferExport": "匯出桌布分組",
+    "groupedWallpaperTransferImport": "匯入桌布分組",
+    "visibleRangeTransferImported": "{count, plural, =1{已匯入 1 個可見範圍} other{已匯入 {count} 個可見範圍}}",
+    "@visibleRangeTransferImported": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "groupedWallpaperTransferImported": "{count, plural, =1{已匯入 1 個桌布分組} other{已匯入 {count} 個桌布分組}}",
+    "@groupedWallpaperTransferImported": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "settingsNavigationBottomActionDerivedTitle": "自動追加",
+    "settingsNavigationBottomActionDerivedHint": "底部導航欄會自動顯示這些入口；移除桌布頁入口即關閉桌布頁。",
+    "settingsThumbnailShowCredentialValidity": "顯示憑據有效性",
+    "settingsThumbnailShowFormat": "顯示格式",
+    "settingsVideoThumbnailMethods": "首選的縮圖",
+    "viewerInfoCopyFileNameTooltip": "複製檔名",
+    "viewerInfoCopyFileNameSuccess": "檔名已複製到剪貼簿",
+    "settingsAdvancedSectionTitle": "高階",
+    "settingsEngineTile": "設定引擎",
+    "settingsEngineDialogTitle": "設定引擎",
+    "settingsEngineV1": "舊版（v1）",
+    "settingsEngineV2": "元資料（v2）",
+    "settingsEngineDescription": "舊版（v1）與元資料（v2）各自儲存設定。切換立即生效。",
+    "settingsCollectionEngineTile": "媒體集引擎",
+    "settingsCollectionEngineDialogTitle": "媒體集引擎",
+    "collectionEngineLegacy": "舊版（v1，完整載入）",
+    "collectionEnginePaged": "分頁（v2，視窗化）",
+    "collectionEngineDescription": "舊版會將整個媒體集載入記憶體。分頁則按需從資料庫載入視窗。",
+    "settingsMediaOpEngineTile": "媒體移動引擎",
+    "settingsMediaOpEngineDialogTitle": "媒體移動引擎",
+    "mediaOpEngineV1Name": "舊版（v1）",
+    "mediaOpEngineV1Description": "每移動或複製一個檔案後都會掃描媒體庫。",
+    "mediaOpEngineV2Name": "快速（v2）",
+    "mediaOpEngineV2Description": "批次執行移動，避免重複掃描，並且只在更新確實被拒絕時才請求儲存訪問權限。",
+    "settingsMediaOpPermissionResetTile": "重新允許儲存訪問提示",
+    "settingsMediaOpPermissionResetDone": "已重新啟用儲存訪問提示",
+    "settingsCollectionWindowTile": "媒體集視窗大小",
+    "settingsCollectionWindowDialogTitle": "媒體集視窗大小",
+    "collectionWindowSizeCount": "{count, plural, =1{{count} 行} other{{count} 行}}",
+    "@collectionWindowSizeCount": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "settingsCollectionPrefetchTile": "媒體集預取深度",
+    "settingsCollectionPrefetchDialogTitle": "媒體集預取深度",
+    "collectionPrefetchScreens": "{count, plural, =0{關閉} =1{1 屏} other{{count} 屏}}",
+    "@collectionPrefetchScreens": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "collectionEngineAuto": "自動（按大小）",
+    "collectionEngineAutoDescription": "低於大小閾值時完整載入，超過時按頁載入。",
+    "settingsCollectionThresholdTile": "大型媒體集閾值",
+    "settingsCollectionThresholdDialogTitle": "大型媒體集閾值",
+    "collectionThresholdCount": "{count, plural, =1{{count} 項} other{{count} 項}}",
+    "@collectionThresholdCount": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "@catalogProgressWithEta": {
+        "placeholders": {
+            "elapsed": {
+                "type": "String",
+                "example": "0:42"
+            },
+            "remaining": {
+                "type": "String",
+                "example": "2:18"
+            }
+        }
+    },
+    "@catalogProgressWithoutEta": {
+        "placeholders": {
+            "elapsed": {
+                "type": "String",
+                "example": "0:42"
+            }
+        }
+    },
+    "@catalogPromptDialogMessage": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "example": "50000"
+            }
+        }
+    },
+    "@collectionCountOfTotal": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "total": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "collectionLoadingPhaseSyncing": "正在同步相簿…",
+    "collectionLoadingPhaseCounting": "正在統計…",
+    "collectionLoadingPhaseHeaders": "正在整理分組…",
+    "collectionLoadingPhaseFirstWindow": "正在讀取首屏…",
+    "collectionLoadingLong": "載入時間較長",
+    "collectionLoadingRetry": "重試",
+    "@collectionImportEtaYours": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "browseOnlyAlbumsFailed": "無法讀取資料夾",
+    "browseOnlyMediaFailed": "無法讀取媒體",
+    "@browseOnlyProgress": {
+        "placeholders": {
+            "done": {
+                "type": "String"
+            },
+            "total": {
+                "type": "String"
+            }
+        }
+    },
+    "@browseOnlyAlbumCount": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "browseOnlyAlbumSummary": "{count} 項 · {date}",
+    "@browseOnlyAlbumSummary": {
+        "description": "Subtitle of an album tile: how many items the folder holds and when its newest item is from",
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "date": {
+                "type": "String"
+            }
+        }
+    },
+    "browseOnlyTimelinePreview": "時間線顯示最新的 {count} 項 · 更早的專案在相簿中",
+    "@browseOnlyTimelinePreview": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "browseOnlyTimelineContinue": "載入更多",
+    "@collectionImportStatusReady": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "@collectionImportStatusImporting": {
+        "placeholders": {
+            "done": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "total": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "@albumCatalogBadgeTooltip": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "@entryFeedTooLargeMessage": {
+        "placeholders": {
+            "limit": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangePageTitle": "可見範圍",
+    "visibleRangeSectionGroups": "組",
+    "visibleRangeSectionBase": "基礎來源",
+    "visibleRangeSectionRestrictions": "額外限制",
+    "visibleRangeSectionSupplements": "補充",
+    "visibleRangeSectionOutsideRestrictions": "組外限制",
+    "visibleRangeSectionOutsideSupplements": "組外補充",
+    "visibleRangeSectionEmpty": "無",
+    "visibleRangeSectionCurrent": "當前可見範圍",
+    "visibleRangeGallery": "結果",
+    "visibleRangeUnrestricted": "不限",
+    "visibleRangeRestricted": "受限",
+    "visibleRangeRestrictedHint": "當有基礎來源生效，或至少有一條額外限制啟用時即為受限。補充不會讓瀏覽受限。",
+    "visibleRangeWhenLocked": "已鎖定",
+    "visibleRangeCount": "{count, plural, =1{{count} 項} other{{count} 項}}",
+    "@visibleRangeCount": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangeRuleSummary": "{kind} · {count} 項篩選",
+    "@visibleRangeRuleSummary": {
+        "placeholders": {
+            "kind": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangeRuleKindBase": "基礎",
+    "visibleRangeRuleKindRestriction": "限制",
+    "visibleRangeRuleKindSupplement": "補充",
+    "visibleRangeRuleInactive": "關閉",
+    "visibleRangeAddRestriction": "從當前篩選新增限制",
+    "visibleRangeAddSupplement": "從當前篩選新增補充",
+    "visibleRangeAddNoFilters": "請先開啟帶篩選的媒體集，再把它新增為規則。",
+    "visibleRangeRuleAdded": "規則已新增",
+    "visibleRangeOrder": "限制順序",
+    "visibleRangeOrderIntersectFirst": "限制先於補充",
+    "visibleRangeOrderUnionFirst": "補充先於限制",
+    "visibleRangeOrderHint": "每個可見範圍儲存自己的限制順序。它決定分組的組合方式，以及補充組讀作“基礎範圍外”還是“限制內”。",
+    "visibleRangeReAddDefaults": "重新新增預設項",
+    "visibleRangeReAddDefaultsResult": "新增 {added}，跳過 {skipped}",
+    "@visibleRangeReAddDefaultsResult": {
+        "placeholders": {
+            "added": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "skipped": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangeSaveBase": "將當前篩選儲存為基礎範圍",
+    "visibleRangeSaveBaseTitle": "基礎範圍名稱",
+    "visibleRangeBaseSaved": "基礎範圍已儲存",
+    "visibleRangeDeletePreset": "刪除基礎範圍",
+    "visibleRangeSelectionCount": "{count, plural, =1{已選擇 {count} 項} other{已選擇 {count} 項}}",
+    "@visibleRangeSelectionCount": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangeActionMoveToBase": "移到基礎範圍",
+    "visibleRangeActionMoveToRestriction": "移到額外限制",
+    "visibleRangeActionMoveToSupplement": "移到補充",
+    "visibleRangeActionRename": "重新命名",
+    "visibleRangeActionDelete": "刪除",
+    "visibleRangeActionActivateReplace": "用這些篩選開啟媒體集",
+    "visibleRangeActionActivateAppend": "把這些篩選追加到媒體集",
+    "visibleRangeRenameTitle": "規則名稱",
+    "visibleRangeDeleteConfirm": "{count, plural, =1{刪除 {count} 條規則？} other{刪除 {count} 條規則？}}",
+    "@visibleRangeDeleteConfirm": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangeLock": "鎖定可見範圍",
+    "visibleRangeUnlock": "解鎖可見範圍",
+    "visibleRangeLockedReadOnly": "已鎖定。解鎖前無法編輯。",
+    "visibleRangeLockSheetTitle": "鎖定可見範圍",
+    "visibleRangeLockSheetPreset": "權限",
+    "visibleRangeLockSheetReadOnly": "只讀",
+    "visibleRangeLockSheetManageable": "可整理",
+    "visibleRangeLockSheetFull": "完全訪問",
+    "visibleRangePermissionShare": "允許分享",
+    "visibleRangePermissionDelete": "允許刪除",
+    "visibleRangePermissionEdit": "允許編輯",
+    "visibleRangePermissionMove": "允許移動",
+    "visibleRangePermissionRename": "允許重新命名",
+    "visibleRangePermissionHide": "允許隱藏",
+    "visibleRangePermissionVault": "允許訪問保險庫",
+    "visibleRangePermissionTrash": "允許訪問資源回收桶",
+    "visibleRangePermissionMetadata": "允許顯示元資料",
+    "visibleRangeLockConfirm": "鎖定",
+    "visibleRangeAbout": "關於可見範圍",
+    "visibleRangeAboutWallpaper": "關於分組桌布",
+    "visibleRangeMore": "更多",
+    "visibleRangeManagementBlocked": "解鎖可見範圍後才能修改。",
+    "visibleRangePinAction": "固定到可見範圍",
+    "visibleRangePinTitle": "固定到可見範圍 / 桌布",
+    "visibleRangePinFilters": "篩選條件",
+    "visibleRangePinName": "名稱",
+    "visibleRangePinDescription": "描述",
+    "visibleRangePinGroups": "新增到分組",
+    "visibleRangeCurrentGroup": "當前分組",
+    "visibleRangeOutsideConditions": "組外",
+    "visibleRangeOutsideHint": "應用於所有媒體集分組",
+    "visibleRangeGroupNew": "新建分組",
+    "visibleRangeGroupName": "分組名稱",
+    "visibleRangeGroupEdit": "編輯分組",
+    "visibleRangeGroupEditCurrent": "編輯當前分組",
+    "visibleRangeGroupRename": "重新命名分組",
+    "visibleRangeGroupDelete": "刪除分組",
+    "visibleRangeShortcutAction": "建立快捷方式",
+    "visibleRangeShortcutDialogTitle": "範圍快捷方式",
+    "visibleRangeShortcutName": "快捷方式名稱",
+    "visibleRangeShortcutCoverChange": "選擇封面",
+    "visibleRangeShortcutKeepIcon": "除非選擇新封面，否則固定圖示保持不變。",
+    "visibleRangeShortcutBehavior": "開啟時",
+    "visibleRangeShortcutBehaviorLock": "鎖定",
+    "visibleRangeShortcutBehaviorLockHint": "切換到此範圍並鎖定。",
+    "visibleRangeShortcutBehaviorToggle": "切換鎖定",
+    "visibleRangeShortcutBehaviorToggleHint": "鎖定未鎖定的範圍，或解鎖已鎖定的範圍。",
+    "visibleRangeShortcutBehaviorAccept": "接受現有鎖定",
+    "visibleRangeShortcutBehaviorAcceptHint": "開啟此範圍，除非已有其他範圍被鎖定。",
+    "visibleRangeShortcutPreset": "鎖定權限",
+    "visibleRangeShortcutWhenLocked": "當其他範圍已被鎖定時",
+    "visibleRangeShortcutWhenLockedSwitch": "切換到此範圍",
+    "visibleRangeShortcutWhenLockedKeep": "保持已鎖定的範圍",
+    "visibleRangeShortcutPinNote": "切換現有鎖定時，儲存時需輸入一次可見範圍密碼。之後開啟此快捷方式不會再次詢問。",
+    "visibleRangeShortcutSave": "建立",
+    "visibleRangeShortcutUpdate": "更新",
+    "visibleRangeShortcutUnsupported": "此桌面無法在此 Android 版本上固定可編輯的快捷方式。需要 Android 8 或更高版本，並且桌面支援該功能。",
+    "visibleRangeShortcutFailed": "建立快捷方式失敗。",
+    "visibleRangeEntrySetLabel": "{count, plural, =1{已選擇 1 張照片} other{已選擇 {count} 張照片}}",
+    "@visibleRangeEntrySetLabel": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "visibleRangeTemporaryTitle": "臨時可見",
+    "visibleRangeTemporaryName": "名稱（可選）",
+    "visibleRangeTemporaryMode": "臨時",
+    "visibleRangeTemporaryModeHint": "自動結束，並返回你正在瀏覽的分組。",
+    "visibleRangeTemporaryDuration": "保持可見時長",
+    "visibleRangeTemporaryDuration5": "5 分鐘",
+    "visibleRangeTemporaryDuration15": "15 分鐘",
+    "visibleRangeTemporaryDuration30": "30 分鐘",
+    "visibleRangeTemporaryDuration60": "1 小時",
+    "visibleRangeTemporaryDuration120": "2 小時",
+    "visibleRangeTemporaryDurationManual": "直到我手動結束",
+    "visibleRangeTemporaryLock": "顯示期間鎖定",
+    "visibleRangeTemporaryLockHint": "只讀並允許分享。鎖定還會凍結媒體集和組外規則，直到臨時檢視結束。",
+    "visibleRangeTemporaryShow": "暫時顯示",
+    "visibleRangeTemporaryKeep": "保留為媒體集",
+    "visibleRangeTemporaryStarted": "臨時檢視已開始",
+    "visibleRangeTemporaryCreated": "媒體集已建立",
+    "visibleRangeTemporaryEndsAt": "臨時 · {time} 結束",
+    "@visibleRangeTemporaryEndsAt": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "visibleRangeTemporaryManual": "臨時 · 直到你手動結束",
+    "visibleRangeTemporaryKeepAction": "保留媒體集",
+    "visibleRangeTemporaryEndAction": "結束臨時檢視",
+    "visibleRangeTemporaryKept": "已保留為媒體集",
+    "visibleRangeTemporaryEnded": "臨時檢視已結束",
+    "visibleRangeTemporaryEndConfirm": "結束此臨時檢視？為其建立的媒體集將被刪除。",
+    "visibleRangeCollectionAddAction": "新增到媒體集…",
+    "visibleRangeCollectionRemoveAction": "從媒體集中移除",
+    "visibleRangeCollectionAddTitle": "新增到媒體集",
+    "visibleRangeCollectionNewTitle": "新建媒體集",
+    "visibleRangeCollectionMembers": "{count, plural, =1{1 個成員} other{{count} 個成員}}",
+    "@visibleRangeCollectionMembers": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "visibleRangeCollectionAddConfirm": "新增",
+    "visibleRangeCollectionAddEmpty": "還沒有媒體集。",
+    "visibleRangeCollectionAdded": "{count, plural, =1{已將 1 張照片新增到 {name}} other{已將 {count} 張照片新增到 {name}}}",
+    "@visibleRangeCollectionAdded": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "visibleRangeCollectionAddedToTargets": "{count, plural, =1{已新增到 1 個媒體集} other{已新增到 {count} 個媒體集}}",
+    "@visibleRangeCollectionAddedToTargets": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "visibleRangeCollectionRemoved": "{count, plural, =1{已從 {name} 移除 1 張照片} other{已從 {name} 移除 {count} 張照片}}",
+    "@visibleRangeCollectionRemoved": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            },
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "visibleRangeCollectionUnchanged": "無變化",
+    "visibleRangeCollectionUndo": "復原",
+    "visibleRangeGroupMoveLeft": "向左移動分組",
+    "visibleRangeGroupMoveRight": "向右移動分組",
+    "visibleRangeGroupZeroReadOnly": "分組 0 為「不限」。請建立分組以儲存篩選條件。",
+    "visibleRangeGroupEditorTitle": "編輯分組",
+    "visibleRangeGroupCloseConfirm": "儲存對此分組的更改？",
+    "visibleRangeGroupMissing": "此分組已不存在。",
+    "visibleRangeGroupSaveChanges": "儲存",
+    "visibleRangeGroupDiscardChanges": "放棄",
+    "visibleRangeGroupDeleteConfirm": "刪除 {name}？",
+    "@visibleRangeGroupDeleteConfirm": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "visibleRangePinGroupBase": "基礎範圍",
+    "visibleRangePinGroupRestriction": "限制",
+    "visibleRangePinGroupSupplement": "補充",
+    "visibleRangePinGroupGallery": "普通分組",
+    "visibleRangePinGroupOutside": "組外分組",
+    "visibleRangePinBadgeRestriction": "AND",
+    "visibleRangePinBadgeSupplement": "OR",
+    "visibleRangePinGroupWallpaper": "桌布分組",
+    "visibleRangePinTargetWallpaperOwner": "桌布分組 · {owner}",
+    "@visibleRangePinTargetWallpaperOwner": {
+        "placeholders": {
+            "owner": {
+                "type": "String"
+            }
+        }
+    },
+    "visibleRangePinInjection": "注入選項",
+    "visibleRangePinInjectionHint": "「自動」僅在尚無條件的組中啟用條件。",
+    "visibleRangePinInjectionAuto": "自動",
+    "visibleRangePinInjectionEnable": "寫入並啟用",
+    "visibleRangePinInjectionPark": "僅寫入",
+    "visibleRangePinRemember": "記住注入選項",
+    "visibleRangePinRememberInjectionHint": "只記住上方的注入模式。角色、追加/取代和寫回目標不會被記住。",
+    "visibleRangePinRole": "角色",
+    "visibleRangePinRoleAuto": "自動拆分",
+    "visibleRangePinRoleCustom": "自定",
+    "visibleRangePinWriteMode": "現有條件",
+    "visibleRangePinWriteAppend": "追加",
+    "visibleRangePinWriteReplace": "取代",
+    "visibleRangePinWriteModeHint": "追加會保留分組的條件並新增新條件；取代則先丟棄原有條件。",
+    "visibleRangePinTargets": "目標",
+    "visibleRangePinTargetGallery": "相簿",
+    "visibleRangePinConfirm": "固定",
+    "visibleRangePinNoGroup": "請至少選擇一個分組。",
+    "visibleRangePinNoTarget": "請至少選擇一個目標。",
+    "visibleRangePinNewGroupInactive": "確認後建立；在你選擇它之前，它既不是當前分組，也未啟用。",
+    "visibleRangePinNewGroupRename": "重新命名",
+    "visibleRangePinNewGroupRemove": "刪除",
+    "visibleRangePinNewGroupLine": "新分組：{name}（未啟用）",
+    "@visibleRangePinNewGroupLine": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "visibleRangePinNewGroupUnnamedLine": "新分組（未啟用）",
+    "visibleRangePinCreatedDone": "已建立 {created, plural, =1{1 個分組} other{{created} 個分組}}（未啟用），並儲存到 {pinned, plural, =1{{pinned} 個目標} other{{pinned} 個目標}}",
+    "@visibleRangePinCreatedDone": {
+        "placeholders": {
+            "created": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "pinned": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangePinCreatedPartial": "已建立 {created, plural, =1{1 個分組} other{{created} 個分組}}（未啟用），儲存到 {pinned, plural, =1{{pinned} 個目標} other{{pinned} 個目標}}，跳過 {skipped}",
+    "@visibleRangePinCreatedPartial": {
+        "placeholders": {
+            "created": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "pinned": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "skipped": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangePinCreatedAndWriteBack": "已建立 {created, plural, =1{1 個分組} other{{created} 個分組}}（未啟用），儲存到 {pinned, plural, =1{{pinned} 個目標} other{{pinned} 個目標}}，寫回 {written, plural, =1{{written} 個目標} other{{written} 個目標}}",
+    "@visibleRangePinCreatedAndWriteBack": {
+        "placeholders": {
+            "created": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "pinned": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "written": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangePinDone": "{pinned, plural, =1{已固定到 {pinned} 個目標} other{已固定到 {pinned} 個目標}}",
+    "@visibleRangePinDone": {
+        "placeholders": {
+            "pinned": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangePinPartial": "已固定到 {pinned}，跳過 {skipped}",
+    "@visibleRangePinPartial": {
+        "placeholders": {
+            "pinned": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "skipped": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangePinSkipped": "{count, plural, =1{已跳過 {count} 個目標} other{已跳過 {count} 個目標}}",
+    "@visibleRangePinSkipped": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangePinAndWriteBack": "已固定到 {pinned}，寫回 {written}",
+    "@visibleRangePinAndWriteBack": {
+        "placeholders": {
+            "pinned": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "written": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangeApplyToMediaSet": "應用到媒體集",
+    "visibleRangePinGroupInactiveHint": "桌布分組收到的條件不帶任何標記：開啟分組頁可選擇主屏、鎖屏或兩者使用這些條件。",
+    "visibleRangeWriteBackSection": "寫回規則",
+    "visibleRangeWriteBackHint": "當前篩選會覆蓋選中的目標。基礎只改它所屬的範圍，不改共享預設。",
+    "visibleRangeWriteBackExpected": "預期寫入位置",
+    "visibleRangeWriteBackEmpty": "還沒有規則被應用到媒體集。",
+    "visibleRangeWriteBackNone": "不會寫入任何內容。",
+    "visibleRangeWriteBackTargetLine": "{owner} · {kind}",
+    "@visibleRangeWriteBackTargetLine": {
+        "placeholders": {
+            "owner": {
+                "type": "String"
+            },
+            "kind": {
+                "type": "String"
+            }
+        }
+    },
+    "visibleRangeOwnerWithNumber": "組 {number} · {name}",
+    "@visibleRangeOwnerWithNumber": {
+        "placeholders": {
+            "number": {
+                "type": "int"
+            },
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "visibleRangeWriteBackDone": "{count, plural, =1{已寫回 {count} 個目標} other{已寫回 {count} 個目標}}",
+    "@visibleRangeWriteBackDone": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangeWriteBackPartial": "已寫回 {written}，跳過 {skipped}",
+    "@visibleRangeWriteBackPartial": {
+        "placeholders": {
+            "written": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "skipped": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "visibleRangeEditNameDescription": "編輯名稱和描述",
+    "visibleRangePresetImage": "圖片",
+    "visibleRangePresetVideo": "影片",
+    "visibleRangePresetNotVideo": "非影片",
+    "visibleRangePresetFavourite": "收藏",
+    "visibleRangePresetRating5": "5 星",
+    "visibleRangePresetRating4": "4 星及以上",
+    "visibleRangePresetRating3": "3 星及以上",
+    "visibleRangePresetPortrait": "豎圖",
+    "visibleRangePresetLandscape": "橫圖",
+    "visibleRangePresetPanorama": "全景圖",
+    "visibleRangePresetRaw": "RAW",
+    "visibleRangePresetMotionPhoto": "動態相片",
+    "visibleRangePresetCamera": "DCIM（含子目錄）",
+    "visibleRangePresetCameraAlbum": "相機相簿",
+    "visibleRangePresetScreenshots": "截圖相簿",
+    "visibleRangePresetPictures": "Pictures（含子目錄）",
+    "visibleRangePresetPicturesAlbum": "Pictures 相簿",
+    "visibleRangePresetCameraRecent6h": "相機 · 最近 6 小時",
+    "visibleRangePresetRecent6h": "最近 6 小時",
+    "visibleRangePresetRecent12h": "最近 12 小時",
+    "visibleRangePresetRecent24h": "最近 24 小時",
+    "visibleRangePresetRecent7d": "最近 7 天",
+    "visibleRangePresetSizeAtMost5mb": "檔案 ≤ 5 MB",
+    "visibleRangePresetSizeAtMost20mb": "檔案 ≤ 20 MB",
+    "visibleRangePresetSizeOver20mb": "檔案 > 20 MB",
+    "visibleRangePresetAnimated": "動畫",
+    "visibleRangePresetNotCamera": "非相機目錄",
+    "visibleRangePresetNotPortrait": "非豎圖",
+    "visibleRangePresetNotLandscape": "非橫圖",
+    "visibleRangeGroupsManage": "管理分組",
+    "visibleRangeGroupsManageHint": "停用的分組會保留條件，但不顯示在可見範圍頁，也不會生效。",
+    "visibleRangeGroupsEnabled": "已啟用",
+    "visibleRangeGroupsDisabled": "已停用",
+    "visibleRangeGroupDuplicate": "複製分組",
+    "visibleRangeGroupCopyName": "{name} 副本",
+    "@visibleRangeGroupCopyName": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "visibleRangeGroupDuplicated": "已複製分組",
+    "visibleRangeSearchHint": "篩選範圍",
+    "visibleRangeView": "檢視",
+    "visibleRangeSort": "排序",
+    "visibleRangeSortDefault": "預設順序",
+    "visibleRangeSortName": "名稱",
+    "visibleRangeSortDate": "日期",
+    "visibleRangeSortCount": "數量",
+    "visibleRangeSortReverse": "反向",
+    "visibleRangeLayout": "佈局",
+    "visibleRangeLayoutGrid": "網格",
+    "visibleRangeLayoutList": "列表",
+    "visibleRangeZoomIn": "放大圖塊",
+    "visibleRangeZoomOut": "縮小圖塊",
+    "visibleRangeAdd": "新增",
+    "visibleRangeNoCandidates": "這裡還沒有內容。",
+    "visibleRangeActiveStyle": "當前範圍樣式",
+    "visibleRangeActiveStyleSection": "分組",
+    "visibleRangeActiveStyleChips": "標籤",
+    "visibleRangeActiveStyleTiles": "圖塊",
+    "visibleRangeEditRule": "編輯規則",
+    "aboutVisibleRangeTitle": "關於可見範圍",
+    "aboutWallpaperTitle": "關於分組桌布",
+    "aboutVisibleRangeWhat": "1. 可見範圍是什麼\n• 它決定相簿瀏覽顯示哪些照片和影片。檔案不會被移動、複製或藏到別處。\n• 它作用於媒體集、相簿列表、標籤、地點、格式、搜尋建議、計數和封面。\n• 它不改變分組桌布。桌布組有各自的範圍和自己的瀏覽開關。\n• 相簿只有一套可見範圍。只有桌布組才有多套。\n• 可見範圍限制僅在本 App 內有效，其它軟體不受任何影響。",
+    "aboutVisibleRangeParts": "2. 三個部分\n• 基礎來源（OR）：第一項「不限」固定、不可刪除。其餘是來源（內建預設或你自己儲存的範圍），多個來源是並集，不是單選。\n• 額外限制（AND）：在基礎之上再收窄。內建限制預設關閉，列在這裡。\n• 補充（OR）：把被篩掉的再加回來。內建補充預設關閉，列在補充分割槽。\n• 限制順序：先限制後補充，或先補充後限制。每套可見範圍各自儲存。\n• 每一步都顯示數量。生效的條件會彙總在最後，第一位是結果；桌布頁上就是亮燈的那個 surface。\n• 選擇「不限」會暫停基礎來源而不是刪除它們，額外限制和補充會保留。",
+    "aboutVisibleRangeRestricted": "3. 不限與受限\n• 不限：沒有生效的基礎來源，且沒有任何生效的額外限制組。補充不影響這個判斷。\n• 受限：有基礎來源生效，或至少有一個額外限制組。\n• 例：基礎來源為「不限」+ 只有補充，仍然是「不限」，因為結果還是全部；補充只改變最終集合。\n• 桌布頁的「可用桌布 / 可用桌布（瀏覽功能受限中）」用同一規則判斷。",
+    "aboutVisibleRangeActivate": "4. 啟用與編輯\n• 長按候選項進入多選。可選中基礎來源（「不限」除外）、限制或補充。\n• more →「應用到媒體集」會用選中項篩選的並集（去重）追加到媒體集並開啟；單選就是一條。\n• 固定彈窗裡的「寫回規則」會記住所有這樣用過的目標，並把當前篩選覆蓋寫回。基礎只改它所屬的範圍。\n• 單條規則的編輯器仍可取代/追加、移動、重新命名或刪除。\n• 啟用只改媒體集的瀏覽篩選，不繞過可見範圍；結果為空就顯示為空。",
+    "aboutVisibleRangeLock": "5. 鎖定與權限\n• 浮動按鈕用於鎖定/解鎖。細緻鎖定先設權限再鎖。\n• 預設只讀並允許分享。每套可見範圍可以單獨設定刪除、編輯、保險箱、資源回收桶和元資料權限。\n• 鎖定期間不能切換或編輯範圍，能繞過篩選的入口會按範圍過濾。\n• 鎖是防本相簿內隨手翻看，不是安全邊界。它不加密、不改變你的檔案。清除 App 資料、換 App 或用 root 仍可繞過，但至少不是「不小心看到」。",
+    "aboutVisibleRangeLockPin": "5a. 可見範圍密碼\n• 上鎖是直接生效的，不需要輸入密碼。解鎖、修改鎖的權限、以及在瀏覽被鎖定的桌布分組時臨時忽略可見範圍，都需要輸入密碼。\n• 預設密碼是 1234，不強制修改；沒有按下鎖之前不會鎖定任何東西。\n• 修改密碼需要先輸入舊密碼。\n• 沒有找回功能：清除應用資料或重灌是唯一的重置方式。\n• 這個密碼和桌布分組密碼互相獨立，修改其中一個不會影響另一個。",
+    "aboutVisibleRangeWallpaper": "6. 與桌布的關係\n• 可見範圍和桌布組分開儲存。瀏覽同時受兩者約束：可見範圍 AND 桌布頁當前選中分組的範圍。\n• 只要桌布頁選中的組不是 0，該組範圍就和可見範圍一樣對整個 App 生效：媒體集、相簿、搜尋及其它瀏覽頁都會遵循它。切到組 0、關閉桌布頁或其入口、程序重啟都會解除。\n• 組範圍與分組桌布是否啟用、正在播放哪一組無關：只看桌布頁當前選中的組。\n• 桌布（動態桌布或媒體集預覽）只使用圖片，影片不參與。\n• 「可用桌布 / 可用桌布（瀏覽功能受限中）」描述的是相簿瀏覽是否受限，不是桌布本身是否受限。",
+    "aboutVisibleRangeDefaults": "7. 預設值與恢復\n• 內建候選項覆蓋三個部分：基礎來源候選是預設，限制和補充候選是預設關閉的規則。\n• 預設目錄只屬於可見範圍頁。桌布組永遠不顯示、也不複製它：桌布組的條件來自「固定到可見範圍」。\n• 「重新加入預設限制」會恢復內建預設和規則，按 id 和篩選指紋去重。\n• 基礎來源、限制、補充都可以自定義：內建基礎來源預設只讀，內建規則可以像自己的規則一樣啟用、改名或刪除。\n• More →「管理分組」可以隱藏分組而不刪除條件；設定 ›「可見與桌布」裡也有同一入口。組 0 總是啟用，隱藏的分組不會出現在儲存目標裡。\n• 分組可以複製。副本保留來源的條件和啟用狀態，但預設解鎖，也不會自動成為當前分組。\n• 預設值是資料而不是程式碼。內建預設引用的目錄在這台裝置上取不到時：可見範圍直接不提供該候選，桌布組則什麼都不顯示而不是顯示全部——用來隱藏私密照片的範圍必須朝「什麼也不給看」失敗，絕不能朝「全部」失敗。",
+    "aboutWallpaperWhat": "這是什麼\n• 分組桌布是一個 Aves + Muzei 風格的動態桌布。\n• 它等價於一個 Muzei 桌布源：全部圖片 * 當前桌布組的可見範圍。\n• 影片不參與。它們像在 Muzei 裡一樣被排除，也不會出現在篩選 chip 裡。",
+    "aboutWallpaperMuzei": "與 Muzei 的關係\n• 兩者都基於同一套技術實現，互相獨立，但同一時間只有一個在生效。\n• 啟用分組桌布會取代 Muzei；啟用 Muzei 會取代分組桌布。\n• 本功能不支援單張桌布。需要單張請用 Muzei 桌布設定。",
+    "aboutWallpaperGroups": "桌布組\n• 組 0 = 無桌布組影響。它永不修改當前桌布，也不是單張模式。\n• 組 1..n 各自儲存獨立的可見範圍：基礎、限制、補充和順序。\n• 主屏和鎖屏共用這套範圍。每個條件只存一次，並帶主屏 / 鎖屏標記，所以頁面只列一次，只有亮燈的那個介面能被編輯。\n• 頁面最後是兩個介面。亮燈的是正在編輯的那個，另一個只顯示它用到的條件。可在 更多選單裡切換。\n• 開啟桌布前就可以給主屏和鎖屏分配條件。拆分會被儲存，桌布啟用後立即採用。\n• 「單獨鎖屏」讓鎖屏使用自己的一套誘餌條件，主屏保留該組的範圍，這樣把手機遞出去時不會暴露主屏正在播放什麼。它的條件仍是普通條件：給鎖屏打標記後只影響鎖屏。\n• 組裡永遠不出現相簿頁的內建預設或規則：那些只屬於相簿可見範圍頁。條件只能從媒體集透過「固定到可見範圍」加到組裡；新固定的條件預設不帶任何標記，由主屏和鎖屏各自決定是否使用。\n• 每組首位是「無 filters」：它把當前介面在所有條件上的標記去掉，但不會刪除任何條件。\n• 內建預設是 1/2/3：1 Pictures 目錄、2 DCIM 目錄、3 全部。它們來自內建列表，只作演示，可以修改。每組還會帶四個方向條件：橫屏、豎屏、非橫屏、非豎屏。主屏使用非豎屏，鎖屏使用豎屏；鎖屏條件只在拆分開啟後才生效。\n• 內建名稱跟隨 App 語言。一旦你改了組名，就保留你的名字，任何更新都不會覆蓋。\n• 內建目錄在這台裝置上取不到時，該組什麼都不顯示而不是顯示全部：涉及隱私的範圍必須朝「什麼也不給看」失敗。\n• 切換到沒有圖片的組不會做任何事。\n• 通知欄只輪換啟用的組 1..m；當前組是實際桌布正在使用的組。\n• 組 0 固定第一，不編號、不拖動。1..m 是啟用段，m+1..n 是未啟用段；拖動只在段內生效。\n• 刪除或停用當前組會退回 0，桌布保持不變，直到你切到別的組。\n• 序號自動生成、不能手改。當前組跟著內容走，通知欄隨之更新。",
+    "aboutWallpaperAvailability": "可用桌布 / 可用桌布（瀏覽功能受限中）\n• 這描述的是相簿瀏覽是否受限，不是桌布。\n• 可用桌布：基礎是「不限」，且沒有額外限制組。補充不影響。\n• 可用桌布（瀏覽功能受限中）：基礎不是「不限」，或至少有一個額外限制組。\n• 可見範圍未鎖定時，桌布頁的 more 可以臨時解除或恢復限制。它只影響桌布頁的瀏覽，離開後自動恢復；實際桌布不受影響。\n• 已鎖定的可見範圍不能臨時解除。",
+    "aboutWallpaperSync": "儲存、同步與放棄\n• 桌布頁上的編輯是記憶體草稿：只有儲存時才寫入資料庫，桌布也只在儲存後才變化。\n• 「儲存當前改動」把組及其範圍一次性寫回資料庫。\n• 「立刻同步桌布設定」不等桌布間隔，立即讓已儲存的組生效；分組桌布開啟時才可用。\n• 「放棄改動」丟棄草稿，回到已儲存狀態。\n• 開啟桌布頁時，瀏覽會同時疊加相簿可見範圍；該範圍未鎖定時，More 裡可以臨時忽略它，離開桌布頁自動恢復。若相簿範圍讓某個組什麼都看不到，媒體集會說明原因並提供同樣的一鍵忽略。\n• 動態桌布永遠不使用相簿可見範圍：它只用當前組啟用的條件。",
+    "aboutWallpaperScroll": "滾動效果\n• 開啟時桌布保留照片的完整寬度，鋪滿主螢幕的滾動範圍，左右滑動桌面可以看到照片的其餘部分；鎖屏不滾動，顯示中間那一段。\n• 關閉時照片按螢幕裁切，不隨桌面移動。\n• 這個開關對分組桌布全域性生效，不屬於某個分組；切換後會重新烘焙當前照片。",
+    "aboutWallpaperNotification": "通知\n• 分組桌布可以顯示一條通知，包含當前分組、當前照片，以及切換照片/分組的按鈕。「通知顯示位置」可以選擇它出現在鎖屏、通知欄、兩處，或都不顯示；都不顯示時桌布照常按所選分組輪換，只是沒有常駐通知和鎖屏快捷操作。\n• 在「設定 › 可見與桌布 › 通知按鈕組」裡可以選解鎖時預設顯示哪一組：桌布操作（上一張/下一張）或分組操作（上一組/下一組和分組鎖）。鎖屏總是顯示分組操作；通知展開後的第一個按鈕仍可臨時切換當前這一組。\n• 部分手機需要先在系統設定裡把「分組桌布」這條通知設為重要並允許在鎖屏顯示，鎖屏上才會出現它。各機型措辭不同，請到該應用的通知設定裡找這條通知。\n• 關閉通知或只選一處顯示時，部分手機可能更容易在後臺回收這個桌布服務。如果桌布停止，重新設定一次桌布即可。",
+    "aboutWallpaperLock": "鎖定分組\n• 在桌布頁選單中選擇「鎖定當前分組」，或在檢視頁（檢視手勢／通知欄正文開啟）的選單裡鎖定。上鎖直接生效、不需要密碼；解鎖需要輸入分組密碼。\n• 鎖定後只能檢視組 0（全部圖片）和當前鎖定的組。切換到其它組、修改鎖定組的規則、管理分組、把內容固定到分組、設為當前桌布、通知欄與檢視頁的分組按鈕都會置灰或拒絕。\n• 檢視頁也可以刪除當前照片，資源回收桶和確認流程與相簿檢視器一致；刪除後會切到下一張。如果刪的是該組最後一張，這組不再更新桌布，畫面停留在最後一張。\n• 仍允許關閉桌布頁：關閉後瀏覽恢復正常，鎖保持不變；再次開啟桌布頁仍顯示鎖定的組。\n• 鎖狀態和密碼在離開 App、程序重啟後都保留。只有解鎖、清除應用資料或重灌才會解除。\n• 預設密碼是 1234，不強制修改；修改密碼需要先輸入舊密碼，且沒有找回功能。\n• 這個密碼和可見範圍密碼互相獨立。兩者都不參與設定匯入匯出，也都不是針對 root、adb 或同等權限應用的安全邊界。",
+    "aboutWallpaperOverwrite": "被其他桌布取代\n• 系統只有一個桌布位置：設定其他桌布（動態或靜態），或其他應用按計劃修改桌布，都會把分組桌布取代掉，桌布隨之停用。\n• 發生這種情況時應用會提示一次；這個提示可以關閉。\n• 在本頁重新設定桌布即可重新開啟。",
+    "aboutVisibleRangeOrderNote": "從可見範圍頁進入時先顯示可見範圍說明；從桌布頁進入時先顯示桌布說明。兩頁都能讀到全部內容。",
+    "wallpaperGroupNone": "無桌布組影響",
+    "wallpaperGroupDefaultAll": "全部",
+    "wallpaperGroupDefaultDcim": "DCIM",
+    "wallpaperGroupDefaultPictures": "Pictures",
+    "wallpaperGroupsTitle": "桌布組",
+    "wallpaperGroupCurrentTag": "當前",
+    "wallpaperGroupDisabledTag": "未啟用",
+    "wallpaperGroupNoneBody": "組 0 不修改桌布，也沒有自己的可見範圍。",
+    "wallpaperGroupsEmpty": "還沒有桌布組。",
+    "wallpaperGroupFallbackName": "桌布組 {number}",
+    "@wallpaperGroupFallbackName": {
+        "placeholders": {
+            "number": {
+                "type": "int"
+            }
+        }
+    },
+    "wallpaperGroupSetCurrentAsWallpaper": "設當前組為桌布",
+    "wallpaperGroupDisableWallpaper": "停用分組桌布",
+    "wallpaperGroupAlreadyPlaying": "該組已經是當前桌布",
+    "wallpaperGroupAlreadyDisabled": "分組桌布已停用",
+    "wallpaperGroupWallpaperSet": "桌布已設為「{name}」。",
+    "@wallpaperGroupWallpaperSet": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperGroupWallpaperDisabled": "分組桌布已停用，保留當前畫面。",
+    "wallpaperGroupCapabilityTitle": "此裝置上受限",
+    "@wallpaperGroupCapabilityTitle": {
+        "description": "Title of the one-time warning shown before applying the wallpaper on a device whose home screen cannot run or pan it"
+    },
+    "wallpaperGroupCapabilityNoHome": "此裝置僅允許在鎖屏上使用第三方動態桌布。主螢幕會保留靜態圖片。",
+    "@wallpaperGroupCapabilityNoHome": {
+        "description": "Warning body when the home screen is known not to host a third-party live wallpaper"
+    },
+    "wallpaperGroupCapabilityNoPan": "此桌面不會在主螢幕頁之間平移桌布，因此不會出現滾動效果。",
+    "@wallpaperGroupCapabilityNoPan": {
+        "description": "Warning body when the launcher is measured not to pan the wallpaper"
+    },
+    "wallpaperGroupCapabilityNarrow": "桌布將使用螢幕尺寸的畫面，而不是寬幅畫面。",
+    "@wallpaperGroupCapabilityNarrow": {
+        "description": "Warning body explaining that the frames no longer keep the photo's whole width when the device cannot pan"
+    },
+    "wallpaperGroupCapabilityContinue": "仍然應用",
+    "@wallpaperGroupCapabilityContinue": {
+        "description": "Confirmation button of the capability warning"
+    },
+    "wallpaperGroupStatusLockOnly": "僅在鎖屏上執行",
+    "@wallpaperGroupStatusLockOnly": {
+        "description": "Status of the current group when the system bound this wallpaper to the lock screen and left a static wallpaper on the home screen"
+    },
+    "wallpaperScrollEffectUnsupported": "不可用：此桌面不會平移桌布",
+    "@wallpaperScrollEffectUnsupported": {
+        "description": "Note under the home scroll effect switch when the device cannot pan the wallpaper"
+    },
+    "wallpaperGroupStopped": "桌布已停止",
+    "wallpaperGroupEnable": "啟用",
+    "wallpaperGroupDisable": "停用",
+    "wallpaperGroupRename": "重新命名分組",
+    "wallpaperGroupAdd": "新增分組",
+    "wallpaperGroupDelete": "刪除當前組",
+    "wallpaperGroupMoveUp": "上移",
+    "wallpaperGroupMoveDown": "下移",
+    "wallpaperGroupDeleteConfirm": "刪除當前組及其可見範圍？",
+    "wallpaperGroupDeleteSelected": "刪除所選分組",
+    "wallpaperGroupDeleteSelectedConfirm": "刪除所選桌布組及其可見範圍？",
+    "wallpaperGroupNameTitle": "分組名稱",
+    "wallpaperGroupKeepOne": "至少保留一個分組。",
+    "wallpaperGroupSwitcherStyle": "分組切換樣式",
+    "wallpaperGroupSwitcherChips": "Chips",
+    "wallpaperGroupSwitcherSections": "區塊",
+    "wallpaperGroupSwitcherGrid5": "5 列",
+    "wallpaperGroupViewing": "當前檢視",
+    "wallpaperGroupPlaying": "桌布正在使用",
+    "wallpaperGroupEnabled": "已啟用",
+    "wallpaperGroupPaused": "已啟用，未顯示",
+    "groupedWallpaperEffectsSync": "同步給其它組",
+    "groupedWallpaperEffectsSyncTitle": "同步特效到",
+    "groupedWallpaperEffectsSyncHint": "選中的組會使用同一份家屏/鎖屏特效。",
+    "groupedWallpaperEffectsSyncEmpty": "請至少選擇一個組。",
+    "groupedWallpaperEffectsSyncDone": "已同步。",
+    "groupedWallpaperEffectsNoPreview": "這個組當前不在桌布上，改動會在它下次播放時生效。",
+    "groupedWallpaperEffectsLook": "模糊與色調",
+    "groupedWallpaperEffectsMore": "更多操作",
+    "groupedWallpaperEffectsAbout": "關於特效",
+    "@groupedWallpaperEffectsAbout": {
+        "description": "Overflow-menu entry and page title of the effects manual"
+    },
+    "groupedWallpaperEffectsAboutScopeTitle": "主螢幕與鎖屏各自獨立",
+    "groupedWallpaperEffectsAboutScopeBody": "兩塊螢幕各自儲存模糊、變暗、灰度和影像適配。開啟聯動時，會把當前螢幕的模糊、變暗、灰度複製到另一屏；影像適配總是按屏設定，因為兩塊螢幕的形狀不同。",
+    "groupedWallpaperEffectsAboutApplyTitle": "修改何時生效",
+    "groupedWallpaperEffectsAboutApplyBody": "每次修改都會立即儲存，並重新生成桌布上正在顯示的那張照片（不會換成別的照片），大約需要一兩秒。若這個組當前不在桌布上，設定會在它下次播放時生效。",
+    "groupedWallpaperEffectsAboutPreviewTitle": "預覽與生成",
+    "groupedWallpaperEffectsAboutPreviewBody": "預覽用同樣的演算法在 GPU 上實時計算模糊、變暗和灰度，所以能跟著滑塊立刻變化。桌布繪製的是生成好的圖片：主螢幕是原圖加上生成的效果圖，鎖屏則是一張最終圖片。",
+    "groupedWallpaperEffectsAboutScrollTitle": "滾動效果",
+    "groupedWallpaperEffectsAboutScrollBody": "在主螢幕上開啟滾動效果時，畫面會保留照片的完整寬度供桌面平移，此時不應用填充方式和旋轉（控制元件會灰顯，但保留已設定的值），因為畫面已經是照片本身的比例。鎖屏不會平移，所以它的影像適配總是生效。從未設定過的組會跟隨裝置：桌面能平移時開關預設開啟。",
+    "groupedWallpaperEffectsAboutRotationTitle": "轉向",
+    "groupedWallpaperEffectsAboutRotationBody": "旋轉固定為 90°。只有方向與螢幕不符、且旋轉確實更划算（長邊至少是短邊的「旋轉閾值」倍，預設 1.2，可在 1.05–2.0 之間調整）的照片才會旋轉。方向由你選擇；選擇隨機時會為每張照片單獨抽籤一次，照片停留期間不會翻轉。",
+    "groupedWallpaperEffectsAboutFitTitle": "填充方式",
+    "groupedWallpaperEffectsAboutFitBody": "填滿螢幕會裁剪照片鋪滿螢幕；完整顯示會保留整張照片並加黑邊；拉伸會分別縮放橫豎方向來鋪滿螢幕。先旋轉，再應用填充方式。",
+    "groupedWallpaperImageFraming": "影像適配",
+    "groupedWallpaperImageFit": "填充方式",
+    "groupedWallpaperImageFitFill": "填滿螢幕",
+    "groupedWallpaperImageFitFit": "完整顯示",
+    "groupedWallpaperImageFitStretch": "拉伸",
+    "groupedWallpaperRotation": "自動旋轉",
+    "groupedWallpaperRotationOff": "關閉",
+    "groupedWallpaperRotationClockwise": "順時針旋轉 90°",
+    "groupedWallpaperRotationCounterClockwise": "逆時針旋轉 90°",
+    "groupedWallpaperRotationRandom": "隨機方向旋轉 90°",
+    "groupedWallpaperRotationHint": "只旋轉方向與螢幕不符的照片，且固定旋轉 90°。",
+    "@groupedWallpaperRotationHint": {
+        "description": "Hint under the rotation setting: the turn is a quarter turn, and only mismatched photos are turned"
+    },
+    "groupedWallpaperRotationThreshold": "旋轉閾值",
+    "@groupedWallpaperRotationThreshold": {
+        "description": "Slider label: how much longer the photo's long side must be than its short side for a turn to be worth it"
+    },
+    "groupedWallpaperRotationThresholdHint": "調高會減少旋轉的照片。主螢幕和鎖屏共用同一閾值。",
+    "@groupedWallpaperRotationThresholdHint": {
+        "description": "Hint under the rotation threshold slider; the group shares one threshold between home and lock"
+    },
+    "groupedWallpaperScrollEffectAuto": "自動：根據桌面能否平移桌布決定。",
+    "@groupedWallpaperScrollEffectAuto": {
+        "description": "Note under the home scroll switch while its value was never chosen and follows the device"
+    },
+    "groupedWallpaperFramingWideNote": "滾動效果會讓畫面保留照片完整寬度供桌面平移，因此不應用填充方式和旋轉。關閉滾動效果後即可調整。",
+    "@groupedWallpaperFramingWideNote": {
+        "description": "Note under the disabled framing controls while the home frame keeps the photo's full width for the launcher to pan"
+    },
+    "wallpaperGroupAllImages": "全圖片",
+    "wallpaperGroupSectionNone": "無",
+    "wallpaperGroupBaseEmpty": "無圖片",
+    "@wallpaperGroupBaseEmpty": {
+        "description": "Label of the base placeholder when a wallpaper group has no source"
+    },
+    "wallpaperGroupDraftUnsaved": "有未儲存改動",
+    "wallpaperGroupSaveChanges": "儲存當前改動",
+    "wallpaperGroupSaved": "已儲存。",
+    "wallpaperGroupDiscardChanges": "放棄改動",
+    "wallpaperGroupDiscardConfirm": "放棄未儲存的桌布組改動？",
+    "wallpaperGroupSyncNow": "立刻同步桌布設定",
+    "wallpaperGroupSyncInactive": "啟用分組桌布後才能立刻同步。",
+    "wallpaperGroupSyncDisabled": "請先重新啟用分組桌布再同步。",
+    "wallpaperGroupSyncDone": "桌布已同步。",
+    "wallpaperGroupEngineStatus": "桌布引擎",
+    "wallpaperGroupEngineUnavailable": "此裝置不支援分組桌布",
+    "wallpaperGroupEngineNeverSynced": "尚未同步",
+    "wallpaperGroupEngineDisabled": "分組桌布已停用",
+    "wallpaperGroupEngineDisabledGroup": "第 {number} 組 {name} · 已停用，保留當前畫面",
+    "@wallpaperGroupEngineDisabledGroup": {
+        "placeholders": {
+            "number": {
+                "type": "int"
+            },
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperGroupEngineShowing": "第 {number} 組 {name} · {entry}",
+    "@wallpaperGroupEngineShowing": {
+        "placeholders": {
+            "number": {
+                "type": "int"
+            },
+            "name": {
+                "type": "String"
+            },
+            "entry": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperGroupEngineLocked": "第 {number} 組 {name} · 已鎖定，保留當前畫面",
+    "@wallpaperGroupEngineLocked": {
+        "placeholders": {
+            "number": {
+                "type": "int"
+            },
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperGroupEngineEmpty": "{name} · 沒有可用圖片",
+    "@wallpaperGroupEngineEmpty": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperGroupEngineFailed": "上次同步失敗",
+    "wallpaperGroupSyncEmpty": "該組沒有可用圖片，桌布保持上一張。",
+    "wallpaperGroupEmptyTitle": "沒有匹配的照片",
+    "wallpaperGroupEmptyMessage": "{group} 沒有照片，因此桌布會保留當前畫面，而不是顯示佔點陣圖。請調整條件或選擇其他分組。",
+    "@wallpaperGroupEmptyMessage": {
+        "placeholders": {
+            "group": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperGroupFailedMessage": "{group} 的桌布更新失敗，因此仍顯示上一張。請重試同步。",
+    "@wallpaperGroupFailedMessage": {
+        "placeholders": {
+            "group": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperGroupSyncLocked": "該組已鎖定，保留當前畫面。",
+    "wallpaperGroupSyncFailed": "桌布同步失敗。",
+    "wallpaperGroupChooserUnavailable": "此裝置沒有可用的桌布選擇器",
+    "wallpaperGroupRestoreLost": "分組桌布已停止，要重新應用嗎？",
+    "wallpaperGroupRestoreReapply": "套用",
+    "wallpaperGroupRestoreDismiss": "稍後",
+    "groupedWallpaperViewEmpty": "分組桌布還沒有可顯示的照片。",
+    "groupedWallpaperViewMissing": "該照片已不在相簿中。",
+    "groupedWallpaperViewOpenGroups": "開啟桌布組",
+    "groupedWallpaperViewOpenInViewer": "檢視器檢視",
+    "groupedWallpaperViewOpenInAlbum": "相簿中檢視",
+    "groupedWallpaperViewWholeGroup": "全組中檢視",
+    "groupedWallpaperViewShare": "分享",
+    "groupedWallpaperViewDelete": "刪除這張",
+    "groupedWallpaperSettingsTitle": "分組桌布設定",
+    "@groupedWallpaperSettingsTitle": {
+        "description": "Title of the consolidated settings page opened from the grouped wallpaper view menu"
+    },
+    "groupedWallpaperSettingsArtworkTap": "輕觸照片標題",
+    "@groupedWallpaperSettingsArtworkTap": {
+        "description": "Setting for where tapping the photo title or info line on the grouped wallpaper view opens it"
+    },
+    "groupedWallpaperViewInfo": "{number} · {group} · {count, plural, =0{暫無照片} =1{1 張} other{{count} 張}}",
+    "@groupedWallpaperViewInfo": {
+        "description": "Bottom info bar of the grouped wallpaper view page: group number, group name and photo count",
+        "placeholders": {
+            "number": {
+                "type": "int"
+            },
+            "group": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "groupedWallpaperViewInfoLock": "{number} · {group}",
+    "@groupedWallpaperViewInfoLock": {
+        "description": "Bottom info bar while the lock screen decoy is shown; the decoy has no count of its own",
+        "placeholders": {
+            "number": {
+                "type": "int"
+            },
+            "group": {
+                "type": "String"
+            }
+        }
+    },
+    "groupedWallpaperViewInfoRotated": "{info}（已旋轉）",
+    "@groupedWallpaperViewInfoRotated": {
+        "description": "Bottom info bar of the grouped wallpaper view page, with the marker appended when the baked frame was turned a quarter turn",
+        "placeholders": {
+            "info": {
+                "type": "String"
+            }
+        }
+    },
+    "groupedWallpaperPadEditorTitle": "檢視頁按鈕",
+    "@groupedWallpaperPadEditorTitle": {
+        "description": "Title of the editor for the wallpaper view page's 3x3 control pad"
+    },
+    "groupedWallpaperPadEditorBanner": "點格子分配動作。選單按鈕必須保留、不能刪除。這些按鈕出現在桌布檢視頁上，不影響桌布本身。",
+    "@groupedWallpaperPadEditorBanner": {
+        "description": "Explains the 3x3 pad editor and that the menu action is mandatory"
+    },
+    "groupedWallpaperPadEditorSlots": "面板佈局",
+    "@groupedWallpaperPadEditorSlots": {
+        "description": "Section title above the fixed 9 cells of the pad editor"
+    },
+    "groupedWallpaperPadEditorAvailable": "可用動作",
+    "@groupedWallpaperPadEditorAvailable": {
+        "description": "Section title above the actions that are not assigned to a cell yet"
+    },
+    "groupedWallpaperPadEditorEmpty": "空",
+    "@groupedWallpaperPadEditorEmpty": {
+        "description": "Label of an unassigned pad cell"
+    },
+    "groupedWallpaperPadEditorClear": "清空此格",
+    "@groupedWallpaperPadEditorClear": {
+        "description": "Action in the slot picker that empties the cell"
+    },
+    "groupedWallpaperPadEditorPickTitle": "選擇動作",
+    "@groupedWallpaperPadEditorPickTitle": {
+        "description": "Title of the sheet that assigns an action to a pad cell"
+    },
+    "groupedWallpaperPadEditorMoreRequired": "選單按鈕必須保留",
+    "@groupedWallpaperPadEditorMoreRequired": {
+        "description": "Snackbar shown when the user tries to remove the mandatory menu button"
+    },
+    "groupedWallpaperPadEditorFit": "面板隨按鈕數量收縮",
+    "@groupedWallpaperPadEditorFit": {
+        "description": "Switch that lets the live pad use a smaller grid than 3x3"
+    },
+    "groupedWallpaperPadEditorFitSubtitle": "動作較少時，實際檢視頁會用更小的網格。編輯器總是顯示 9 個格子。",
+    "@groupedWallpaperPadEditorFitSubtitle": {
+        "description": "Explains the adaptive shape switch"
+    },
+    "groupedWallpaperPadEditorBottomBar": "退化為底部單行欄",
+    "@groupedWallpaperPadEditorBottomBar": {
+        "description": "Switch that replaces the floating pad with one row in the bottom info panel"
+    },
+    "groupedWallpaperPadEditorBottomBarSubtitle": "最多 3 個動作時可用。浮動面板隱藏，按鈕併入底部資訊面板。",
+    "@groupedWallpaperPadEditorBottomBarSubtitle": {
+        "description": "Explains the bottom-bar switch while it is available"
+    },
+    "groupedWallpaperPadEditorBottomBarUnavailable": "僅支援 3 個動作以內。",
+    "@groupedWallpaperPadEditorBottomBarUnavailable": {
+        "description": "Explains why the bottom-bar switch is disabled"
+    },
+    "groupedWallpaperPadEditorFull": "9 個格子已滿",
+    "@groupedWallpaperPadEditorFull": {
+        "description": "Shown instead of the available-actions list when every pad cell is assigned"
+    },
+    "groupedWallpaperPadActionMore": "選單",
+    "@groupedWallpaperPadActionMore": {
+        "description": "Pad action that opens the view page's overflow menu"
+    },
+    "groupedWallpaperPadActionSwitchSurface": "切換主屏/鎖屏",
+    "@groupedWallpaperPadActionSwitchSurface": {
+        "description": "Pad action that switches the view page between the home and lock surfaces"
+    },
+    "groupedWallpaperPadActionToggleLock": "鎖定/解鎖組",
+    "@groupedWallpaperPadActionToggleLock": {
+        "description": "Pad action that locks or unlocks the playing group"
+    },
+    "wallpaperGroupViewCurrent": "檢視當前桌布",
+    "wallpaperGroupGestures": "手勢",
+    "wallpaperGroupNotification": "顯示通知",
+    "wallpaperNotificationSurfaces": "通知顯示位置",
+    "wallpaperNotificationSurfaceLockScreen": "鎖屏",
+    "wallpaperNotificationSurfaceShade": "通知欄",
+    "wallpaperNotificationSurfacesNone": "不顯示",
+    "wallpaperNotificationSurfacesHint": "都不選即完全不顯示通知。只選一處時，桌布服務在另一處不是前臺服務，系統可能更早回收它；如果桌布停止，重新設定一次即可。",
+    "wallpaperNotificationOffHint": "通知已關閉。如果桌布停止，保持通知關閉再設定一次桌布即可。",
+    "wallpaperGroupReapply": "重新設定桌布",
+    "wallpaperOverwriteTitle": "分組桌布已停止",
+    "wallpaperOverwriteBody": "另一個桌布取代了系統桌布，分組桌布已停用。",
+    "wallpaperOverwriteDontAsk": "不再提示",
+    "wallpaperGroupGesturesHint": "手勢對整個應用生效，不隨分組變化。",
+    "wallpaperGroupAutoAdvanceHint": "時間間隔和排序方式屬於當前分組；其它分組保留各自的值。只有在分組桌布開啟且未凍結時才會自動前進。",
+    "wallpaperIntervalMore": "更多",
+    "wallpaperIntervalAdd": "新增間隔…",
+    "wallpaperIntervalAddTitle": "新增間隔",
+    "wallpaperIntervalAddEachMax": "每個輸入框可填 0–1000。",
+    "wallpaperIntervalUnitSeconds": "秒鐘",
+    "wallpaperIntervalUnitMinutes": "分鐘",
+    "wallpaperIntervalUnitHours": "小時",
+    "wallpaperIntervalUnitDays": "天",
+    "wallpaperIntervalRange": "3 秒至 30 天",
+    "wallpaperIntervalInvalid": "請輸入 3 秒至 30 天之間的值。",
+    "wallpaperIntervalTestHint": "3 秒僅用於測試。日常使用請至少選擇 15 分鐘，通常為 1–6 小時。間隔過短會頻繁喚醒裝置、消耗電量，Android 也可能推遲執行。",
+    "wallpaperIntervalCustom": "自定",
+    "wallpaperIntervalBuiltIn": "內建",
+    "wallpaperIntervalCurrent": "當前值",
+    "wallpaperIntervalOffNotDeletable": "「關閉」不可刪除。它總是保留在列表中，以便可以關閉自動前進。",
+    "wallpaperIntervalSelectedCount": "{count, plural, =1{已選 1 項} other{已選 {count} 項}}",
+    "@wallpaperIntervalSelectedCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "wallpaperIntervalDelete": "刪除",
+    "wallpaperIntervalDeleteTitle": "刪除間隔",
+    "wallpaperIntervalDeleteMessage": "使用已刪除間隔的分組和 Muzei 桌布將重置為「關閉」。",
+    "wallpaperIntervalAddDefaults": "新增預設間隔",
+    "wallpaperIntervalClearAll": "清空所有間隔",
+    "wallpaperIntervalClearAllTitle": "清空所有間隔？",
+    "wallpaperIntervalClearAllMessage": "除「關閉」外，所有間隔都會從列表中移除。「關閉」會保留，因為它是關閉自動前進的唯一方式。沒有任何分組或桌布會改變當前間隔：它仍會作為額外選項顯示。之後可透過「新增預設間隔」或「全部重置為預設」恢復列表。",
+    "wallpaperIntervalResetDefaults": "全部重置為預設",
+    "wallpaperIntervalResetDefaultsTitle": "全部重置為預設？",
+    "wallpaperIntervalResetDefaultsMessage": "隨附的間隔列表會恢復，自定義間隔會被移除，每個分組以及 Muzei 桌布的自動前進都會關閉。",
+    "wallpaperIntervalAbout": "關於自動前進",
+    "wallpaperIntervalAboutWhat": "自動前進會按計劃更換桌布。間隔和排序方式屬於正在播放的桌布分組，因此其他分組會保留各自的值。只有在分組桌布開啟且未凍結時才會輪換。",
+    "wallpaperIntervalAboutOrdering": "「按順序」遵循分組自身的順序。「先新圖後隨機」會先播放桌布尚未使用過的照片，再隨機播放。隨機則每次都任選一張照片。",
+    "wallpaperIntervalAboutShared": "間隔列表由所有分組和 Muzei 桌布共享：增加或刪除選項會改變每個選擇器提供的選項。新增不會改變任何選擇；刪除選項只會重置正在使用它的桌布，其他桌布會保留自己的間隔。",
+    "wallpaperIntervalAboutAdd": "「新增間隔」會開啟四個數字輸入框：天、小時、分鐘、秒，按此順序。只接受數字，每個輸入框可填 0 到 1000；總時長必須在 3 秒至 30 天之間。輸入框會從當前間隔開始，若當前為關閉則從 10 分鐘開始。",
+    "wallpaperIntervalAboutDelete": "長按任意間隔開始選擇，輕觸其他間隔將其加入，然後按「刪除」。內建間隔也可以刪除。「關閉」是唯一例外：它是關閉開關，因此總是保留。使用已刪除間隔的分組或 Muzei 桌布會回退到「關閉」。",
+    "wallpaperIntervalAboutBuiltIn": "內建間隔是隨應用提供的間隔。它們可以逐個刪除，並透過「新增預設間隔」恢復。你輸入的值如果與某個缺失的內建間隔匹配，會恢復為內建間隔，而不會作為自定義間隔新增，因此「新增預設間隔」與手動新增的結果一致。",
+    "wallpaperIntervalAboutListActions": "「新增預設間隔」只恢復缺失的內建選項；自定義選項和所有選擇都保持不變。「清空所有間隔」會移除除「關閉」外的所有選項，並且不影響任何選擇。「全部重置為預設」會恢復隨附的列表，並將每個分組和 Muzei 桌布設為「關閉」。",
+    "wallpaperIntervalAboutBattery": "3 秒僅用於測試。日常使用請至少選擇 15 分鐘，通常為 1–6 小時。間隔過短會頻繁喚醒裝置、消耗電量，而且裝置休眠時 Android 可能推遲計劃中的更換，因此短間隔並不能保證準時。",
+    "wallpaperIntervalAboutMuzei": "Muzei 桌布從本地相簿取圖，因此無需下載，也沒有僅限 Wi-Fi 的選項。它使用相同的選項列表，但保留自己的間隔和排序方式。",
+    "wallpaperGroupGesturesDoubleTap": "雙擊",
+    "wallpaperGroupGesturesThreeFinger": "三指輕觸",
+    "wallpaperGroupTapNone": "不做任何事",
+    "wallpaperGroupTapNext": "顯示下一張",
+    "wallpaperGroupTapView": "開啟當前桌布",
+    "wallpaperGroupCancelGalleryRange": "臨時忽略相簿可見範圍",
+    "wallpaperGroupRestoreGalleryRange": "恢復相簿可見範圍",
+    "wallpaperGroupRangeIgnored": "已臨時忽略相簿可見範圍",
+    "wallpaperGroupRangeRestore": "還原",
+    "wallpaperGroupPreviousPhoto": "上一張",
+    "wallpaperGroupNextPhoto": "下一張",
+    "wallpaperGroupPreviousGroup": "上一個",
+    "wallpaperGroupNextGroup": "下一個",
+    "wallpaperGroupSwitching": "正在切換分組",
+    "wallpaperGroupSwitchingPrevious": "正在切到上一張",
+    "wallpaperGroupSwitchingNext": "正在切到下一張",
+    "wallpaperGroupSwitchingInfo": "從第 {fromNumber} 組 {fromName} 切到第 {toNumber} 組 {toName}",
+    "@wallpaperGroupSwitchingInfo": {
+        "description": "Shown while the wallpaper switches to another group",
+        "placeholders": {
+            "fromNumber": {
+                "type": "int"
+            },
+            "fromName": {
+                "type": "String"
+            },
+            "toNumber": {
+                "type": "int"
+            },
+            "toName": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperGroupAvailable": "可用桌布",
+    "wallpaperGroupAvailableBrowsingRestricted": "可用桌布（瀏覽功能受限中）",
+    "wallpaperGroupAvailableBrowsingTooltip": "分組卡片顯示的是桌布可用的張數。瀏覽時還會疊加相簿可見範圍，因此媒體集可能更少甚至為空。",
+    "wallpaperGroupRangeRules": "{base} +{count}",
+    "@wallpaperGroupRangeRules": {
+        "description": "A wallpaper group's base range followed by how many extra restrictions apply",
+        "placeholders": {
+            "base": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "wallpaperGroupRangeRestrictions": "+{count}",
+    "@wallpaperGroupRangeRestrictions": {
+        "description": "How many extra restrictions narrow a wallpaper group",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "wallpaperGroupCount": "{count} 張",
+    "@wallpaperGroupCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "wallpaperGroupCountShort": "{count}",
+    "@wallpaperGroupCountShort": {
+        "description": "Image count alone, for a group card too narrow to spell the unit",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "wallpaperGroupRangeLine": "{range} · {count} 張",
+    "@wallpaperGroupRangeLine": {
+        "description": "Group card subtitle: the range summary and how many images the wallpaper may use",
+        "placeholders": {
+            "range": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "groupedWallpaperScopeHidden": "相簿可見範圍遮蔽了本組的照片",
+    "groupedWallpaperScopeHiddenCount": "{count, plural, =1{相簿可見範圍遮蔽了本組的 1 張照片} other{相簿可見範圍遮蔽了本組的 {count} 張照片}}",
+    "@groupedWallpaperScopeHiddenCount": {
+        "description": "Strip explaining an empty media set while a wallpaper group scopes browsing",
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "groupedWallpaperScopeIgnore": "忽略相簿範圍",
+    "wallpaperGroupDraftHint": "桌布組改動會先保留為草稿，儲存後才寫入。",
+    "wallpaperGroupHistoryTitle": "使用記錄",
+    "wallpaperGroupHistoryEmpty": "還沒有顯示過桌布。",
+    "wallpaperGroupHistoryEmptyDisabled": "記錄已關閉（上限 0）。設定上限後開始記錄。",
+    "wallpaperGroupHistoryClear": "清空記錄",
+    "wallpaperGroupHistoryClearConfirm": "清空全部使用記錄？此操作無法撤銷。",
+    "wallpaperGroupHistoryLimit": "記錄上限",
+    "wallpaperGroupHistoryLimitHint": "0–1000。修改不會清空舊記錄，只影響新記錄。",
+    "wallpaperGroupHistoryLimitRange": "0–{max}",
+    "@wallpaperGroupHistoryLimitRange": {
+        "placeholders": {
+            "max": {
+                "type": "int"
+            }
+        }
+    },
+    "wallpaperGroupHistoryEntrySubtitle": "{group} · {time}",
+    "@wallpaperGroupHistoryEntrySubtitle": {
+        "placeholders": {
+            "group": {
+                "type": "String"
+            },
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperGroupHistorySwitchGroup": "切換組",
+    "wallpaperGroupSeparateLockRange": "單獨鎖屏",
+    "wallpaperGroupClosePage": "關閉桌布頁面",
+    "wallpaperGroupCloseConfirm": "關閉前儲存未儲存的桌布分組改動？",
+    "wallpaperGroupSurfaceHome": "主屏",
+    "wallpaperGroupSurfaceLock": "鎖屏",
+    "wallpaperGroupSurfaceHomeRange": "主屏可見範圍",
+    "wallpaperGroupSurfaceLockRange": "鎖屏可見範圍",
+    "wallpaperGroupNoLockSurface": "鎖屏未啟用",
+    "wallpaperGroupLockNotBaked": "鎖屏桌布尚未生成。使用「下一張」按鈕生成一張。",
+    "wallpaperGroupShowHomeRange": "切換到主屏範圍",
+    "wallpaperGroupShowLockRange": "切換到鎖屏範圍",
+    "wallpaperGroupViewHomeWallpaper": "檢視主屏桌布",
+    "wallpaperGroupViewLockWallpaper": "檢視鎖屏桌布",
+    "wallpaperGroupHistoryHome": "顯示主屏記錄",
+    "wallpaperGroupHistoryLock": "顯示鎖屏記錄",
+    "wallpaperGroupLockPrevious": "上一張鎖屏照片",
+    "wallpaperGroupLockNext": "下一張鎖屏照片",
+    "wallpaperGroupLockSurfaceUnsupported": "此裝置不會在鎖屏上繪製動態桌布，因此鎖屏範圍會被儲存但不會顯示。請開啟系統桌布選擇器檢視。",
+    "wallpaperGroupLockSurfaceOther": "鎖屏當前顯示的是另一個動態桌布，因此不會顯示鎖屏範圍。請開啟系統桌布選擇器設定此桌布。",
+    "wallpaperGroupLockSurfaceOpenChooser": "開啟桌布選擇器",
+    "visibleRangePinTargetLock": "{name} · 鎖屏",
+    "@visibleRangePinTargetLock": {
+        "description": "Pin target label for a wallpaper group's lock surface",
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperGroupAboutSeparateLockRange": "部分裝置不支援在鎖屏上使用動態桌布。這種情況下鎖屏條件仍會儲存，但永遠不會繪製，鎖屏會保留自己的桌布。",
+    "aboutWallpaperKnownIssues": "已知限制\n• 手動更換主屏照片（透過桌布手勢、控制欄或檢視頁）會重新開始自動前進倒計時，因此下一次自動更換要等滿一個間隔。\n• 主屏更換永遠不會影響鎖屏照片。鎖屏只會按自己的間隔更換，或透過檢視頁的上一張/下一張控制元件更換。",
+    "wallpaperGroupHistoryClearDontAsk": "不再詢問",
+    "wallpaperGroupHistoryClearConfirmToggle": "清空前確認",
+    "wallpaperGroupHistoryCount": "{count, plural, =0{無記錄} =1{1 條記錄} other{{count} 條記錄}}",
+    "@wallpaperGroupHistoryCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "wallpaperGroupDuplicate": "複製為新組",
+    "wallpaperGroupCopyName": "{name} 副本",
+    "@wallpaperGroupCopyName": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "explorerUseCurrentPath": "使用當前資料夾",
+    "settingsWallpaperSectionTitle": "可見與桌布",
+    "settingsSessionRestoreEnabled": "恢復上次頁面",
+    "settingsSessionRestoreEnabledSubtitle": "從桌面開啟應用時回到上次的頁面；關閉後總是從主頁開始。",
+    "settingsSessionRestoreWindow": "恢復時限",
+    "settingsSessionRestoreWindowSubtitle": "僅在開啟「恢復上次頁面」時生效：在此時間內使用過應用，才恢復上次頁面。",
+    "settingsSessionRestoreWindowDialogTitle": "恢復上次頁面的時限",
+    "settingsSessionRestoreWindowDisabledSubtitle": "開啟「恢復上次頁面」後才會使用這個時限。",
+    "settingsSessionRestoreWindowMinutes": "分鐘",
+    "settingsSessionRestoreWindowMinimum": "至少 5 分鐘。",
+    "settingsSessionRestoreWindowNever": "永不",
+    "settingsSessionRestoreWindowNeverHint": "保留上次頁面，直到你按返回鍵離開應用或從最近任務中劃掉。",
+    "settingsSessionRestoreWindowMinutesValue": "{minutes} 分鐘",
+    "@settingsSessionRestoreWindowMinutesValue": {
+        "description": "Session restore window summary, in minutes",
+        "placeholders": {
+            "minutes": {
+                "type": "int"
+            }
+        }
+    },
+    "settingsSessionRestoreWindowHoursValue": "{hours} 小時",
+    "@settingsSessionRestoreWindowHoursValue": {
+        "description": "Session restore window summary, in whole hours",
+        "placeholders": {
+            "hours": {
+                "type": "int"
+            }
+        }
+    },
+    "settingsSessionRestoreWindowDaysValue": "{days} 天",
+    "@settingsSessionRestoreWindowDaysValue": {
+        "description": "Session restore window summary, in whole days",
+        "placeholders": {
+            "days": {
+                "type": "int"
+            }
+        }
+    },
+    "settingsWallpaperViewPad": "桌布檢視頁按鈕",
+    "settingsWallpaperViewPadSubtitle": "配置桌布檢視頁的 3×3 控制面板。",
+    "@settingsWallpaperViewPad": {
+        "description": "Settings tile that opens the view page pad editor"
+    },
+    "@settingsWallpaperViewPadSubtitle": {
+        "description": "Subtitle of the view page pad settings tile"
+    },
+    "settingsWallpaperNavMode": "底部導航",
+    "settingsWallpaperNavModeSubtitle": "頁面開啟後出現在底部導航欄，並保留到你關閉該頁。",
+    "settingsWallpaperNavModeShared": "共用入口",
+    "settingsWallpaperNavModeLeft": "獨立，在可見範圍左側",
+    "settingsWallpaperNavModeRight": "獨立，在可見範圍右側",
+    "settingsWallpaperNotificationActions": "通知按鈕組",
+    "settingsWallpaperNotificationActionsWallpaper": "桌布操作",
+    "settingsWallpaperNotificationActionsGroup": "分組操作",
+    "settingsWallpaperTransition": "照片切換動畫",
+    "settingsWallpaperTransitionOff": "無",
+    "settingsWallpaperTransitionShort": "短（150 毫秒）",
+    "settingsWallpaperTransitionStandard": "標準（300 毫秒）",
+    "settingsWallpaperTransitionLong": "長（500 毫秒）",
+    "settingsWallpaperFrameRetention": "幀保留",
+    "settingsWallpaperFrameRetentionMessage": "螢幕上的幀總是會保留，因此返回主螢幕時絕不會顯示佔點陣圖。保留相鄰幀才能讓輕觸桌布時立即切換。",
+    "settingsWallpaperFrameRetentionAuto": "自動（跟隨滾動效果）",
+    "settingsWallpaperFrameRetentionAutoSubtitle": "保留每一幀，但主屏滾動效果開啟時除外：那些幀最寬。",
+    "settingsWallpaperFrameRetentionAll": "保留所有幀",
+    "settingsWallpaperFrameRetentionAllSubtitle": "照片瞬間切換，GPU 記憶體佔用最高。",
+    "settingsWallpaperFrameRetentionDisplayed": "僅保留螢幕上的幀",
+    "settingsWallpaperFrameRetentionDisplayedSubtitle": "GPU 記憶體佔用最低；切換照片時會先解碼目標照片。",
+    "settingsWallpaperLockVisibleRange": "可見範圍密碼",
+    "settingsWallpaperLockGroupSwitch": "分組切換密碼",
+    "wallpaperLockSubtitleLocked": "已鎖定",
+    "wallpaperLockSubtitleUnlocked": "未鎖定",
+    "wallpaperLockGroupLockHint": "請在桌布頁鎖定當前分組",
+    "wallpaperLockUnlock": "解鎖",
+    "wallpaperLockChangePin": "修改密碼",
+    "wallpaperLockPinHint": "預設密碼 1234；清除應用資料可重置，不能單獨找回",
+    "wallpaperLockPinWrong": "密碼不正確",
+    "wallpaperLockNeededTitle": "需要密碼",
+    "wallpaperLockVisibleRangeLocked": "可見範圍已鎖定",
+    "wallpaperGroupLockCurrent": "鎖定當前分組",
+    "wallpaperGroupUnlockCurrent": "解鎖分組",
+    "wallpaperGroupLockedSubtitle": "分組切換已鎖定",
+    "wallpaperGroupLockedSwitch": "解鎖分組後才能切換或編輯。",
+    "wallpaperGroupNavClose": "關閉桌布組入口",
+    "wallpaperGroupNavOpen": "顯示桌布組入口",
+    "wallpaperGroupOpen": "開啟桌布組",
+    "wallpaperGroupClose": "關閉桌布組",
+    "wallpaperAutoSwitchTitle": "自動切換分組",
+    "wallpaperAutoSwitchDescription": "當規則的所有條件都成立時切換桌布分組。列表中第一條啟用的規則優先，停止匹配後再次匹配的規則會再次觸發切換。",
+    "wallpaperAutoSwitchMaster": "啟用自動切換",
+    "wallpaperAutoSwitchMasterHint": "關閉時規則會保留，但不會生效。",
+    "wallpaperAutoSwitchRulesSection": "規則",
+    "wallpaperAutoSwitchAddRule": "新增規則",
+    "wallpaperAutoSwitchEmpty": "還沒有規則。新增一條規則即可按網路、時間、星期或日期切換分組。",
+    "wallpaperAutoSwitchRuleCount": "{count, plural, =0{沒有規則} =1{1 條規則} other{{count} 條規則}}",
+    "@wallpaperAutoSwitchRuleCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "wallpaperAutoSwitchSummary": "{conditions} → {group}",
+    "@wallpaperAutoSwitchSummary": {
+        "placeholders": {
+            "conditions": {
+                "type": "String"
+            },
+            "group": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperAutoSwitchNoConditions": "無條件",
+    "wallpaperAutoSwitchTargetMissing": "目標分組已不存在",
+    "wallpaperAutoSwitchTargetDisabled": "目標分組已停用",
+    "wallpaperAutoSwitchBlockedLock": "被分組鎖阻止",
+    "wallpaperAutoSwitchBlockedAuthorization": "分組密碼已更改，請重新驗證",
+    "wallpaperAutoSwitchBlockedDraft": "正在等待桌布頁面的未儲存改動",
+    "wallpaperAutoSwitchMatchedNow": "現在匹配",
+    "wallpaperAutoSwitchLastApplied": "上次應用：{time}",
+    "@wallpaperAutoSwitchLastApplied": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperAutoSwitchNextBoundary": "下次檢查：{time}",
+    "@wallpaperAutoSwitchNextBoundary": {
+        "placeholders": {
+            "time": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperAutoSwitchNoBoundary": "只有網路變化才能觸發切換",
+    "wallpaperAutoSwitchWallpaperOff": "分組桌布已關閉；規則仍會評估，但不會生成畫面。",
+    "wallpaperAutoSwitchApplyNow": "立即應用",
+    "wallpaperAutoSwitchApplied": "已切換到 {group}",
+    "@wallpaperAutoSwitchApplied": {
+        "placeholders": {
+            "group": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperAutoSwitchAlreadyShowing": "已在顯示 {group}",
+    "@wallpaperAutoSwitchAlreadyShowing": {
+        "placeholders": {
+            "group": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperAutoSwitchNothingApplied": "當前沒有規則可以切換分組",
+    "wallpaperAutoSwitchEditorNew": "新規則",
+    "wallpaperAutoSwitchEditorEdit": "編輯規則",
+    "wallpaperAutoSwitchNameLabel": "規則名稱",
+    "wallpaperAutoSwitchNameHint": "留空時使用目標分組的名稱",
+    "wallpaperAutoSwitchTargetLabel": "目標分組",
+    "wallpaperAutoSwitchTargetPick": "選擇要切換到的分組",
+    "wallpaperAutoSwitchConditionsSection": "條件",
+    "wallpaperAutoSwitchConditionsHint": "所有啟用的條件必須同時成立。",
+    "wallpaperAutoSwitchConditionAdd": "新增條件",
+    "wallpaperAutoSwitchConditionPick": "選擇條件",
+    "wallpaperAutoSwitchConditionSeparator": " + ",
+    "wallpaperAutoSwitchNameSeparator": " · ",
+    "wallpaperAutoSwitchConditionNetwork": "網路",
+    "wallpaperAutoSwitchConditionNetworkWifi": "Wi-Fi",
+    "wallpaperAutoSwitchConditionNetworkMobile": "移動資料",
+    "wallpaperAutoSwitchConditionAnyWifi": "任意 Wi-Fi",
+    "@wallpaperAutoSwitchConditionWifiCurrent": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperAutoSwitchConditionTime": "一天中的時間",
+    "wallpaperAutoSwitchConditionTimeStart": "從",
+    "wallpaperAutoSwitchConditionTimeEnd": "到",
+    "wallpaperAutoSwitchConditionTimeHint": "結束時間不包含在內。支援跨越午夜的時段，例如 22:00 到 06:00。",
+    "wallpaperAutoSwitchConditionWeekday": "星期",
+    "wallpaperAutoSwitchWorkdays": "工作日",
+    "wallpaperAutoSwitchWeekend": "週末",
+    "wallpaperAutoSwitchConditionDate": "日期範圍",
+    "wallpaperAutoSwitchConditionDateFrom": "從",
+    "wallpaperAutoSwitchConditionDateTo": "到",
+    "wallpaperAutoSwitchConditionDateHint": "起始日和結束日均包含在內。",
+    "wallpaperAutoSwitchConditionIncomplete": "此條件不完整，永遠不會匹配。",
+    "wallpaperAutoSwitchConditionTimeRange": "{start} – {end}",
+    "@wallpaperAutoSwitchConditionTimeRange": {
+        "placeholders": {
+            "start": {
+                "type": "String"
+            },
+            "end": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperAutoSwitchConditionDateRange": "{from} – {to}",
+    "@wallpaperAutoSwitchConditionDateRange": {
+        "placeholders": {
+            "from": {
+                "type": "String"
+            },
+            "to": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperAutoSwitchLockSection": "分組鎖",
+    "wallpaperAutoSwitchLockRespect": "遵循分組鎖",
+    "wallpaperAutoSwitchLockRespectHint": "分組鎖會拒絕的切換不會發生。",
+    "wallpaperAutoSwitchLockIgnore": "忽略分組鎖",
+    "wallpaperAutoSwitchLockIgnoreHint": "需要輸入一次分組密碼。更改密碼會撤銷授權。",
+    "wallpaperAutoSwitchLockAuthorized": "已授權",
+    "wallpaperAutoSwitchLockStale": "授權已過期",
+    "wallpaperAutoSwitchRuleEnabled": "規則已啟用",
+    "wallpaperAutoSwitchRuleEnabledHint": "已儲存但停用的規則會保留，但不會生效。",
+    "wallpaperAutoSwitchNeedTarget": "請選擇目標分組。",
+    "wallpaperAutoSwitchNeedCondition": "請至少新增一個啟用的條件。",
+    "wallpaperAutoSwitchDeleteTitle": "刪除規則？",
+    "wallpaperAutoSwitchDeleteBody": "「{name}」將被移除。桌布分組本身不會被刪除。",
+    "@wallpaperAutoSwitchDeleteBody": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "settingsWallpaperAutoSwitch": "自動切換分組",
+    "settingsWallpaperAutoSwitchSubtitle": "按網路、時間、星期或日期切換分組。",
+    "wallpaperAutoSwitchFromGroup": "自動切換到此分組…",
+    "searchAssistSectionTitle": "輔助",
+    "searchAssistPath": "路徑",
+    "searchAssistOther": "更多篩選",
+    "searchAssistClear": "清除",
+    "searchAssistApply": "應用篩選",
+    "searchAssistConfirm": "完成",
+    "searchAssistWallpaperUsage": "桌布使用情況",
+    "searchAssistWallpaperUsageTitle": "桌布使用情況",
+    "searchAssistWallpaperUsageGroupsTitle": "分組",
+    "searchAssistWallpaperUsageAllGroups": "所有分組",
+    "searchAssistWallpaperUsageSurfacesTitle": "螢幕",
+    "searchAssistWallpaperUsageEmpty": "沒有桌布記錄符合此條件。",
+    "searchAssistWallpaperUsageHome": "主畫面",
+    "searchAssistWallpaperUsageLock": "鎖定畫面",
+    "searchAssistWallpaperUsageLabel": "{groups} · {surfaces}",
+    "@searchAssistWallpaperUsageLabel": {
+        "placeholders": {
+            "groups": {
+                "type": "String"
+            },
+            "surfaces": {
+                "type": "String"
+            }
+        }
+    },
+    "wallpaperUsageFilterAllGroups": "所有分組",
+    "wallpaperUsageFilterGroupCount": "{count, plural, =1{1 個分組} other{{count} 個分組}}",
+    "@wallpaperUsageFilterGroupCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "wallpaperUsageFilterHome": "主屏",
+    "wallpaperUsageFilterLock": "鎖屏",
+    "wallpaperUsageFilterBothSurfaces": "主屏和鎖屏",
+    "wallpaperUsageFilterLabel": "{groups} · {surfaces}",
+    "@wallpaperUsageFilterLabel": {
+        "placeholders": {
+            "groups": {
+                "type": "String"
+            },
+            "surfaces": {
+                "type": "String"
+            }
+        }
+    },
+    "searchAssistPathTitle": "路徑",
+    "searchAssistPathInclude": "僅此資料夾",
+    "searchAssistPathExclude": "排除此資料夾",
+    "searchAssistPathUse": "使用此資料夾",
+    "searchAssistPathNoSubdirectories": "此處沒有子資料夾。",
+    "searchAssistPathShowHidden": "顯示隱藏資料夾",
+    "searchAssistPathHideHidden": "隱藏隱藏資料夾",
+    "searchAssistPathUnreadable": "無法讀取此資料夾。",
+    "searchAssistPathStorageUnavailable": "儲存尚未就緒。",
+    "searchAssistPathOutsideVolume": "當前資料夾不在已知的儲存卷內；瀏覽將從主儲存開始。",
+    "searchAssistPathIncludeLabel": "在 {path} 中",
+    "@searchAssistPathIncludeLabel": {
+        "placeholders": {
+            "path": {
+                "type": "String"
+            }
+        }
+    },
+    "searchAssistPathExcludeLabel": "不在 {path} 中",
+    "@searchAssistPathExcludeLabel": {
+        "placeholders": {
+            "path": {
+                "type": "String"
+            }
+        }
+    },
+    "searchAssistFieldTakenDate": "日期",
+    "searchAssistFieldSize": "大小",
+    "searchAssistFieldDimension": "範圍",
+    "searchAssistFieldWidth": "寬度",
+    "searchAssistFieldHeight": "高度",
+    "searchAssistFieldId": "內容 ID",
+    "searchAssistFieldRecent": "最近",
+    "searchAssistFieldExtension": "格式",
+    "searchAssistRangeLabel": "{field}: {value}",
+    "@searchAssistRangeLabel": {
+        "placeholders": {
+            "field": {
+                "type": "String"
+            },
+            "value": {
+                "type": "String"
+            }
+        }
+    },
+    "searchAssistRangeAtLeast": "≥ {value}",
+    "@searchAssistRangeAtLeast": {
+        "placeholders": {
+            "value": {
+                "type": "String"
+            }
+        }
+    },
+    "searchAssistRangeAtMost": "≤ {value}",
+    "@searchAssistRangeAtMost": {
+        "placeholders": {
+            "value": {
+                "type": "String"
+            }
+        }
+    },
+    "searchAssistRangeBetween": "{from} – {to}",
+    "@searchAssistRangeBetween": {
+        "placeholders": {
+            "from": {
+                "type": "String"
+            },
+            "to": {
+                "type": "String"
+            }
+        }
+    },
+    "searchAssistRangeGreaterThan": "> {value}",
+    "@searchAssistRangeGreaterThan": {
+        "placeholders": {
+            "value": {
+                "type": "String"
+            }
+        }
+    },
+    "searchAssistRangeLessThan": "< {value}",
+    "@searchAssistRangeLessThan": {
+        "placeholders": {
+            "value": {
+                "type": "String"
+            }
+        }
+    },
+    "searchAssistRangeExactly": "= {value}",
+    "@searchAssistRangeExactly": {
+        "placeholders": {
+            "value": {
+                "type": "String"
+            }
+        }
+    },
+    "searchAssistRangePair": "{a}, {b}",
+    "@searchAssistRangePair": {
+        "placeholders": {
+            "a": {
+                "type": "String"
+            },
+            "b": {
+                "type": "String"
+            }
+        }
+    },
+    "searchAssistOperatorAtLeast": "≥",
+    "searchAssistOperatorAtMost": "≤",
+    "searchAssistOperatorGreaterThan": ">",
+    "searchAssistOperatorLessThan": "<",
+    "searchAssistRangeInvalid": "這些邊界無法構成有效範圍。",
+    "searchAssistDateNone": "任意日期",
+    "searchAssistSizeNone": "任意大小",
+    "searchAssistDimensionNone": "任意尺寸",
+    "searchAssistIdNone": "任意內容 ID",
+    "searchAssistDateToday": "今天",
+    "searchAssistDateLast7Days": "最近 7 天",
+    "searchAssistDateThisMonth": "本月",
+    "searchAssistDateThisYear": "今年",
+    "searchAssistCustomRange": "自定義範圍",
+    "searchAssistMin": "最小",
+    "searchAssistMax": "最大",
+    "searchAssistSizeSmall": "≤ 1 MB",
+    "searchAssistSizeMedium": "≤ 5 MB",
+    "searchAssistSizeOver5AtMost20mb": "> 5 MB ≤ 20 MB",
+    "searchAssistSizeLarge": "≤ 20 MB",
+    "searchAssistSizeOver20mb": "> 20 MB",
+    "searchAssistSizeUnitKb": "KB",
+    "searchAssistSizeUnitMb": "MB",
+    "searchAssistSizeUnitGb": "GB",
+    "searchAssistDimensionHint": "旋轉後顯示的尺寸。",
+    "searchAssistExtensionNone": "沒有可用的格式。",
+    "searchAssistExtensions": "格式：{list}",
+    "@searchAssistExtensions": {
+        "placeholders": {
+            "list": {
+                "type": "String"
+            }
+        }
+    },
+    "searchAssistIdHint": "內容 ID 是檔案在媒體庫中的識別符號。",
+    "searchAssistRecentHours": "{count, plural, =1{最近 1 小時} other{最近 {count} 小時}}",
+    "@searchAssistRecentHours": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "searchAssistRecentDays": "{count, plural, =1{最近 24 小時} other{最近 {count} 天}}",
+    "@searchAssistRecentDays": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "searchAssistMatchCount": "{count, plural, =1{1 個匹配} other{{count} 個匹配}}",
+    "@searchAssistMatchCount": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "refraEditSettingsTitle": "複製編輯",
+    "refraEditSettingsSubtitle": "暫存副本、結果與移回",
+    "refraEditSettingsExplanation": "編輯總是在副本上進行。所選照片會先複製到 Pictures/aves_refra_edit，內建編輯器和其他應用只會開啟該副本。副本會有意保留來源資訊：不同裝置和編輯器對「儲存是覆蓋原檔案還是寫入新檔案」的處理並不一致，因此這是確保原圖絕不丟失的方式。完成後可以將副本移回其來原始檔夾。",
+    "refraEditStagingSummary": "{count, plural, =0{沒有編輯會話} =1{1 個編輯會話} other{{count} 個編輯會話}}",
+    "@refraEditStagingSummary": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "refraEditSessionsTitle": "編輯會話",
+    "refraEditSessionsSubtitle": "等待處理、位於 Pictures/aves_refra_edit 的副本",
+    "refraEditSessionSource": "來自 {directory}",
+    "@refraEditSessionSource": {
+        "placeholders": {
+            "directory": {
+                "type": "String"
+            }
+        }
+    },
+    "refraEditSessionResults": "{count, plural, =0{暫無結果} =1{1 個結果} other{{count} 個結果}}",
+    "@refraEditSessionResults": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "refraEditMoveBack": "移回",
+    "refraEditDiscard": "刪除副本",
+    "refraEditDiscardConfirmTitle": "刪除編輯後的副本？",
+    "refraEditDiscardConfirmBody": "暫存的副本及其結果將被刪除。原始照片不受影響。",
+    "refraEditDiscardFailed": "無法刪除副本",
+    "refraEditMoveBackFailed": "無法將副本移回",
+    "refraEditConflictTitle": "名稱已存在",
+    "refraEditConflictBody": "{count, plural, =1{1 個檔案} other{{count} 個檔案}}已存在於 {directory}。請選擇回寫副本的方式。",
+    "@refraEditConflictBody": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "directory": {
+                "type": "String"
+            }
+        }
+    },
+    "refraEditStatusMoved": "已移回來原始檔夾",
+    "refraEditStatusDiscarded": "副本已刪除",
+    "refraEditNoSessions": "沒有編輯會話。選擇一張照片並點按編輯即可開始。",
+    "refraEditIntroTitle": "編輯在副本上進行",
+    "refraEditIntroBody": "編輯前，照片會被複制到 Pictures/aves_refra_edit，並且只會開啟該副本——無論使用內建編輯器還是你選擇的其他應用。",
+    "refraEditIntroSafety": "原因：不同手機和編輯器的儲存方式不同，有的覆蓋照片，有的寫入新檔案。編輯副本可確保原始照片在任何情況下都不受影響。編輯後的副本可以移回其來原始檔夾。",
+    "refraEditIntroUnderstood": "知道了",
+    "refraEditChooseEditorTitle": "使用以下方式編輯副本",
+    "refraEditChooseBuiltIn": "內建編輯器",
+    "refraEditChooseBuiltInSubtitle": "裁剪、顏色、濾鏡、標記等",
+    "refraEditChooseOtherApp": "其他應用",
+    "refraEditChooseOtherAppSubtitle": "使用已安裝的編輯器開啟副本",
+    "refraEditCopyFailed": "無法複製照片進行編輯",
+    "refraEditSaved": "編輯後的副本已儲存",
+    "refraEditShowIntro": "關於副本編輯",
+    "refraEditShowIntroSubtitle": "再次顯示說明",
+    "refraEditRecordListTitle": "編輯記錄",
+    "refraEditRecordListSubtitle": "儲存在 Pictures/aves_refra_edit 中的檔案",
+    "refraEditRecordCount": "{count, plural, =0{沒有檔案} =1{1 個檔案} other{{count} 個檔案}}",
+    "@refraEditRecordCount": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "refraEditRecordEmpty": "沒有編輯記錄。編輯暫存的檔案會顯示在這裡。",
+    "refraEditRecordUnknownSource": "來原始檔夾未知",
+    "refraEditRecordKindStaged": "暫存副本",
+    "refraEditRecordKindBuiltIn": "內建編輯器",
+    "refraEditRecordKindExternal": "其他應用",
+    "refraEditRecordKindUnknown": "來源未知",
+    "refraEditCopyBack": "複製回去",
+    "refraEditCopyBackFailed": "無法將檔案複製回去",
+    "refraEditMoveSelectedBack": "將所選移回",
+    "refraEditCopySelectedBack": "將所選複製回去",
+    "refraEditTransferUnavailable": "部分所選檔案沒有可返回的來原始檔夾",
+    "refraEditDeleteSelected": "刪除所選",
+    "refraEditDeleteSelectedConfirmTitle": "刪除所選檔案？",
+    "refraEditDeleteSelectedConfirmBody": "所選副本及其結果將被刪除。原始照片不受影響。",
+    "refraEditClearRecords": "清除記錄",
+    "refraEditClearRecordsConfirm": "刪除 Pictures/aves_refra_edit 中記錄的所有檔案？原始照片不受影響。",
+    "refraEditClearRecordsFailed": "無法清除編輯記錄",
+    "refraEditStatusCopied": "已複製回來原始檔夾",
+    "refraEditAlreadyStaged": "此檔案已位於 Pictures/aves_refra_edit 中。請改為編輯原始照片。",
+    "settingsBatchSectionTitle": "批次處理",
+    "settingsBatchPageTitle": "批次處理",
+    "settingsBatchExplanation": "批次操作會按順序在每張所選照片的副本上執行。結果儲存到結果資料夾，執行中斷時會保留已完成處理的照片，只有你在結果中主動要求時才會取代原始照片。",
+    "settingsBatchOutputFolder": "輸出資料夾",
+    "settingsBatchOutputFolderValue": "Pictures/aves_batch_results",
+    "settingsBatchSupportedTools": "支援的操作",
+    "entryActionBatchProcess": "批次處理",
+    "batchRunSheetTitle": "批次處理",
+    "batchRunSheetExplanation": "啟用要執行的操作，將按順序在每張所選照片的副本上執行。",
+    "batchRunSelectedCount": "{count, plural, =1{已選擇 {count} 張照片} other{已選擇 {count} 張照片}}",
+    "@batchRunSelectedCount": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "batchRunButton": "執行",
+    "batchRunNothingSelected": "請至少啟用一個操作",
+    "batchProgressTitle": "正在處理照片",
+    "batchProgressSummary": "已處理 {done}/{total}，{failed} 個失敗",
+    "@batchProgressSummary": {
+        "placeholders": {
+            "done": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "total": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "failed": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "batchDoneSummary": "已處理 {done}/{total} 張照片",
+    "@batchDoneSummary": {
+        "placeholders": {
+            "done": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "total": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "batchCancelledSummary": "已取消，已處理 {done}/{total} 張照片",
+    "@batchCancelledSummary": {
+        "placeholders": {
+            "done": {
+                "type": "int",
+                "format": "decimalPattern"
+            },
+            "total": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "batchFailedSummary": "{count, plural, =1{{count} 張照片失敗} other{{count} 張照片失敗}}",
+    "@batchFailedSummary": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "batchIssuesTitle": "未處理",
+    "batchIssueFailed": "失敗",
+    "batchIssueSkipped": "已跳過",
+    "batchIssueNoBand": "未檢測到檔名條帶",
+    "batchIssueDecodeFailed": "無法解碼該照片",
+    "batchIssueProcessFailed": "無法處理該照片",
+    "batchIssueWriteFailed": "無法儲存結果",
+    "batchIssueNoDestination": "未選擇目標資料夾",
+    "batchIssueMoveFailed": "無法移動該檔案",
+    "batchIssueMetadataFailed": "無法寫入元資料",
+    "batchIssueTrashFailed": "無法將照片移到資源回收桶",
+    "batchIssueBinDisabled": "資源回收桶已關閉",
+    "batchIssueResultUnavailable": "無法讀回結果檔案",
+    "batchIssueUnknown": "未知原因",
+    "batchNoImageFeedback": "批次處理僅支援照片。",
+    "batchToolRecipe": "已儲存的配方",
+    "batchToolRecipeDescription": "複用內建編輯器中儲存的編輯。",
+    "batchToolFilter": "顏色濾鏡",
+    "batchToolFilterDescription": "應用編輯器中的某個顏色濾鏡。",
+    "batchToolAdjust": "調整",
+    "batchToolAdjustDescription": "應用亮度、對比度、飽和度或色調調整。",
+    "batchToolRotate": "轉向",
+    "batchToolRotateDescription": "旋轉 90、180 或 270 度。",
+    "batchToolFlip": "翻轉",
+    "batchToolFlipDescription": "水平或垂直映象。",
+    "batchToolCrop": "剪裁",
+    "batchToolCropDescription": "從每條邊裁剪邊距。",
+    "batchToolResize": "調整大小",
+    "batchToolResizeDescription": "限制長邊或按百分比縮放。",
+    "batchToolConvert": "轉換",
+    "batchToolConvertDescription": "寫入其他格式或質量。",
+    "batchToolFooter": "新增檔名條帶",
+    "batchToolFooterDescription": "在所選邊緣新增帶有檔名或自定義文字的純色條帶。",
+    "batchToolFooterTrim": "移除檔名條帶",
+    "batchToolFooterTrimDescription": "在所選邊緣裁剪檔名條帶，逐張影像檢測。",
+    "batchToolRefreshTime": "重新整理時間",
+    "batchToolRefreshTimeDescription": "讓其他應用的選取器將該副本列為其最新專案。",
+    "batchToolCopyName": "複製檔名",
+    "batchToolCopyNameDescription": "執行結束後將來原始檔名放入剪貼簿。",
+    "batchEditorFilterIntensity": "強度",
+    "batchEditorAdjustValue": "值",
+    "batchEditorRotateAngle": "角度",
+    "batchEditorFlipHorizontal": "水平",
+    "batchEditorFlipVertical": "垂直",
+    "batchEditorCropLeft": "左邊距",
+    "batchEditorCropTop": "上邊距",
+    "batchEditorCropRight": "右邊距",
+    "batchEditorCropBottom": "下邊距",
+    "batchEditorResizeLongEdge": "長邊（畫素，0 表示禁用）",
+    "batchEditorResizePercent": "縮放",
+    "batchEditorConvertFormat": "格式",
+    "batchEditorConvertQuality": "質量",
+    "batchEditorFooterText": "文字（留空則使用檔名）",
+    "batchEditorFooterTextHint": "檔名",
+    "batchEditorFooterBandHeight": "條帶高度",
+    "batchEditorFooterBandWidth": "條頻寬度",
+    "batchEditorFooterTextSize": "文字大小",
+    "batchEditorFooterAtTop": "置於頂部",
+    "batchEditorFooterEdge": "邊緣",
+    "batchEditorFooterEdgeTop": "頂端",
+    "batchEditorFooterEdgeBottom": "底端",
+    "batchEditorFooterEdgeLeft": "左側",
+    "batchEditorFooterEdgeRight": "右側",
+    "batchEditorFooterRotation": "文字方向",
+    "batchEditorFooterRotationClockwise": "順時針",
+    "batchEditorFooterRotationCounterclockwise": "逆時針",
+    "batchEditorFooterIncludeExtension": "包含副檔名",
+    "batchEditorFooterIncludeExtensionDescription": "預設關閉：條帶顯示不含副檔名的名稱。",
+    "batchEditorCopyNameIncludeExtension": "包含副檔名",
+    "batchEditorCopyNameIncludeExtensionDescription": "預設關閉：剪貼簿中的名稱不含副檔名。",
+    "batchEditorCopyNameBlankLine": "名稱之間空一行",
+    "batchEditorCopyNameBlankLineDescription": "預設開啟：每個名稱各成一塊，而不是密集的一列。",
+    "batchEditorFooterTrimBottom": "底部條帶",
+    "batchEditorFooterTrimTop": "頂部條帶",
+    "batchEditorFooterTrimBoth": "兩側邊緣的條帶",
+    "batchEditorFooterTrimEdges": "邊緣",
+    "batchEditorFooterTrimEdgesDescription": "選擇條帶可能位於的所有邊緣。",
+    "batchEditorFooterTrimAuto": "自動檢測條帶",
+    "batchEditorFooterTrimAutoDescription": "每張照片單獨測量；沒有條帶的照片將被跳過。",
+    "batchEditorFooterTrimHeight": "條帶厚度",
+    "batchEditorFooterTrimTolerance": "檢測容差",
+    "batchEditorFooterTrimToleranceDescription": "當條帶經過上傳並再次儲存、其邊緣變得模糊時，請調高此值。",
+    "batchEditorFooterTrimMaxLabelLine": "標籤行最大高度",
+    "batchEditorFooterTrimMaxLabelLineDescription": "一行標籤文字；換行的標籤可能有多行。更高的區域會被視為影像而非條帶。條帶很高時請調高此值。",
+    "batchEditorFormatKeep": "保持來源格式",
+    "batchEditorFormatJpeg": "JPEG",
+    "batchEditorFormatPng": "PNG",
+    "batchEditorFormatWebp": "WebP",
+    "batchEditorRecipeReadOnly": "此操作執行已儲存的編輯器配方，此處沒有引數。",
+    "aboutKnownIssues11": "Muzei 桌布僅保留相容性維護，分組桌布是主線。",
+    "batchRunSheetOutputFolder": "結果儲存到 {path}",
+    "@batchRunSheetOutputFolder": {
+        "placeholders": {
+            "path": {
+                "type": "String"
+            }
+        }
+    },
+    "batchResultsPageTitle": "批次結果",
+    "batchResultsEmpty": "暫無批次結果。",
+    "batchResultsWaitingCount": "{count, plural, =1{{count} 個結果等待處理} other{{count} 個結果等待處理}}",
+    "@batchResultsWaitingCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "batchResultsSelectedCount": "{count, plural, =1{已選擇 {count} 個結果} other{已選擇 {count} 個結果}}",
+    "@batchResultsSelectedCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "batchResultsReplace": "取代原始照片",
+    "batchResultsMoveBack": "移到來原始檔夾",
+    "batchResultsNotNow": "稍後",
+    "batchResultsManage": "管理結果",
+    "batchResultsReview": "檢視",
+    "batchResultsOpenAlbum": "開啟結果相簿",
+    "batchSkippedSummary": "{count, plural, =1{已跳過 {count} 張照片} other{已跳過 {count} 張照片}}",
+    "batchNamesCopied": "{count, plural, =1{已將 1 個檔名複製到剪貼簿} other{已將 {count} 個檔名複製到剪貼簿}}",
+    "@batchNamesCopied": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "batchDoneAutoClose": "完成後自動關閉進度對話方塊",
+    "batchDoneAutoCloseDescription": "預設關閉：執行完成後會保留摘要供你檢視。即使開啟此選項，有失敗或跳過照片的執行也總是保留報告。",
+    "batchResultsReplaceConfirmTitle": "取代原始照片？",
+    "batchResultsReplaceConfirmBody": "{count, plural, =1{原始照片將被其批次結果覆蓋。此操作無法撤銷。} other{{count} 張原始照片將被各自的批次結果覆蓋。此操作無法撤銷。}}",
+    "@batchResultsReplaceConfirmBody": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "batchResultsMoveBackConfirmTitle": "將結果移回？",
+    "batchResultsMoveBackConfirmBody": "{count, plural, =1{結果將被移到其來原始檔夾。同名檔案將保留，結果會被重新命名。} other{{count} 個結果將被移到各自的來原始檔夾。同名檔案將保留，結果會被重新命名。}}",
+    "@batchResultsMoveBackConfirmBody": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "batchResultsReplaced": "{count, plural, =1{已取代 {count} 張原始照片} other{已取代 {count} 張原始照片}}",
+    "@batchResultsReplaced": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "batchResultsMoved": "{count, plural, =1{已將 {count} 個結果移回} other{已將 {count} 個結果移回}}",
+    "@batchResultsMoved": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "batchResultsReplacedWithCleanupPending": "{replaced, plural, =1{已取代 {replaced} 張原始照片} other{已取代 {replaced} 張原始照片}}；{pending, plural, =1{還有 {pending} 個結果待清理} other{還有 {pending} 個結果待清理}}",
+    "@batchResultsReplacedWithCleanupPending": {
+        "description": "The source bytes are already replaced, but the result files could not all be cleaned up.",
+        "placeholders": {
+            "replaced": {
+                "type": "int"
+            },
+            "pending": {
+                "type": "int"
+            }
+        }
+    },
+    "batchResultsActionFailed": "未做任何更改。",
+    "batchResultsSource": "來自 {directory}",
+    "@batchResultsSource": {
+        "placeholders": {
+            "directory": {
+                "type": "String"
+            }
+        }
+    },
+    "batchResultsUnknownSource": "來原始檔夾未知",
+    "batchResultsSubtitle": "{source} · {status} · {date}",
+    "@batchResultsSubtitle": {
+        "description": "Where a result came from, its state, and when it was written.",
+        "placeholders": {
+            "source": {
+                "type": "String"
+            },
+            "status": {
+                "type": "String"
+            },
+            "date": {
+                "type": "String"
+            }
+        }
+    },
+    "batchResultsStatusPending": "等待中",
+    "batchResultsStatusApplied": "已應用",
+    "batchResultsStatusDiscarded": "已丟棄",
+    "batchResultsReady": "{count, plural, =1{{count} 個結果已就緒} other{{count} 個結果已就緒}}",
+    "@batchResultsReady": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "batchViewResults": "檢視",
+    "batchProfilePickerHint": "從方案開始",
+    "batchPresetsSectionTitle": "預設",
+    "batchPresetFooterBottom": "檔名條帶（底部）",
+    "batchPresetFooterBottomDescription": "在照片下方的條帶中新增檔名，不含副檔名。",
+    "batchPresetCopyWithFreshDates": "複製並重新整理日期",
+    "batchPresetCopyWithFreshDatesDescription": "原樣複製位元組，並重新整理其他應用用於排序的修改時間。",
+    "batchPresetRemoveFooter": "移除檔名條帶（底部）",
+    "batchPresetRemoveFooterDescription": "逐張檢測並裁剪條帶；沒有條帶的照片將被跳過。",
+    "batchPresetShrinkForSharing": "縮小以便分享",
+    "batchPresetShrinkForSharingDescription": "將長邊限制為 2048 px，並以質量 85 儲存為 JPEG。",
+    "batchPresetConvertToJpeg": "轉換為 JPEG",
+    "batchPresetConvertToJpegDescription": "保持畫素尺寸，並以質量 90 儲存為 JPEG。",
+    "batchPresetCopyNameWithFreshDates": "重新整理日期 + 檔名",
+    "batchPresetCopyNameWithFreshDatesDescription": "重新整理修改時間，並將來原始檔名放入剪貼簿。",
+    "batchPresetFooterAndCopyName": "檔名條帶 + 檔名",
+    "batchPresetFooterAndCopyNameDescription": "新增檔名條帶，並將來原始檔名放入剪貼簿。",
+    "batchProfileSave": "另存為方案",
+    "batchProfileSaved": "已儲存方案 {name}",
+    "@batchProfileSaved": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "batchProfileNameLabel": "方案名稱",
+    "batchProfileDefaultName": "預設",
+    "batchProfileShareCopyName": "分享副本",
+    "batchProfileWallpaperCopyName": "桌布副本",
+    "batchProfileDeleteTitle": "刪除方案？",
+    "batchProfileDeleteBody": "{name} 已儲存的操作將被移除。照片不受影響。",
+    "@batchProfileDeleteBody": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "batchSettingsResultsSection": "結果",
+    "batchSettingsResultsModeReplace": "僅保留最新結果",
+    "batchSettingsResultsModeReplaceDescription": "對同一張照片的新執行會取代其先前等待中的結果。已應用的結果永遠不會被改動。",
+    "batchSettingsResultsModeKeep": "保留每個版本",
+    "batchSettingsResultsModeKeepDescription": "每次執行都會新增一個帶日期的結果，因此同一張照片的多個版本可以共存。",
+    "batchSettingsProfilesSection": "方案",
+    "batchSettingsProfileActive": "預設使用",
+    "batchSettingsProfileInactive": "點按以設為預設",
+    "batchSettingsProfilesHint": "點按某個方案可將其設為批次處理的預設項；使用鉛筆可編輯其名稱、描述和操作。",
+    "entryActionBatchShare": "分享複製",
+    "batchShareRunSheetTitle": "分享複製",
+    "batchShareRunSheetExplanation": "啟用要執行的操作，將按順序在每張所選照片的副本上執行。副本會儲存在單獨的資料夾中用於分享。",
+    "batchShareRunSheetOutputFolder": "副本儲存到 {path}",
+    "@batchShareRunSheetOutputFolder": {
+        "placeholders": {
+            "path": {
+                "type": "String"
+            }
+        }
+    },
+    "batchShareNoImageFeedback": "分享複製僅支援照片。",
+    "batchShareReady": "{count, plural, =1{{count} 個副本可分享} other{{count} 個副本可分享}}",
+    "@batchShareReady": {
+        "placeholders": {
+            "count": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "batchShareIntroTitle": "分享在副本上進行",
+    "batchShareIntroBody": "選中的照片會複製到 Pictures/aves_copied_to_share，並且只分享這些副本。原圖不會被修改。",
+    "batchShareIntroRetention": "此資料夾是臨時的：超過 {days} 天的副本會自動刪除。",
+    "@batchShareIntroRetention": {
+        "placeholders": {
+            "days": {
+                "type": "int"
+            }
+        }
+    },
+    "batchShareIntroKeep": "此資料夾是臨時的：副本會保留到你主動刪除。",
+    "batchShareIntroNotBackup": "它不是備份。刪除副本絕不會影響原圖，也絕不會從這裡取代原圖。",
+    "batchShareIntroSettings": "設定",
+    "batchShareIntroContinue": "繼續",
+    "batchShareSettingsTitle": "分享複製",
+    "batchShareSettingsSubtitle": "複製、處理並分享，不改動原圖。",
+    "batchShareSettingsExplanation": "「分享複製」執行與批次處理相同的操作，但寫入自己的資料夾。每個完成的副本都會被記錄，因此可以再次找到，或從批次結果中移回。使用分享相簿即可透過普通分享操作傳送這些副本。",
+    "batchShareSettingsOutputFolder": "分享資料夾",
+    "batchShareSettingsOpenAlbum": "開啟分享相簿",
+    "batchShareSettingsRetentionSection": "自動清理",
+    "batchShareSettingsRetentionHint": "只會清理此資料夾。批次結果和原圖絕不會被改動。",
+    "batchShareRetentionOff": "保留到手動刪除",
+    "batchShareRetentionDays": "{days, plural, =1{{days} 天后} other{{days} 天后}}",
+    "@batchShareRetentionDays": {
+        "placeholders": {
+            "days": {
+                "type": "int"
+            }
+        }
+    },
+    "batchShareSettingsProfilesSection": "分享方案",
+    "batchShareSettingsProfilesHint": "點按某個方案可將其設為分享副本的預設項；使用鉛筆可編輯其名稱、描述和操作。",
+    "batchShareSettingsIntro": "關於此資料夾",
+    "batchTargetBatchResults": "批次結果",
+    "batchTargetShareCopy": "分享副本",
+    "batchTargetNoExpiry": "不自動清理",
+    "batchTargetRetention": "{days, plural, =1{清理超過 {days} 天的副本} other{清理超過 {days} 天的副本}}",
+    "@batchTargetRetention": {
+        "placeholders": {
+            "days": {
+                "type": "int"
+            }
+        }
+    },
+    "batchShareConfirmExplanation": "這是使用當前分享預設的批次執行。確認後將把選中的照片複製到分享資料夾。",
+    "batchShareConfirmGroupedExplanation": "這是分組桌布自己的分享預設。確認後將把當前照片複製到分享資料夾。",
+    "batchShareConfirmPreset": "預設",
+    "batchShareConfirmActions": "操作",
+    "batchShareConfirmNoActions": "複製並重新整理日期",
+    "batchShareConfirmTarget": "目標資料夾",
+    "batchShareConfirmRetention": "清理",
+    "batchShareConfirmEdit": "編輯預設",
+    "batchShareConfirmRun": "執行",
+    "batchShareConfirmRemember": "不再顯示",
+    "batchSettingsShareCopySection": "分享副本",
+    "batchSettingsShowShareCopyButton": "顯示「分享副本」按鈕",
+    "batchSettingsShowShareCopyButtonDescription": "在媒體集和檢視器中新增獨立的「分享副本」操作。批次處理仍然可用，也可以指向分享資料夾。",
+    "batchSettingsSilentShareCopy": "靜默執行分享副本",
+    "batchSettingsSilentShareCopyDescription": "跳過確認面板，立即執行當前分享預設。",
+    "batchSettingsSharePreset": "普通分享預設",
+    "batchSettingsSharePresetDescription": "供「分享副本」操作使用，與分組桌布的預設相互獨立。",
+    "batchPresetNewTitle": "新建預設",
+    "batchPresetEditTitle": "編輯預設",
+    "batchPresetNameRequired": "請輸入預設名稱。",
+    "batchPresetDefaultName": "預設 {number}",
+    "@batchPresetDefaultName": {
+        "description": "Suggested name for a new batch preset; the user may accept it or type another.",
+        "placeholders": {
+            "number": {
+                "type": "int"
+            }
+        }
+    },
+    "batchProfileDescriptionLabel": "描述",
+    "batchPresetUpdateNamed": "更新 {name}",
+    "@batchPresetUpdateNamed": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "batchPresetUpdated": "已更新預設 {name}",
+    "@batchPresetUpdated": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "batchPresetSaveBindingSection": "儲存預設時",
+    "batchPresetSaveBindingHint": "選擇儲存預設時是否同時把它設為某個入口正在使用的預設。",
+    "batchPresetSaveBindingNever": "永不",
+    "batchPresetSaveBindingNewOnly": "僅新建",
+    "batchPresetSaveBindingAlways": "總是",
+    "batchPresetSaveBindingGrouped": "分組桌布",
+    "batchPresetUse": "使用此預設",
+    "batchPresetUsing": "現在使用 {name}",
+    "@batchPresetUsing": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "batchPresetUnsavedTitle": "未儲存的修改",
+    "batchPresetUnsavedBody": "繼續前要儲存這個預設嗎？否則修改會丟失。",
+    "batchPresetDiscard": "放棄",
+    "batchPresetSaveAsNew": "另存為新預設",
+    "batchSettingsPresetSerialReuse": "重用已刪除的預設編號",
+    "batchSettingsPresetSerialReuseDescription": "關閉時，本次安裝的新預設編號持續遞增；開啟時會填入最小的空閒編號。",
+    "batchTriageSeedName": "示例移動 {number}",
+    "@batchTriageSeedName": {
+        "description": "Name of a seeded sorting bucket. The folder keeps the same sample move number.",
+        "placeholders": {
+            "number": {
+                "type": "int"
+            }
+        }
+    },
+    "batchPresetTarget": "目標資料夾",
+    "batchPresetActionsSection": "操作",
+    "batchActionsReorderHint": "長按某行可重新排列操作鏈。",
+    "batchPresetAdd": "新增預設",
+    "batchPresetEdit": "編輯預設",
+    "batchPresetDelete": "刪除預設",
+    "batchRunHistoryTitle": "執行歷史",
+    "batchRunHistoryEmpty": "還沒有執行歷史。不儲存預設直接開始一次批次執行，即可在此保留其配置。",
+    "batchRunHistoryName": "{dateTime} · {count, plural, =1{1 個檔案} other{{count} 個檔案}}",
+    "@batchRunHistoryName": {
+        "description": "Label of one batch run history entry.",
+        "placeholders": {
+            "dateTime": {
+                "type": "String"
+            },
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "batchRunHistoryOpen": "開啟執行歷史",
+    "batchRunHistoryLimit": "執行歷史上限",
+    "batchRunHistoryLimitValue": "{count, plural, =0{關閉} =1{1 次執行} other{{count} 次執行}}",
+    "@batchRunHistoryLimitValue": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "batchRunHistoryLimitHint": "0–1000。0 會關閉記錄，但不會刪除已有的執行記錄。",
+    "batchRunHistoryLimitRange": "0–{max}",
+    "@batchRunHistoryLimitRange": {
+        "placeholders": {
+            "max": {
+                "type": "int"
+            }
+        }
+    },
+    "batchRunHistoryClear": "清除執行歷史",
+    "batchRunHistoryClearConfirm": "清除所有已記錄的執行？此操作無法撤銷。",
+    "batchRunHistoryCleared": "執行歷史已清除。",
+    "groupedWallpaperShareTitle": "分組桌布分享",
+    "groupedWallpaperViewShareCopy": "分享副本",
+    "groupedWallpaperSharePresetSection": "分享副本預設",
+    "groupedWallpaperSharePresetTile": "分組桌布的批次預設",
+    "groupedWallpaperSharePresetDescription": "「分享副本」按鈕執行此預設，它與普通分享預設相互獨立。",
+    "groupedWallpaperSharePresetNone": "尚無預設",
+    "groupedWallpaperShareSilent": "靜默執行分享副本",
+    "groupedWallpaperShareSilentDescription": "分組桌布按鈕會跳過確認面板。",
+    "batchEditorPercent": "{label}：{value}%",
+    "@batchEditorPercent": {
+        "placeholders": {
+            "label": {
+                "type": "String"
+            },
+            "value": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "batchEditorNumber": "{label}：{value}",
+    "@batchEditorNumber": {
+        "placeholders": {
+            "label": {
+                "type": "String"
+            },
+            "value": {
+                "type": "String"
+            }
+        }
+    },
+    "batchEditorDegrees": "{value}°",
+    "@batchEditorDegrees": {
+        "placeholders": {
+            "value": {
+                "type": "int",
+                "format": "decimalPattern"
+            }
+        }
+    },
+    "entryActionSortMode": "整理",
+    "settingsTriageSectionTitle": "整理",
+    "settingsTriagePageTitle": "整理",
+    "settingsTriageExplanation": "在瀏覽媒體集時，一次對一張照片應用批次預設。",
+    "settingsTriageOpenViewerHint": "開啟一張照片，然後從檢視器選單中選擇「整理」。",
+    "triageActionMove": "移動到資料夾",
+    "triageActionAddTag": "新增標籤",
+    "triageActionRemoveTag": "移除標籤",
+    "triageActionRating": "設定評分",
+    "triageActionFavourite": "收藏",
+    "triageActionUnfavourite": "移除我的最愛",
+    "triageActionDeleteToBin": "移至資源回收桶",
+    "triageActionKeep": "保留",
+    "triageActionSkip": "跳過",
+    "triageActionRestore": "還原",
+    "triageActionKeepDescription": "將此檔案標記為已檢視，不作任何修改。",
+    "triageActionSkipDescription": "將此檔案留到以後，繼續處理下一張。",
+    "triageRatingNone": "未評分",
+    "triageRatingValue": "{count, plural, =1{1 星} other{{count} 星}}",
+    "@triageRatingValue": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "triagePadTitle": "整理",
+    "triagePadCounts": "{applied} 已應用 · {kept} 已保留 · {skipped} 已跳過",
+    "@triagePadCounts": {
+        "placeholders": {
+            "applied": {
+                "type": "int"
+            },
+            "kept": {
+                "type": "int"
+            },
+            "skipped": {
+                "type": "int"
+            }
+        }
+    },
+    "triagePadNoButtons": "此面板還沒有按鈕。",
+    "triagePadConfigure": "設定",
+    "triageUndo": "復原",
+    "triageUndoSuccess": "已撤銷該步驟",
+    "triageUndoMany": "{count, plural, =1{已撤銷 1 個步驟} other{已撤銷 {count} 個步驟}}",
+    "@triageUndoMany": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "triageUndoBlocked": "受阻",
+    "triageUndoFailure": "無法撤銷此步驟",
+    "triageActionFailed": "操作失敗",
+    "triageHistoryTitle": "整理歷史",
+    "triageHistoryLifoHint": "撤銷總是從最新的一步開始。",
+    "triageHistoryUndoAll": "全部撤銷（{count}）",
+    "@triageHistoryUndoAll": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "triageHistoryUndoToHere": "撤銷到此步",
+    "triageHistoryForget": "遺忘步驟",
+    "triageHistoryForgetTitle": "遺忘此步驟？",
+    "triageHistoryForgetBody": "它不再阻塞更早的步驟，但也無法再撤銷。",
+    "triageHistoryForgotten": "已遺忘",
+    "triageHistoryEmpty": "還沒有檔案操作。",
+    "triageHistoryUndone": "已撤銷",
+    "triageExit": "退出",
+    "triageStay": "留在整理",
+    "triageExitTitle": "退出整理？",
+    "triageExitBody": "{applied} 已應用 · {kept} 已保留 · {skipped} 已跳過。已應用的操作會保留，歷史記錄仍可用於撤銷。",
+    "@triageExitBody": {
+        "placeholders": {
+            "applied": {
+                "type": "int"
+            },
+            "kept": {
+                "type": "int"
+            },
+            "skipped": {
+                "type": "int"
+            }
+        }
+    },
+    "triageClose": "關閉",
+    "triageDefaultPadName": "預設",
+    "triageSettingsPadsSection": "面板",
+    "triageSettingsAddPad": "新增面板",
+    "triageSettingsEditPad": "編輯面板",
+    "triageSettingsDeletePad": "刪除面板",
+    "triageSettingsDeletePadTitle": "刪除此面板？",
+    "triageSettingsDeletePadBody": "「{name}」及其按鈕將被刪除。",
+    "@triageSettingsDeletePadBody": {
+        "placeholders": {
+            "name": {
+                "type": "String"
+            }
+        }
+    },
+    "triageSettingsSetDefault": "預設使用",
+    "triageSettingsButtonCount": "{count, plural, =1{1 個按鈕} other{{count} 個按鈕}}",
+    "@triageSettingsButtonCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "triageSettingsUndoLimit": "撤銷歷史",
+    "triageSettingsUndoLimitDescription": "跨會話保留多少已應用的步驟用於撤銷。",
+    "triageSettingsUndoLimitValue": "{count} 個步驟",
+    "@triageSettingsUndoLimitValue": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "triageSettingsDeleteLastPad": "至少保留一個面板。",
+    "triageSettingsNewPad": "新建面板",
+    "triageSettingsPadName": "面板名稱",
+    "triageSettingsButtonsSection": "按鈕",
+    "triageSettingsAddButton": "新增按鈕",
+    "triageSettingsNoButtons": "新增按鈕後此面板才可使用。",
+    "triageSettingsNeedButton": "請至少新增一個按鈕。",
+    "triageSettingsMaxButtons": "一個面板最多可容納 {count} 個按鈕。",
+    "@triageSettingsMaxButtons": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "triageSettingsButtonLabel": "按鈕文字",
+    "triageSettingsButtonLabelHint": "可選，例如 旅行",
+    "triageSettingsTagHint": "標籤名稱",
+    "triageSettingsFavouriteAdd": "加入我的最愛",
+    "triageSettingsFavouriteRemove": "移除我的最愛",
+    "triageSettingsEditButton": "更改操作",
+    "triageSettingsRenameButton": "重新命名按鈕",
+    "triageSettingsDeleteButton": "移除按鈕",
+    "triageStartNeedsCollection": "整理需要媒體集檢視。",
+    "triageStartFailed": "無法開啟整理。",
+    "batchToolMove": "移動到相簿",
+    "batchToolMoveDescription": "處理後將檔案移動到選定的相簿。",
+    "batchToolCopy": "複製到相簿",
+    "batchToolCopyDescription": "處理後將檔案複製到選定的相簿。",
+    "batchToolTrash": "移至資源回收桶",
+    "batchToolTrashDescription": "處理後將來源移到資源回收桶。",
+    "batchToolTagAdd": "新增標籤",
+    "batchToolTagAddDescription": "為檔案新增標籤。",
+    "batchToolTagRemove": "移除標籤",
+    "batchToolTagRemoveDescription": "從檔案中移除標籤。",
+    "batchToolRating": "設定評分",
+    "batchToolRatingDescription": "設定檔案的星級評分。",
+    "batchToolFavourite": "收藏",
+    "batchToolFavouriteDescription": "將檔案加入或移出我的最愛。",
+    "batchEditorDestinationUnsupported": "此相簿不能用作批次目標。",
+    "batchEditorDestinationUnset": "尚未選擇相簿。",
+    "batchEditorPickDestination": "選擇相簿",
+    "batchEditorTrashDescription": "其它操作完成後，來原始檔會移到資源回收桶。",
+    "batchEditorTrashBinDisabled": "資源回收桶已關閉。請在設定中啟用後再使用此操作，或改用「移動到相簿」。",
+    "batchEditorTagLabel": "標籤",
+    "batchEditorTagHint": "標籤名稱",
+    "batchEditorRatingLabel": "評分",
+    "batchEditorFileStageHint": "影像操作先執行；檔案和元資料操作在輸出寫入後執行。",
+    "batchEditorActionUnconfigured": "請先開啟此操作並選擇其目標。",
+    "triageNext": "下一個",
+    "triageKept": "已保留",
+    "triageSettingsPresetsSection": "預設按鈕",
+    "triageSettingsBindPreset": "繫結預設",
+    "triageSettingsNewPreset": "新建預設",
+    "triageSettingsNoPreset": "空槽位",
+    "triageSettingsPresetMissing": "預設不可用",
+    "triageSettingsPresetMissingDescription": "該預設已被刪除。請繫結其它預設。",
+    "triageSettingsManagePresets": "管理預設",
+    "triageSettingsLayoutSection": "輪盤佈局",
+    "triageSettingsRings": "環數",
+    "triageSettingsRing": "第 {index} 環",
+    "@triageSettingsRing": {
+        "placeholders": {
+            "index": {
+                "type": "int"
+            }
+        }
+    },
+    "triageSettingsSessionSection": "會話",
+    "triageSettingsSessionHint": "撤銷歷史上限從下次會話起生效。",
+    "triageSettingsPadHint": "面板及其按鈕會在儲存時一併儲存。",
+    "triageSettingsDenseButtons": "按鈕這麼多時，在手機上會顯得很小。輪盤不會與按鈕重疊；建議減少每環的數量。",
+    "triageSettingsSlotsPerRing": "每環按鈕數",
+    "triageSettingsArcSpan": "弧線跨度",
+    "triageSettingsArcSpanValue": "{degrees}°",
+    "@triageSettingsArcSpanValue": {
+        "placeholders": {
+            "degrees": {
+                "type": "int"
+            }
+        }
+    },
+    "triageSettingsButtonSize": "按鈕大小",
+    "triageSettingsSizeCompact": "緊湊",
+    "triageSettingsSizeRegular": "常規",
+    "triageSettingsSizeLarge": "大",
+    "triageSettingsAnchorHint": "在檢視器中拖動中心點可移動輪盤；它總是位於螢幕下半部分，處於拇指可及範圍。",
+    "triageSettingsDragHint": "長按輪盤中的按鈕並拖動即可放置。按鈕不會重疊。",
+    "triageSettingsResetPositions": "重置位置",
+    "triageSettingsEmptySlot": "空",
+    "triageWheelEmpty": "請在設定中為此面板繫結預設。",
+    "triageWheelSettings": "整理設定",
+    "triageWheelExpand": "顯示預設",
+    "triageWheelCollapse": "隱藏預設",
+    "triageWheelProcessing": "處理中…",
+    "triageWheelMoveHint": "長按移動",
+    "triageWheelStaysOnEntry": "停留在當前檔案",
+    "triageWheelTrashUnavailable": "資源回收桶已關閉",
+    "triagePresetFailed": "預設執行失敗",
+    "triageHistoryNonUndoable": "無法撤銷",
+    "triageHistoryNonUndoableHint": "此步驟沒有可靠的逆操作。建議改用複製或移動。",
+    "triageActionNonUndoableWarning": "此步驟無法撤銷。",
+    "triagePresetNoActions": "此預設沒有已啟用的操作。",
+    "triageSettingsPresetsHint": "輪盤的每個按鈕執行一個批次預設。編輯預設即可更改其作用。",
+    "triageSettingsAdvanceHint": "每個按鈕可以前進到下一個檔案，或停留在當前檔案。",
+    "triageSettingsPresetCount": "{count, plural, =1{1 個預設} other{{count} 個預設}}",
+    "@triageSettingsPresetCount": {
+        "placeholders": {
+            "count": {
+                "type": "int"
+            }
+        }
+    },
+    "triageSlotTitle": "按鈕 {index}",
+    "@triageSlotTitle": {
+        "placeholders": {
+            "index": {
+                "type": "int"
+            }
+        }
+    },
+    "triageSlotAdvances": "前進",
+    "triageSlotStays": "停留",
+    "triageSlotAdvanceOn": "前進到下一個檔案",
+    "triageSlotAdvanceOff": "停留在當前檔案"
 }

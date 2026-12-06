@@ -113,13 +113,27 @@ and the cache may already have evicted its file. `readDisplayedFrame` also falls
 back to the baked current when the drawn slot has no file, so a stale id never
 turns into the empty placeholder.
 
-## The view's settings boundary
+## The settings boundary
 
-The immersive view has two kinds of controls. Operational actions stay in its
-More menu and on the floating pad; low-frequency preferences live in
-`GroupedWallpaperSettingsPage`, reached from one More entry. The page composes
-the existing auto-advance, effects, gestures and pad editors rather than keeping
-a second implementation of them.
+Both grouped wallpaper surfaces separate three kinds of entry: **actions** (run
+now), the **shared settings** (what the wallpaper does), and, on the group page,
+the **page settings** (how that page presents and edits). A settings entry is a
+noun phrase ending in a chevron; an action is a verb phrase without one
+(`WallpaperMenuRow`, shared by both More menus).
+
+`GroupedWallpaperSettingsPage` is the shared settings surface, reached from one
+More entry on the view and from the group page's first entry. It composes the
+existing auto-advance, effects, gestures, auto-switch and pad editors rather than
+keeping a second implementation of them; the group rule shortcut sits next to
+the auto-switch row it feeds. `WallpaperGroupPageSettingsPage` owns only what
+shapes the group page: the switcher style, the active range style, the separate
+lock range and the surface being edited. It edits the page's live
+`WallpaperGroupRangeController`, so a split change is part of the same draft the
+page saves and a direct write cannot be overwritten by that save.
+
+Group management (rename, duplicate, move, enable, delete) is a selection
+action on the group cards, not a More entry: the long press already selects,
+and a multi-selection only offers what applies to every item.
 
 `GroupedWallpaperArtworkOpenTarget` is a global AppMeta preference
 (`wallpaper.groupedViewOpenTarget`), defaulting to `viewer`. It belongs to the
@@ -129,13 +143,13 @@ long-press remains the system open-with action. The preference needs no schema
 migration because AppMeta is the existing home for view-pad and notification
 settings.
 
-Auto-advance and effects remain group-owned. The settings page receives the group
-id currently drawn by the view and disables those two rows for group 0 or an
-unresolved group; notification, gestures, the title destination and pad layout
-remain global and available. The page stays bound to the group it opened on, so a
-background group switch cannot retarget an edit under the user's finger; it reads
-the current aggregate from the controller on every notification so summaries do
-not go stale.
+Auto-advance and effects remain group-owned. The shared settings page receives
+the group id currently drawn by the view (or selected on the group page) and
+disables those rows for group 0 or an unresolved group; notification, gestures,
+the title destination, share and pad layout remain global and available. The
+page stays bound to the group it opened on, so a background group switch cannot
+retarget an edit under the user's finger; it reads the current aggregate from
+the controller on every notification so summaries do not go stale.
 
 ## Reload and retention
 

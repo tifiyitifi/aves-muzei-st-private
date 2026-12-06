@@ -42,6 +42,8 @@ Which file holds which rule family:
 | `test/features/grouped_wallpaper/model/grouped_wallpaper_artwork_open_target_test.dart` | `DEST-4` (default and parsing) |
 | `test/features/grouped_wallpaper/wallpaper_group_store_test.dart` | `DEST-4` (preference persistence) |
 | `test/features/grouped_wallpaper/grouped_wallpaper_settings_page_test.dart` | `SET-2`, `SET-3`, `SET-5` |
+| `test/features/grouped_wallpaper/wallpaper_group_page_settings_page_test.dart` | `SET-6`, `SET-7` |
+| `test/features/grouped_wallpaper/wallpaper_menu_row_test.dart` | `SET-9` |
 | `test/features/grouped_wallpaper/grouped_wallpaper_nav_test.dart` | `NAV-3` (the drawer entry's shared/separate destination) |
 | `test/features/grouped_wallpaper/model/grouped_wallpaper_pad_config_test.dart` | `PAD-2` (history at row 3, column 2 and its read migration) |
 | `test/features/grouped_wallpaper/wallpaper_group_controller_test.dart` | `SETW-2` (one-entry source, idempotent per surface) |
@@ -131,9 +133,22 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
   instead of briefly opening the viewer. Quickly tap the title and then change
   its destination in settings: the stale tap must not push a route over settings.
   Long-press must still open the system chooser.
-- **`SET-1` / `SET-2`** — the More menu must show one settings entry instead of
-  separate auto-advance, notification, gestures, view-buttons and effects rows.
-  The settings page must still reach all five, plus the title destination.
+- **`SET-1` / `SET-2`** — the view's More menu must show one settings entry; the
+  group page's must show two (「Grouped wallpaper settings」 and 「Wallpaper group
+  page settings」) ahead of its actions. Every settings row ends in a chevron and
+  every action row has none. The shared page must still reach auto-advance,
+  effects, the group rule shortcut, automatic switching, notification surfaces,
+  gestures, view-page buttons, share and transfer, plus the title destination.
+- **`SET-6` / `SET-7`** — open **Wallpaper group page settings** from the group
+  page. Change the switcher and the active range style: the page behind must use
+  them after returning, and they must survive a restart. Turn on **Separate lock**:
+  the page must show the lock section and the wall must not be written until
+  **Save changes**; the surface selector must only offer **Lock screen** after the
+  split. Turn it off again: the editor must return to Home.
+- **`SET-8`** — long-press a group card: with one card selected the actions
+  must offer rename, duplicate, move up, move down and enable/disable beside
+  delete; with several, only delete. The main More menu must not carry them, and
+  a clean draft must not show Save/Discard.
 - **`SET-3`** — with group 0 selected, and again with a group that no longer
   resolves, auto-advance and effects must be disabled while notification, gestures,
   the title destination and view-page buttons remain usable.

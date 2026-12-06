@@ -30,13 +30,11 @@ class WallpaperGroupActionDelegate extends ChipSetActionDelegate<CollectionFilte
   final String settingsRouteKey;
 
   final Iterable<FilterGridItem<CollectionFilter>> Function() itemBuilder;
-  final List<Widget> Function(BuildContext context) extraLayoutRows;
   final Future<void> Function(BuildContext context, VisibleRangeRule rule) onRename;
 
   new({
     required this.settingsRouteKey,
     required this.itemBuilder,
-    required this.extraLayoutRows,
     required this.onRename,
   });
 
@@ -134,7 +132,6 @@ class WallpaperGroupActionDelegate extends ChipSetActionDelegate<CollectionFilte
         sectionOptions: const [],
         sortOrder: (factor, reverse) => factor.getOrderName(context, reverse),
         tileExtentController: extentController,
-        extraRows: extraLayoutRows(context),
       ),
       routeSettings: const RouteSettings(name: ChangeLayoutDialog.routeName),
     );

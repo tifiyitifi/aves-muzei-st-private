@@ -16,17 +16,19 @@ import 'package:aves/services/common/services.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
 
+import '../../common.dart';
 import '../../helpers/sqlite3_loader.dart';
 
 void main() {
-  setUpAll(() {
+  setUpAll(() async {
+    await setUpAllServices();
     ensureSqlite3Loaded();
-    getIt.registerLazySingleton<p.Context>(() => p.Context(style: p.Style.posix));
   });
 
-  tearDownAll(getIt.reset);
+  tearDownAll(() async {
+    await tearDownAllServices();
+  });
 
   late AppDatabase db;
   late WallpaperGroupStore store;
@@ -64,12 +66,15 @@ void main() {
     expect(find.widgetWithText(ListTile, 'Tap photo title'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Auto-advance'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Automatic group switching'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Auto-switch to this group…'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Effects'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Notification surfaces'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Gestures'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Wallpaper view buttons'), findsOneWidget);
+    // The page grew past one viewport: everything below the pad row is below
+    // the fold.
+    await tester.scrollUntilVisible(find.text('Grouped wallpaper batch preset'), 200);
     expect(find.widgetWithText(ListTile, 'Grouped wallpaper batch preset'), findsOneWidget);
-    // The page grew past one viewport: the share switches are below the fold.
     await tester.scrollUntilVisible(find.text('Run share copy silently'), 200);
     expect(find.widgetWithText(SwitchListTile, 'Run share copy silently'), findsOneWidget);
   });
@@ -79,6 +84,7 @@ void main() {
     await tester.pumpWidget(wrap(GroupedWallpaperSettingsPage(groupId: 'group-a', controller: controller)));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text('Grouped wallpaper batch preset'), 200);
     await tester.tap(find.widgetWithText(ListTile, 'Grouped wallpaper batch preset'));
     await tester.pumpAndSettle();
 

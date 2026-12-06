@@ -165,14 +165,25 @@ same-group restart keeps it.
 
 Rules: `ORD-6`, `ORD-7`, `ORD-8`, `ORD-9`.
 
-### FR-15 — Low-frequency view settings share one entry
+### FR-15 — Low-frequency settings share one entry per scope
 
 WHEN the user opens the wallpaper view's More menu, THE SYSTEM SHALL offer one
-「Grouped wallpaper settings」 entry instead of listing auto-advance, notification,
-gestures, view-page buttons and effects separately. That page SHALL edit the
-title destination, the current group's auto-advance and effects, the global
-notification switch, gestures and view-page buttons. Group-specific settings
-SHALL be disabled when no wallpaper group is playing.
+「Grouped wallpaper settings」 entry instead of listing auto-advance,
+notification, gestures, view-page buttons and effects separately. WHEN the user
+opens the wallpaper group page's More menu, THE SYSTEM SHALL offer
+「Grouped wallpaper settings」 and 「Wallpaper group page settings」 as its only
+settings entries, ahead of every action.
+
+The shared page SHALL edit the title destination, the current group's
+auto-advance, effects and rule shortcut, the global automatic switch, the
+notification surfaces, gestures, view-page buttons, the share preset and the
+transfer actions. The group page settings SHALL edit only what shapes that page:
+the group switcher style, the active range style, the separate lock range and
+the surface being edited. Group-specific rows SHALL be disabled when no
+wallpaper group is resolved.
+
+A settings entry SHALL be a noun phrase ending in a chevron; an action entry
+SHALL be a verb phrase without one, so an action never reads as a setting.
 
 WHEN the notification switch is changed there, THE SYSTEM SHALL persist it and
 apply it to the running wallpaper without waiting for another bake.
@@ -180,7 +191,7 @@ apply it to the running wallpaper without waiting for another bake.
 WHEN the viewed group's auto-advance changes while the page is open, THE SYSTEM
 SHALL update its summary without requiring the page to be reopened.
 
-Rules: `SET-1`, `SET-2`, `SET-3`, `SET-4`, `SET-5`.
+Rules: `SET-1`, `SET-2`, `SET-3`, `SET-4`, `SET-5`, `SET-6`, `SET-7`, `SET-9`.
 
 ### FR-16 — An empty group or a failed sync keeps the picture
 
@@ -344,6 +355,18 @@ notification filter that reads those fields has content to score, and SHALL keep
 the notification public and ongoing.
 
 Rules: `BAR-4`.
+
+### FR-30 — Group management is a selection action
+
+WHEN one wallpaper group card is selected, THE SYSTEM SHALL offer rename,
+duplicate, move up, move down and enable/disable beside delete. WHEN several
+groups are selected, THE SYSTEM SHALL offer only delete, the one action that
+applies to every item. The group page's More menu SHALL NOT carry those entries:
+it keeps the actions that do not start from a card (add, lock, set the wallpaper,
+sync, view, close, restriction order, about), and the draft rows SHALL only
+appear while the draft has unsaved changes.
+
+Rules: `SET-8`.
 
 ## Regression requirements
 

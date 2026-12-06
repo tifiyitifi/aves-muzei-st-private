@@ -30,6 +30,7 @@ import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_settings_
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_view_actions.dart';
 import 'package:aves/features/grouped_wallpaper/view/wallpaper_pad_action_view.dart';
 import 'package:aves/features/grouped_wallpaper/view/widgets/grouped_wallpaper_control_pad.dart';
+import 'package:aves/features/grouped_wallpaper/view/widgets/wallpaper_menu_row.dart';
 import 'package:aves/features/visible_range/view/visible_range_about_page.dart';
 import 'package:aves/features/visible_range/view/visible_range_destination.dart';
 import 'package:aves/features/visible_range/view/visible_range_page.dart';
@@ -962,7 +963,7 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
           // at the far end of the thumb's reach behind one labelled entry.
           PopupMenuItem(
             value: _ViewAction.settings,
-            child: _menuRow(AIcons.settings, l10n.groupedWallpaperSettingsTitle),
+            child: WallpaperMenuRow.setting(AIcons.settings, l10n.groupedWallpaperSettingsTitle, subtitle: l10n.groupedWallpaperSettingsSubtitle),
           ),
           const PopupMenuDivider(),
           // The decoy is managed here, not on the lock screen:
@@ -973,7 +974,7 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
           PopupMenuItem(
             value: _ViewAction.switchSurface,
             enabled: hasLockSurface,
-            child: _menuRow(
+            child: WallpaperMenuRow.action(
               AIcons.visibleRangeActive,
               !hasLockSurface
                   ? l10n.wallpaperGroupNoLockSurface
@@ -987,27 +988,27 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
           // straddle the menu's centre, which is the reachable band.
           PopupMenuItem(
             value: _ViewAction.history,
-            child: _menuRow(AIcons.history, l10n.wallpaperGroupHistoryTitle),
+            child: WallpaperMenuRow.action(AIcons.history, l10n.wallpaperGroupHistoryTitle),
           ),
           PopupMenuItem(
             value: _ViewAction.openInViewer,
             enabled: entry != null,
-            child: _menuRow(AIcons.image, l10n.groupedWallpaperViewOpenInViewer),
+            child: WallpaperMenuRow.action(AIcons.image, l10n.groupedWallpaperViewOpenInViewer),
           ),
           PopupMenuItem(
             value: _ViewAction.openInAlbum,
             enabled: entry?.directory != null,
-            child: _menuRow(AIcons.album, l10n.groupedWallpaperViewOpenInAlbum),
+            child: WallpaperMenuRow.action(AIcons.album, l10n.groupedWallpaperViewOpenInAlbum),
           ),
           if (canOpenGroup)
             PopupMenuItem(
               value: _ViewAction.viewWholeGroup,
-              child: _menuRow(AIcons.allCollection, l10n.groupedWallpaperViewWholeGroup),
+              child: WallpaperMenuRow.action(AIcons.allCollection, l10n.groupedWallpaperViewWholeGroup),
             ),
           PopupMenuItem(
             value: _ViewAction.share,
             enabled: entry != null,
-            child: _menuRow(AIcons.share, l10n.groupedWallpaperViewShare),
+            child: WallpaperMenuRow.action(AIcons.share, l10n.groupedWallpaperViewShare),
           ),
           const PopupMenuDivider(),
           // Rare, but always deliberate. Opening the group page duplicates the
@@ -1015,7 +1016,7 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
           // place in the reachable band.
           PopupMenuItem(
             value: _ViewAction.openGroups,
-            child: _menuRow(AIcons.wallpaper, l10n.groupedWallpaperViewOpenGroups),
+            child: WallpaperMenuRow.action(AIcons.wallpaper, l10n.groupedWallpaperViewOpenGroups),
           ),
           // The group lock is the same state as the group
           // page's and the bar's: locking never asks, and
@@ -1023,25 +1024,25 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
           if (locked)
             PopupMenuItem(
               value: _ViewAction.unlockGroup,
-              child: _menuRow(AIcons.unlocked, l10n.wallpaperGroupUnlockCurrent),
+              child: WallpaperMenuRow.action(AIcons.unlocked, l10n.wallpaperGroupUnlockCurrent),
             )
           else
             PopupMenuItem(
               value: _ViewAction.lockGroup,
               enabled: canLock && !_stepping,
-              child: _menuRow(AIcons.locked, l10n.wallpaperGroupLockCurrent),
+              child: WallpaperMenuRow.action(AIcons.locked, l10n.wallpaperGroupLockCurrent),
             ),
           // The most disruptive entry sits as far from the thumb as the menu
           // allows: nothing else here switches the wallpaper away.
           PopupMenuItem(
             value: _ViewAction.disableWallpaper,
             enabled: !disabled && wallpaperEngineLink.isAttached,
-            child: _menuRow(AIcons.wallpaperStopped, l10n.wallpaperGroupDisableWallpaper),
+            child: WallpaperMenuRow.action(AIcons.wallpaperStopped, l10n.wallpaperGroupDisableWallpaper),
           ),
           const PopupMenuDivider(),
           PopupMenuItem(
             value: _ViewAction.about,
-            child: _menuRow(AIcons.info, l10n.aboutWallpaperTitle),
+            child: WallpaperMenuRow.action(AIcons.info, l10n.aboutWallpaperTitle),
           ),
         ],
       ),
@@ -1297,14 +1298,6 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
   }
 
   static const _spinner = SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2));
-
-  Widget _menuRow(IconData icon, String text) => Row(
-    children: [
-      Icon(icon, size: 20),
-      const SizedBox(width: 12),
-      Text(text),
-    ],
-  );
 
   /// One pad cell: a fixed square, so the 3/2/1 bands line up without measuring.
   Widget _padButton({required String tooltip, required IconData icon, double iconSize = 24, required VoidCallback? onPressed, required bool pending}) => SizedBox(

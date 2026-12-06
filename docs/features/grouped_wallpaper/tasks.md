@@ -27,6 +27,9 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
       per version. The app cannot bind the component itself
       (`SET_WALLPAPER_COMPONENT` is not granted).
 - [ ] **Device checklist** (`testing.md` §5) for `SWITCH-1`, R5, R3 and R2.
+- [ ] **Device checklist for the two More menus** (`SET-1`, `SET-8`): the
+      settings entries come first with a chevron, the actions have none, and
+      group management lives in the card selection.
 - [ ] **Device checklist for the notification copy button** (`SHARE-2`): the
       button opens the share route, runs the grouped preset and returns to the
       app.
@@ -36,6 +39,9 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
 
 ## Done
 
+- [x] The settings split (`SET-1` … `SET-9`): one shared grouped wallpaper
+      settings page, one group page settings page, and group management as a
+      card selection action.
 - [x] The rule register, the recurrences and the decisions set.
 - [x] The checker script and the docs registration.
 - [x] The display slice: the renderer snapshot and its generation.

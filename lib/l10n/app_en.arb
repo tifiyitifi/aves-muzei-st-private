@@ -2446,6 +2446,26 @@
   "@groupedWallpaperSettingsTitle": {
     "description": "Title of the consolidated settings page opened from the grouped wallpaper view menu"
   },
+  "groupedWallpaperSettingsSubtitle": "Effects, auto-advance, gestures, share",
+  "@groupedWallpaperSettingsSubtitle": {
+    "description": "Subtitle of the shared grouped wallpaper settings entry in the view and group page More menus"
+  },
+  "wallpaperGroupPageSettingsTitle": "Wallpaper group page settings",
+  "@wallpaperGroupPageSettingsTitle": {
+    "description": "Title of the settings page that only shapes the wallpaper group page"
+  },
+  "wallpaperGroupPageSettingsSubtitle": "Switcher, range style, lock range",
+  "@wallpaperGroupPageSettingsSubtitle": {
+    "description": "Subtitle of the wallpaper group page settings entry in its More menu"
+  },
+  "wallpaperGroupSeparateLockHint": "Home and lock keep their own marks of the same conditions.",
+  "@wallpaperGroupSeparateLockHint": {
+    "description": "Explains the separate lock range switch on the wallpaper group page settings"
+  },
+  "wallpaperGroupEditingSurface": "Editing surface",
+  "@wallpaperGroupEditingSurface": {
+    "description": "Title of the home/lock surface selector in the wallpaper group page settings"
+  },
   "groupedWallpaperSettingsArtworkTap": "Tap photo title",
   "@groupedWallpaperSettingsArtworkTap": {
     "description": "Setting for where tapping the photo title or info line on the grouped wallpaper view opens it"

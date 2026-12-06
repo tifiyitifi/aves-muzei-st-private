@@ -19,8 +19,10 @@ import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_effects_p
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_gestures_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_pad_editor_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_transfer_actions.dart';
+import 'package:aves/features/grouped_wallpaper/view/wallpaper_group_labels.dart';
 import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';
 import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_auto_switch_page.dart';
+import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_switch_rule_editor_page.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
@@ -229,6 +231,21 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
     if (mounted) setState(() {});
   }
 
+  /// Opens the rule editor already targeting [group].
+  ///
+  /// A user who opened this page from a group means 「this group in the
+  /// morning」, so the rule starts pointing there instead of sending them back
+  /// to pick it again.
+  Future<void> _openAutoSwitchForGroup(WallpaperGroup group) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: WallpaperSwitchRuleEditorPage.routeName),
+        builder: (_) => WallpaperSwitchRuleEditorPage(presetTargetGroupId: group.id),
+      ),
+    );
+    if (mounted) setState(() {});
+  }
+
   Future<void> _openEffects() async {
     final group = _group;
     if (group == null) return;
@@ -302,6 +319,14 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
                 subtitle: Text(l10n.wallpaperAutoSwitchRuleCount(wallpaperAutoSwitchService.rules.length)),
                 trailing: const Icon(AIcons.next),
                 onTap: () => unawaited(_openAutoSwitch()),
+              ),
+              ListTile(
+                leading: const Icon(Icons.playlist_add),
+                title: Text(l10n.wallpaperAutoSwitchFromGroup),
+                subtitle: group == null ? null : Text(wallpaperGroupName(context, group)),
+                trailing: const Icon(AIcons.next),
+                enabled: group != null,
+                onTap: group == null ? null : () => unawaited(_openAutoSwitchForGroup(group)),
               ),
               ListTile(
                 leading: const Icon(AIcons.palette),

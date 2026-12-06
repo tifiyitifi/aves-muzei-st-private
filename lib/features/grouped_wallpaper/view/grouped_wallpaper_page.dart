@@ -4,7 +4,6 @@ import 'package:aves/app_mode.dart';
 import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_state.dart';
 import 'package:aves/features/grouped_wallpaper/log.dart';
 import 'package:aves/features/grouped_wallpaper/model/group_lock_rules.dart';
-import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_nav_mode.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_condition_pool.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_capability.dart';
@@ -19,19 +18,19 @@ import 'package:aves/features/grouped_wallpaper/services/grouped_wallpaper_sessi
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_engine_link.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_group_page_session.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_group_range_controller.dart';
-import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_auto_advance_page.dart';
-import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_effects_page.dart';
-import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_gestures_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_history_page.dart';
+import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_settings_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/grouped_wallpaper_view_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/wallpaper_group_action_delegate.dart';
 import 'package:aves/features/grouped_wallpaper/view/wallpaper_group_filter.dart';
 import 'package:aves/features/grouped_wallpaper/view/wallpaper_group_labels.dart';
+import 'package:aves/features/grouped_wallpaper/view/wallpaper_group_page_settings_page.dart';
 import 'package:aves/features/grouped_wallpaper/view/wallpaper_group_section_key.dart';
 import 'package:aves/features/grouped_wallpaper/view/wallpaper_group_surface_section_key.dart';
 import 'package:aves/features/grouped_wallpaper/view/wallpaper_page_selection.dart';
 import 'package:aves/features/grouped_wallpaper/view/widgets/wallpaper_group_availability_label.dart';
 import 'package:aves/features/grouped_wallpaper/view/widgets/wallpaper_group_tile.dart';
+import 'package:aves/features/grouped_wallpaper/view/widgets/wallpaper_menu_row.dart';
 import 'package:aves/features/selection_xor/selection_xor.dart';
 import 'package:aves/features/visible_range/model/visible_range.dart';
 import 'package:aves/features/visible_range/model/visible_range_candidate.dart';
@@ -49,8 +48,6 @@ import 'package:aves/features/visible_range/view/visible_range_section_key.dart'
 import 'package:aves/features/visible_range/view/widgets/visible_range_rule_actions.dart';
 import 'package:aves/features/visible_range/view/widgets/visible_range_tile.dart';
 import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';
-import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_auto_switch_page.dart';
-import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_switch_rule_editor_page.dart';
 import 'package:aves/features/wallpaper_lock/services/wallpaper_lock_service.dart';
 import 'package:aves/features/wallpaper_lock/view/wallpaper_lock_prompt.dart';
 import 'package:aves/model/filters/filters.dart';
@@ -119,38 +116,32 @@ class GroupedWallpaperPage extends StatefulWidget {
 }
 
 enum _PageAction {
-  toggleEnabled,
-  moveUp,
-  moveDown,
-  rename,
-  add,
-  delete,
-  order,
-  about,
-  applyToMediaSet,
-  editRule,
-  renameRule,
-  deleteSelectedConditions,
-  deleteSelectedGroups,
-  closePage,
+  openSharedSettings,
+  openPageSettings,
   saveChanges,
   discardChanges,
+  closePage,
   syncNow,
   setCurrentAsWallpaper,
   disableWallpaper,
   viewCurrent,
-  effects,
-  autoAdvance,
-  autoSwitch,
-  autoSwitchForGroup,
-  gestures,
   history,
-  duplicateGroup,
+  add,
   cancelGalleryRange,
   lockGroup,
   unlockGroup,
-  toggleSeparateLockRange,
-  switchSurface,
+  order,
+  about,
+  renameSelectedGroup,
+  duplicateSelectedGroup,
+  moveSelectedGroupUp,
+  moveSelectedGroupDown,
+  toggleSelectedGroupEnabled,
+  deleteSelectedGroups,
+  applyToMediaSet,
+  editRule,
+  renameRule,
+  deleteSelectedConditions,
 }
 
 /// What closing the page does with the unsaved draft.
@@ -705,10 +696,6 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
           // so a "select all" must not pick them up either. The list follows the
           // current selection scope, so the page's two grids never mix.
           itemBuilder: () => _selectionItems(sections),
-          // The page keeps its own view preferences, so the layout dialog shows
-          // the same controls as the visible-range page but writes this page's
-          // keys.
-          extraLayoutRows: (context) => [_buildActiveStyleRow(context), _buildSwitcherStyleRow(context)],
           onRename: (context, rule) => _renameRule(rule),
         );
         return FilterGroupProvider(
@@ -1308,72 +1295,6 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     }
   }
 
-  // view preferences
-
-  Widget _buildActiveStyleRow(BuildContext context) {
-    final l10n = context.l10n;
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(AIcons.visibleRangeActive),
-                const SizedBox(width: 16),
-                Expanded(child: Text(l10n.visibleRangeActiveStyle)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            SegmentedButton<VisibleRangeActiveStyle>(
-              segments: [
-                ButtonSegment(value: VisibleRangeActiveStyle.section, label: Text(l10n.visibleRangeActiveStyleSection)),
-                ButtonSegment(value: VisibleRangeActiveStyle.compactChips, label: Text(l10n.visibleRangeActiveStyleChips)),
-                ButtonSegment(value: VisibleRangeActiveStyle.tiles, label: Text(l10n.visibleRangeActiveStyleTiles)),
-              ],
-              selected: {_controller.activeStyle},
-              onSelectionChanged: (selection) => unawaited(_controller.setActiveStyle(selection.first)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSwitcherStyleRow(BuildContext context) {
-    final l10n = context.l10n;
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(AIcons.wallpaper),
-                const SizedBox(width: 16),
-                Expanded(child: Text(l10n.wallpaperGroupSwitcherStyle)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            SegmentedButton<WallpaperGroupSwitcherStyle>(
-              segments: [
-                ButtonSegment(value: WallpaperGroupSwitcherStyle.chips, label: Text(l10n.wallpaperGroupSwitcherChips)),
-                ButtonSegment(value: WallpaperGroupSwitcherStyle.sections, label: Text(l10n.wallpaperGroupSwitcherSections)),
-                ButtonSegment(value: WallpaperGroupSwitcherStyle.grid5, label: Text(l10n.wallpaperGroupSwitcherGrid5)),
-              ],
-              selected: {_controller.switcherStyle},
-              onSelectionChanged: (selection) => unawaited(_controller.setSwitcherStyle(selection.first)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   // app bar
 
   /// The TV rail has no overflow menu, so the selection actions stay reachable
@@ -1389,7 +1310,8 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
       final candidates = _selectedCandidates(selection);
       final rules = _selectedRules(selection);
       final hasBase = _selectionHasBase(selection);
-      final groups = _selectedGroupIds(selection);
+      final group = _singleSelectedGroup(selection);
+      final hasGroups = _selectedGroupIds(selection).isNotEmpty;
       return [
         if (candidates.any((candidate) => candidate.isApplicable))
           IconButton(
@@ -1415,7 +1337,36 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
             tooltip: context.l10n.visibleRangeActionDelete,
             onPressed: () => unawaited(_deleteSelectedConditions()),
           ),
-        if (groups.isNotEmpty && !_groupLocked)
+        // Group management is a selection action, not a menu entry: the card
+        // long press already selects, and these all describe the one group.
+        if (group != null && !_groupLocked) ...[
+          IconButton(
+            icon: const Icon(AIcons.rename),
+            tooltip: context.l10n.wallpaperGroupRename,
+            onPressed: () => unawaited(_renameGroup(group)),
+          ),
+          IconButton(
+            icon: const Icon(AIcons.copy),
+            tooltip: context.l10n.wallpaperGroupDuplicate,
+            onPressed: () => unawaited(_duplicateGroup(group)),
+          ),
+          IconButton(
+            icon: const Icon(AIcons.up),
+            tooltip: context.l10n.wallpaperGroupMoveUp,
+            onPressed: () => unawaited(_moveGroup(group, -1)),
+          ),
+          IconButton(
+            icon: const Icon(AIcons.down),
+            tooltip: context.l10n.wallpaperGroupMoveDown,
+            onPressed: () => unawaited(_moveGroup(group, 1)),
+          ),
+          IconButton(
+            icon: Icon(group.enabled ? AIcons.unselected : AIcons.checked),
+            tooltip: group.enabled ? context.l10n.wallpaperGroupDisable : context.l10n.wallpaperGroupEnable,
+            onPressed: () => unawaited(_setGroupEnabled(group, !group.enabled)),
+          ),
+        ],
+        if (hasGroups && !_groupLocked)
           IconButton(
             icon: const Icon(AIcons.delete),
             tooltip: context.l10n.wallpaperGroupDeleteSelected,
@@ -1445,13 +1396,25 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
       final candidates = _selectedCandidates(selection);
       final rules = _selectedRules(selection);
       final hasBase = _selectionHasBase(selection);
-      final groups = _selectedGroupIds(selection);
+      final group = _singleSelectedGroup(selection);
+      final hasGroups = _selectedGroupIds(selection).isNotEmpty;
       return [
-        if (candidates.any((candidate) => candidate.isApplicable)) _menuItem(_PageAction.applyToMediaSet, AIcons.apply, context.l10n.visibleRangeApplyToMediaSet),
-        if (rules.length == 1 && candidates.length == 1 && !hasBase) _menuItem(_PageAction.editRule, AIcons.edit, context.l10n.visibleRangeEditRule),
-        if (rules.length == 1 && candidates.length == 1 && !hasBase) _menuItem(_PageAction.renameRule, AIcons.rename, context.l10n.visibleRangeActionRename),
-        if (rules.isNotEmpty || hasBase) _menuItem(_PageAction.deleteSelectedConditions, AIcons.delete, context.l10n.visibleRangeActionDelete),
-        if (groups.isNotEmpty && !_groupLocked) _menuItem(_PageAction.deleteSelectedGroups, AIcons.delete, context.l10n.wallpaperGroupDeleteSelected),
+        if (candidates.any((candidate) => candidate.isApplicable)) _actionItem(_PageAction.applyToMediaSet, AIcons.apply, context.l10n.visibleRangeApplyToMediaSet),
+        if (rules.length == 1 && candidates.length == 1 && !hasBase) _actionItem(_PageAction.editRule, AIcons.edit, context.l10n.visibleRangeEditRule),
+        if (rules.length == 1 && candidates.length == 1 && !hasBase) _actionItem(_PageAction.renameRule, AIcons.rename, context.l10n.visibleRangeActionRename),
+        if (rules.isNotEmpty || hasBase) _actionItem(_PageAction.deleteSelectedConditions, AIcons.delete, context.l10n.visibleRangeActionDelete),
+        if (group != null && !_groupLocked) ...[
+          _actionItem(_PageAction.renameSelectedGroup, AIcons.rename, context.l10n.wallpaperGroupRename),
+          _actionItem(_PageAction.duplicateSelectedGroup, AIcons.copy, context.l10n.wallpaperGroupDuplicate),
+          _actionItem(_PageAction.moveSelectedGroupUp, AIcons.up, context.l10n.wallpaperGroupMoveUp),
+          _actionItem(_PageAction.moveSelectedGroupDown, AIcons.down, context.l10n.wallpaperGroupMoveDown),
+          _actionItem(
+            _PageAction.toggleSelectedGroupEnabled,
+            group.enabled ? AIcons.unselected : AIcons.checked,
+            group.enabled ? context.l10n.wallpaperGroupDisable : context.l10n.wallpaperGroupEnable,
+          ),
+        ],
+        if (hasGroups && !_groupLocked) _actionItem(_PageAction.deleteSelectedGroups, AIcons.delete, context.l10n.wallpaperGroupDeleteSelected),
       ];
     }
     return _menuEntries(context);
@@ -1489,6 +1452,31 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
       for (final group in _controller.groups)
         if (current.isSelected([_groupItem(group.id)])) group.id,
     };
+  }
+
+  /// The one selected group card, or null when the selection holds none or many.
+  ///
+  /// Rename, duplicate, move and enable describe a single group; a
+  /// multi-selection only offers what applies to every item (delete).
+  WallpaperGroup? _singleSelectedGroup(Selection<FilterGridItem<CollectionFilter>> selection) {
+    final ids = _selectedGroupIds(selection);
+    if (ids.length != 1) return null;
+    return _controller.groups.firstWhereOrNull((group) => group.id == ids.first);
+  }
+
+  Future<void> _setGroupEnabled(WallpaperGroup group, bool enabled) async {
+    await _controller.setEnabled(group.id, enabled);
+    _selection.browse();
+    await _prepareWallpaper();
+  }
+
+  /// Moves one group inside its segment and leaves the selection.
+  ///
+  /// The move changes the list order the selection's anchor was taken in, so
+  /// continuing a XOR range from the old anchor would flip the wrong rows.
+  Future<void> _moveGroup(WallpaperGroup group, int delta) async {
+    await _controller.moveGroup(group.id, delta);
+    _selection.browse();
   }
 
   /// Takes the selected candidates out to the media set, exactly like the
@@ -1638,39 +1626,37 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     final l10n = context.l10n;
     final group = _selectedGroup;
     final range = _controller.range;
-    final locked = range?.locked ?? false;
-    final canDelete = _controller.groups.length > 1;
     final gallery = visibleRangeController.gallery;
     // Ignoring the gallery range is what the range's lock protects, so the entry
     // stays available and asks for the PIN; restoring never needs one.
     final canSuspendGallery = visibleRangeController.galleryRestricted;
     final engineActive = wallpaperEngineLink.isActive;
     return [
-      // Draft actions come first: nothing below reaches the database until the
-      // user saves, so the state and its two follow-ups stay together.
-      _menuItem(
-        _PageAction.saveChanges,
-        AIcons.save,
-        l10n.wallpaperGroupSaveChanges,
-        enabled: _controller.dirty && !_groupLocked,
-        subtitle: _groupLocked
-            ? l10n.wallpaperGroupLockedSubtitle
-            : _controller.dirty
-            ? l10n.wallpaperGroupDraftUnsaved
-            : null,
-      ),
-      // Discarding is the exact counterpart of saving, so the two stay together.
-      _menuItem(
-        _PageAction.discardChanges,
-        AIcons.discard,
-        l10n.wallpaperGroupDiscardChanges,
-        enabled: _controller.dirty && !_groupLocked,
-      ),
+      // Settings come first and carry a chevron: they open a page instead of
+      // acting now, and the two scopes are named so the user knows which page
+      // owns what. Everything below is an action.
+      _settingItem(_PageAction.openSharedSettings, AIcons.settings, l10n.groupedWallpaperSettingsTitle, subtitle: l10n.groupedWallpaperSettingsSubtitle),
+      _settingItem(_PageAction.openPageSettings, AIcons.changeLayout, l10n.wallpaperGroupPageSettingsTitle, subtitle: l10n.wallpaperGroupPageSettingsSubtitle),
+      const PopupMenuDivider(),
+      // A draft is the only reason these two exist; a clean page would just
+      // show two disabled rows above everything else.
+      if (_controller.dirty) ...[
+        _actionItem(
+          _PageAction.saveChanges,
+          AIcons.save,
+          l10n.wallpaperGroupSaveChanges,
+          enabled: !_groupLocked,
+          subtitle: _groupLocked ? l10n.wallpaperGroupLockedSubtitle : l10n.wallpaperGroupDraftUnsaved,
+        ),
+        // Discarding is the exact counterpart of saving, so the two stay together.
+        _actionItem(_PageAction.discardChanges, AIcons.discard, l10n.wallpaperGroupDiscardChanges, enabled: !_groupLocked),
+        const PopupMenuDivider(),
+      ],
       // One action, following the group the page is viewing: a real group
       // becomes the wallpaper, group 0 turns the feature off. The system picker
       // is only needed the first time, when the service is not the wallpaper yet.
       if (group == null)
-        _menuItem(
+        _actionItem(
           _PageAction.disableWallpaper,
           AIcons.wallpaperStopped,
           l10n.wallpaperGroupDisableWallpaper,
@@ -1678,7 +1664,7 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
           subtitle: wallpaperEngineLink.isAttached && wallpaperEngineLink.isDisabled ? l10n.wallpaperGroupAlreadyDisabled : null,
         )
       else
-        _menuItem(
+        _actionItem(
           _PageAction.setCurrentAsWallpaper,
           AIcons.wallpaperPlaying,
           l10n.wallpaperGroupSetCurrentAsWallpaper,
@@ -1694,148 +1680,64 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
                     : null)
               : l10n.wallpaperGroupEngineUnavailable,
         ),
-      _menuItem(
+      _actionItem(
         _PageAction.syncNow,
         AIcons.sync,
         l10n.wallpaperGroupSyncNow,
         enabled: engineActive && !wallpaperEngineLink.isDisabled,
         subtitle: engineActive ? null : l10n.wallpaperGroupSyncInactive,
       ),
-      _menuItem(
+      _actionItem(
         _PageAction.viewCurrent,
         AIcons.wallpaperPlaying,
         l10n.wallpaperGroupViewCurrent,
         enabled: engineActive && !wallpaperEngineLink.isDisabled,
         subtitle: engineActive && !wallpaperEngineLink.isDisabled ? null : l10n.wallpaperGroupSyncInactive,
       ),
-      _menuItem(
-        _PageAction.effects,
-        AIcons.palette,
-        l10n.muzeiWallpaperEffects,
-        enabled: group != null,
-      ),
-      _menuItem(
-        _PageAction.autoAdvance,
-        AIcons.autoAdvance,
-        l10n.muzeiWallpaperAutoAdvance,
-        enabled: group != null,
-        subtitle: group == null ? null : groupedWallpaperAutoAdvanceSummary(context, group),
-      ),
-      _menuItem(
-        _PageAction.autoSwitch,
-        Icons.swap_horiz,
-        l10n.settingsWallpaperAutoSwitch,
-        subtitle: l10n.wallpaperAutoSwitchRuleCount(wallpaperAutoSwitchService.rules.length),
-      ),
-      if (group != null)
-        _menuItem(
-          _PageAction.autoSwitchForGroup,
-          Icons.playlist_add,
-          l10n.wallpaperAutoSwitchFromGroup,
-        ),
-      _menuItem(_PageAction.gestures, AIcons.gestures, l10n.wallpaperGroupGestures),
-      _menuItem(_PageAction.history, AIcons.history, l10n.wallpaperGroupHistoryTitle),
-      if (group != null) ...[
-        // The decoy surface is opt-in per group: the home range stays mandatory,
-        // and turning the split off only hides the lock range.
-        _menuItem(
-          _PageAction.toggleSeparateLockRange,
-          group.separateLockRange ? AIcons.checked : AIcons.unselected,
-          l10n.wallpaperGroupSeparateLockRange,
-          enabled: !_groupLocked,
-          subtitle: _groupLocked ? l10n.wallpaperGroupLockedSubtitle : null,
-        ),
-        if (group.separateLockRange)
-          _menuItem(
-            _PageAction.switchSurface,
-            AIcons.visibleRangeActive,
-            _controller.surface.isLock ? l10n.wallpaperGroupShowHomeRange : l10n.wallpaperGroupShowLockRange,
-            subtitle: _controller.surface.isLock ? l10n.wallpaperGroupSurfaceLock : l10n.wallpaperGroupSurfaceHome,
-          ),
-      ],
+      // History is where the user browses the wallpaper's record; it is a
+      // destination, not a setting.
+      _actionItem(_PageAction.history, AIcons.history, l10n.wallpaperGroupHistoryTitle),
+      const PopupMenuDivider(),
+      // The group lock is the way in and out; it stays available whatever the
+      // page shows, because group 0 is still reachable while locked.
+      if (_groupLocked)
+        _actionItem(_PageAction.unlockGroup, AIcons.unlocked, l10n.wallpaperGroupUnlockCurrent, subtitle: l10n.wallpaperGroupLockedSubtitle)
+      else if (group != null)
+        _actionItem(_PageAction.lockGroup, AIcons.locked, l10n.wallpaperGroupLockCurrent),
+      // Adding is the one group management action that cannot start from a card.
+      _actionItem(_PageAction.add, AIcons.add, l10n.wallpaperGroupAdd, enabled: !_groupLocked),
       const PopupMenuDivider(),
       // The counterpart of the visible range page's "Open wallpaper groups":
       // closing keeps the unsaved draft from being lost, then returns to the page
       // the user came from. This is the only way to end the session, so the bar
       // entry and the group's browsing scope go away together.
-      _menuItem(_PageAction.closePage, AIcons.cancel, l10n.wallpaperGroupClosePage),
+      _actionItem(_PageAction.closePage, AIcons.cancel, l10n.wallpaperGroupClosePage),
       if (visibleRangeController.galleryRestricted)
-        _menuItem(
+        _actionItem(
           _PageAction.cancelGalleryRange,
           gallery.locked ? AIcons.locked : AIcons.visibleRangeActive,
           _gallerySuspended ? l10n.wallpaperGroupRestoreGalleryRange : l10n.wallpaperGroupCancelGalleryRange,
           enabled: canSuspendGallery,
           subtitle: gallery.locked && !_gallerySuspended ? l10n.visibleRangeWhenLocked : null,
         ),
+      if (range != null) _actionItem(_PageAction.order, AIcons.sortOrder, l10n.visibleRangeOrder, enabled: !_groupLocked),
       const PopupMenuDivider(),
-      // The group lock is the way in and out; it stays available whatever the
-      // page shows, because group 0 is still reachable while locked.
-      if (_groupLocked)
-        _menuItem(_PageAction.unlockGroup, AIcons.unlocked, l10n.wallpaperGroupUnlockCurrent, subtitle: l10n.wallpaperGroupLockedSubtitle)
-      else if (group != null)
-        _menuItem(_PageAction.lockGroup, AIcons.locked, l10n.wallpaperGroupLockCurrent),
-      if (group != null) ...[
-        _menuItem(
-          _PageAction.toggleEnabled,
-          group.enabled ? AIcons.unselected : AIcons.checked,
-          group.enabled ? l10n.wallpaperGroupDisable : l10n.wallpaperGroupEnable,
-          enabled: !_groupLocked,
-          subtitle: _groupLocked ? l10n.wallpaperGroupLockedSubtitle : null,
-        ),
-        _menuItem(_PageAction.moveUp, AIcons.up, l10n.wallpaperGroupMoveUp, enabled: !_groupLocked),
-        _menuItem(_PageAction.moveDown, AIcons.down, l10n.wallpaperGroupMoveDown, enabled: !_groupLocked),
-        const PopupMenuDivider(),
-        _menuItem(_PageAction.rename, AIcons.edit, l10n.wallpaperGroupRename, enabled: !_groupLocked),
-        _menuItem(
-          _PageAction.duplicateGroup,
-          AIcons.copy,
-          l10n.wallpaperGroupDuplicate,
-          enabled: !locked && !_groupLocked,
-          subtitle: _groupLocked
-              ? l10n.wallpaperGroupLockedSubtitle
-              : locked
-              ? l10n.visibleRangeManagementBlocked
-              : null,
-        ),
-      ],
-      _menuItem(_PageAction.add, AIcons.add, l10n.wallpaperGroupAdd, enabled: !_groupLocked),
-      if (group != null) _menuItem(_PageAction.delete, AIcons.delete, l10n.wallpaperGroupDelete, enabled: canDelete && !_groupLocked),
-      const PopupMenuDivider(),
-      if (range != null) ...[
-        _menuItem(_PageAction.order, AIcons.sortOrder, l10n.visibleRangeOrder, enabled: !_groupLocked),
-        const PopupMenuDivider(),
-      ],
-      _menuItem(_PageAction.about, AIcons.info, l10n.aboutWallpaperTitle),
+      _actionItem(_PageAction.about, AIcons.info, l10n.aboutWallpaperTitle),
     ];
   }
 
-  PopupMenuItem<_PageAction> _menuItem(_PageAction value, IconData icon, String text, {bool enabled = true, String? subtitle}) => PopupMenuItem<_PageAction>(
+  /// A row that runs an action now: no chevron, so it never reads as a setting.
+  PopupMenuItem<_PageAction> _actionItem(_PageAction value, IconData icon, String text, {bool enabled = true, String? subtitle}) => PopupMenuItem<_PageAction>(
     value: value,
     enabled: enabled,
-    child: _menuRow(icon, text, subtitle: subtitle),
+    child: WallpaperMenuRow.action(icon, text, subtitle: subtitle),
   );
 
-  /// A menu entry whose checkmark is the setting's state, not an action icon.
-  Widget _menuRow(IconData? icon, String text, {String? subtitle}) {
-    return Row(
-      children: [
-        if (icon != null) ...[
-          Icon(icon, size: 20),
-          const SizedBox(width: 12),
-        ],
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(text),
-              if (subtitle != null) Text(subtitle, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  /// A row that opens a settings surface: the chevron is the shared mark.
+  PopupMenuItem<_PageAction> _settingItem(_PageAction value, IconData icon, String text, {String? subtitle}) => PopupMenuItem<_PageAction>(
+    value: value,
+    child: WallpaperMenuRow.setting(icon, text, subtitle: subtitle),
+  );
 
   WallpaperGroup? get _selectedGroup {
     final id = _controller.selectedGroupId;
@@ -1846,6 +1748,10 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
   Future<void> _onMenuSelected(_PageAction action) async {
     final group = _selectedGroup;
     switch (action) {
+      case _PageAction.openSharedSettings:
+        await _openSharedSettings();
+      case _PageAction.openPageSettings:
+        await _openPageSettings();
       case _PageAction.closePage:
         await _closePage();
       case _PageAction.saveChanges:
@@ -1860,48 +1766,16 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
         await _disableWallpaper();
       case _PageAction.viewCurrent:
         await _viewCurrent();
-      case _PageAction.effects:
-        if (group != null) await _openEffects(group);
-      case _PageAction.autoAdvance:
-        if (group != null) await _openAutoAdvance(group);
-      case _PageAction.autoSwitch:
-        await _openAutoSwitch();
-      case _PageAction.autoSwitchForGroup:
-        if (group != null) await _openAutoSwitch(ruleTarget: group);
-      case _PageAction.gestures:
-        await _openGestures();
       case _PageAction.history:
         await _openHistory();
-      case _PageAction.toggleSeparateLockRange:
-        if (group != null) await _toggleSeparateLockRange(group);
-      case _PageAction.switchSurface:
-        _selection.browse();
-        await _controller.switchSurface(_controller.surface.isLock ? WallpaperSurface.home : WallpaperSurface.lock);
-        _syncBrowsingOverlay();
-        await _refreshStats();
-      case _PageAction.duplicateGroup:
-        if (group != null) await _duplicateGroup(group);
       case _PageAction.cancelGalleryRange:
         await _toggleGallerySuspension();
       case _PageAction.lockGroup:
         await _lockCurrentGroup();
       case _PageAction.unlockGroup:
         await promptGroupSwitchUnlock(context);
-      case _PageAction.toggleEnabled:
-        if (group != null) {
-          await _controller.setEnabled(group.id, !group.enabled);
-          await _prepareWallpaper();
-        }
-      case _PageAction.moveUp:
-        if (group != null) await _controller.moveGroup(group.id, -1);
-      case _PageAction.moveDown:
-        if (group != null) await _controller.moveGroup(group.id, 1);
-      case _PageAction.rename:
-        if (group != null) await _renameGroup(group);
       case _PageAction.add:
         await _addGroup();
-      case _PageAction.delete:
-        if (group != null) await _deleteGroup(group);
       case _PageAction.order:
         await _pickOrder();
       case _PageAction.about:
@@ -1918,7 +1792,56 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
         await _deleteSelectedConditions();
       case _PageAction.deleteSelectedGroups:
         await _deleteSelectedGroups();
+      case _PageAction.renameSelectedGroup:
+        final target = _singleSelectedGroup(_selection);
+        if (target != null) await _renameGroup(target);
+      case _PageAction.duplicateSelectedGroup:
+        final target = _singleSelectedGroup(_selection);
+        if (target != null) await _duplicateGroup(target);
+      case _PageAction.moveSelectedGroupUp:
+        final target = _singleSelectedGroup(_selection);
+        if (target != null) await _moveGroup(target, -1);
+      case _PageAction.moveSelectedGroupDown:
+        final target = _singleSelectedGroup(_selection);
+        if (target != null) await _moveGroup(target, 1);
+      case _PageAction.toggleSelectedGroupEnabled:
+        final target = _singleSelectedGroup(_selection);
+        if (target != null) await _setGroupEnabled(target, !target.enabled);
     }
+  }
+
+  /// Opens the feature-wide settings, shared with the wallpaper view.
+  ///
+  /// The selected group is passed so its rows bind to what the page is editing;
+  /// group 0 leaves them disabled. The page listens to the same controller, so
+  /// an edit here already rebuilds it; the engine probe is for the status rows
+  /// the settings can change (notification, auto-advance).
+  Future<void> _openSharedSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: GroupedWallpaperSettingsPage.routeName),
+        builder: (_) => GroupedWallpaperSettingsPage(groupId: _controller.selectedGroupId),
+      ),
+    );
+    if (!mounted) return;
+    await _refreshEngine();
+  }
+
+  /// Opens the settings that only shape this page.
+  ///
+  /// It edits the page's own controller, so a changed surface or split is
+  /// reflected here without a reload; the selection is dropped because it may
+  /// belong to the surface that was just left.
+  Future<void> _openPageSettings() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        settings: const RouteSettings(name: WallpaperGroupPageSettingsPage.routeName),
+        builder: (_) => WallpaperGroupPageSettingsPage(controller: _controller),
+      ),
+    );
+    if (!mounted) return;
+    _selection.browse();
+    setState(() {});
   }
 
   Future<void> _saveDraft() async {
@@ -2091,65 +2014,6 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     );
   }
 
-  /// Opens the effects editor for [group], bound to that group's own values.
-  Future<void> _openEffects(WallpaperGroup group) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        settings: const RouteSettings(name: GroupedWallpaperEffectsPage.routeName),
-        builder: (_) => GroupedWallpaperEffectsPage(
-          groupId: group.id,
-          controller: _controller.groupController,
-        ),
-      ),
-    );
-    // The page may have re-baked the frame, so the status row can have changed.
-    await _refreshEngine();
-  }
-
-  /// Opens the auto-advance editor for [group], bound to that group's own values.
-  Future<void> _openAutoAdvance(WallpaperGroup group) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        settings: const RouteSettings(name: GroupedWallpaperAutoAdvancePage.routeName),
-        builder: (_) => GroupedWallpaperAutoAdvancePage(
-          groupId: group.id,
-          controller: _controller.groupController,
-        ),
-      ),
-    );
-    // The schedule changed, so the engine status row can have changed too.
-    await _refreshEngine();
-  }
-
-  /// Opens the global gesture bindings.
-  Future<void> _openGestures() async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        settings: const RouteSettings(name: GroupedWallpaperGesturesPage.routeName),
-        builder: (_) => const GroupedWallpaperGesturesPage(),
-      ),
-    );
-    // A binding change re-bakes the state, so the status row may have changed.
-    await _refreshEngine();
-  }
-
-  /// Opens the automatic switch rules, optionally pre-targeted at [ruleTarget].
-  ///
-  /// The reader of the wallpaper page is the person who wants 「this group in the
-  /// morning」, so the group's own action creates a rule that is already pointing
-  /// there instead of sending the user back to pick it again.
-  Future<void> _openAutoSwitch({WallpaperGroup? ruleTarget}) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        settings: ruleTarget == null ? const RouteSettings(name: WallpaperAutoSwitchPage.routeName) : const RouteSettings(name: WallpaperSwitchRuleEditorPage.routeName),
-        builder: (_) => ruleTarget == null
-            ? const WallpaperAutoSwitchPage()
-            : WallpaperSwitchRuleEditorPage(presetTargetGroupId: ruleTarget.id),
-      ),
-    );
-    if (mounted) setState(() {});
-  }
-
   /// Opens the photos the wallpaper has shown, newest first.
   ///
   /// It opens scoped to the group being viewed: the history belongs to a group,
@@ -2160,54 +2024,6 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
         builder: (_) => GroupedWallpaperHistoryPage(groupId: _controller.selectedGroupId),
       ),
     );
-  }
-
-  /// Turns the group's decoy lock surface on or off.
-  ///
-  /// The split is a saved assignment, not a request to turn the wallpaper on: it
-  /// can be prepared while the grouped wallpaper is off, so the user picks what
-  /// home and lock will show before activating it. Like every other edit on this
-  /// page it waits for "save changes", which is also what re-bakes the running
-  /// wallpaper.
-  ///
-  /// The device-support check only makes sense while this wallpaper is actually
-  /// the system wallpaper — an inactive engine would report whatever the current
-  /// wallpaper is — so it is skipped otherwise instead of pushing the user into
-  /// the wallpaper chooser just to assign a range.
-  Future<void> _toggleSeparateLockRange(WallpaperGroup group) async {
-    if (_groupLocked) {
-      _showBlocked();
-      return;
-    }
-    final enabling = !group.separateLockRange;
-    _selection.browse();
-    await _controller.setSeparateLockRange(enabling);
-    if (!enabling || !wallpaperEngineLink.isActive || !mounted) return;
-    final status = await wallpaperEngineLink.lockSurfaceStatus();
-    if (!mounted) return;
-    if (status == GroupedWallpaperLockSurfaceStatus.none || status == GroupedWallpaperLockSurfaceStatus.other) {
-      await _showLockSurfaceUnsupported(status);
-    }
-  }
-
-  /// Explains that this device will not draw the decoy, with a way to fix it.
-  ///
-  /// A device older than Android 14 cannot report the lock wallpaper at all and
-  /// answers `unknown`: there is nothing useful to warn about, so the About page
-  /// carries the explanation instead of a dialog.
-  Future<void> _showLockSurfaceUnsupported(GroupedWallpaperLockSurfaceStatus status) async {
-    final l10n = context.l10n;
-    final open = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        content: Text(status == GroupedWallpaperLockSurfaceStatus.other ? l10n.wallpaperGroupLockSurfaceOther : l10n.wallpaperGroupLockSurfaceUnsupported),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(MaterialLocalizations.of(context).okButtonLabel)),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(l10n.wallpaperGroupLockSurfaceOpenChooser)),
-        ],
-      ),
-    );
-    if (open == true) await wallpaperEngineLink.openChooser();
   }
 
   /// Copies [group] into a new group and opens the copy.
@@ -2224,6 +2040,7 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     // the unsaved banner is what tells the user that saving writes it.
     final copy = await _controller.duplicateGroup(group.id, name: name);
     if (!mounted) return;
+    _selection.browse();
     if (copy == null) _showMessage(context.l10n.visibleRangeManagementBlocked);
   }
 
@@ -2267,6 +2084,7 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     // value, so the name still follows the app language.
     final name = group.hasBundledName && result.name == displayedName ? group.name : result.name;
     await _controller.updateGroup(group.id, name: name, description: result.description);
+    _selection.browse();
   }
 
   Future<void> _addGroup() async {
@@ -2326,29 +2144,6 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     nameController.dispose();
     descriptionController.dispose();
     return result;
-  }
-
-  Future<void> _deleteGroup(WallpaperGroup group) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        content: Text(context.l10n.wallpaperGroupDeleteConfirm),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(MaterialLocalizations.of(context).cancelButtonLabel)),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(MaterialLocalizations.of(context).okButtonLabel)),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
-    final deleted = await _controller.deleteGroup(group.id);
-    if (!mounted) return;
-    if (!deleted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.wallpaperGroupKeepOne)));
-      return;
-    }
-    // Deleting the group that was playing turns the feature off and freezes the
-    // frame, so the engine has to re-read the saved state.
-    await _prepareWallpaper();
   }
 
   Future<void> _pickOrder() async {

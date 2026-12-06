@@ -18,6 +18,7 @@ All notable changes to this project will be documented in this file.
 - Batch: the destination is one Output action (output folder, copy to album, move to album, or no output), replacing the separate move/copy rows
 - Batch: cleanup only deletes the file a record still matches; older records stay as history and can be cleared
 - Batch: the share panel lists each action with its values, and the wallpaper entry reads its own folder and preset
+- Batch: batch processing is offered while browsing (no selection) to prepare presets, the records page filters by sink and is reachable from the editor, share and wallpaper settings, and a finished run reports what it did instead of "results ready"
 
 ## <a id="v1.15.13"></a>[v1.15.13] - 2026-11-28
 

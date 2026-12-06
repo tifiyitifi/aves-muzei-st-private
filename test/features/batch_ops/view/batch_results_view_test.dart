@@ -1,5 +1,6 @@
 import 'package:aves/features/batch_ops/model/batch_job.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
 import 'package:aves/features/batch_ops/services/batch_service.dart';
 import 'package:aves/features/batch_ops/view/batch_results_banner.dart';
@@ -132,6 +133,35 @@ void main() {
 
     expect(find.byType(ThumbnailImage), findsOneWidget);
     expect(find.byIcon(Icons.broken_image_outlined), findsNothing);
+  });
+
+  testWidgets('the sink chips scope the list to one output', (tester) async {
+    await seedPendingResult();
+    await seedShareResult();
+    await tester.pumpWidget(wrap(BatchResultsPage(service: service)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('All (2)'), findsOneWidget);
+    expect(find.text('Batch results (1)'), findsOneWidget);
+    expect(find.text('Share copy (1)'), findsOneWidget);
+    expect(find.text('IMG_0001.jpg'), findsOneWidget);
+    expect(find.text('IMG_0001_20260101.jpg'), findsOneWidget);
+
+    await tester.tap(find.text('Share copy (1)'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('IMG_0001_20260101.jpg'), findsOneWidget);
+    expect(find.text('IMG_0001.jpg'), findsNothing);
+  });
+
+  testWidgets('opens on the sink the entry point names', (tester) async {
+    await seedPendingResult();
+    await seedShareResult();
+    await tester.pumpWidget(wrap(BatchResultsPage(service: service, initialSinkId: BatchSink.shareId)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('IMG_0001_20260101.jpg'), findsOneWidget);
+    expect(find.text('IMG_0001.jpg'), findsNothing);
   });
 
   testWidgets('each output album banner only counts its own rows', (tester) async {

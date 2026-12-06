@@ -66,6 +66,7 @@ class EntrySetActions {
     .map,
     .slideshow,
     .stats,
+    .batchProcess,
     null,
     .rescan,
     .emptyBin,

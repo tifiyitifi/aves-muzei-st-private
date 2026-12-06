@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
@@ -8,6 +9,7 @@ import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/view/batch_action_list.dart';
 import 'package:aves/features/batch_ops/view/batch_editor_page.dart';
+import 'package:aves/features/batch_ops/view/batch_results_page.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
@@ -574,5 +576,44 @@ void main() {
     expect(updated.actions.any((action) => action.kind == BatchToolKind.resize && action.enabled), isTrue);
 
     await batchSettings.setBoundPresetId(BatchProfileKind.share, null);
+  });
+
+  testWidgets('the app bar opens the recorded results', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(wrap(null));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Records'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BatchResultsPage), findsOneWidget);
+  });
+
+  testWidgets('an empty selection opens the editor without a run', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => unawaited(startBatch(context, const {})),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BatchEditorPage), findsOneWidget);
+    expect(find.text('Run'), findsNothing);
   });
 }

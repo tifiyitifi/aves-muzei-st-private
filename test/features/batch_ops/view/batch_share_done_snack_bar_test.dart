@@ -39,6 +39,70 @@ void main() {
     expect(viewed, 1);
   });
 
+  testWidgets('a wallpaper run offers its records instead of the album', (tester) async {
+    var viewed = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                batchShareDoneSnackBar(context, 1, actionLabel: 'RECORDS', onView: () => viewed++),
+              ),
+              child: const Text('run'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('run'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('1 copy ready to share'), findsOneWidget);
+    expect(find.text('RECORDS'), findsOneWidget);
+
+    await tester.tap(find.text('RECORDS'));
+    await tester.pumpAndSettle();
+
+    expect(viewed, 1);
+  });
+
+  testWidgets('a normal batch run reports what it did, not a ready state', (tester) async {
+    var viewed = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: TextButton(
+              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
+                batchRunDoneSnackBar(context, 3, onView: () => viewed++),
+              ),
+              child: const Text('run'),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('run'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Done with 3 items'), findsOneWidget);
+    expect(find.text('3 results ready'), findsNothing);
+
+    await tester.tap(find.text('VIEW'));
+    await tester.pumpAndSettle();
+
+    expect(viewed, 1);
+  });
+
   testWidgets('auto-dismisses after the display duration', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

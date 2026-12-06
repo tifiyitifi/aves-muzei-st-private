@@ -13,6 +13,11 @@ Status: **in progress**. The engine (`0bd4476aa`), the results workflow
 In scope:
 
 - one run over a collection or viewer selection, with a configurable tool chain;
+- batch processing as a browsing entry too: with no selection it opens the
+  editor to prepare a chain, and only a selection makes it run;
+- one records page over every sink (batch results, share copies, wallpaper
+  copies and custom sinks), filtered by sink and reachable from the editor, the
+  share settings, the grouped wallpaper settings and the wallpaper copy bar;
 - per-item isolation, partial completion and cancellation;
 - a durable result record, and three decisions on a result: replace the
   original, move it back to the source folder, or leave it pending;
@@ -92,9 +97,9 @@ Out of scope for v1:
 | Preset serials | monotonic by default; `batch.presetSerialReuseGaps` can fill deleted numbers |
 | Preset save binding | per entry; `batch`/`share` default to `newOnly`, `groupedWallpaper` to `always`, `never` is available |
 | Name-copying presets | fresh dates + file names; filename band + file names |
-| Entry points | collection multi-select action, viewer action, Settings › Batch, grouped wallpaper view pad |
+| Entry points | collection action (selection, or browsing to prepare presets), viewer action, Settings › Batch, grouped wallpaper view pad |
 | Settings page | `/settings/batch` |
-| Results page | `/settings/batch/results` |
+| Results page | `/settings/batch/results`, one filter chip per sink |
 | Share settings page | `/settings/batch/share` |
 | Run targets | a preset stores its `sinkId`; the sheet can switch it for one run |
 | Presets | one global pool; per-entry bindings (`batch`, `share`, `groupedWallpaper`) |

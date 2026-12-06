@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/view/batch_editor_page.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
+import 'package:aves/features/batch_ops/view/batch_records_tile.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/grouped_wallpaper/db/wallpaper_group_store.dart';
 import 'package:aves/features/grouped_wallpaper/log.dart';
@@ -377,6 +379,7 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
                 value: shareSilent ?? true,
                 onChanged: shareSilent == null ? null : (value) => unawaited(_setShareSilent(value)),
               ),
+              const BatchRecordsTile(sinkId: BatchSink.wallpaperId),
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(AIcons.fileExport),

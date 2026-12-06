@@ -46,3 +46,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0039](0039-a-copy-name-only-run-writes-no-file.md) | A copy-name-only run writes no file |
 | [0040](0040-the-preset-editor-edits-the-whole-pool.md) | The preset editor edits the whole pool |
 | [0041](0041-save-binding-is-a-per-entry-setting.md) | Saving a preset binds it per entry point |
+| [0051](0051-records-are-scoped-by-sink.md) | Records are one page, filtered by sink |

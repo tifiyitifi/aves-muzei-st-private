@@ -422,7 +422,7 @@ reuses it instead of inventing a second prompt policy.
 | Preset editor | the whole preset pool, the selected row, bindings, save policy | name/description/chain, add/delete, save-as-new, bind |
 | Progress dialog | controller counts and state | cancel |
 | Results album banner | pending rows, output folder | replace (batch folder only) / move back |
-| Results page | all rows, app entries for thumbnails | replace / move back, selection |
+| Results page | all rows, filtered by sink, app entries for thumbnails | replace / move back, selection |
 | Settings › Batch | settings, profiles, pending count | result mode, active profile, add/edit/delete profile, preset serial mode, per-entry save binding |
 | Settings › Copy & share | retention, share profiles, share folder | retention, active share profile, add/edit/delete share profile |
 | Share confirmation panel | bound preset, chain, folder, retention | edit preset, edit actions, open target/cleanup, run, remember silence |
@@ -634,5 +634,17 @@ them on request.
 `BatchEditorPage` is the only editor (`0049`). It lists the global pool, edits
 one row, saves in place or as new, deletes, binds with Use, and runs when it was
 opened with entries. Share and wallpaper reach it from their info panel; the
-normal batch action opens it directly. A new row starts with every action off;
-the empty `default` seed is read-only (save as new only).
+normal batch action opens it directly, with or without a selection. A new row
+starts with every action off; the empty `default` seed is read-only (save as
+new only).
+
+### Records are one page, filtered by sink
+
+Every recorded row carries its sink, so `BatchResultsPage` is the records page
+for all of them (`0051`). One chip per sink scopes the list and carries its
+count; the page can open already scoped to the sink that sent the user there.
+The editor app bar, the copy & share settings, the grouped wallpaper settings
+and the wallpaper copy bar each link to it. A row from before sinks existed
+resolves its sink from its path, so it falls into the same chips instead of a
+separate legacy list. The chips are a view: cleanup, replace and move back keep
+their own rules.

@@ -694,6 +694,40 @@ the entry runs into.
 
 Rules: `UI-26`, `UI-27`.
 
+### FR-74 — Batch processing is also a preset entry while browsing
+
+WHEN the collection is browsed with no selection, THE SYSTEM SHALL offer Batch
+processing in the More menu. Opening it SHALL show the shared editor without
+entries, so the preset pool can be prepared without a run. WHEN a selection
+exists, the same action SHALL run the selected entries.
+
+Rules: `UI-28`.
+
+### FR-75 — Records are reachable per sink
+
+WHEN the results page opens, THE SYSTEM SHALL list the recorded rows of every
+sink and SHALL offer one filter chip per sink carrying its row count. The page
+SHALL open on the sink an entry point names. The batch editor, the copy & share
+settings, the grouped wallpaper settings and the wallpaper copy bar SHALL each
+offer an entry to it.
+
+Rules: `UI-29`, `UI-30`.
+
+### FR-76 — A finished run reports what it did
+
+WHEN a normal batch run finishes, THE SYSTEM SHALL report the number of items it
+completed, not a "results ready" state, and SHALL keep a way to open the results
+page.
+
+Rules: `UI-31`.
+
+### FR-77 — The wallpaper copy bar points at its records
+
+WHEN the grouped wallpaper pad's copy finishes, THE SYSTEM SHALL offer an action
+that opens the records page scoped to the wallpaper sink.
+
+Rules: `UI-30`.
+
 ## Non-goals
 
 - Editing pixels of a source during a run.

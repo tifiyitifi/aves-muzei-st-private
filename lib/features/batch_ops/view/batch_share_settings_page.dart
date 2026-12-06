@@ -9,6 +9,7 @@ import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
 import 'package:aves/features/batch_ops/view/batch_editor_page.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
+import 'package:aves/features/batch_ops/view/batch_records_tile.dart';
 import 'package:aves/features/batch_ops/view/batch_share_intro_dialog.dart';
 import 'package:aves/features/batch_ops/view/batch_sink_name.dart';
 import 'package:aves/features/batch_ops/view/batch_sink_settings_page.dart';
@@ -167,6 +168,7 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
               trailing: const Icon(Icons.chevron_right),
               onTap: _openAlbum,
             ),
+            BatchRecordsTile(sinkId: widget.sinkId),
             const ThinDivider(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),

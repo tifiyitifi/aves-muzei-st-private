@@ -126,9 +126,11 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
         return isMain && !isTrash;
       case .rescan:
         return isMain && isSelecting && !isTrash && !useTvLayout;
+      // browsing or selecting: no selection still opens the preset editor
+      case .batchProcess:
+        return isMain && !isTrash;
       // selecting
       case .share:
-      case .batchProcess:
       case .toggleFavourite:
         return isMain && isSelecting && !isTrash;
       case .batchShare:
@@ -208,7 +210,6 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
         return (!isSelecting && hasItems) || (isSelecting && hasSelection);
       // selecting
       case .share:
-      case .batchProcess:
       case .delete:
       case .restore:
       case .copy:
@@ -228,6 +229,9 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
       case .editTags:
       case .removeMetadata:
         return hasSelection;
+      // Browsing has nothing to run, but the editor still manages presets.
+      case .batchProcess:
+        return !isSelecting || hasSelection;
       case .batchShare:
         return batchSettings.shareCopyButtonVisible && hasSelection;
       // fab
@@ -392,6 +396,12 @@ class EntrySetActionDelegate with FeedbackMixin, PermissionAwareMixin, SizeAware
   }
 
   Future<void> _batchProcess(BuildContext context) async {
+    if (!context.read<Selection<AvesEntry>>().isSelecting) {
+      // Nothing is selected: the editor is a preset manager, not a run. This is
+      // the preparation path the browsing menu offers.
+      await startBatch(context, const {});
+      return;
+    }
     final entries = (await _getTargetEntries(context)) ?? {};
     if (entries.isEmpty || !context.mounted) return;
     await startBatch(context, entries);

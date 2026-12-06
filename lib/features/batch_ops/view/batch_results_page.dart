@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:aves/features/batch_ops/model/batch_result.dart';
+import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/services/batch_results_service.dart';
+import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
 import 'package:aves/features/batch_ops/view/batch_results_navigation.dart';
+import 'package:aves/features/batch_ops/view/batch_sink_name.dart';
 import 'package:aves/features/selection_xor/selection_xor.dart';
 import 'package:aves/model/entry/entry.dart';
 import 'package:aves/model/selection.dart';
@@ -12,6 +15,7 @@ import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:aves/widgets/common/thumbnail/image.dart';
 import 'package:aves/widgets/viewer/entry_viewer_page.dart';
+import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Every file batch processing still holds, newest first.
@@ -19,12 +23,19 @@ import 'package:material_ui/material_ui.dart';
 /// The page is database-driven: what it lists is exactly what the app recorded,
 /// so a file dropped into the folder by another app is never replaced or moved
 /// by these actions. Selection follows the app-wide XOR-range rule.
+///
+/// A run records into a sink, and the share, wallpaper and custom sinks are the
+/// same table as the batch results. The chips scope the list to one sink so each
+/// entry point can open its own records without a second page.
 class BatchResultsPage extends StatefulWidget {
   static const routeName = '/settings/batch/results';
 
   final BatchResultsService service;
 
-  const new({super.key, this.service = batchResultsService});
+  /// The sink preselected when the page opens; null lists every sink.
+  final String? initialSinkId;
+
+  const new({super.key, this.service = batchResultsService, this.initialSinkId});
 
   @override
   State<BatchResultsPage> createState() => _BatchResultsPageState();
@@ -36,12 +47,15 @@ class _BatchResultsPageState extends State<BatchResultsPage> {
   final Selection<BatchResult> _selection = Selection(toSelectableItems: null, keyOf: (result) => result.id);
 
   List<BatchResult>? _results;
+  List<BatchSink> _sinks = const [];
   Map<String, AvesEntry> _entries = const {};
+  String? _sinkFilter;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
+    _sinkFilter = widget.initialSinkId == BatchSink.noneId ? null : widget.initialSinkId;
     _selection.addListener(_onSelectionChanged);
     unawaited(_load());
   }
@@ -64,10 +78,12 @@ class _BatchResultsPageState extends State<BatchResultsPage> {
     await widget.service.markInvalidResults();
     final store = await widget.service.store();
     final results = await store.getValidResults();
+    final sinks = await widget.service.sinks();
     final entries = results.isEmpty ? <String, AvesEntry>{} : await widget.service.entriesForResults(results);
     if (!mounted) return;
     setState(() {
       _results = results;
+      _sinks = sinks;
       _entries = entries;
     });
     final keys = results.map((result) => result.id).toSet();
@@ -75,9 +91,27 @@ class _BatchResultsPageState extends State<BatchResultsPage> {
     if (stale.isNotEmpty) _selection.removeFromSelection(stale);
   }
 
-  List<BatchResult> get _orderedResults => _results ?? const [];
+  List<BatchResult> get _allResults => _results ?? const [];
 
-  List<BatchResult> get _targets => _selection.selectedItems.isEmpty ? _orderedResults : _selection.selectedItems.toList(growable: false);
+  /// The rows the active chip shows.
+  List<BatchResult> get _orderedResults => _sinkFilter == null ? _allResults : _allResults.where((result) => result.effectiveSinkId == _sinkFilter).toList(growable: false);
+
+  /// The rows an action applies to: the selection, when it is visible.
+  List<BatchResult> get _targets {
+    final visible = _orderedResults;
+    final selected = _selection.selectedItems;
+    if (selected.isEmpty) return visible;
+    final visibleIds = visible.map((result) => result.id).toSet();
+    return selected.where((result) => visibleIds.contains(result.id)).toList(growable: false);
+  }
+
+  int _countFor(String? sinkId) => sinkId == null ? _allResults.length : _allResults.where((result) => result.effectiveSinkId == sinkId).length;
+
+  void _selectSink(String? sinkId) {
+    if (_sinkFilter == sinkId) return;
+    _selection.browse();
+    setState(() => _sinkFilter = sinkId);
+  }
 
   Future<void> _onAction(_ResultsAction action) async {
     switch (action) {
@@ -92,7 +126,9 @@ class _BatchResultsPageState extends State<BatchResultsPage> {
       case _ResultsAction.keep:
         _selection.browse();
       case _ResultsAction.openAlbum:
-        await openBatchResultsAlbum(context, service: widget.service);
+        final sink = _sinkFilter == null ? null : _sinks.firstWhereOrNull((candidate) => candidate.id == _sinkFilter);
+        final directory = sink == null || sink.relativePath.isEmpty ? null : BatchSinkService.absoluteDirectory(sink);
+        await openBatchResultsAlbum(context, service: widget.service, directory: directory);
     }
   }
 
@@ -170,6 +206,7 @@ class _BatchResultsPageState extends State<BatchResultsPage> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final results = _results;
+    final visible = _orderedResults;
     final selecting = _selection.isSelecting;
     final selected = _selection.selectedItems;
     final canAct = _targets.any((result) => result.canReplaceSource);
@@ -192,7 +229,7 @@ class _BatchResultsPageState extends State<BatchResultsPage> {
               itemBuilder: (context) => [
                 PopupMenuItem(
                   value: _ResultsAction.selectAll,
-                  enabled: results != null && results.isNotEmpty && selected.length < results.length,
+                  enabled: visible.isNotEmpty && selected.length < visible.length,
                   child: _menuRow(Icons.select_all, l10n.menuActionSelectAll),
                 ),
                 if (selecting)
@@ -221,17 +258,55 @@ class _BatchResultsPageState extends State<BatchResultsPage> {
       ),
       body: results == null
           ? const Center(child: CircularProgressIndicator())
-          : results.isEmpty
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(l10n.batchResultsEmpty, textAlign: .center),
-              ),
-            )
-          : ListView.builder(
-              itemCount: results.length,
-              itemBuilder: (context, index) => _buildRow(context, results[index]),
+          : Column(
+              children: [
+                if (_sinks.any((sink) => !sink.isNone)) _buildSinkFilter(context),
+                Expanded(
+                  child: visible.isEmpty
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text(l10n.batchResultsEmpty, textAlign: .center),
+                          ),
+                        )
+                      : ListView.builder(
+                          itemCount: visible.length,
+                          itemBuilder: (context, index) => _buildRow(context, visible[index]),
+                        ),
+                ),
+              ],
             ),
+    );
+  }
+
+  Widget _buildSinkFilter(BuildContext context) {
+    final l10n = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                label: Text(l10n.batchResultsFilterChip(l10n.batchResultsFilterAll, _countFor(null))),
+                selected: _sinkFilter == null,
+                onSelected: (_) => _selectSink(null),
+              ),
+            ),
+            for (final sink in _sinks.where((sink) => !sink.isNone))
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(l10n.batchResultsFilterChip(batchSinkDisplayName(context, sink), _countFor(sink.id))),
+                  selected: _sinkFilter == sink.id,
+                  onSelected: (_) => _selectSink(sink.id),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 

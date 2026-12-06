@@ -3739,8 +3739,8 @@
   "batchResultsStatusPending": "waiting",
   "batchResultsStatusApplied": "applied",
   "batchResultsStatusDiscarded": "discarded",
-  "batchResultsReady": "{count, plural, =1{{count} result ready} other{{count} results ready}}",
-  "@batchResultsReady": {
+  "batchRunDone": "{count, plural, =1{Done with {count} item} other{Done with {count} items}}",
+  "@batchRunDone": {
     "placeholders": {
       "count": {
         "type": "int"
@@ -3748,6 +3748,20 @@
     }
   },
   "batchViewResults": "VIEW",
+  "batchViewRecords": "RECORDS",
+  "batchRecordsTitle": "Records",
+  "batchResultsFilterAll": "All",
+  "batchResultsFilterChip": "{name} ({count})",
+  "@batchResultsFilterChip": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "batchProfilePickerHint": "Start from a profile",
   "batchPresetsSectionTitle": "Presets",
   "batchPresetFooterBottom": "Filename band (bottom)",

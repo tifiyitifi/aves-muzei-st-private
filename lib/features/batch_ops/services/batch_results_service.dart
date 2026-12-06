@@ -64,6 +64,16 @@ class BatchResultsService implements BatchResultRecorder {
 
   Future<BatchResultStore> store() async => BatchResultStore(await _provider.open());
 
+  /// Every output container, seeded, in display order.
+  ///
+  /// The results page groups its rows by this list, so it reads the sinks
+  /// through the same service that owns the results rather than a global.
+  Future<List<BatchSink>> sinks() async {
+    final sinkStore = BatchSinkStore(await _provider.open());
+    await sinkStore.ensureSeeded();
+    return sinkStore.getSinks();
+  }
+
   /// Reads one sink through the caller's database, so a test that injects a
   /// provider does not fall back to the process-wide one.
   Future<BatchSink> _resolveSink(String id) async {

@@ -2,6 +2,7 @@ import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/view/batch_editor_page.dart';
+import 'package:aves/features/batch_ops/view/batch_results_page.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/grouped_wallpaper/db/wallpaper_group_store.dart';
@@ -92,6 +93,19 @@ void main() {
     // One picker for the preset pool; the sink lives in the Output section.
     expect(find.byType(DropdownButton<String>), findsOneWidget);
     expect(find.text('Edit preset'), findsOneWidget);
+  });
+
+  testWidgets('the records tile opens the wallpaper copy records', (tester) async {
+    await tester.pumpWidget(wrap(GroupedWallpaperSettingsPage(groupId: 'group-a', controller: controller)));
+    await tester.pumpAndSettle();
+
+    await tester.scrollUntilVisible(find.text('Records'), 200);
+    await tester.tap(find.widgetWithText(ListTile, 'Records'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BatchResultsPage), findsOneWidget);
+    // The wallpaper sink is preselected, so its chip is the active one.
+    expect(find.text('Wallpaper copy (0)'), findsOneWidget);
   });
 
   testWidgets('the notification surfaces are chosen with a multi-select', (tester) async {

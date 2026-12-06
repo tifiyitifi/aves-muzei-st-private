@@ -156,12 +156,18 @@ class BatchResult extends Equatable {
   /// Whether a source is known well enough to be overwritten by this result.
   bool get canReplaceSource => valid && !isAlbumResult && sourceUri.isNotEmpty;
 
-  /// Whether this row belongs to a temporary copy & share sink.
+  /// The output container this row belongs to.
   ///
   /// Rows recorded before sinks existed have no id, so they fall back to the
   /// path that used to be the only fact distinguishing the folders.
-  bool get isShareCopyResult =>
-      sinkId == BatchSink.shareId || sinkId == BatchSink.wallpaperId || (sinkId.isEmpty && resultPath.isNotEmpty && isBatchSharePath(resultPath));
+  String get effectiveSinkId {
+    if (sinkId.isNotEmpty) return sinkId;
+    if (resultPath.isNotEmpty && isBatchSharePath(resultPath)) return BatchSink.shareId;
+    return BatchSink.resultsId;
+  }
+
+  /// Whether this row belongs to a temporary copy & share sink.
+  bool get isShareCopyResult => effectiveSinkId == BatchSink.shareId || effectiveSinkId == BatchSink.wallpaperId;
 
   /// Whether the recorded source directory is a real destination.
   ///

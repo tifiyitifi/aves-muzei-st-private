@@ -15,6 +15,7 @@ import 'package:aves/features/batch_ops/view/batch_action_editor.dart';
 import 'package:aves/features/batch_ops/view/batch_action_list.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_catalog.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
+import 'package:aves/features/batch_ops/view/batch_results_page.dart';
 import 'package:aves/features/batch_ops/view/batch_run_history_dialog.dart';
 import 'package:aves/features/batch_ops/view/batch_share_runner.dart';
 import 'package:aves/features/batch_ops/view/batch_sink_name.dart';
@@ -52,7 +53,9 @@ Future<void> startBatch(
 }) async {
   final l10n = context.l10n;
   final images = entries.where((entry) => entry.isImage && !entry.isRaw).toSet();
-  if (images.isEmpty) {
+  // An empty set is the browsing entry point: open the editor to prepare
+  // presets. A non-empty set with no usable image is a real refusal.
+  if (images.isEmpty && entries.isNotEmpty) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(initialSinkId == BatchSink.resultsId ? l10n.batchNoImageFeedback : l10n.batchShareNoImageFeedback)));
     return;
   }
@@ -64,7 +67,7 @@ Future<void> startBatch(
       settings: const RouteSettings(name: BatchEditorPage.routeName),
       builder: (_) => BatchEditorPage(
         kind: BatchProfileKind.batch,
-        entries: images,
+        entries: images.isEmpty ? null : images,
         initialSinkId: initialSinkId,
         initialPresetId: initialPresetId,
         presetActions: presetActions,
@@ -431,6 +434,10 @@ class _BatchEditorPageState extends State<BatchEditorPage> {
     });
   }
 
+  Future<void> _openResults() => Navigator.of(context).push(
+    MaterialPageRoute(builder: (_) => BatchResultsPage(initialSinkId: _effectiveSinkId)),
+  );
+
   String _profileName(BatchProfile? profile) => batchPresetDisplayName(context, profile);
 
   Future<bool> _guardUnsaved() async {
@@ -697,6 +704,11 @@ class _BatchEditorPageState extends State<BatchEditorPage> {
       appBar: AppBar(
         title: Text(_isRun ? l10n.batchRunSheetTitle : (_isNew ? l10n.batchPresetNewTitle : l10n.batchPresetEditTitle)),
         actions: [
+          IconButton(
+            tooltip: l10n.batchRecordsTitle,
+            icon: const Icon(Icons.inbox_outlined),
+            onPressed: _saving ? null : () => unawaited(_openResults()),
+          ),
           if (_isRun)
             IconButton(
               tooltip: l10n.batchRunHistoryOpen,

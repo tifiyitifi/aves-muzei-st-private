@@ -210,36 +210,35 @@ Future<void> runBatchSelection(
     final navigator = Navigator.maybeOf(context);
     final source = context.read<CollectionSource>();
     final directory = batchSinkService.directoryOf(effectiveSink);
+    final wallpaper = effectiveSink.id == BatchSink.wallpaperId;
     ScaffoldMessenger.of(context).showSnackBar(
       batchShareDoneSnackBar(
         context,
         done,
-        onView: () => navigator?.push(
-          MaterialPageRoute(
-            settings: const RouteSettings(name: CollectionPage.routeName),
-            builder: (_) => CollectionPage(
-              source: source,
-              filters: {StoredAlbumFilter(directory, null)},
-            ),
-          ),
-        ),
+        actionLabel: wallpaper ? l10n.batchViewRecords : null,
+        onView: wallpaper
+            ? () => navigator?.push(MaterialPageRoute(builder: (_) => const BatchResultsPage(initialSinkId: BatchSink.wallpaperId)))
+            : () => navigator?.push(
+                MaterialPageRoute(
+                  settings: const RouteSettings(name: CollectionPage.routeName),
+                  builder: (_) => CollectionPage(
+                    source: source,
+                    filters: {StoredAlbumFilter(directory, null)},
+                  ),
+                ),
+              ),
       ),
     );
     return;
   }
 
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(l10n.batchResultsReady(done)),
-      action: SnackBarAction(
-        label: l10n.batchViewResults,
-        onPressed: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const BatchResultsPage()),
-        ),
+    batchRunDoneSnackBar(
+      context,
+      done,
+      onView: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const BatchResultsPage()),
       ),
-      // See `batchShareDoneSnackBar`: an action alone must not make the bar
-      // permanent in the app's Material fork.
-      persist: false,
     ),
   );
 }

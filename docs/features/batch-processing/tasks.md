@@ -96,4 +96,7 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
       default is locked; new binds, update does not, Use is explicit (`0049`).
 - [x] Share panel lists each action's values; wallpaper reads its own sink
       (`0050`).
+- [x] Batch process while browsing prepares presets; the records page filters
+      by sink and is reachable from the editor, share and wallpaper settings;
+      the completion bar reports the item count (`0051`).
 - [ ] Device pass: MediaStore time writes, album copy/move, cleanup deletes.

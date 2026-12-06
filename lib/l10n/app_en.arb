@@ -3529,6 +3529,34 @@
   "batchSinkDeleteBody": "Remove the output {name}? Its policy is forgotten; files it already wrote are kept.",
   "batchSinkDeleteNotEmpty": "Clear this output first: it still records files that would outlive it.",
   "batchSinkResultCount": "{count, plural, =1{{count} recorded result · {size}} other{{count} recorded results · {size}}}",
+  "@batchSinkResultCount": {
+    "description": "One sink's still-valid results and their total size.",
+    "placeholders": {
+      "count": {"type": "int"},
+      "size": {"type": "String"}
+    }
+  },
+  "batchSinkInvalidCount": "{count} older records no longer match their file",
+  "@batchSinkInvalidCount": {
+    "description": "History rows kept after their file was moved, replaced or cleaned.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "batchSinkClearInvalid": "Clear {count} unmatched records",
+  "@batchSinkClearInvalid": {
+    "description": "Button that deletes the history rows that no longer match a file.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
+  "batchSinkInvalidCleared": "{count} unmatched records cleared",
+  "@batchSinkInvalidCleared": {
+    "description": "Feedback after clearing the unmatched history rows.",
+    "placeholders": {
+      "count": {"type": "int"}
+    }
+  },
   "cleanupTagFilterLabel": "Output: {sink}",
   "searchAssistCleanupTag": "Output",
   "searchAssistCleanupTagTitle": "Files an output still holds",
@@ -3878,12 +3906,6 @@
       }
     }
   },
-  "batchPresetSaveBindingSection": "When a preset is saved",
-  "batchPresetSaveBindingHint": "Choose whether saving a preset also makes it the one an entry point uses.",
-  "batchPresetSaveBindingNever": "Never",
-  "batchPresetSaveBindingNewOnly": "New preset only",
-  "batchPresetSaveBindingAlways": "Always",
-  "batchPresetSaveBindingGrouped": "Grouped wallpaper",
   "batchPresetUse": "Use this preset",
   "batchPresetUsing": "Now using {name}",
   "@batchPresetUsing": {
@@ -4171,6 +4193,30 @@
   "batchEditorRatingLabel": "Rating",
   "batchEditorFileStageHint": "Image actions run first; file and metadata actions run after the output is written.",
   "batchEditorActionUnconfigured": "Open this action and choose its target first.",
+  "batchToolOutput": "Output",
+  "batchToolOutputDescription": "Where the run writes, records and cleans up. Off means no file is written.",
+  "batchOutputEditorHint": "Choose the output in the editor's Output section. It is the last step of a run.",
+  "batchOutputModeSink": "Output folder",
+  "batchOutputModeAlbumCopy": "Copy to album",
+  "batchOutputModeAlbumMove": "Move to album",
+  "batchOutputAlbum": "Album",
+  "batchOutputPickAlbum": "Choose an album",
+  "batchOutputUseRunTime": "Use the run time",
+  "batchOutputUseRunTimeDescription": "Off keeps the source file's modification time.",
+  "batchOutputMoveWithProcess": "Moving is not available when an image action is on: the processed result would have no clear source to replace. Turn the image actions off, or copy instead.",
+  "batchOutputNeedsProcess": "The image actions need an output. Turn the Output row on and choose a folder.",
+  "batchPresetDefaultLockedTitle": "The default preset cannot be overwritten",
+  "batchPresetDefaultLockedBody": "The empty default is the starting point for a new run. Save your changes as a new preset instead.",
+  "batchActionDetail": "{label}: {value}",
+  "@batchActionDetail": {
+    "description": "One labelled value in the summary of a batch action.",
+    "placeholders": {
+      "label": {"type": "String"},
+      "value": {"type": "String"}
+    }
+  },
+  "batchActionOn": "On",
+  "batchActionOff": "Off",
   "triageNext": "Next",
   "triageKept": "Kept",
   "triageSettingsPresetsSection": "Preset buttons",

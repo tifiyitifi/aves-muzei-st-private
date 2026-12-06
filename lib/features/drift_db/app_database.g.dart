@@ -10010,6 +10010,43 @@ class $BatchResultRowsTable extends BatchResultRows
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _resultModifiedAtMeta = const VerificationMeta(
+    'resultModifiedAt',
+  );
+  @override
+  late final GeneratedColumn<int> resultModifiedAt = GeneratedColumn<int>(
+    'resultModifiedAt',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _outputKindMeta = const VerificationMeta(
+    'outputKind',
+  );
+  @override
+  late final GeneratedColumn<String> outputKind = GeneratedColumn<String>(
+    'outputKind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('sink'),
+  );
+  static const VerificationMeta _validMeta = const VerificationMeta('valid');
+  @override
+  late final GeneratedColumn<bool> valid = GeneratedColumn<bool>(
+    'valid',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("valid" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
   static const VerificationMeta _actionsJsonMeta = const VerificationMeta(
     'actionsJson',
   );
@@ -10067,6 +10104,9 @@ class $BatchResultRowsTable extends BatchResultRows
     resultFileName,
     resultMimeType,
     resultSizeBytes,
+    resultModifiedAt,
+    outputKind,
+    valid,
     actionsJson,
     createdAt,
     status,
@@ -10180,6 +10220,27 @@ class $BatchResultRowsTable extends BatchResultRows
         ),
       );
     }
+    if (data.containsKey('resultModifiedAt')) {
+      context.handle(
+        _resultModifiedAtMeta,
+        resultModifiedAt.isAcceptableOrUnknown(
+          data['resultModifiedAt']!,
+          _resultModifiedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('outputKind')) {
+      context.handle(
+        _outputKindMeta,
+        outputKind.isAcceptableOrUnknown(data['outputKind']!, _outputKindMeta),
+      );
+    }
+    if (data.containsKey('valid')) {
+      context.handle(
+        _validMeta,
+        valid.isAcceptableOrUnknown(data['valid']!, _validMeta),
+      );
+    }
     if (data.containsKey('actionsJson')) {
       context.handle(
         _actionsJsonMeta,
@@ -10266,6 +10327,18 @@ class $BatchResultRowsTable extends BatchResultRows
         DriftSqlType.int,
         data['${effectivePrefix}resultSizeBytes'],
       )!,
+      resultModifiedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}resultModifiedAt'],
+      )!,
+      outputKind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}outputKind'],
+      )!,
+      valid: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}valid'],
+      )!,
       actionsJson: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}actionsJson'],
@@ -10312,6 +10385,26 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
   final String resultMimeType;
   final int resultSizeBytes;
 
+  /// The result's modification time when it was recorded.
+  ///
+  /// Together with [resultSizeBytes] it is the identity of the file: a
+  /// same-named replacement no longer matches, so cleanup never deletes it.
+  /// `0` means a row from before the column existed; only the size is checked.
+  final int resultModifiedAt;
+
+  /// `sink`, `albumCopy` or `albumMove`.
+  ///
+  /// An album result is a placement record, not a cleanup candidate: it lives
+  /// in the user's own album and has no retention policy.
+  final String outputKind;
+
+  /// Whether the recorded file is still the one the row describes.
+  ///
+  /// A moved-away file, a same-named replacement or a file cleanup deleted
+  /// turns this false. The row stays as history and no longer counts toward
+  /// the sink's age or capacity.
+  final bool valid;
+
   /// The action chain that produced the result, as profile JSON.
   final String actionsJson;
   final int createdAt;
@@ -10335,6 +10428,9 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
     required this.resultFileName,
     required this.resultMimeType,
     required this.resultSizeBytes,
+    required this.resultModifiedAt,
+    required this.outputKind,
+    required this.valid,
     required this.actionsJson,
     required this.createdAt,
     required this.status,
@@ -10357,6 +10453,9 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
     map['resultFileName'] = Variable<String>(resultFileName);
     map['resultMimeType'] = Variable<String>(resultMimeType);
     map['resultSizeBytes'] = Variable<int>(resultSizeBytes);
+    map['resultModifiedAt'] = Variable<int>(resultModifiedAt);
+    map['outputKind'] = Variable<String>(outputKind);
+    map['valid'] = Variable<bool>(valid);
     map['actionsJson'] = Variable<String>(actionsJson);
     map['createdAt'] = Variable<int>(createdAt);
     map['status'] = Variable<String>(status);
@@ -10380,6 +10479,9 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
       resultFileName: Value(resultFileName),
       resultMimeType: Value(resultMimeType),
       resultSizeBytes: Value(resultSizeBytes),
+      resultModifiedAt: Value(resultModifiedAt),
+      outputKind: Value(outputKind),
+      valid: Value(valid),
       actionsJson: Value(actionsJson),
       createdAt: Value(createdAt),
       status: Value(status),
@@ -10405,6 +10507,9 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
       resultFileName: serializer.fromJson<String>(json['resultFileName']),
       resultMimeType: serializer.fromJson<String>(json['resultMimeType']),
       resultSizeBytes: serializer.fromJson<int>(json['resultSizeBytes']),
+      resultModifiedAt: serializer.fromJson<int>(json['resultModifiedAt']),
+      outputKind: serializer.fromJson<String>(json['outputKind']),
+      valid: serializer.fromJson<bool>(json['valid']),
       actionsJson: serializer.fromJson<String>(json['actionsJson']),
       createdAt: serializer.fromJson<int>(json['createdAt']),
       status: serializer.fromJson<String>(json['status']),
@@ -10427,6 +10532,9 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
       'resultFileName': serializer.toJson<String>(resultFileName),
       'resultMimeType': serializer.toJson<String>(resultMimeType),
       'resultSizeBytes': serializer.toJson<int>(resultSizeBytes),
+      'resultModifiedAt': serializer.toJson<int>(resultModifiedAt),
+      'outputKind': serializer.toJson<String>(outputKind),
+      'valid': serializer.toJson<bool>(valid),
       'actionsJson': serializer.toJson<String>(actionsJson),
       'createdAt': serializer.toJson<int>(createdAt),
       'status': serializer.toJson<String>(status),
@@ -10447,6 +10555,9 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
     String? resultFileName,
     String? resultMimeType,
     int? resultSizeBytes,
+    int? resultModifiedAt,
+    String? outputKind,
+    bool? valid,
     String? actionsJson,
     int? createdAt,
     String? status,
@@ -10466,6 +10577,9 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
     resultFileName: resultFileName ?? this.resultFileName,
     resultMimeType: resultMimeType ?? this.resultMimeType,
     resultSizeBytes: resultSizeBytes ?? this.resultSizeBytes,
+    resultModifiedAt: resultModifiedAt ?? this.resultModifiedAt,
+    outputKind: outputKind ?? this.outputKind,
+    valid: valid ?? this.valid,
     actionsJson: actionsJson ?? this.actionsJson,
     createdAt: createdAt ?? this.createdAt,
     status: status ?? this.status,
@@ -10501,6 +10615,13 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
       resultSizeBytes: data.resultSizeBytes.present
           ? data.resultSizeBytes.value
           : this.resultSizeBytes,
+      resultModifiedAt: data.resultModifiedAt.present
+          ? data.resultModifiedAt.value
+          : this.resultModifiedAt,
+      outputKind: data.outputKind.present
+          ? data.outputKind.value
+          : this.outputKind,
+      valid: data.valid.present ? data.valid.value : this.valid,
       actionsJson: data.actionsJson.present
           ? data.actionsJson.value
           : this.actionsJson,
@@ -10525,6 +10646,9 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
           ..write('resultFileName: $resultFileName, ')
           ..write('resultMimeType: $resultMimeType, ')
           ..write('resultSizeBytes: $resultSizeBytes, ')
+          ..write('resultModifiedAt: $resultModifiedAt, ')
+          ..write('outputKind: $outputKind, ')
+          ..write('valid: $valid, ')
           ..write('actionsJson: $actionsJson, ')
           ..write('createdAt: $createdAt, ')
           ..write('status: $status, ')
@@ -10547,6 +10671,9 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
     resultFileName,
     resultMimeType,
     resultSizeBytes,
+    resultModifiedAt,
+    outputKind,
+    valid,
     actionsJson,
     createdAt,
     status,
@@ -10568,6 +10695,9 @@ class BatchResultRow extends DataClass implements Insertable<BatchResultRow> {
           other.resultFileName == this.resultFileName &&
           other.resultMimeType == this.resultMimeType &&
           other.resultSizeBytes == this.resultSizeBytes &&
+          other.resultModifiedAt == this.resultModifiedAt &&
+          other.outputKind == this.outputKind &&
+          other.valid == this.valid &&
           other.actionsJson == this.actionsJson &&
           other.createdAt == this.createdAt &&
           other.status == this.status &&
@@ -10587,6 +10717,9 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
   final Value<String> resultFileName;
   final Value<String> resultMimeType;
   final Value<int> resultSizeBytes;
+  final Value<int> resultModifiedAt;
+  final Value<String> outputKind;
+  final Value<bool> valid;
   final Value<String> actionsJson;
   final Value<int> createdAt;
   final Value<String> status;
@@ -10605,6 +10738,9 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
     this.resultFileName = const Value.absent(),
     this.resultMimeType = const Value.absent(),
     this.resultSizeBytes = const Value.absent(),
+    this.resultModifiedAt = const Value.absent(),
+    this.outputKind = const Value.absent(),
+    this.valid = const Value.absent(),
     this.actionsJson = const Value.absent(),
     this.createdAt = const Value.absent(),
     this.status = const Value.absent(),
@@ -10624,6 +10760,9 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
     required String resultFileName,
     this.resultMimeType = const Value.absent(),
     this.resultSizeBytes = const Value.absent(),
+    this.resultModifiedAt = const Value.absent(),
+    this.outputKind = const Value.absent(),
+    this.valid = const Value.absent(),
     this.actionsJson = const Value.absent(),
     required int createdAt,
     this.status = const Value.absent(),
@@ -10649,6 +10788,9 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
     Expression<String>? resultFileName,
     Expression<String>? resultMimeType,
     Expression<int>? resultSizeBytes,
+    Expression<int>? resultModifiedAt,
+    Expression<String>? outputKind,
+    Expression<bool>? valid,
     Expression<String>? actionsJson,
     Expression<int>? createdAt,
     Expression<String>? status,
@@ -10668,6 +10810,9 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
       if (resultFileName != null) 'resultFileName': resultFileName,
       if (resultMimeType != null) 'resultMimeType': resultMimeType,
       if (resultSizeBytes != null) 'resultSizeBytes': resultSizeBytes,
+      if (resultModifiedAt != null) 'resultModifiedAt': resultModifiedAt,
+      if (outputKind != null) 'outputKind': outputKind,
+      if (valid != null) 'valid': valid,
       if (actionsJson != null) 'actionsJson': actionsJson,
       if (createdAt != null) 'createdAt': createdAt,
       if (status != null) 'status': status,
@@ -10689,6 +10834,9 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
     Value<String>? resultFileName,
     Value<String>? resultMimeType,
     Value<int>? resultSizeBytes,
+    Value<int>? resultModifiedAt,
+    Value<String>? outputKind,
+    Value<bool>? valid,
     Value<String>? actionsJson,
     Value<int>? createdAt,
     Value<String>? status,
@@ -10708,6 +10856,9 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
       resultFileName: resultFileName ?? this.resultFileName,
       resultMimeType: resultMimeType ?? this.resultMimeType,
       resultSizeBytes: resultSizeBytes ?? this.resultSizeBytes,
+      resultModifiedAt: resultModifiedAt ?? this.resultModifiedAt,
+      outputKind: outputKind ?? this.outputKind,
+      valid: valid ?? this.valid,
       actionsJson: actionsJson ?? this.actionsJson,
       createdAt: createdAt ?? this.createdAt,
       status: status ?? this.status,
@@ -10755,6 +10906,15 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
     if (resultSizeBytes.present) {
       map['resultSizeBytes'] = Variable<int>(resultSizeBytes.value);
     }
+    if (resultModifiedAt.present) {
+      map['resultModifiedAt'] = Variable<int>(resultModifiedAt.value);
+    }
+    if (outputKind.present) {
+      map['outputKind'] = Variable<String>(outputKind.value);
+    }
+    if (valid.present) {
+      map['valid'] = Variable<bool>(valid.value);
+    }
     if (actionsJson.present) {
       map['actionsJson'] = Variable<String>(actionsJson.value);
     }
@@ -10788,6 +10948,9 @@ class BatchResultRowsCompanion extends UpdateCompanion<BatchResultRow> {
           ..write('resultFileName: $resultFileName, ')
           ..write('resultMimeType: $resultMimeType, ')
           ..write('resultSizeBytes: $resultSizeBytes, ')
+          ..write('resultModifiedAt: $resultModifiedAt, ')
+          ..write('outputKind: $outputKind, ')
+          ..write('valid: $valid, ')
           ..write('actionsJson: $actionsJson, ')
           ..write('createdAt: $createdAt, ')
           ..write('status: $status, ')
@@ -18076,6 +18239,9 @@ typedef $$BatchResultRowsTableCreateCompanionBuilder =
       required String resultFileName,
       Value<String> resultMimeType,
       Value<int> resultSizeBytes,
+      Value<int> resultModifiedAt,
+      Value<String> outputKind,
+      Value<bool> valid,
       Value<String> actionsJson,
       required int createdAt,
       Value<String> status,
@@ -18096,6 +18262,9 @@ typedef $$BatchResultRowsTableUpdateCompanionBuilder =
       Value<String> resultFileName,
       Value<String> resultMimeType,
       Value<int> resultSizeBytes,
+      Value<int> resultModifiedAt,
+      Value<String> outputKind,
+      Value<bool> valid,
       Value<String> actionsJson,
       Value<int> createdAt,
       Value<String> status,
@@ -18169,6 +18338,21 @@ class $$BatchResultRowsTableFilterComposer
 
   ColumnFilters<int> get resultSizeBytes => $composableBuilder(
     column: $table.resultSizeBytes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get resultModifiedAt => $composableBuilder(
+    column: $table.resultModifiedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get outputKind => $composableBuilder(
+    column: $table.outputKind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get valid => $composableBuilder(
+    column: $table.valid,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -18262,6 +18446,21 @@ class $$BatchResultRowsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get resultModifiedAt => $composableBuilder(
+    column: $table.resultModifiedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get outputKind => $composableBuilder(
+    column: $table.outputKind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get valid => $composableBuilder(
+    column: $table.valid,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get actionsJson => $composableBuilder(
     column: $table.actionsJson,
     builder: (column) => ColumnOrderings(column),
@@ -18344,6 +18543,19 @@ class $$BatchResultRowsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get resultModifiedAt => $composableBuilder(
+    column: $table.resultModifiedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get outputKind => $composableBuilder(
+    column: $table.outputKind,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get valid =>
+      $composableBuilder(column: $table.valid, builder: (column) => column);
+
   GeneratedColumn<String> get actionsJson => $composableBuilder(
     column: $table.actionsJson,
     builder: (column) => column,
@@ -18408,6 +18620,9 @@ class $$BatchResultRowsTableTableManager
                 Value<String> resultFileName = const Value.absent(),
                 Value<String> resultMimeType = const Value.absent(),
                 Value<int> resultSizeBytes = const Value.absent(),
+                Value<int> resultModifiedAt = const Value.absent(),
+                Value<String> outputKind = const Value.absent(),
+                Value<bool> valid = const Value.absent(),
                 Value<String> actionsJson = const Value.absent(),
                 Value<int> createdAt = const Value.absent(),
                 Value<String> status = const Value.absent(),
@@ -18426,6 +18641,9 @@ class $$BatchResultRowsTableTableManager
                 resultFileName: resultFileName,
                 resultMimeType: resultMimeType,
                 resultSizeBytes: resultSizeBytes,
+                resultModifiedAt: resultModifiedAt,
+                outputKind: outputKind,
+                valid: valid,
                 actionsJson: actionsJson,
                 createdAt: createdAt,
                 status: status,
@@ -18446,6 +18664,9 @@ class $$BatchResultRowsTableTableManager
                 required String resultFileName,
                 Value<String> resultMimeType = const Value.absent(),
                 Value<int> resultSizeBytes = const Value.absent(),
+                Value<int> resultModifiedAt = const Value.absent(),
+                Value<String> outputKind = const Value.absent(),
+                Value<bool> valid = const Value.absent(),
                 Value<String> actionsJson = const Value.absent(),
                 required int createdAt,
                 Value<String> status = const Value.absent(),
@@ -18464,6 +18685,9 @@ class $$BatchResultRowsTableTableManager
                 resultFileName: resultFileName,
                 resultMimeType: resultMimeType,
                 resultSizeBytes: resultSizeBytes,
+                resultModifiedAt: resultModifiedAt,
+                outputKind: outputKind,
+                valid: valid,
                 actionsJson: actionsJson,
                 createdAt: createdAt,
                 status: status,

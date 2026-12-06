@@ -3,7 +3,7 @@ import 'dart:convert';
 
 import 'package:aves/app_mode.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
-import 'package:aves/features/batch_ops/view/batch_run_sheet.dart';
+import 'package:aves/features/batch_ops/view/batch_editor_page.dart';
 import 'package:aves/features/batch_ops/view/batch_share_flow.dart';
 import 'package:aves/model/device.dart';
 import 'package:aves/model/entry/entry.dart';

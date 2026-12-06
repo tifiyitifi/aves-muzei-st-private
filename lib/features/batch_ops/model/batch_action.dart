@@ -25,7 +25,14 @@ enum BatchToolKind {
   tagAdd('meta.tagAdd'),
   tagRemove('meta.tagRemove'),
   rating('meta.rating'),
-  favourite('meta.favourite');
+  favourite('meta.favourite'),
+
+  /// The run's destination: a sink, an album copy/move, or no output.
+  ///
+  /// It is the only action that describes where a file goes; the legacy
+  /// `fileCopy`/`fileMove` kinds stay parseable for old presets and are
+  /// normalized into this one by [normalizeBatchActions].
+  output('output');
 
   final String id;
 
@@ -66,6 +73,30 @@ enum BatchActionStage {
   /// The controller collects the finished source names and writes them once
   /// after the item stages have settled, so this stage writes no result.
   clipboard,
+
+  /// The run's destination.
+  ///
+  /// The runner reads it to build the output spec and the record plan; the
+  /// per-entry action service never applies it.
+  output,
+}
+
+/// What the output action does with the run's file.
+///
+/// A sink keeps its container's policy (record, and clean when the sink has a
+/// retention rule); an album copy/move records but never cleans, because the
+/// destination is the user's own album.
+enum BatchOutputMode {
+  sink,
+  albumCopy,
+  albumMove,
+  none;
+
+  static BatchOutputMode parse(String? value) => values.firstWhere((mode) => mode.name == value, orElse: () => none);
+
+  bool get isAlbum => this == albumCopy || this == albumMove;
+
+  bool get isMove => this == albumMove;
 }
 
 /// One configured action in a batch chain.
@@ -90,6 +121,7 @@ class BatchAction {
     .tagAdd || .tagRemove || .rating || .favourite || .refreshSourceTime => BatchActionStage.metadata,
     .fileTrash => BatchActionStage.trash,
     .copyName => BatchActionStage.clipboard,
+    .output => BatchActionStage.output,
     .recipe ||
     .filter ||
     .adjust ||
@@ -124,8 +156,32 @@ class BatchAction {
     .fileMove || .fileCopy => (settings['relativePath'] as String? ?? '').trim().isNotEmpty,
     .tagAdd || .tagRemove => (settings['tag'] as String? ?? '').trim().isNotEmpty,
     .footerTrim => BandEdge.parseEdges(settings['edges'] ?? settings['edge']).isNotEmpty,
+    .output => switch (outputMode) {
+      BatchOutputMode.sink => outputSinkId.isNotEmpty,
+      BatchOutputMode.albumCopy || BatchOutputMode.albumMove => outputRelativePath.isNotEmpty,
+      BatchOutputMode.none => true,
+    },
     _ => true,
   };
+
+  /// Whether this is the run's destination action.
+  bool get isOutput => kind == BatchToolKind.output;
+
+  /// What the output action does; a non-output action is [BatchOutputMode.none].
+  BatchOutputMode get outputMode => !isOutput ? BatchOutputMode.none : BatchOutputMode.parse(settings['mode'] as String?);
+
+  /// The sink a [BatchOutputMode.sink] action writes into.
+  String get outputSinkId => (settings['sinkId'] as String? ?? '').trim();
+
+  /// The album a [BatchOutputMode.albumCopy] or [BatchOutputMode.albumMove]
+  /// action writes into, as a MediaStore relative path.
+  String get outputRelativePath => (settings['relativePath'] as String? ?? '').trim();
+
+  /// Whether an album output stamps the run time instead of the source time.
+  bool get outputUsesRunTime => settings['outputTime'] == 'now';
+
+  /// Whether the output action asks the runner to write a file.
+  bool get writesOutput => isOutput && enabled && outputMode != BatchOutputMode.none;
 
   Map<String, Object?> toToolSpec() => {'id': kind.id, 'settings': settings};
 
@@ -356,4 +412,50 @@ abstract final class BatchActions {
   );
 
   static BatchAction setFavourite(bool value) => BatchAction(kind: BatchToolKind.favourite, settings: {'value': value});
+
+  /// Writes the run's output into [sinkId].
+  static BatchAction outputSink(String sinkId) => BatchAction(kind: BatchToolKind.output, settings: {'mode': BatchOutputMode.sink.name, 'sinkId': sinkId});
+
+  /// Copies the current file into the album at [relativePath].
+  ///
+  /// [useRunTime] is off by default: an album copy is an archive, so it keeps
+  /// the source's modification time unless the user asks for a fresh one.
+  static BatchAction outputAlbumCopy(String relativePath, {bool useRunTime = false}) => BatchAction(
+    kind: BatchToolKind.output,
+    settings: {'mode': BatchOutputMode.albumCopy.name, 'relativePath': relativePath, 'outputTime': useRunTime ? 'now' : 'source'},
+  );
+
+  /// Moves the current file into the album at [relativePath].
+  static BatchAction outputAlbumMove(String relativePath) => BatchAction(
+    kind: BatchToolKind.output,
+    settings: {'mode': BatchOutputMode.albumMove.name, 'relativePath': relativePath, 'outputTime': 'source'},
+  );
+
+  /// Writes no file; the chain only changes the source or the clipboard.
+  static BatchAction outputNone() => BatchAction(kind: BatchToolKind.output, settings: {'mode': BatchOutputMode.none.name});
+}
+
+/// Rewrites a legacy chain's `fileCopy`/`fileMove` into the one output action.
+///
+/// Old presets stored placement as a tool of its own. The editor and the runner
+/// now have a single destination action, so decoding folds the first placement
+/// into [BatchToolKind.output] and drops the rest. A chain that already has an
+/// output action is left alone.
+List<BatchAction> normalizeBatchActions(List<BatchAction> actions) {
+  if (actions.any((action) => action.isOutput)) return actions;
+  BatchAction? placement;
+  for (final action in actions) {
+    if (action.kind == BatchToolKind.fileCopy || action.kind == BatchToolKind.fileMove) {
+      placement = action;
+      break;
+    }
+  }
+  if (placement == null) return actions;
+  final relativePath = (placement.settings['relativePath'] as String? ?? '').trim();
+  final output = placement.kind == BatchToolKind.fileMove ? BatchActions.outputAlbumMove(relativePath) : BatchActions.outputAlbumCopy(relativePath);
+  return [
+    for (final action in actions)
+      if (action.kind != BatchToolKind.fileCopy && action.kind != BatchToolKind.fileMove) action,
+    output,
+  ];
 }

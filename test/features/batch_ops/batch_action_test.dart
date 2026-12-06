@@ -220,5 +220,40 @@ void main() {
       expect(output.namePattern, '{name}');
       expect(output.format, 'keep');
     });
+
+    test('normalizes a legacy copy action into the output action', () {
+      final chain = normalizeBatchActions([BatchActions.rotate(), BatchActions.copyTo('Pictures/Export')]);
+
+      expect(chain.where((action) => action.isOutput), hasLength(1));
+      final output = chain.singleWhere((action) => action.isOutput);
+      expect(output.outputMode, BatchOutputMode.albumCopy);
+      expect(output.outputRelativePath, 'Pictures/Export');
+      expect(chain.any((action) => action.kind == BatchToolKind.fileCopy), isFalse);
+    });
+
+    test('a legacy move becomes a move output', () {
+      final output = normalizeBatchActions([BatchActions.moveTo('Pictures/Target')]).single;
+      expect(output.outputMode, BatchOutputMode.albumMove);
+    });
+
+    test('the output action is a Dart action and no native tool', () {
+      final output = BatchActions.outputSink('share');
+      expect(output.stage, BatchActionStage.output);
+      expect(output.runsInDart, isTrue);
+      expect(output.producesRunOutput, isFalse);
+
+      final job = BatchJob(
+        jobId: 'job',
+        items: const [BatchItem(entryId: 1, uri: 'content://media/1', displayName: 'a.jpg')],
+        actions: [output],
+      );
+      expect(job.toMap()['tools'], isEmpty);
+    });
+
+    test('an album output keeps the source time unless asked for the run time', () {
+      expect(BatchActions.outputAlbumCopy('Pictures/Archive').outputUsesRunTime, isFalse);
+      expect(BatchActions.outputAlbumCopy('Pictures/Archive', useRunTime: true).outputUsesRunTime, isTrue);
+      expect(BatchActions.outputAlbumMove('Pictures/Archive').outputUsesRunTime, isFalse);
+    });
   });
 }

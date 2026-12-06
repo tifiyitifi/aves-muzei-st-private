@@ -14,6 +14,10 @@ All notable changes to this project will be documented in this file.
 ### Changed
 
 - Batch: copy & share and wallpaper copy are now an empty chain into their own sink; the old refresh-time tool is no longer offered but saved presets keep working
+- Batch: copy & share, wallpaper copy and the normal batch action share one editor; a new preset starts with every action off and the empty default can only be saved as a new preset
+- Batch: the destination is one Output action (output folder, copy to album, move to album, or no output), replacing the separate move/copy rows
+- Batch: cleanup only deletes the file a record still matches; older records stay as history and can be cleared
+- Batch: the share panel lists each action with its values, and the wallpaper entry reads its own folder and preset
 
 ## <a id="v1.15.13"></a>[v1.15.13] - 2026-11-28
 

@@ -127,9 +127,19 @@ class BatchRunController extends ChangeNotifier {
     // reaching it here means a caller bypassed the gate; fail loudly rather than
     // report items as done without a result.
     final hasProcess = actions.any((action) => action.enabled && action.producesRunOutput);
-    if (hasProcess && output.sinkId == BatchSink.noneId) {
+    final mode = output.mode;
+    if (hasProcess && (mode == BatchOutputMode.none || output.sinkId == BatchSink.noneId)) {
       _state = BatchRunState.failed;
       _error = 'needs-sink';
+      _completeSettled();
+      notifyListeners();
+      return;
+    }
+    // Moving a processed result would have to decide whether the source is
+    // replaced or kept; the product does not offer that combination.
+    if (hasProcess && mode == BatchOutputMode.albumMove) {
+      _state = BatchRunState.failed;
+      _error = 'move-with-process';
       _completeSettled();
       notifyListeners();
       return;
@@ -172,9 +182,34 @@ class BatchRunController extends ChangeNotifier {
     // per-item work beyond the run-level clipboard: "copy with fresh dates" is an
     // empty chain, and "copy the names" still needs the copy. A metadata- or
     // move-only chain keeps acting on the source, so a tag preset does not
-    // silently start duplicating photos when the sink changes.
-    final perEntryActions = actions.where((action) => action.enabled && action.runsInDart && action.stage != BatchActionStage.clipboard);
-    final copiesSource = output.sinkId != BatchSink.noneId && (hasProcess || perEntryActions.isEmpty);
+    // silently start duplicating photos when the sink changes. An explicit
+    // Output action is a request of its own: it copies even without a pixel
+    // tool, and its album modes place the file directly.
+    final perEntryActions = actions.where((action) => action.enabled && action.runsInDart && action.stage != BatchActionStage.clipboard && action.stage != BatchActionStage.output);
+    final hasOutput = actions.any((action) => action.enabled && action.isOutput && action.outputMode != BatchOutputMode.none);
+    // A share/wallpaper sink has always meant "copy the bytes"; a results sink
+    // only copies when the chain asks for it (a pixel tool or an explicit Output
+    // action). A clipboard- or metadata-only chain therefore writes no file.
+    final isTemporarySink = _output.sinkId == BatchSink.shareId || _output.sinkId == BatchSink.wallpaperId;
+    if (mode == BatchOutputMode.albumMove) {
+      await _runDartOnly(images, [
+        for (final action in actions)
+          if (!action.isOutput) action,
+        BatchActions.moveTo(_output.relativePath),
+      ], record: true);
+      return;
+    }
+    if (mode == BatchOutputMode.albumCopy && !hasProcess) {
+      await _runDartOnly(images, [
+        for (final action in actions)
+          if (!action.isOutput) action,
+        BatchActions.copyTo(_output.relativePath),
+      ], record: true);
+      return;
+    }
+    final copiesSource = mode == BatchOutputMode.sink
+        ? _output.sinkId != BatchSink.noneId && (hasProcess || hasOutput || (perEntryActions.isEmpty && isTemporarySink))
+        : hasProcess && mode == BatchOutputMode.albumCopy;
     if (!copiesSource) {
       await _runDartOnly(images, actions);
       return;
@@ -212,8 +247,10 @@ class BatchRunController extends ChangeNotifier {
   ///
   /// The progress stream is not involved, so the controller still has to settle
   /// itself: the progress dialog and the caller await [settled].
-  Future<void> _runDartOnly(List<AvesEntry> images, List<BatchAction> actions) async {
-    final perEntryActions = actions.where((action) => action.enabled && action.runsInDart && action.stage != BatchActionStage.clipboard).toList(growable: false);
+  Future<void> _runDartOnly(List<AvesEntry> images, List<BatchAction> actions, {bool record = false}) async {
+    final perEntryActions = actions
+        .where((action) => action.enabled && action.runsInDart && action.stage != BatchActionStage.clipboard && action.stage != BatchActionStage.output)
+        .toList(growable: false);
     final copiesNames = _enabledCopyNameAction() != null;
     try {
       for (var index = 0; index < images.length; index++) {
@@ -224,7 +261,9 @@ class BatchRunController extends ChangeNotifier {
         if (result.success) {
           _done++;
           if (copiesNames) _collectClipboardName(index);
-          _lastOutputUri = result.entry?.uri ?? entry.uri;
+          final current = result.entry ?? entry;
+          _lastOutputUri = current.uri;
+          if (record) await _recordDartOutput(index, current);
         } else {
           _failed++;
           _addIssue(index, BatchIssueKind.failed, result.message);
@@ -239,6 +278,29 @@ class BatchRunController extends ChangeNotifier {
       _error = error.toString();
       _finish(BatchRunState.failed);
     }
+  }
+
+  /// Records an album copy/move, which the native stream never saw.
+  Future<void> _recordDartOutput(int index, AvesEntry entry) async {
+    final jobId = _jobId;
+    if (jobId == null || index < 0 || index >= _items.length) return;
+    await _record(
+      BatchRecordedItem(
+        jobId: jobId,
+        index: index,
+        item: _items[index],
+        actions: _actions,
+        resultUri: entry.uri,
+        resultPath: entry.path,
+        resultName: entry.bestTitle,
+        resultSize: entry.sizeBytes,
+        resultModifiedAt: entry.dateModifiedMillis,
+        resultMimeType: entry.mimeType,
+        outputRelativePath: _output.relativePath,
+        sinkId: _output.recordSinkId,
+        outputKind: _output.mode,
+      ),
+    );
   }
 
   void cancel() {
@@ -312,7 +374,7 @@ class BatchRunController extends ChangeNotifier {
     final source = _sourceByUri[_items[index].uri];
     var current = await resolveTransferredEntry(resultUri);
     final perEntryActions = _actions
-        .where((action) => action.enabled && action.runsInDart && action.stage != BatchActionStage.clipboard)
+        .where((action) => action.enabled && action.runsInDart && action.stage != BatchActionStage.clipboard && action.stage != BatchActionStage.output)
         .toList(growable: false);
     if (perEntryActions.isNotEmpty) {
       // A placement must act on the result; falling back to the source would
@@ -360,9 +422,11 @@ class BatchRunController extends ChangeNotifier {
         resultPath: recorded?.path ?? event.path,
         resultName: recorded?.bestTitle ?? event.name,
         resultSize: recorded?.sizeBytes ?? event.size,
+        resultModifiedAt: recorded?.dateModifiedMillis,
         resultMimeType: recorded?.mimeType ?? event.mimeType,
         outputRelativePath: _output.relativePath,
-        sinkId: _output.sinkId,
+        sinkId: _output.recordSinkId,
+        outputKind: _output.mode,
       ),
     );
   }

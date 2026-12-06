@@ -82,26 +82,32 @@ class BatchResultsService implements BatchResultRecorder {
   @override
   Future<void> record(BatchRecordedItem recorded) async {
     final absolute = recorded.resultPath;
+    final album = recorded.outputKind.isAlbum;
 
-    // The sink is the identity now. A caller from before the schema (a test, or
-    // an in-flight run across an upgrade) can still name only the old folder;
-    // resolve that to the matching seed so no row is lost.
+    // The sink is the identity for a sink result. A caller from before the
+    // schema (a test, or an in-flight run across an upgrade) can still name only
+    // the old folder; resolve that to the matching seed so no row is lost.
+    // An album placement is not a sink: it keeps its reserved id and is never
+    // cleaned.
     var sinkId = recorded.sinkId;
-    if (sinkId.isEmpty) {
-      final output = recorded.outputRelativePath;
-      final outputIsShare = output != null && isBatchShareRelativePath(output);
-      final outputIsBatch = output != null && isBatchResultsRelativePath(output);
-      if (!outputIsShare && !outputIsBatch) return;
-      sinkId = outputIsShare ? BatchSink.shareId : BatchSink.resultsId;
-    }
+    BatchSink? sink;
+    if (!album) {
+      if (sinkId.isEmpty) {
+        final output = recorded.outputRelativePath;
+        final outputIsShare = output != null && isBatchShareRelativePath(output);
+        final outputIsBatch = output != null && isBatchResultsRelativePath(output);
+        if (!outputIsShare && !outputIsBatch) return;
+        sinkId = outputIsShare ? BatchSink.shareId : BatchSink.resultsId;
+      }
 
-    final sink = await _resolveSink(sinkId);
-    if (sink.isNone) return;
-    // A result is only recorded when it landed in the sink it claims: a file the
-    // native writer put elsewhere is not this container's to clean.
-    final directory = BatchSinkService.absoluteDirectory(sink);
-    if (directory.isNotEmpty && absolute != null && absolute.isNotEmpty && !BatchSinkService.isUnderDirectory(absolute, directory)) return;
-    final isTemporary = sink.isTemporary;
+      sink = await _resolveSink(sinkId);
+      if (sink.isNone) return;
+      // A result is only recorded when it landed in the sink it claims: a file the
+      // native writer put elsewhere is not this container's to clean.
+      final directory = BatchSinkService.absoluteDirectory(sink);
+      if (directory.isNotEmpty && absolute != null && absolute.isNotEmpty && !BatchSinkService.isUnderDirectory(absolute, directory)) return;
+    }
+    final isTemporary = sink?.isTemporary ?? false;
 
     await _settings.ensureLoaded();
     final source = await _resolveEntry(recorded.item.uri);
@@ -119,14 +125,18 @@ class BatchResultsService implements BatchResultRecorder {
       resultFileName: fileName,
       resultMimeType: recorded.resultMimeType ?? '',
       resultSizeBytes: recorded.resultSize ?? 0,
+      resultModifiedAt: recorded.resultModifiedAt ?? 0,
+      outputKind: recorded.outputKind,
+      valid: true,
       actionsJson: encodeBatchActions(recorded.actions),
       createdAt: DateTime.now(),
       status: BatchResultStatus.pending,
-      sinkId: sink.id,
+      sinkId: album ? sinkId : sink!.id,
     );
 
     final resultStore = await store();
     await resultStore.insertResult(result);
+    if (album) return;
     // A temporary sink has a dated name and no plain name to free; superseding
     // would delete a previous share output the user may still be about to send.
     if (!isTemporary && _settings.resultMode == BatchResultMode.replacePrevious) {
@@ -368,29 +378,39 @@ class BatchResultsService implements BatchResultRecorder {
 
   // -- housekeeping -----------------------------------------------------------
 
-  /// Forgets rows whose result file no longer exists.
+  /// Marks rows whose result file no longer matches the row.
   ///
-  /// Deleting a result from the album is normal browsing, so the row must not
-  /// keep offering "replace the original" for a file that is gone. Existence is
-  /// asked from the MediaStore, not from the app's table, so a freshly written
-  /// result the scanner has not indexed yet is not mistaken for a missing one.
-  Future<int> pruneMissingResults() async {
+  /// Deleting or replacing a result from the album is normal browsing, so the
+  /// row stops offering actions for a file that is gone; it stays as history
+  /// instead of being deleted, and no longer counts toward the sink's cleanup.
+  /// A same-named replacement is foreign content and is never deleted.
+  /// Existence and identity are asked from the MediaStore, not from the app's
+  /// table, so a freshly written result the scanner has not indexed yet is not
+  /// mistaken for a missing one.
+  Future<int> markInvalidResults() async {
     final resultStore = await store();
     final pending = await resultStore.getPending();
     if (pending.isEmpty) return 0;
 
-    // The app's table already answers for every file the scanner imported; only
-    // a row it does not know yet (written seconds ago) needs a platform query.
     final uris = pending.map((result) => result.resultUri).toSet();
-    final known = (await _localDb.loadEntriesByUris(uris)).map((entry) => entry.uri).toSet();
-    final missing = <String>[];
+    final known = {for (final entry in await _localDb.loadEntriesByUris(uris)) entry.uri: entry};
+    final invalid = <String>[];
     for (final result in pending) {
-      if (known.contains(result.resultUri)) continue;
-      if (!await _entryExists(result.resultUri)) missing.add(result.id);
+      final entry = known[result.resultUri];
+      if (entry != null) {
+        if (!result.matchesFile(sizeBytes: entry.sizeBytes ?? 0, modifiedAt: entry.dateModifiedMillis ?? 0)) invalid.add(result.id);
+        continue;
+      }
+      final resolved = await _resolveEntry(result.resultUri);
+      if (resolved == null) {
+        invalid.add(result.id);
+      } else if (!result.matchesFile(sizeBytes: resolved.sizeBytes ?? 0, modifiedAt: resolved.dateModifiedMillis ?? 0)) {
+        invalid.add(result.id);
+      }
     }
-    if (missing.isEmpty) return 0;
-    await resultStore.deleteResults(missing);
-    return missing.length;
+    if (invalid.isEmpty) return 0;
+    await resultStore.markInvalid(invalid);
+    return invalid.length;
   }
 
   /// App entries for the recorded results, with a platform fallback.
@@ -449,15 +469,6 @@ class BatchResultsService implements BatchResultRecorder {
     } catch (error, stack) {
       batchLog.w('failed to read entry $uri', error, stack);
       return null;
-    }
-  }
-
-  Future<bool> _entryExists(String uri) async {
-    if (uri.isEmpty) return false;
-    try {
-      return await _fetchService.getEntry(uri, null) != null;
-    } catch (_) {
-      return false;
     }
   }
 

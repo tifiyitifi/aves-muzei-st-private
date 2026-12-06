@@ -42,7 +42,7 @@ class _BatchResultsBannerSliverState extends State<BatchResultsBannerSliver> {
   }
 
   Future<void> _load() async {
-    await widget.service.pruneMissingResults();
+    await widget.service.markInvalidResults();
     final store = await widget.service.store();
     final pending = (await store.getPending()).where((result) => pContext.dirname(result.resultPath) == widget.directory).toList(growable: false);
     if (!mounted) return;

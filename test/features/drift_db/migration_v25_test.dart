@@ -31,7 +31,7 @@ void main() {
     await db.customSelect('SELECT 1').get();
 
     final version = (await db.customSelect('PRAGMA user_version').get()).single.data['user_version'];
-    expect(version, 26);
+    expect(version, 27);
 
     final entryColumns = (await db.customSelect('PRAGMA table_info(entry)').get()).map((r) => r.data['name']).toSet();
     expect(entryColumns, containsAll(<String>['mimeType', 'rotationDegrees']));

@@ -599,3 +599,40 @@ sheet no longer offers it.
 `CleanupTagFilter` is a snapshot: the assist sheet resolves the sink's recorded
 entry ids, the filter tests that set and the SQL compiler emits `e.id IN (...)`,
 exactly like `WallpaperUsageFilter`.
+
+### The Output action is the destination
+
+The sink is one mode of the chain's last action, `BatchToolKind.output`
+(`0047`). The editor shows it in its own section, never in the reorderable list,
+and the runner reads it to build `BatchOutput`:
+
+| Mode | `BatchOutput` | Recorded `sinkId` |
+| --- | --- | --- |
+| `sink` | the resolved sink's folder, pattern and time | the sink id |
+| `albumCopy` | the album's relative path, `{name}` | `album:<path>` |
+| `albumMove` | the album's relative path, `{name}` | `album:<path>` |
+| `none` | no file | `none` |
+
+Legacy `fileCopy`/`fileMove` are folded into this action by
+`normalizeBatchActions` when a chain is read, so the editor and the runner only
+ever see one destination. A move combined with a process action is refused
+(`move-with-process`): the processed result would have to replace the source or
+be moved beside it, and that choice belongs to the results page.
+
+### A result row is only valid while its file matches
+
+A row records the result's size and modification time (`0048`). `matchesFile`
+compares them; a missing file, a same-named replacement, a move or a successful
+cleanup marks the row `valid = false` instead of deleting it. `getPending`,
+`getBySink`-based cleanup and the capacity count only see valid, pending,
+non-album rows, so dead records never evict live results and the history still
+explains where a file went. The sink settings show the invalid count and clear
+them on request.
+
+### One editor
+
+`BatchEditorPage` is the only editor (`0049`). It lists the global pool, edits
+one row, saves in place or as new, deletes, binds with Use, and runs when it was
+opened with entries. Share and wallpaper reach it from their info panel; the
+normal batch action opens it directly. A new row starts with every action off;
+the empty `default` seed is read-only (save as new only).

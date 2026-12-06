@@ -2,6 +2,11 @@
 
 Status: accepted.
 
+> Superseded by
+> [0049](0049-one-editor-and-saving-does-not-rebind.md): the per-entry save
+> policy is removed. A new preset binds, an update never rebinds, and Use is the
+> explicit switch.
+
 ## Context
 
 The pool is global, but each entry point owns a binding. Saving a new preset

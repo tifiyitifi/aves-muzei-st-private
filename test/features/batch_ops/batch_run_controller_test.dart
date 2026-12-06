@@ -156,19 +156,25 @@ void main() {
     expect((appService as FakeAppService).lastCopiedText, 'IMG_0001\n\nIMG_0002');
   });
 
-  test('a copy-name-only chain with a sink copies and records', () async {
+  test('a copy-name-only chain writes no file even with a sink', () async {
     await controller.run(entries: {_entry(1, 'IMG_0001.jpg')}, actions: [BatchActions.copyName()]);
 
-    expect(service.job, isNotNull);
-
-    service
-      ..emit(const BatchEvent(type: BatchEventType.itemDone, index: 0, entryId: 1, uri: 'content://media/10'))
-      ..emit(const BatchEvent(type: BatchEventType.jobDone, done: 1));
-    await controller.recordsSettled;
     await pumpEventQueue();
 
-    expect(recorder.recorded, hasLength(1));
+    // The clipboard is a run-level effect: it needs no output file.
+    expect(service.job, isNull);
+    expect(recorder.recorded, isEmpty);
     expect(controller.copiedNames, 1);
+  });
+
+  test('a copy-name-only chain in a share sink still copies', () async {
+    await controller.run(
+      entries: {_entry(1, 'IMG_0001.jpg')},
+      actions: [BatchActions.copyName()],
+      output: const BatchOutput(relativePath: batchShareRelativeRoot, sinkId: BatchSink.shareId),
+    );
+
+    expect(service.job, isNotNull);
   });
 
   test('an empty chain with a sink asks the native job to copy', () async {
@@ -191,6 +197,18 @@ void main() {
     expect(service.job, isNull);
     expect(controller.state, BatchRunState.failed);
     expect(controller.error, 'needs-sink');
+  });
+
+  test('a pixel action with a move output fails without writing', () async {
+    await controller.run(
+      entries: {_entry(1, 'IMG_0001.jpg')},
+      actions: [BatchActions.rotate(), BatchActions.outputAlbumMove('Pictures/Target')],
+      output: BatchOutput.fromOutputAction(BatchActions.outputAlbumMove('Pictures/Target'), sink: BatchSink.none()),
+    );
+
+    expect(service.job, isNull);
+    expect(controller.state, BatchRunState.failed);
+    expect(controller.error, 'move-with-process');
   });
 
   test('copy-name can pack the names one per line', () async {

@@ -46,7 +46,9 @@ In scope:
 - named output sinks: a folder, a name pattern, a retention window, a capacity
   and an output time, with `share` / `wallpaper` as separate 7-day / 500-file
   identities over one album;
-- cleanup by age OR capacity, oldest first, only the sink's direct children;
+- cleanup by age OR capacity, oldest first, only the sink's direct children, and
+  only files whose recorded size/time still match: a moved or replaced file
+  keeps its row as history instead of being deleted;
 - a cleanup-tag condition in the search assist, snapshotting a sink's entries;
 - an empty chain with a non-`none` sink as the copy, and the source-time action
   for a run that must not copy;
@@ -136,3 +138,4 @@ the settings category and pages, one grid insertion and the album-type branches.
 
 Every path in this directory is a stand-in. A verification note describes the
 kind of photo, never the file. See `docs/README.md`.
+

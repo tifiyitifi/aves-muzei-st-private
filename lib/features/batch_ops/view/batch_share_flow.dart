@@ -3,9 +3,8 @@ import 'dart:async';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
-import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
+import 'package:aves/features/batch_ops/view/batch_editor_page.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
-import 'package:aves/features/batch_ops/view/batch_run_sheet.dart';
 import 'package:aves/features/batch_ops/view/batch_share_confirm_sheet.dart';
 import 'package:aves/features/batch_ops/view/batch_share_runner.dart';
 import 'package:aves/features/batch_ops/view/batch_share_settings_page.dart';
@@ -60,13 +59,10 @@ Future<void> startBatchShare(BuildContext context, Set<AvesEntry> entries) async
       case BatchShareConfirmAction.editPreset:
         await Navigator.of(context).push(
           MaterialPageRoute(
-            settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
-            builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.share, profile: profile),
+            settings: const RouteSettings(name: BatchEditorPage.routeName),
+            builder: (_) => BatchEditorPage(kind: BatchProfileKind.share, profile: profile),
           ),
         );
-      case BatchShareConfirmAction.editActions:
-        await startBatch(context, entries, initialSinkId: sink.id, initialPresetId: profile?.id, presetActions: actions);
-        return;
       case BatchShareConfirmAction.openTarget:
       case BatchShareConfirmAction.openCleanup:
         await Navigator.of(context).push(

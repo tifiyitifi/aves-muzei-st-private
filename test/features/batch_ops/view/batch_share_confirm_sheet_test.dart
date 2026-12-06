@@ -80,14 +80,38 @@ void main() {
     expect(result?.action, BatchShareConfirmAction.editPreset);
   });
 
-  testWidgets('the actions row opens the action editor', (tester) async {
-    BatchShareConfirmResult? result;
-    await open(tester, (value) => result = value);
-
-    await tester.tap(find.text('Actions'));
+  testWidgets('each action lists the value it will apply', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showBatchShareConfirmSheet(
+                context,
+                title: 'Copy & share',
+                presetName: 'Share copy',
+                presetDescription: '',
+                actions: [BatchActions.footer(text: 'Aves'), BatchActions.resize(maxLongEdge: 2048)],
+                groupedWallpaper: false,
+                sink: sink,
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(result?.action, BatchShareConfirmAction.editActions);
+    expect(find.text('Add filename band'), findsOneWidget);
+    expect(find.text('Edge: Bottom'), findsOneWidget);
+    expect(find.text('Text (empty uses the file name): Aves'), findsOneWidget);
+    expect(find.text('Resize'), findsOneWidget);
+    expect(find.text('Long edge (pixels, 0 to disable): 2048 px'), findsOneWidget);
   });
 
   testWidgets('the target row opens the share settings page', (tester) async {

@@ -8,6 +8,8 @@ import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/drift_db/drift_local_media_db.dart';
+import 'package:aves/model/entry/entry.dart';
+import 'package:aves/model/entry/origins.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -92,7 +94,7 @@ void main() {
 
     expect(removed, 1);
     expect(native.deleted, ['content://media/old']);
-    expect((await results.getBySink(share.id)).map((row) => row.id), ['edge', 'new']);
+    expect((await results.getValidBySink(share.id)).map((row) => row.id), ['edge', 'new']);
   });
 
   test('drops the oldest rows beyond the capacity', () async {
@@ -105,7 +107,7 @@ void main() {
 
     expect(removed, 1);
     expect(native.deleted, ['content://media/row-1']);
-    expect((await results.getBySink(share.id)).map((row) => row.id), ['row-2', 'row-3']);
+    expect((await results.getValidBySink(share.id)).map((row) => row.id), ['row-2', 'row-3']);
   });
 
   test('age and capacity are an OR, never an AND', () async {
@@ -131,7 +133,7 @@ void main() {
 
     expect(removed, 1);
     expect(native.deleted, ['content://media/share-1']);
-    expect((await results.getBySink(wallpaper.id)).single.id, 'wall-1');
+    expect((await results.getValidBySink(wallpaper.id)).single.id, 'wall-1');
   });
 
   test('a result that no longer lies directly under the sink is skipped', () async {
@@ -142,7 +144,8 @@ void main() {
 
     expect(removed, 0);
     expect(native.deleted, isEmpty);
-    expect((await results.getBySink(share.id)).single.id, 'outside');
+    expect(await results.getValidBySink(share.id), isEmpty);
+    expect((await results.getInvalidBySink(share.id)).single.id, 'outside');
   });
 
   test('a failed delete keeps the row for the next pass', () async {
@@ -153,7 +156,7 @@ void main() {
     final removed = await cleanup.pruneSink(share, now: DateTime(2026, 1, 10));
 
     expect(removed, 0);
-    expect((await results.getBySink(share.id)).single.id, 'old');
+    expect((await results.getValidBySink(share.id)).single.id, 'old');
   });
 
   test('a sink without a rule and the none sink are no-ops', () async {
@@ -163,9 +166,78 @@ void main() {
     expect(await cleanup.pruneSink(resultsSink, now: DateTime(2026, 1, 10)), 0);
     expect(await cleanup.pruneSink(BatchSink.none(), now: DateTime(2026, 1, 10)), 0);
     expect(native.deleted, isEmpty);
-    expect((await results.getBySink(resultsSink.id)).single.id, 'keep');
+    expect((await results.getValidBySink(resultsSink.id)).single.id, 'keep');
+  });
+
+  test('a same-named replacement is marked invalid instead of deleted', () async {
+    final share = sink(BatchSink.shareId);
+    await insert(id: 'old', sink: share, createdAt: DateTime(2026, 1, 1));
+    // The copy is gone and another file took its uri with another size: the row
+    // no longer describes it, so cleanup must never delete the new content.
+    await mediaDb.insertEntries({_fakeEntry(200, 'content://media/old', '${batchSinkService.directoryOf(share)}/old.jpg', sizeBytes: 999)});
+
+    final removed = await cleanup.pruneSink(share, now: DateTime(2026, 1, 10));
+
+    expect(removed, 0);
+    expect(native.deleted, isEmpty);
+    expect(await results.getValidBySink(share.id), isEmpty);
+    expect((await results.getInvalidBySink(share.id)).single.id, 'old');
+  });
+
+  test('invalid rows do not count toward capacity', () async {
+    final share = sink(BatchSink.shareId, days: 0, capacity: 1);
+    await insert(id: 'history', sink: share, createdAt: DateTime(2026, 1, 1));
+    await results.markInvalid(['history']);
+    await insert(id: 'keep', sink: share, createdAt: DateTime(2026, 1, 2));
+
+    final removed = await cleanup.pruneSink(share, now: DateTime(2026, 1, 10));
+
+    // 1 valid row + 1 invalid row against a capacity of 1: nothing is over.
+    expect(removed, 0);
+    expect(native.deleted, isEmpty);
+  });
+
+  test('a cleaned result stays as invalid history', () async {
+    final share = sink(BatchSink.shareId);
+    await insert(id: 'old', sink: share, createdAt: DateTime(2026, 1, 1));
+
+    expect(await cleanup.pruneSink(share, now: DateTime(2026, 1, 10)), 1);
+
+    expect(await results.getValidBySink(share.id), isEmpty);
+    expect((await results.getInvalidBySink(share.id)).single.id, 'old');
+    expect(await cleanup.countInvalidForSink(share), 1);
+  });
+
+  test('clearing the invalid history removes only those rows', () async {
+    final share = sink(BatchSink.shareId, days: 0, capacity: 0);
+    await insert(id: 'keep', sink: share, createdAt: DateTime(2026, 1, 2));
+    await insert(id: 'gone', sink: share, createdAt: DateTime(2026, 1, 1));
+    await results.markInvalid(['gone']);
+
+    expect(await cleanup.clearInvalid(), 1);
+    expect((await results.getBySink(share.id)).single.id, 'keep');
   });
 }
+
+AvesEntry _fakeEntry(int id, String uri, String path, {required int sizeBytes}) => AvesEntry(
+      id: id,
+      uri: uri,
+      path: path,
+      contentId: id,
+      pageId: null,
+      mimeType: 'image/jpeg',
+      width: 10,
+      height: 20,
+      rotationDegrees: 0,
+      sizeBytes: sizeBytes,
+      sourceTitle: '$id',
+      dateAddedSecs: 1,
+      dateModifiedMillis: 2,
+      sourceDateTakenMillis: 3,
+      durationMillis: 0,
+      trashed: false,
+      origin: EntryOrigins.mediaStoreContent,
+    );
 
 class _FakeBatchService extends BatchService {
   final List<String> deleted = [];
@@ -178,3 +250,4 @@ class _FakeBatchService extends BatchService {
     return true;
   }
 }
+

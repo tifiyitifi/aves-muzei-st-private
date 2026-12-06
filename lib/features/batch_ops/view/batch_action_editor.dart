@@ -66,6 +66,28 @@ Future<BatchAction?> showBatchActionEditor(BuildContext context, BatchAction act
   );
 }
 
+/// Picks a stored album and returns its primary-volume relative path.
+///
+/// The native batch writer addresses output with a MediaStore relative path,
+/// so the absolute album path the picker returns is normalised once here
+/// instead of at run time. Returns null when the picker is dismissed or the
+/// album is not addressable.
+Future<String?> pickBatchAlbumPath(BuildContext context, {required bool copy}) async {
+  final filter = await pickAlbum(
+    context: context,
+    moveType: copy ? MoveType.copy : MoveType.move,
+    chipTypes: {AlbumChipType.stored},
+    initialGroup: null,
+  );
+  if (filter is! StoredAlbumFilter || !context.mounted) return null;
+  final relative = androidFileUtils.relativeDirectoryFromPath(filter.album);
+  if (relative == null || relative.relativeDir.isEmpty) {
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.batchEditorDestinationUnsupported)));
+    return null;
+  }
+  return relative.relativeDir;
+}
+
 class _BatchActionEditorDialog extends StatefulWidget {
   final BatchAction action;
 
@@ -142,6 +164,8 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
         return Text(l10n.batchEditorRefreshSourceTimeDescription);
       case BatchToolKind.recipe:
         return Text(l10n.batchEditorRecipeReadOnly);
+      case BatchToolKind.output:
+        return Text(l10n.batchOutputEditorHint);
       case BatchToolKind.fileMove:
       case BatchToolKind.fileCopy:
         return _buildDestination(context, l10n);
@@ -163,19 +187,9 @@ class _BatchActionEditorDialogState extends State<_BatchActionEditorDialog> {
   /// so the absolute album path the picker returns is normalised once here
   /// instead of at run time.
   Future<void> _pickDestination(BuildContext context) async {
-    final filter = await pickAlbum(
-      context: context,
-      moveType: _action.kind == BatchToolKind.fileCopy ? MoveType.copy : MoveType.move,
-      chipTypes: {AlbumChipType.stored},
-      initialGroup: null,
-    );
-    if (filter is! StoredAlbumFilter || !context.mounted) return;
-    final relative = androidFileUtils.relativeDirectoryFromPath(filter.album);
-    if (relative == null || relative.relativeDir.isEmpty) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.batchEditorDestinationUnsupported)));
-      return;
-    }
-    setState(() => _action = _action.copyWith(settings: {..._action.settings, 'relativePath': relative.relativeDir}));
+    final relative = await pickBatchAlbumPath(context, copy: _action.kind == BatchToolKind.fileCopy);
+    if (relative == null || !context.mounted) return;
+    setState(() => _action = _action.copyWith(settings: {..._action.settings, 'relativePath': relative}));
   }
 
   Widget _buildDestination(BuildContext context, AppLocalizations l10n) {

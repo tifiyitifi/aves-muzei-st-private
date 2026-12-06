@@ -44,7 +44,7 @@ void main() {
     await db.customSelect('SELECT 1').get();
 
     final version = (await db.customSelect('PRAGMA user_version').get()).single.data['user_version'];
-    expect(version, 26);
+    expect(version, 27);
 
     final sinks = {
       for (final row in await db.customSelect('SELECT id, retentionDays FROM batch_sinks').get()) row.data['id'] as String: row.data['retentionDays'] as int,

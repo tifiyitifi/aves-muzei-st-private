@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
-import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
+import 'package:aves/features/batch_ops/view/batch_editor_page.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/grouped_wallpaper/db/wallpaper_group_store.dart';
@@ -141,8 +141,8 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
     if (!mounted) return;
     await Navigator.of(context).push(
       MaterialPageRoute(
-        settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
-        builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.groupedWallpaper, profile: profile),
+        settings: const RouteSettings(name: BatchEditorPage.routeName),
+        builder: (_) => BatchEditorPage(kind: BatchProfileKind.groupedWallpaper, profile: profile),
       ),
     );
     if (!mounted) return;

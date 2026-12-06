@@ -2,6 +2,7 @@ import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/db/batch_sink_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/model/batch_sink.dart';
+import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/view/batch_share_settings_page.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
@@ -121,5 +122,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Pictures/aves_copied_to_share'), findsOneWidget);
+  });
+
+  testWidgets('the wallpaper entry reads the wallpaper sink and its own preset', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final sinkStore = BatchSinkStore(db);
+    await sinkStore.ensureSeeded();
+    await sinkStore.updatePolicy(BatchSink.wallpaperId, retentionDays: 30, capacity: 100, outputTime: BatchOutputTime.sourceModified);
+    await BatchProfileStore(db).ensureAllSeeded();
+    final bound = BatchProfileStore.defaultIdFor(BatchProfileKind.groupedWallpaper);
+    await batchSettings.setBoundPresetId(BatchProfileKind.groupedWallpaper, bound);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        locale: Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: BatchShareSettingsPage(sinkId: BatchSink.wallpaperId, kind: BatchProfileKind.groupedWallpaper),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // The page names the wallpaper sink, not the share one it shares a folder with.
+    expect(find.textContaining('Keep 30 days'), findsOneWidget);
+    expect(find.textContaining('at most 100 files'), findsOneWidget);
+    expect(find.textContaining('Pictures/aves_copied_to_share'), findsOneWidget);
+    final profileTile = tester.widgetList<ListTile>(find.byType(ListTile)).firstWhere((tile) {
+      final title = tile.title;
+      return title is Text && title.data == 'Wallpaper copy' && tile.leading is Icon && (tile.leading! as Icon).icon!.codePoint == Icons.radio_button_checked.codePoint;
+    });
+    expect((profileTile.leading! as Icon).icon, Icons.radio_button_checked);
+
+    await batchSettings.setBoundPresetId(BatchProfileKind.groupedWallpaper, null);
   });
 }

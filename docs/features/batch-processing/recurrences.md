@@ -73,3 +73,13 @@ shared; the identity is not. Cleanup, supersede, the result banner and the
 cleanup tag scope by `sinkId`, never by path. A path comparison would let the
 wallpaper shortcut delete a share copy that is still about to be sent. Regression:
 `batch_cleanup_service_test#two sinks sharing a folder do not clean each other`.
+
+## C18 — One destination, one record identity
+
+The destination is the Output action, and a result row is only valid while its
+file matches. Three places must agree: `BatchOutput` (folder, time, mode),
+`BatchResult.matchesFile` (size and modification time) and the cleanup/recording
+gate (`countsForCleanup`). Adding a writer that records a result without its
+size/time, or a cleanup path that deletes by URI alone, breaks the guarantee
+that the feature never deletes a file it did not write. Regression:
+`batch_cleanup_service_test#a same-named replacement is marked invalid instead of deleted`.

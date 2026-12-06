@@ -33,6 +33,7 @@ import 'package:aves/features/drift_db/migration/migration_v23.dart';
 import 'package:aves/features/drift_db/migration/migration_v24.dart';
 import 'package:aves/features/drift_db/migration/migration_v25.dart';
 import 'package:aves/features/drift_db/migration/migration_v26.dart';
+import 'package:aves/features/drift_db/migration/migration_v27.dart';
 import 'package:aves/features/drift_db/migration/migration_v9.dart';
 import 'package:aves/features/drift_db/trash/trash_table.dart';
 import 'package:aves/features/drift_db/vaults/vault_table.dart';
@@ -95,7 +96,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -133,6 +134,7 @@ class AppDatabase extends _$AppDatabase {
           if (from < 24) await MigrationV24(this).run(m);
           if (from < 25) await MigrationV25(this).run(m);
           if (from < 26) await MigrationV26(this).run(m);
+          if (from < 27) await MigrationV27(this).run(m);
         },
         beforeOpen: (details) async {
           // The main isolate and the analysis background isolate each open

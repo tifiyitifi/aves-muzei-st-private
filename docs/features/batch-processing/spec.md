@@ -640,6 +640,60 @@ time.
 
 Rules: `PRF-36`, `PRF-37`, `SINK-5`.
 
+### FR-69 — One Output action is the destination
+
+WHEN a chain is read, THE SYSTEM SHALL fold any legacy `fileCopy`/`fileMove`
+into a single Output action that SHALL be unique and last. Its modes SHALL be a
+sink, an album copy, an album move or none. A sink destination SHALL write into
+the sink folder and SHALL follow the sink's name, time and cleanup policy. An
+album destination SHALL copy or move into the chosen album, SHALL record the
+placement and SHALL NOT be cleaned by the batch feature. An album copy SHALL
+keep the source's modification time unless the user asks for the run time.
+
+Rules: `OUT-1`, `OUT-2`, `OUT-3`.
+
+### FR-70 — Moving a processed result is refused
+
+WHEN a process action and an album move are both enabled, THE SYSTEM SHALL
+refuse the run before writing anything and SHALL point the user at copy or at
+turning the image actions off. A chain that writes no file (clipboard only, or
+metadata only) SHALL NOT require the Output action.
+
+Rules: `OUT-4`, `RUN-28`.
+
+### FR-71 — Cleanup only deletes the file a row still describes
+
+WHEN cleanup considers a recorded result, THE SYSTEM SHALL compare the file's
+size and modification time with the row and SHALL delete it only when they
+match. A missing file, a same-named replacement, a move or a successful cleanup
+SHALL mark the row invalid instead of deleting it. Only valid, pending,
+non-album rows SHALL count toward the sink's age or capacity. Invalid rows
+SHALL stay as history, SHALL be counted, and SHALL be clearable from the sink
+settings.
+
+Rules: `CLN-5`, `CLN-6`, `CLN-7`, `CLN-8`.
+
+### FR-72 — One editor serves every entry point
+
+WHEN any entry point edits a chain, THE SYSTEM SHALL open the same editor page.
+A new preset SHALL start with every action disabled. The empty default preset of
+the normal batch entry SHALL NOT be overwritten: saving it SHALL offer only
+"save as new". Saving a new preset SHALL bind it to the entry point that created
+it; updating an existing preset SHALL NOT change any binding; "Use this preset"
+SHALL bind explicitly.
+
+Rules: `ED-1`, `ED-2`, `ED-3`, `ED-4`, `ED-5`, `ED-6`.
+
+### FR-73 — The share panel lists each action's value
+
+WHEN the copy & share or wallpaper confirmation panel is shown, THE SYSTEM
+SHALL list each enabled action with the values it will apply, not only its
+name. The panel SHALL stay read-only and its edit action SHALL open the shared
+editor. Its target and cleanup rows SHALL open the settings page of the sink
+the entry runs into.
+
+Rules: `UI-26`, `UI-27`.
+
 ## Non-goals
 
 - Editing pixels of a source during a run.

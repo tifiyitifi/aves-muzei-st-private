@@ -1,7 +1,7 @@
 import 'package:aves/features/batch_ops/db/batch_profile_store.dart';
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
-import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
+import 'package:aves/features/batch_ops/view/batch_editor_page.dart';
 import 'package:aves/features/drift_db/app_database.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/features/grouped_wallpaper/db/wallpaper_group_store.dart';
@@ -88,9 +88,9 @@ void main() {
     await tester.tap(find.widgetWithText(ListTile, 'Grouped wallpaper batch preset'));
     await tester.pumpAndSettle();
 
-    expect(find.byType(BatchPresetEditorPage), findsOneWidget);
-    // One picker for the preset pool and one for the output sink.
-    expect(find.byType(DropdownButton<String>), findsNWidgets(2));
+    expect(find.byType(BatchEditorPage), findsOneWidget);
+    // One picker for the preset pool; the sink lives in the Output section.
+    expect(find.byType(DropdownButton<String>), findsOneWidget);
     expect(find.text('Edit preset'), findsOneWidget);
   });
 

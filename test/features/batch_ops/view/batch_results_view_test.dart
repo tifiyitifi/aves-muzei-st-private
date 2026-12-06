@@ -88,7 +88,7 @@ void main() {
       ),
     );
     // The scanner has the file, so the row is not mistaken for a missing result.
-    fetch.entries['content://media/200'] = _entry(200, 'content://media/200', '/storage/emulated/0/Pictures/aves_batch_results/IMG_0001.jpg');
+    fetch.entries['content://media/200'] = _entry(200, 'content://media/200', '/storage/emulated/0/Pictures/aves_batch_results/IMG_0001.jpg')..sizeBytes = 100;
   }
 
   Widget wrap(Widget child) => ChangeNotifierProvider<Settings>.value(
@@ -122,7 +122,7 @@ void main() {
         status: BatchResultStatus.pending,
       ),
     );
-    fetch.entries['content://media/201'] = _entry(201, 'content://media/201', '/storage/emulated/0/Pictures/aves_copied_to_share/IMG_0001_20260101.jpg');
+    fetch.entries['content://media/201'] = _entry(201, 'content://media/201', '/storage/emulated/0/Pictures/aves_copied_to_share/IMG_0001_20260101.jpg')..sizeBytes = 100;
   }
 
   testWidgets('a share copy row shows a thumbnail', (tester) async {

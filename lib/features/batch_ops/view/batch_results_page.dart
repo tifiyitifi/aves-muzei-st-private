@@ -61,9 +61,9 @@ class _BatchResultsPageState extends State<BatchResultsPage> {
   Future<void> _load() async {
     // A result deleted from the album is normal browsing; its row must not keep
     // offering actions for a file that no longer exists.
-    await widget.service.pruneMissingResults();
+    await widget.service.markInvalidResults();
     final store = await widget.service.store();
-    final results = await store.getResults();
+    final results = await store.getValidResults();
     final entries = results.isEmpty ? <String, AvesEntry>{} : await widget.service.entriesForResults(results);
     if (!mounted) return;
     setState(() {

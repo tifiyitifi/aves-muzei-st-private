@@ -18,11 +18,16 @@ class BatchRecordedItem {
   final String? resultPath;
   final String? resultName;
   final int? resultSize;
+  final int? resultModifiedAt;
   final String? resultMimeType;
 
   /// The output container the job was told to write into. The recorder uses it
-  /// to scope the row, its cleanup and the search assist.
+  /// to scope the row, its cleanup and the search assist. An album destination
+  /// uses the reserved `album:<path>` form.
   final String sinkId;
+
+  /// Whether the row is a sink result or an album placement.
+  final BatchOutputMode outputKind;
 
   /// The output folder the job was told to write to, as a MediaStore relative
   /// path. A legacy caller that names no sink keeps the path fallback.
@@ -35,9 +40,11 @@ class BatchRecordedItem {
     required this.actions,
     required this.resultUri,
     this.sinkId = '',
+    this.outputKind = BatchOutputMode.sink,
     this.resultPath,
     this.resultName,
     this.resultSize,
+    this.resultModifiedAt,
     this.resultMimeType,
     this.outputRelativePath,
   });

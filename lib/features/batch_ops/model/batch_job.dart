@@ -36,9 +36,12 @@ class BatchItem {
 
 /// Whether a run belongs in the ad-hoc history.
 ///
-/// Share output and an untouched saved preset are already recoverable from their
-/// own lists, so only a normal batch started from a temporary chain is recorded.
-bool shouldRecordBatchRunHistory({required String sinkId, required bool fromSavedPreset}) => sinkId == BatchSink.resultsId && !fromSavedPreset;
+/// The history is the run's recall list, separate from the saved presets: a
+/// normal batch run is always recorded, whether it used a preset or a
+/// hand-picked chain. Share and wallpaper runs are recoverable from their own
+/// preset and sinks, so they are not.
+bool shouldRecordBatchRunHistory({required String sinkId, required bool fromSavedPreset}) =>
+    (sinkId == BatchSink.resultsId || sinkId.startsWith('album:')) && !fromSavedPreset;
 
 /// What the run sheet hands back: the action chain and where it writes.
 @immutable
@@ -74,6 +77,10 @@ class BatchOutput {
   /// Whether the writer stamps the result with the run time or the source time.
   final BatchOutputTime outputTime;
 
+  /// What the output action does. An album destination records under
+  /// [recordSinkId] but is never cleaned.
+  final BatchOutputMode mode;
+
   const new({
     this.relativePath = defaultRelativePath,
     this.namePattern = '{name}',
@@ -81,6 +88,7 @@ class BatchOutput {
     this.quality = 100,
     this.sinkId = BatchSink.resultsId,
     this.outputTime = BatchOutputTime.now,
+    this.mode = BatchOutputMode.sink,
   });
 
   factory fromSink(BatchSink sink) => BatchOutput(
@@ -88,7 +96,44 @@ class BatchOutput {
         namePattern: sink.namePattern,
         sinkId: sink.id,
         outputTime: sink.outputTime,
+        mode: sink.isNone ? BatchOutputMode.none : BatchOutputMode.sink,
       );
+
+  /// Resolves the output action into the native spec.
+  ///
+  /// A sink keeps its folder, name pattern and policy. An album writes the
+  /// plain name into the chosen folder; its record is grouped under
+  /// `album:<path>` so no sink cleanup ever matches it.
+  factory fromOutputAction(BatchAction action, {required BatchSink sink}) {
+    switch (action.outputMode) {
+      case BatchOutputMode.sink:
+        return BatchOutput(
+          relativePath: sink.relativePath,
+          namePattern: sink.namePattern,
+          sinkId: sink.id,
+          outputTime: sink.outputTime,
+          mode: sink.isNone ? BatchOutputMode.none : BatchOutputMode.sink,
+        );
+      case BatchOutputMode.albumCopy:
+      case BatchOutputMode.albumMove:
+        return BatchOutput(
+          relativePath: action.outputRelativePath,
+          namePattern: '{name}',
+          sinkId: 'album:${action.outputRelativePath}',
+          outputTime: action.outputUsesRunTime ? BatchOutputTime.now : BatchOutputTime.sourceModified,
+          mode: action.outputMode,
+        );
+      case BatchOutputMode.none:
+        return const BatchOutput(relativePath: '', namePattern: '{name}', sinkId: BatchSink.noneId, outputTime: BatchOutputTime.now, mode: BatchOutputMode.none);
+    }
+  }
+
+  /// The id recorded on a result row. An album destination is not a sink, so
+  /// its record keeps the path under a reserved prefix and no cleanup sees it.
+  String get recordSinkId => mode.isAlbum ? 'album:$relativePath' : sinkId;
+
+  /// Whether the run writes a file at all.
+  bool get writesFile => mode != BatchOutputMode.none && relativePath.isNotEmpty;
 
   Map<String, Object?> toMap() => {
     'relativePath': relativePath,

@@ -7,6 +7,7 @@ import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
 import 'package:aves/features/drift_db/app_database_provider.dart';
 import 'package:aves/model/db/db.dart';
 import 'package:aves/services/common/services.dart';
+import 'package:collection/collection.dart';
 
 /// Applies a sink's retention policy to the results it wrote.
 ///
@@ -32,10 +33,13 @@ class BatchCleanupService {
 
   /// Deletes the results [sink] no longer keeps and returns how many.
   ///
-  /// A row is deleted when it is older than the retention window OR older than
-  /// the newest [BatchSink.capacity] rows. A row exactly at the cutoff is kept.
-  /// Only a successful native delete removes the row; a failed delete keeps both
-  /// the file and the row so the next pass can retry.
+  /// Only rows that still describe their file count: an applied, invalid or
+  /// album row is history and never pushes a valid result out. A row is a
+  /// candidate when it is older than the retention window OR older than the
+  /// newest [BatchSink.capacity] valid rows. A row exactly at the cutoff is
+  /// kept. A same-named replacement fails the size/time check and is marked
+  /// invalid instead of deleted; a successful delete also marks the row
+  /// invalid, so the history survives and the capacity is freed.
   Future<int> pruneSink(BatchSink sink, {DateTime? now}) async {
     if (sink.isNone || !sink.hasRetention) return 0;
     final directory = batchSinkService.directoryOf(sink);
@@ -44,7 +48,7 @@ class BatchCleanupService {
     var removed = 0;
     try {
       final store = BatchResultStore(await _provider.open());
-      final rows = await store.getBySink(sink.id);
+      final rows = (await store.getBySink(sink.id)).where((row) => row.countsForCleanup).toList(growable: false);
       if (rows.isEmpty) return 0;
 
       final at = now ?? DateTime.now();
@@ -58,16 +62,24 @@ class BatchCleanupService {
         final overCapacity = index < overflow;
         if (!overAge && !overCapacity) continue;
         if (!ownsResult(row, directory)) {
-          batchLog.w('skipping a result outside its sink folder: ${row.resultUri}');
+          batchLog.w('marking a result outside its sink folder invalid: ${row.resultUri}');
+          await store.markInvalid([row.id]);
+          continue;
+        }
+        final entry = (await _localDb.loadEntriesByUris({row.resultUri})).firstOrNull;
+        // An entry the scanner has not indexed yet counts as valid: a fresh
+        // result must still be cleaned, and the row's own size/time check is
+        // only possible once it is known.
+        if (entry != null && !row.matchesFile(sizeBytes: entry.sizeBytes ?? 0, modifiedAt: entry.dateModifiedMillis ?? 0)) {
+          batchLog.w('marking a replaced result invalid: ${row.resultUri}');
+          await store.markInvalid([row.id]);
           continue;
         }
         if (!await native.deleteResult(row.resultUri)) {
-          // A file that is already gone is left for `pruneMissingResults`, which
-          // owns the missing-file rule; retrying keeps both sides consistent.
           batchLog.w('failed to delete an expired result ${row.resultUri}');
           continue;
         }
-        await store.deleteResults([row.id]);
+        await store.markInvalid([row.id]);
         await _forgetLocalEntry(row.resultUri);
         removed++;
       }
@@ -96,9 +108,31 @@ class BatchCleanupService {
   Future<int> countForSink(BatchSink sink) async {
     try {
       final store = BatchResultStore(await _provider.open());
-      return await store.countBySink(sink.id);
+      return (await store.getValidBySink(sink.id)).length;
     } catch (error, stack) {
       batchLog.w('failed to count sink ${sink.id}', error, stack);
+      return 0;
+    }
+  }
+
+  /// Invalid rows the sink keeps as history.
+  Future<int> countInvalidForSink(BatchSink sink) async {
+    try {
+      final store = BatchResultStore(await _provider.open());
+      return await store.countInvalidBySink(sink.id);
+    } catch (error, stack) {
+      batchLog.w('failed to count invalid rows of sink ${sink.id}', error, stack);
+      return 0;
+    }
+  }
+
+  /// Drops every invalid row of every sink. Files are already gone or foreign.
+  Future<int> clearInvalid() async {
+    try {
+      final store = BatchResultStore(await _provider.open());
+      return await store.clearInvalid();
+    } catch (error, stack) {
+      batchLog.w('failed to clear invalid batch results', error, stack);
       return 0;
     }
   }
@@ -107,7 +141,7 @@ class BatchCleanupService {
   Future<int> sizeForSink(BatchSink sink) async {
     try {
       final store = BatchResultStore(await _provider.open());
-      final rows = await store.getBySink(sink.id);
+      final rows = await store.getValidBySink(sink.id);
       return rows.fold<int>(0, (total, row) => total + row.resultSizeBytes);
     } catch (error, stack) {
       batchLog.w('failed to size sink ${sink.id}', error, stack);

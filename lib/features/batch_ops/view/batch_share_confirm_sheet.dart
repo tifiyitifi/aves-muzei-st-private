@@ -1,6 +1,7 @@
 import 'package:aves/features/batch_ops/model/batch_action.dart';
 import 'package:aves/features/batch_ops/model/batch_sink.dart';
 import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
+import 'package:aves/features/batch_ops/view/batch_action_summary.dart';
 import 'package:aves/features/batch_ops/view/batch_sink_name.dart';
 import 'package:aves/features/batch_ops/view/batch_tool_catalog.dart';
 import 'package:aves/theme/icons.dart';
@@ -12,11 +13,8 @@ enum BatchShareConfirmAction {
   /// Run the preset as shown.
   run,
 
-  /// Open the bound preset in the editor, where saving overwrites it.
+  /// Open the bound preset in the shared editor.
   editPreset,
-
-  /// Open the full action editor (the batch run sheet for a normal share).
-  editActions,
 
   /// Open the share settings page, which shows the folder and its album.
   openTarget,
@@ -95,9 +93,6 @@ class _BatchShareConfirmSheetState extends State<_BatchShareConfirmSheet> {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final actionSummary = widget.actions.isEmpty
-        ? l10n.batchShareConfirmNoActions
-        : widget.actions.map((action) => batchToolInfo(action.kind).title(context)).join(' · ');
     final sink = widget.sink;
     final directory = batchSinkService.directoryOf(sink);
     return SingleChildScrollView(
@@ -130,14 +125,6 @@ class _BatchShareConfirmSheetState extends State<_BatchShareConfirmSheet> {
           ),
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: const Icon(AIcons.convert),
-            title: Text(l10n.batchShareConfirmActions),
-            subtitle: Text(actionSummary),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => _pop(context, BatchShareConfirmAction.editActions),
-          ),
-          ListTile(
-            contentPadding: EdgeInsets.zero,
             leading: const Icon(AIcons.folder),
             title: Text(l10n.batchShareConfirmTarget),
             subtitle: Text(sink.isNone ? l10n.batchSinkNoOutput : directory),
@@ -158,6 +145,17 @@ class _BatchShareConfirmSheetState extends State<_BatchShareConfirmSheet> {
             trailing: const Icon(Icons.chevron_right),
             onTap: () => _pop(context, BatchShareConfirmAction.openCleanup),
           ),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(l10n.batchShareConfirmActions, style: theme.textTheme.labelLarge),
+          ),
+          if (widget.actions.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Text(l10n.batchShareConfirmNoActions),
+            )
+          else
+            for (final action in widget.actions) _ActionSummaryTile(action: action),
           CheckboxListTile(
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
@@ -182,6 +180,34 @@ class _BatchShareConfirmSheetState extends State<_BatchShareConfirmSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// One enabled action with the values it will apply.
+class _ActionSummaryTile extends StatelessWidget {
+  final BatchAction action;
+
+  const new({required this.action});
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final info = batchToolInfo(action.kind);
+    final details = batchActionDetails(l10n, action);
+    final theme = Theme.of(context);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      dense: true,
+      leading: Icon(info.icon),
+      title: Text(info.title(context)),
+      subtitle: details.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [for (final line in details) Text(line, style: theme.textTheme.bodySmall)],
+            ),
     );
   }
 }

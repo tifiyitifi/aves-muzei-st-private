@@ -82,3 +82,18 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
 - [ ] Device pass: MediaStore time writes and cleanup deletes (`M`).
 - [ ] A daily housekeeping pass on app start (accepted gap; cleanup runs before
       and after a run and when the settings page opens).
+
+## Destination and result identity (v27)
+
+- [x] One Output action: sink / album copy / album move / none; legacy
+      `fileCopy`/`fileMove` folded on read (`0047`).
+- [x] Move with a process action refused in the editor and the controller.
+- [x] Album outputs record under `album:<path>` and are never cleaned.
+- [x] `resultModifiedAt`, `outputKind` and `valid` on results; migration v27.
+- [x] Cleanup only deletes a matching file; invalid rows stay as history and do
+      not count toward capacity (`0048`).
+- [x] Shared editor for every entry point; new rows start empty; the empty
+      default is locked; new binds, update does not, Use is explicit (`0049`).
+- [x] Share panel lists each action's values; wallpaper reads its own sink
+      (`0050`).
+- [ ] Device pass: MediaStore time writes, album copy/move, cleanup deletes.

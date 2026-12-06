@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:aves/features/batch_ops/model/batch_result.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
-import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
+import 'package:aves/features/batch_ops/view/batch_editor_page.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/triage/log.dart';
 import 'package:aves/features/triage/model/triage_fan.dart';
@@ -152,24 +152,25 @@ class _TriagePadEditorPageState extends State<TriagePadEditorPage> {
   }
 
   Future<void> _createPreset(int index) async {
-    final createdId = await Navigator.of(context).push<String>(
+    final outcome = await Navigator.of(context).push<BatchEditorOutcome>(
       MaterialPageRoute(
-        settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
-        builder: (_) => const BatchPresetEditorPage(kind: BatchProfileKind.triage, bindEntryPoint: false),
+        settings: const RouteSettings(name: BatchEditorPage.routeName),
+        builder: (_) => const BatchEditorPage(kind: BatchProfileKind.triage, bindEntryPoint: false),
       ),
     );
     if (!mounted) return;
     await _loadPresets();
     if (!mounted) return;
+    final createdId = outcome?.lastSavedId;
     final created = createdId == null ? null : _profileOf(createdId);
     if (created != null) setState(() => _slots[index] = created.id);
   }
 
   Future<void> _editPreset(BatchProfile profile) async {
-    await Navigator.of(context).push<String>(
+    await Navigator.of(context).push<BatchEditorOutcome>(
       MaterialPageRoute(
-        settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
-        builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.triage, profile: profile, bindEntryPoint: false),
+        settings: const RouteSettings(name: BatchEditorPage.routeName),
+        builder: (_) => BatchEditorPage(kind: BatchProfileKind.triage, profile: profile, bindEntryPoint: false),
       ),
     );
     if (mounted) await _loadPresets();

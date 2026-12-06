@@ -230,8 +230,11 @@ void main() {
     );
     store.entries.remove('content://media/200');
 
-    expect(await service.pruneMissingResults(), 1);
-    expect(await (await service.store()).getResults(), isEmpty);
+    expect(await service.markInvalidResults(), 1);
+    // The row is history now: it keeps the record but no longer counts.
+    final rows = await (await service.store()).getResults();
+    expect(rows.single.valid, isFalse);
+    expect(await (await service.store()).getPending(), isEmpty);
   });
 
   test('entriesForResults falls back to the platform for a copy the scanner has not indexed', () async {
@@ -394,19 +397,21 @@ void main() {
     await record();
     store.entries.remove('content://media/200');
 
-    expect(await service.pruneMissingResults(), 1);
-    expect(await (await service.store()).getResults(), isEmpty);
+    expect(await service.markInvalidResults(), 1);
+    final rows = await (await service.store()).getResults();
+    expect(rows.single.valid, isFalse);
+    expect(await (await service.store()).getPending(), isEmpty);
   });
 
   test('asks the platform before pruning a fresh result', () async {
     // Written seconds ago, so the scanner has not indexed it yet: the app's
     // table cannot answer, and the platform must be asked before the row is
-    // treated as missing.
-    store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_resultsDir/1.jpg');
+    // treated as missing. The platform entry is the same file, so it matches.
+    store.entries['content://media/200'] = _entry(200, 'content://media/200', '$_resultsDir/1.jpg')..sizeBytes = 100;
     await record();
 
-    expect(await service.pruneMissingResults(), 0);
-    expect(await (await service.store()).getResults(), hasLength(1));
+    expect(await service.markInvalidResults(), 0);
+    expect(await (await service.store()).getPending(), hasLength(1));
   });
 
   test('leaves both files when the superseded result cannot be parked', () async {

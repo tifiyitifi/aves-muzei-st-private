@@ -37,7 +37,7 @@ class BatchSinkSettingsPage extends StatefulWidget {
 
 class _BatchSinkSettingsPageState extends State<BatchSinkSettingsPage> {
   List<BatchSink>? _sinks;
-  final Map<String, ({int count, int size})> _stats = {};
+  final Map<String, ({int count, int size, int invalid})> _stats = {};
 
   @override
   void initState() {
@@ -52,9 +52,13 @@ class _BatchSinkSettingsPageState extends State<BatchSinkSettingsPage> {
         if (sink.hasRetention) await batchCleanupService.pruneSink(sink);
       }
     }
-    final stats = <String, ({int count, int size})>{};
+    final stats = <String, ({int count, int size, int invalid})>{};
     for (final sink in sinks) {
-      stats[sink.id] = (count: await batchCleanupService.countForSink(sink), size: await batchCleanupService.sizeForSink(sink));
+      stats[sink.id] = (
+        count: await batchCleanupService.countForSink(sink),
+        size: await batchCleanupService.sizeForSink(sink),
+        invalid: await batchCleanupService.countInvalidForSink(sink),
+      );
     }
     if (!mounted) return;
     setState(() {
@@ -63,6 +67,13 @@ class _BatchSinkSettingsPageState extends State<BatchSinkSettingsPage> {
         ..clear()
         ..addAll(stats);
     });
+  }
+
+  Future<void> _clearInvalid() async {
+    final removed = await batchCleanupService.clearInvalid();
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.batchSinkInvalidCleared(removed))));
+    await _load();
   }
 
   Future<void> _editPolicy(BatchSink sink) async {
@@ -198,6 +209,18 @@ class _BatchSinkSettingsPageState extends State<BatchSinkSettingsPage> {
                 ),
               ),
             ),
+            if (_stats.values.any((stat) => stat.invalid > 0))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => unawaited(_clearInvalid()),
+                    icon: const Icon(Icons.cleaning_services_outlined),
+                    label: Text(l10n.batchSinkClearInvalid(_stats.values.fold<int>(0, (total, stat) => total + stat.invalid))),
+                  ),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               child: Text(l10n.batchSinkSettingsHint, style: theme.textTheme.bodySmall),
@@ -216,7 +239,10 @@ class _BatchSinkSettingsPageState extends State<BatchSinkSettingsPage> {
       l10n.batchSinkFolder(batchSinkService.directoryOf(sink)),
       sink.hasRetention ? batchSinkPolicyLabel(context, sink) : l10n.batchSinkRetentionOff,
     ];
-    if (stats != null) lines.add(l10n.batchSinkResultCount(stats.count, _formatBytes(stats.size)));
+    if (stats != null) {
+      lines.add(l10n.batchSinkResultCount(stats.count, _formatBytes(stats.size)));
+      if (stats.invalid > 0) lines.add(l10n.batchSinkInvalidCount(stats.invalid));
+    }
     return lines.join('\n');
   }
 

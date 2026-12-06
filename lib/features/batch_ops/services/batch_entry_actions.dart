@@ -282,6 +282,7 @@ class BatchEntryActionsService {
       case BatchToolKind.footerTrim:
       case BatchToolKind.refreshTime:
       case BatchToolKind.copyName:
+      case BatchToolKind.output:
         return false;
     }
   }
@@ -313,6 +314,12 @@ class BatchEntryActionsService {
   /// Absolute directory a `relativePath` setting points at.
   String? destinationDirectory(BatchAction action) {
     final relative = (action.settings['relativePath'] as String? ?? '').trim();
+    return relative.isEmpty ? null : pContext.join(androidFileUtils.primaryStorage, relative);
+  }
+
+  /// Absolute directory an album output action points at.
+  String? outputDirectory(BatchAction action) {
+    final relative = action.outputRelativePath;
     return relative.isEmpty ? null : pContext.join(androidFileUtils.primaryStorage, relative);
   }
 }

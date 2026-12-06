@@ -7,7 +7,7 @@ import 'package:aves/features/batch_ops/services/batch_cleanup_service.dart';
 import 'package:aves/features/batch_ops/services/batch_preset_service.dart';
 import 'package:aves/features/batch_ops/services/batch_settings.dart';
 import 'package:aves/features/batch_ops/services/batch_sink_service.dart';
-import 'package:aves/features/batch_ops/view/batch_preset_editor_page.dart';
+import 'package:aves/features/batch_ops/view/batch_editor_page.dart';
 import 'package:aves/features/batch_ops/view/batch_preset_name.dart';
 import 'package:aves/features/batch_ops/view/batch_share_intro_dialog.dart';
 import 'package:aves/features/batch_ops/view/batch_sink_name.dart';
@@ -33,7 +33,13 @@ import 'package:provider/provider.dart';
 class BatchShareSettingsPage extends StatefulWidget {
   static const routeName = '/settings/batch/share';
 
-  const new({super.key});
+  /// The sink whose folder, policy and presets this page shows.
+  final String sinkId;
+
+  /// The entry point whose bound preset the radio list selects.
+  final BatchProfileKind kind;
+
+  const new({super.key, this.sinkId = BatchSink.shareId, this.kind = BatchProfileKind.share});
 
   @override
   State<BatchShareSettingsPage> createState() => _BatchShareSettingsPageState();
@@ -51,7 +57,7 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
 
   Future<void> _load({bool prune = false}) async {
     await batchSettings.ensureLoaded();
-    final sink = await batchSinkService.resolve(BatchSink.shareId);
+    final sink = await batchSinkService.resolve(widget.sinkId);
     // Opening the page is a natural moment to honour the sink's retention policy.
     if (prune) await batchCleanupService.pruneSink(sink);
     final profiles = await batchPresetService.profiles();
@@ -84,15 +90,15 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
   }
 
   Future<void> _activate(BatchProfile profile) async {
-    await batchPresetService.bind(BatchProfileKind.share, profile.id);
+    await batchPresetService.bind(widget.kind, profile.id);
     await _load();
   }
 
   Future<void> _openPreset([BatchProfile? profile]) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        settings: const RouteSettings(name: BatchPresetEditorPage.routeName),
-        builder: (_) => BatchPresetEditorPage(kind: BatchProfileKind.share, profile: profile),
+        settings: const RouteSettings(name: BatchEditorPage.routeName),
+        builder: (_) => BatchEditorPage(kind: widget.kind, profile: profile),
       ),
     );
     if (mounted) await _load();
@@ -142,7 +148,7 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
     final directory = sink == null ? '' : batchSinkService.directoryOf(sink);
 
     return AvesScaffold(
-      appBar: AppBar(title: Text(l10n.batchShareSettingsTitle)),
+      appBar: AppBar(title: Text(widget.kind == BatchProfileKind.groupedWallpaper ? l10n.groupedWallpaperShareTitle : l10n.batchShareSettingsTitle)),
       body: SafeArea(
         child: ListView(
           children: [
@@ -204,7 +210,7 @@ class _BatchShareSettingsPageState extends State<BatchShareSettingsPage> {
               for (final profile in profiles)
                 Builder(
                   builder: (context) {
-                    final active = batchSettings.boundPresetId(BatchProfileKind.share) == profile.id;
+                    final active = batchSettings.boundPresetId(widget.kind) == profile.id;
                     return ListTile(
                       leading: Icon(active ? Icons.radio_button_checked : Icons.radio_button_unchecked),
                       title: Text(_nameOf(profile)),

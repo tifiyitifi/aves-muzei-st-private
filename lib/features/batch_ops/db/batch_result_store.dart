@@ -17,9 +17,17 @@ class BatchResultStore {
     return _mapRows(await query.get());
   }
 
+  /// Rows that still describe their file, newest first, for the action surfaces.
+  Future<List<BatchResult>> getValidResults() async {
+    final query = db.select(db.batchResultRows)
+      ..where((t) => t.valid.equals(true))
+      ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
+    return _mapRows(await query.get());
+  }
+
   Future<List<BatchResult>> getPending() async {
     final query = db.select(db.batchResultRows)
-      ..where((t) => t.status.equals(BatchResultStatus.pending.name))
+      ..where((t) => t.status.equals(BatchResultStatus.pending.name) & t.valid.equals(true))
       ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
     return _mapRows(await query.get());
   }
@@ -58,6 +66,43 @@ class BatchResultStore {
     return (await query.getSingle()).read(count) ?? 0;
   }
 
+  /// Rows of one sink that still describe their file and still count.
+  Future<List<BatchResult>> getValidBySink(String sinkId) async {
+    final query = db.select(db.batchResultRows)
+      ..where((t) => t.sinkId.equals(sinkId) & t.valid.equals(true) & t.status.equals(BatchResultStatus.pending.name))
+      ..orderBy([(t) => OrderingTerm.asc(t.createdAt), (t) => OrderingTerm.asc(t.id)]);
+    return _mapRows(await query.get());
+  }
+
+  /// Invalid rows of one sink, newest first, for the history view.
+  Future<List<BatchResult>> getInvalidBySink(String sinkId) async {
+    final query = db.select(db.batchResultRows)
+      ..where((t) => t.sinkId.equals(sinkId) & t.valid.equals(false))
+      ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
+    return _mapRows(await query.get());
+  }
+
+  Future<int> countInvalidBySink(String sinkId) async {
+    final count = db.batchResultRows.id.count();
+    final query = db.selectOnly(db.batchResultRows)
+      ..addColumns([count])
+      ..where(db.batchResultRows.sinkId.equals(sinkId) & db.batchResultRows.valid.equals(false));
+    return (await query.getSingle()).read(count) ?? 0;
+  }
+
+  /// Marks rows as no longer describing their file, keeping them as history.
+  Future<void> markInvalid(Iterable<String> ids) async {
+    final list = ids.toList(growable: false);
+    if (list.isEmpty) return;
+    await (db.update(db.batchResultRows)..where((t) => t.id.isIn(list))).write(const BatchResultRowsCompanion(valid: Value(false)));
+  }
+
+  /// Removes every invalid row; the files are already gone or foreign.
+  Future<int> clearInvalid() async {
+    final deleted = await (db.delete(db.batchResultRows)..where((t) => t.valid.equals(false))).go();
+    return deleted;
+  }
+
   Future<void> insertResult(BatchResult result) async {
     await db.into(db.batchResultRows).insert(
       BatchResultRowsCompanion.insert(
@@ -73,6 +118,9 @@ class BatchResultStore {
         resultFileName: result.resultFileName,
         resultMimeType: Value(result.resultMimeType),
         resultSizeBytes: Value(result.resultSizeBytes),
+        resultModifiedAt: Value(result.resultModifiedAt),
+        outputKind: Value(result.outputKind.name),
+        valid: Value(result.valid),
         actionsJson: Value(result.actionsJson),
         createdAt: result.createdAt.millisecondsSinceEpoch,
         status: Value(result.status.name),
@@ -90,6 +138,7 @@ class BatchResultStore {
     required String fileName,
     required String mimeType,
     required int sizeBytes,
+    int? modifiedAt,
   }) async {
     await (db.update(db.batchResultRows)..where((t) => t.id.equals(id))).write(
       BatchResultRowsCompanion(
@@ -98,6 +147,7 @@ class BatchResultStore {
         resultFileName: Value(fileName),
         resultMimeType: Value(mimeType),
         resultSizeBytes: Value(sizeBytes),
+        resultModifiedAt: modifiedAt == null ? const Value.absent() : Value(modifiedAt),
       ),
     );
   }

@@ -38,6 +38,26 @@ class BatchResultRows extends Table {
 
   IntColumn get resultSizeBytes => integer().named('resultSizeBytes').withDefault(const Constant(0))();
 
+  /// The result's modification time when it was recorded.
+  ///
+  /// Together with [resultSizeBytes] it is the identity of the file: a
+  /// same-named replacement no longer matches, so cleanup never deletes it.
+  /// `0` means a row from before the column existed; only the size is checked.
+  IntColumn get resultModifiedAt => integer().named('resultModifiedAt').withDefault(const Constant(0))();
+
+  /// `sink`, `albumCopy` or `albumMove`.
+  ///
+  /// An album result is a placement record, not a cleanup candidate: it lives
+  /// in the user's own album and has no retention policy.
+  TextColumn get outputKind => text().named('outputKind').withDefault(const Constant('sink'))();
+
+  /// Whether the recorded file is still the one the row describes.
+  ///
+  /// A moved-away file, a same-named replacement or a file cleanup deleted
+  /// turns this false. The row stays as history and no longer counts toward
+  /// the sink's age or capacity.
+  BoolColumn get valid => boolean().withDefault(const Constant(true))();
+
   /// The action chain that produced the result, as profile JSON.
   TextColumn get actionsJson => text().named('actionsJson').withDefault(const Constant(''))();
 

@@ -83,6 +83,15 @@ class BatchResult extends Equatable {
   final String resultMimeType;
   final int resultSizeBytes;
 
+  /// The result's modification time at record time; `0` for a legacy row.
+  final int resultModifiedAt;
+
+  /// Whether the row is a sink result or an album placement.
+  final BatchOutputMode outputKind;
+
+  /// Whether the recorded file still matches this row.
+  final bool valid;
+
   final String actionsJson;
   final DateTime createdAt;
   final BatchResultStatus status;
@@ -108,6 +117,9 @@ class BatchResult extends Equatable {
     required this.createdAt,
     required this.status,
     this.sinkId = '',
+    this.resultModifiedAt = 0,
+    this.outputKind = BatchOutputMode.sink,
+    this.valid = true,
   });
 
   factory fromRow(BatchResultRow row) => BatchResult(
@@ -123,14 +135,26 @@ class BatchResult extends Equatable {
     resultFileName: row.resultFileName,
     resultMimeType: row.resultMimeType,
     resultSizeBytes: row.resultSizeBytes,
+    resultModifiedAt: row.resultModifiedAt,
+    outputKind: BatchOutputMode.parse(row.outputKind),
+    valid: row.valid,
     actionsJson: row.actionsJson,
     createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt),
     status: BatchResultStatus.parse(row.status),
     sinkId: row.sinkId,
   );
 
+  /// Whether the row is an album placement rather than a sink result.
+  bool get isAlbumResult => outputKind.isAlbum;
+
+  /// Whether the row still counts toward its sink's retention.
+  ///
+  /// An applied, invalid or album row is history: the file may still exist,
+  /// but it is not a cleanup candidate and must not push a valid result out.
+  bool get countsForCleanup => status == BatchResultStatus.pending && valid && !isAlbumResult;
+
   /// Whether a source is known well enough to be overwritten by this result.
-  bool get canReplaceSource => sourceUri.isNotEmpty;
+  bool get canReplaceSource => valid && !isAlbumResult && sourceUri.isNotEmpty;
 
   /// Whether this row belongs to a temporary copy & share sink.
   ///
@@ -143,7 +167,24 @@ class BatchResult extends Equatable {
   ///
   /// A source that lived in the results folder itself has no meaningful folder
   /// to move back to: moving it there would just rename a result in place.
-  bool get canMoveBack => sourceDirectory.isNotEmpty && !isBatchResultsPath(sourceDirectory);
+  bool get canMoveBack {
+    if (!valid || sourceDirectory.isEmpty || isBatchResultsPath(sourceDirectory)) return false;
+    // A copy is intentionally read-only: its file is a second copy, and moving
+    // it back would silently replace the source the user kept.
+    return isAlbumResult ? outputKind.isMove : true;
+  }
+
+  /// Whether a file with [sizeBytes] and [modifiedAt] is still this row's file.
+  ///
+  /// A same-named replacement fails the check, so cleanup never deletes it.
+  /// A legacy row has no recorded modification time and is checked by size
+  /// alone; an unknown size (`0`) falls back to the path the caller already
+  /// verified.
+  bool matchesFile({required int sizeBytes, required int modifiedAt}) {
+    if (resultSizeBytes > 0 && sizeBytes != resultSizeBytes) return false;
+    if (resultModifiedAt > 0 && modifiedAt != resultModifiedAt) return false;
+    return true;
+  }
 
   /// Name without its extension, used to build the replacement name.
   String get sourceBaseName => sourceName.contains('.') ? sourceName.substring(0, sourceName.lastIndexOf('.')) : sourceName;
@@ -162,6 +203,9 @@ class BatchResult extends Equatable {
     resultFileName,
     resultMimeType,
     resultSizeBytes,
+    resultModifiedAt,
+    outputKind,
+    valid,
     actionsJson,
     createdAt,
     status,

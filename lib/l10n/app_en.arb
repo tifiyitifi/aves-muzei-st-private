@@ -2446,6 +2446,23 @@
   "@groupedWallpaperSettingsTitle": {
     "description": "Title of the consolidated settings page opened from the grouped wallpaper view menu"
   },
+  "groupedWallpaperSettingsCurrentGroup": "Current group",
+  "@groupedWallpaperSettingsCurrentGroup": {
+    "description": "Header of the group-scoped section on the grouped wallpaper settings page, when no group can be named"
+  },
+  "groupedWallpaperSettingsCurrentGroupNamed": "Current group · {name}",
+  "@groupedWallpaperSettingsCurrentGroupNamed": {
+    "description": "Header of the group-scoped section on the grouped wallpaper settings page",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupedWallpaperSettingsGeneral": "General settings",
+  "@groupedWallpaperSettingsGeneral": {
+    "description": "Header of the global and functional settings section on the grouped wallpaper settings page"
+  },
   "groupedWallpaperSettingsSubtitle": "Effects, auto-advance, gestures, share",
   "@groupedWallpaperSettingsSubtitle": {
     "description": "Subtitle of the shared grouped wallpaper settings entry in the view and group page More menus"

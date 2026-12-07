@@ -41,7 +41,7 @@ Which file holds which rule family:
 | `test/features/grouped_wallpaper/grouped_wallpaper_view_actions_test.dart` | `NAV-2` (push versus pop), `DEST-2`, `DEST-3` |
 | `test/features/grouped_wallpaper/model/grouped_wallpaper_artwork_open_target_test.dart` | `DEST-4` (default and parsing) |
 | `test/features/grouped_wallpaper/wallpaper_group_store_test.dart` | `DEST-4` (preference persistence) |
-| `test/features/grouped_wallpaper/grouped_wallpaper_settings_page_test.dart` | `SET-2`, `SET-3`, `SET-5` |
+| `test/features/grouped_wallpaper/grouped_wallpaper_settings_page_test.dart` | `SET-2`, `SET-3`, `SET-5`, `SET-10` |
 | `test/features/grouped_wallpaper/wallpaper_group_page_settings_page_test.dart` | `SET-6`, `SET-7` |
 | `test/features/grouped_wallpaper/wallpaper_menu_row_test.dart` | `SET-9` |
 | `test/features/grouped_wallpaper/grouped_wallpaper_nav_test.dart` | `NAV-3` (the drawer entry's shared/separate destination) |
@@ -139,6 +139,11 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
   every action row has none. The shared page must still reach auto-advance,
   effects, the group rule shortcut, automatic switching, notification surfaces,
   gestures, view-page buttons, share and transfer, plus the title destination.
+- **`SET-10`** — on the shared page, auto-advance and effects must sit under the
+  「Current group」 header (named after the group on screen) and every other row
+  under 「General settings」; the rule shortcut must be next to automatic
+  switching. With group 0 or a deleted group selected, the first header must
+  lose its name and its rows must be disabled, not hidden.
 - **`SET-6` / `SET-7`** — open **Wallpaper group page settings** from the group
   page. Change the switcher and the active range style: the page behind must use
   them after returning, and they must survive a restart. Turn on **Separate lock**:

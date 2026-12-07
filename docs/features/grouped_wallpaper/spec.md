@@ -182,6 +182,11 @@ the group switcher style, the active range style, the separate lock range and
 the surface being edited. Group-specific rows SHALL be disabled when no
 wallpaper group is resolved.
 
+The shared page SHALL show the current group's rows first under a
+「Current group」 header and every other row under a 「General settings」 header;
+WHEN no group resolves, THE SYSTEM SHALL keep the current-group header without a
+name and disable those rows instead of hiding them.
+
 A settings entry SHALL be a noun phrase ending in a chevron; an action entry
 SHALL be a verb phrase without one, so an action never reads as a setting.
 
@@ -191,7 +196,7 @@ apply it to the running wallpaper without waiting for another bake.
 WHEN the viewed group's auto-advance changes while the page is open, THE SYSTEM
 SHALL update its summary without requiring the page to be reopened.
 
-Rules: `SET-1`, `SET-2`, `SET-3`, `SET-4`, `SET-5`, `SET-6`, `SET-7`, `SET-9`.
+Rules: `SET-1`, `SET-2`, `SET-3`, `SET-4`, `SET-5`, `SET-6`, `SET-7`, `SET-9`, `SET-10`.
 
 ### FR-16 — An empty group or a failed sync keeps the picture
 

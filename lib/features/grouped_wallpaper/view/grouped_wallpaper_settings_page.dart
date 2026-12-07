@@ -27,6 +27,7 @@ import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_auto_switch_p
 import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_switch_rule_editor_page.dart';
 import 'package:aves/services/common/services.dart';
 import 'package:aves/theme/icons.dart';
+import 'package:aves/theme/styles.dart';
 import 'package:aves/widgets/common/basic/scaffold.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:collection/collection.dart';
@@ -36,7 +37,9 @@ import 'package:material_ui/material_ui.dart';
 ///
 /// The page composes the existing editors instead of duplicating them: group
 /// settings are bound to the group on screen, while the title destination,
-/// notification, gestures and control pad belong to the view as a whole.
+/// notification, gestures and control pad belong to the view as a whole. The
+/// two scopes are kept apart in the list, so a row that writes one group never
+/// reads as a row that writes every group.
 class GroupedWallpaperSettingsPage extends StatefulWidget {
   static const routeName = '/wallpaper_groups/settings';
 
@@ -283,6 +286,12 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
     };
   }
 
+  /// A section header, matching the pad editor's title treatment.
+  Widget _sectionTitle(String text) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    child: Text(text, style: AStyles.sectionTitleStyle(context.knownLocale)),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -299,14 +308,7 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
           final group = _group;
           return ListView(
             children: [
-              ListTile(
-                leading: const Icon(AIcons.image),
-                title: Text(l10n.groupedWallpaperSettingsArtworkTap),
-                subtitle: artworkOpenTarget == null ? null : Text(_artworkTargetName(context, artworkOpenTarget)),
-                enabled: artworkOpenTarget != null,
-                onTap: artworkOpenTarget == null ? null : () => unawaited(_pickArtworkOpenTarget(artworkOpenTarget)),
-              ),
-              const Divider(height: 1),
+              _sectionTitle(group == null ? l10n.groupedWallpaperSettingsCurrentGroup : l10n.groupedWallpaperSettingsCurrentGroupNamed(wallpaperGroupName(context, group))),
               ListTile(
                 leading: const Icon(AIcons.autoAdvance),
                 title: Text(l10n.muzeiWallpaperAutoAdvance),
@@ -316,12 +318,30 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
                 onTap: group == null ? null : () => unawaited(_openAutoAdvance()),
               ),
               ListTile(
+                leading: const Icon(AIcons.palette),
+                title: Text(l10n.muzeiWallpaperEffects),
+                trailing: const Icon(AIcons.next),
+                enabled: group != null,
+                onTap: group == null ? null : () => unawaited(_openEffects()),
+              ),
+              const Divider(height: 1),
+              _sectionTitle(l10n.groupedWallpaperSettingsGeneral),
+              ListTile(
+                leading: const Icon(AIcons.image),
+                title: Text(l10n.groupedWallpaperSettingsArtworkTap),
+                subtitle: artworkOpenTarget == null ? null : Text(_artworkTargetName(context, artworkOpenTarget)),
+                enabled: artworkOpenTarget != null,
+                onTap: artworkOpenTarget == null ? null : () => unawaited(_pickArtworkOpenTarget(artworkOpenTarget)),
+              ),
+              ListTile(
                 leading: const Icon(Icons.swap_horiz),
                 title: Text(l10n.settingsWallpaperAutoSwitch),
                 subtitle: Text(l10n.wallpaperAutoSwitchRuleCount(wallpaperAutoSwitchService.rules.length)),
                 trailing: const Icon(AIcons.next),
                 onTap: () => unawaited(_openAutoSwitch()),
               ),
+              // A shortcut into the general rule list, not a group setting: the
+              // editor only starts with this group as its target.
               ListTile(
                 leading: const Icon(Icons.playlist_add),
                 title: Text(l10n.wallpaperAutoSwitchFromGroup),
@@ -330,14 +350,6 @@ class _GroupedWallpaperSettingsPageState extends State<GroupedWallpaperSettingsP
                 enabled: group != null,
                 onTap: group == null ? null : () => unawaited(_openAutoSwitchForGroup(group)),
               ),
-              ListTile(
-                leading: const Icon(AIcons.palette),
-                title: Text(l10n.muzeiWallpaperEffects),
-                trailing: const Icon(AIcons.next),
-                enabled: group != null,
-                onTap: group == null ? null : () => unawaited(_openEffects()),
-              ),
-              const Divider(height: 1),
               ListTile(
                 leading: const Icon(AIcons.checked),
                 title: Text(l10n.wallpaperNotificationSurfaces),

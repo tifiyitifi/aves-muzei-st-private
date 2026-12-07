@@ -125,7 +125,17 @@ noun phrase ending in a chevron; an action is a verb phrase without one
 More entry on the view and from the group page's first entry. It composes the
 existing auto-advance, effects, gestures, auto-switch and pad editors rather than
 keeping a second implementation of them; the group rule shortcut sits next to
-the auto-switch row it feeds. `WallpaperGroupPageSettingsPage` owns only what
+the auto-switch row it feeds.
+
+The shared page is one list with two scopes, not two pages: 「当前组」 holds the
+rows bound to the group it opened on, 「通用设置」 holds everything that outlives
+a group. The rule shortcut is a general row even though it starts from a group,
+because it edits the global rule list with that group preselected. Transfer
+stays there too: it migrates the whole feature, not one group's preference.
+Group 0 and an unresolved id have nothing to name, so the first header stays
+plain and its rows are disabled rather than hidden.
+
+`WallpaperGroupPageSettingsPage` owns only what
 shapes the group page: the switcher style, the active range style, the separate
 lock range and the surface being edited. It edits the page's live
 `WallpaperGroupRangeController`, so a split change is part of the same draft the

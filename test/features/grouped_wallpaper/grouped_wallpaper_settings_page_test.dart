@@ -64,20 +64,40 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Grouped wallpaper settings'), findsOneWidget);
-    expect(find.widgetWithText(ListTile, 'Tap photo title'), findsOneWidget);
+    expect(find.text('Current group · Group A'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Auto-advance'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Effects'), findsOneWidget);
+    expect(find.text('General settings'), findsOneWidget);
+    expect(find.widgetWithText(ListTile, 'Tap photo title'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Automatic group switching'), findsOneWidget);
     expect(find.widgetWithText(ListTile, 'Auto-switch to this group…'), findsOneWidget);
-    expect(find.widgetWithText(ListTile, 'Effects'), findsOneWidget);
+    // The page grew past one viewport: assert the rest as it scrolls in.
+    await tester.scrollUntilVisible(find.text('Notification surfaces'), 200);
     expect(find.widgetWithText(ListTile, 'Notification surfaces'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Gestures'), 200);
     expect(find.widgetWithText(ListTile, 'Gestures'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Wallpaper view buttons'), 200);
     expect(find.widgetWithText(ListTile, 'Wallpaper view buttons'), findsOneWidget);
-    // The page grew past one viewport: everything below the pad row is below
-    // the fold.
     await tester.scrollUntilVisible(find.text('Grouped wallpaper batch preset'), 200);
     expect(find.widgetWithText(ListTile, 'Grouped wallpaper batch preset'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Run share copy silently'), 200);
     expect(find.widgetWithText(SwitchListTile, 'Run share copy silently'), findsOneWidget);
+  });
+
+  testWidgets('the settings page separates the current group from the general settings', (tester) async {
+    await tester.pumpWidget(wrap(GroupedWallpaperSettingsPage(groupId: 'group-a', controller: controller)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Current group · Group A'), findsOneWidget);
+    expect(find.text('General settings'), findsOneWidget);
+
+    double topOf(String text) => tester.getTopLeft(find.text(text)).dy;
+    expect(topOf('Auto-advance'), lessThan(topOf('Effects')));
+    expect(topOf('Effects'), lessThan(topOf('General settings')));
+    expect(topOf('General settings'), lessThan(topOf('Tap photo title')));
+    // The rule shortcut edits the general rule list, so it sits with the
+    // auto-switch row it feeds instead of among the group rows.
+    expect(topOf('Automatic group switching'), lessThan(topOf('Auto-switch to this group…')));
   });
 
   testWidgets('the preset tile opens the pool editor directly', (tester) async {
@@ -112,6 +132,7 @@ void main() {
     await tester.pumpWidget(wrap(GroupedWallpaperSettingsPage(groupId: 'group-a', controller: controller)));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text('Notification surfaces'), 200);
     await tester.tap(find.widgetWithText(ListTile, 'Notification surfaces'));
     await tester.pumpAndSettle();
     expect(find.text('Lock screen'), findsOneWidget);
@@ -155,6 +176,7 @@ void main() {
     await tester.pumpWidget(wrap(GroupedWallpaperSettingsPage(groupId: 'missing', controller: controller)));
     await tester.pumpAndSettle();
 
+    expect(find.text('Current group'), findsOneWidget);
     final autoAdvance = tester.widget<ListTile>(find.widgetWithText(ListTile, 'Auto-advance'));
     final effects = tester.widget<ListTile>(find.widgetWithText(ListTile, 'Effects'));
     final notification = tester.widget<ListTile>(find.widgetWithText(ListTile, 'Notification surfaces'));
@@ -167,6 +189,9 @@ void main() {
     await tester.pumpWidget(wrap(GroupedWallpaperSettingsPage(groupId: WallpaperGroup.none.id, controller: controller)));
     await tester.pumpAndSettle();
 
+    // Group 0 has nothing to name, so the header stays plain instead of
+    // borrowing a "none" label that would read as a group.
+    expect(find.text('Current group'), findsOneWidget);
     final autoAdvance = tester.widget<ListTile>(find.widgetWithText(ListTile, 'Auto-advance'));
     final effects = tester.widget<ListTile>(find.widgetWithText(ListTile, 'Effects'));
     expect(autoAdvance.enabled, isFalse);

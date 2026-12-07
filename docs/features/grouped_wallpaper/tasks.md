@@ -39,6 +39,9 @@ behaviour also updates `rules.md`; a task that changes a judgement adds a
 
 ## Done
 
+- [x] The settings page scope split (`SET-10`): the current group's rows under
+      their own header, the general rows below it, and the rule shortcut moved
+      next to the auto-switch row it feeds.
 - [x] The settings split (`SET-1` … `SET-9`): one shared grouped wallpaper
       settings page, one group page settings page, and group management as a
       card selection action.

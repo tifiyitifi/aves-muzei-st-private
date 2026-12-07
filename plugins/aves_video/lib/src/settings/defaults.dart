@@ -13,7 +13,7 @@ class SettingsDefaults {
   static const videoThumbnailMethods = <VideoThumbnailMethod>[.embedded, .preview];
 
   // controls
-  static const videoControlActions = <EntryAction>[.videoShowPreviousFrame, .videoTogglePlay, .videoShowNextFrame];
+  static const videoControlActions = <EntryAction>[.videoReplay10, .videoShowPreviousFrame, .videoTogglePlay, .videoShowNextFrame, .videoSkip10];
   static const videoGestureDoubleTapTogglePlay = true;
   static const videoGestureSideDoubleTapSeek = true;
   static const videoGestureVerticalDragBrightnessVolume = true;

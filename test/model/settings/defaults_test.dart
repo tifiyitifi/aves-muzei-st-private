@@ -45,11 +45,13 @@ void main() {
     ]);
   });
 
-  test('a fresh install steps video frames and uses the full gesture set', () {
+  test('a fresh install shows the full playback button set and uses the full gesture set', () {
     expect(video.SettingsDefaults.videoControlActions, [
+      EntryAction.videoReplay10,
       EntryAction.videoShowPreviousFrame,
       EntryAction.videoTogglePlay,
       EntryAction.videoShowNextFrame,
+      EntryAction.videoSkip10,
     ]);
     expect(video.SettingsDefaults.videoGestureDoubleTapTogglePlay, isTrue);
     expect(video.SettingsDefaults.videoGestureSideDoubleTapSeek, isTrue);

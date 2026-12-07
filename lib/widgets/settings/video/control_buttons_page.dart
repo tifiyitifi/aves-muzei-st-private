@@ -14,7 +14,18 @@ class const VideoControlButtonsPage({super.key}) extends StatelessWidget {
 
   static const List<String> settingKeys = [SettingKeys.videoControlActionsKey];
 
-  static const _availableActions = [...EntryActions.videoPlayback, EntryAction.openVideoPlayer];
+  // Every video action that makes sense as a persistent overlay button.
+  // `lockViewer` is deliberately absent: it is a viewer action, not a video one.
+  static const _availableActions = [
+    ...EntryActions.videoPlayback,
+    EntryAction.videoToggleMute,
+    EntryAction.videoSetSpeed,
+    EntryAction.videoABRepeat,
+    EntryAction.videoSelectTracks,
+    EntryAction.videoSettings,
+    EntryAction.videoCaptureFrame,
+    EntryAction.openVideoPlayer,
+  ];
 
   @override
   Widget build(BuildContext context) {

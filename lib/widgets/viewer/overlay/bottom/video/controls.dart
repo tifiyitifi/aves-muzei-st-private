@@ -23,30 +23,37 @@ class const VideoControlRow({
   @override
   Widget build(BuildContext context) {
     final actions = context.select<Settings, List<EntryAction>>((v) => v.videoControlActions);
-    return Row(
-      mainAxisSize: .min,
-      textDirection: ViewerBottomOverlay.actionsDirection,
-      children: actions.map((action) {
-        // null radius yields a circular button
-        BorderRadius? borderRadius;
-        if (actions.length > 1) {
-          // zero radius yields a square button
-          borderRadius = BorderRadius.zero;
-          if (action == actions.first) {
-            borderRadius = const BorderRadius.horizontal(left: _radius);
-          } else if (action == actions.last) {
-            borderRadius = const BorderRadius.horizontal(right: _radius);
+    // A long configured row (up to a dozen actions) must scroll instead of
+    // overflowing on narrow screens; with unbounded width it still shrinks to
+    // the row's intrinsic size.
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      reverse: ViewerBottomOverlay.actionsDirection == TextDirection.rtl,
+      child: Row(
+        mainAxisSize: .min,
+        textDirection: ViewerBottomOverlay.actionsDirection,
+        children: actions.map((action) {
+          // null radius yields a circular button
+          BorderRadius? borderRadius;
+          if (actions.length > 1) {
+            // zero radius yields a square button
+            borderRadius = BorderRadius.zero;
+            if (action == actions.first) {
+              borderRadius = const BorderRadius.horizontal(left: _radius);
+            } else if (action == actions.last) {
+              borderRadius = const BorderRadius.horizontal(right: _radius);
+            }
           }
-        }
-        return _VideoOverlayButton(
-          controller: controller,
-          scale: scale,
-          canOpenVideoPlayer: canOpenVideoPlayer,
-          onActionSelected: onActionSelected,
-          action: action,
-          borderRadius: borderRadius,
-        );
-      }).toList(),
+          return _VideoOverlayButton(
+            controller: controller,
+            scale: scale,
+            canOpenVideoPlayer: canOpenVideoPlayer,
+            onActionSelected: onActionSelected,
+            action: action,
+            borderRadius: borderRadius,
+          );
+        }).toList(),
+      ),
     );
   }
 

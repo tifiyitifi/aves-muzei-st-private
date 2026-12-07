@@ -499,6 +499,40 @@ void main() {
     expect(controller.groups.firstWhere((group) => group.id == 'wallpaper.group.dcim').name, 'Draft name');
   });
 
+  test('applyCurrent persists through a clean page draft', () async {
+    await controller.beginDraft();
+    const target = 'wallpaper.group.pictures';
+    expect(controller.current.id, isNot(target));
+
+    expect(await controller.applyCurrent(target), isTrue);
+
+    // The switch is not a page edit: the draft stays clean and mirrors it.
+    expect(controller.dirty, isFalse);
+    expect(controller.current.id, target);
+    // Another surface reads the saved switch, not just this draft's memory.
+    final reader = makeController();
+    await reader.init();
+    expect(reader.current.id, target);
+
+    // Discarding or saving the draft cannot put the previous group back.
+    await controller.discardDraft();
+    expect(controller.current.id, target);
+    await controller.saveDraft();
+    final saved = makeController();
+    await saved.init();
+    expect(saved.current.id, target);
+  });
+
+  test('applyCurrent refuses a missing or disabled group', () async {
+    await controller.setEnabled('wallpaper.group.dcim', false);
+
+    expect(await controller.applyCurrent('wallpaper.group.dcim'), isFalse);
+    expect(await controller.applyCurrent('missing'), isFalse);
+    expect(controller.current.id, isNot('wallpaper.group.dcim'));
+    final stored = await WallpaperGroupStore(db).loadGroups();
+    expect(stored.firstWhere((group) => group.id == 'wallpaper.group.dcim').current, isFalse);
+  });
+
   test('the replacement warning needs a wallpaper that was really on', () async {
     // Never set: the page prepares frames for the picker preview too, so a frame
     // alone must not look like a replaced wallpaper.

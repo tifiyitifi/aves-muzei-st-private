@@ -78,7 +78,10 @@ already showing instead of reporting a switch.
 WHEN an explicit action asks for it (the master switch turned on, a rule saved or
 enabled, 「Apply now」), THE SYSTEM SHALL evaluate past the consumed edge.
 
-Rules: `EDGE-1`, `EDGE-2`, `EDGE-3`, `EDGE-4`, `EDGE-5`.
+WHEN the engine refuses or fails to bake the switch, THE SYSTEM SHALL NOT record
+the edge, so the next event retries it.
+
+Rules: `EDGE-1`, `EDGE-2`, `EDGE-3`, `EDGE-4`, `EDGE-5`, `EDGE-6`.
 
 ### FR-6 — Saving and activating are separate
 
@@ -104,9 +107,10 @@ Rules: `LOCK-1`, `LOCK-2`, `LOCK-3`, `LOCK-4`, `LOCK-5`.
 ### FR-8 — A missing target does not break the list
 
 WHEN a rule's target group is missing or disabled, THE SYSTEM SHALL refuse that
-rule and SHALL keep it stored, so the user can re-point it.
+rule and SHALL keep it stored, so the user can re-point it. THE SYSTEM SHALL judge
+the saved list, not the page's unsaved draft, when it persists the switch.
 
-Rules: `TARGET-1`, `TARGET-2`.
+Rules: `TARGET-1`, `TARGET-2`, `TARGET-3`.
 
 ### FR-9 — The background wake-up is best effort
 
@@ -129,7 +133,11 @@ SYSTEM SHALL let the headless worker evaluate. A headless evaluation SHALL use t
 same decision code and the same stored edge as the app. WHEN the app evaluates
 after a headless run, THE SYSTEM SHALL re-read the persisted edge.
 
-Rules: `RUN-1`, `RUN-2`, `RUN-3`.
+An open page draft SHALL NOT swallow the switch: WHEN the draft has unsaved edits,
+THE SYSTEM SHALL postpone it; WHEN the draft is clean, THE SYSTEM SHALL persist
+the current group and bake it, and the page's current mark SHALL follow.
+
+Rules: `RUN-1`, `RUN-2`, `RUN-3`, `DRAFT-1`, `DRAFT-2`.
 
 ### FR-11 — The rules survive a restart and a corrupt value
 

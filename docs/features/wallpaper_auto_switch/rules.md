@@ -43,6 +43,7 @@ fails when the behaviour breaks, `M` is a step that needs a device (listed in
 | EDGE-3 | Re-entering | WHEN no rule matches, THE SYSTEM SHALL clear the edge without changing the group | leaving and returning must trigger again | `F:wallpaper_auto_switch_service_test#leaving the match clears the edge so re-entering switches again`; `F:wallpaper_switch_decision_test#no match is reported instead of an error` |
 | EDGE-4 | Explicit force | WHEN the user asks for an evaluation, THE SYSTEM SHALL ignore the consumed edge | a saved rule is a request to try it | `F:wallpaper_switch_decision_test#a forced evaluation bypasses the consumed edge` |
 | EDGE-5 | Already current | WHEN the matching rule already names the current group, THE SYSTEM SHALL consume the edge without baking | no switch is not a retry loop | `F:wallpaper_switch_decision_test#a rule that already names the current group consumes the edge without a switch`; `F:wallpaper_auto_switch_service_test#a rule that already names the current group bakes nothing` |
+| EDGE-6 | Refused bake | WHEN the engine refuses or fails the switch, THE SYSTEM SHALL NOT record the edge | a failed switch must be retried by the next event | `F:wallpaper_auto_switch_service_test#a refused switch does not consume the edge` |
 
 ## Saving, master switch and refusals
 
@@ -54,6 +55,8 @@ fails when the behaviour breaks, `M` is a step that needs a device (listed in
 | TARGET-1 | Missing target | WHEN a target group is missing, THE SYSTEM SHALL refuse the rule and record no edge | a broken row must stay editable | `F:wallpaper_switch_decision_test#a missing or disabled target is refused and records nothing` |
 | TARGET-2 | Disabled target | WHEN a target group is disabled, THE SYSTEM SHALL refuse the rule and record no edge | a disabled group cannot play | `F:wallpaper_auto_switch_service_test#a rule whose target is disabled is blocked without consuming the edge` |
 | DRAFT-1 | Unsaved page | WHEN the wallpaper page has unsaved edits, THE SYSTEM SHALL postpone the switch | a background write would fight the editor | `F:wallpaper_switch_decision_test#an unsaved wallpaper draft postpones the switch`; `F:wallpaper_auto_switch_service_test#an unsaved draft postpones the switch` |
+| DRAFT-2 | Clean page | WHEN the wallpaper page's draft has no unsaved edits, THE SYSTEM SHALL persist and bake the switch | an open draft must not swallow a background switch | `F:wallpaper_group_controller_test#applyCurrent persists through a clean page draft` |
+| TARGET-3 | Saved target | WHEN the target is missing from the saved list or disabled there, THE SYSTEM SHALL refuse the switch | a draft may still show it, but it cannot play | `F:wallpaper_group_controller_test#applyCurrent refuses a missing or disabled group` |
 
 ## The group lock
 

@@ -852,6 +852,30 @@ class WallpaperGroupController extends ChangeNotifier {
     await _writeGroups(next, markDirty: markDirty);
   }
 
+  /// Makes [id] current even while the page's draft is open.
+  ///
+  /// An automatic switch is not a page edit: it must reach the saved list and
+  /// the engine even while [beginDraft] is active, or the draft would swallow it
+  /// and the rule would record an apply that never happened. Only the `current`
+  /// flag is written, and the draft list mirrors it so a later [saveDraft]
+  /// cannot put the previous group back. Returns false when the saved list has
+  /// no enabled group with that id.
+  Future<bool> applyCurrent(String id) async {
+    _requireInitialized();
+    final store = await _openStore();
+    final saved = normalizeWallpaperGroups(await store.loadGroups());
+    if (!saved.any((group) => group.id == id && group.enabled)) return false;
+    await store.setCurrentGroup(id);
+    final next = normalizeWallpaperGroups([
+      for (final group in _groups) group.copyWith(current: group.id == id),
+    ]);
+    if (!listEquals(next, _groups)) {
+      _groups = next;
+      notifyListeners();
+    }
+    return true;
+  }
+
   /// The group's condition pool, or a fresh empty one when it has none.
   ///
   /// Home and lock share this one row: every base and rule is stored once and

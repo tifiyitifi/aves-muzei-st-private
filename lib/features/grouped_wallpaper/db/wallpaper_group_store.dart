@@ -205,6 +205,18 @@ class WallpaperGroupStore {
     });
   }
 
+  /// Sets the single `current` flag without touching any other column.
+  ///
+  /// An automatic switch can run while the page's draft owns the rest of the
+  /// list in memory: writing the whole list would persist edits the user has not
+  /// saved, so this writes only the one global flag.
+  Future<void> setCurrentGroup(String id) async {
+    await db.transaction(() async {
+      await db.update(db.wallpaperGroupRows).write(const WallpaperGroupRowsCompanion(current: Value(false)));
+      await (db.update(db.wallpaperGroupRows)..where((row) => row.id.equals(id))).write(const WallpaperGroupRowsCompanion(current: Value(true)));
+    });
+  }
+
   /// Inserts one group at [position] without touching other rows.
   ///
   /// A save from another surface must not persist groups the page is still

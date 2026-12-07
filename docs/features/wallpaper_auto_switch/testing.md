@@ -66,6 +66,11 @@
     not a failure.
 14. **One writer.** With the app open on the wallpaper page, change the network so
     a rule fires. The page's current-group mark moves without reopening it.
+15. **Clean page draft (DRAFT-2).** Open the wallpaper group page and change
+    nothing, then change the network so a rule fires. The wallpaper switches, the
+    page's current-group mark follows, the page does not become dirty and leaving
+    it asks for no discard. With an unsaved edit on the page, the same event must
+    postpone the switch instead (DRAFT-1).
 
 ## Fixtures
 

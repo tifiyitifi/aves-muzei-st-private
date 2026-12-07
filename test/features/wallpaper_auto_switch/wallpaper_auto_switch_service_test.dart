@@ -56,7 +56,7 @@ void main() {
     conditions: conditions ?? [WallpaperSwitchCondition.weekday(id: '$id.c', days: workdayNumbers)],
   );
 
-  Future<WallpaperAutoSwitchService> buildService({List<WallpaperSwitchRule> rules = const [], bool master = true}) async {
+  Future<WallpaperAutoSwitchService> buildService({List<WallpaperSwitchRule> rules = const [], bool master = true, bool applyResult = true}) async {
     await store.saveMaster(enabled: master);
     await store.saveRules(rules);
     return WallpaperAutoSwitchService(
@@ -64,10 +64,12 @@ void main() {
       network: network,
       apply: (groupId) async {
         applied.add(groupId);
-        groups = [
-          for (final group in groups) WallpaperSwitchGroupFact(id: group.id, enabled: group.enabled, current: group.id == groupId),
-        ];
-        return true;
+        if (applyResult) {
+          groups = [
+            for (final group in groups) WallpaperSwitchGroupFact(id: group.id, enabled: group.enabled, current: group.id == groupId),
+          ];
+        }
+        return applyResult;
       },
       schedule: ({nextAtMillis, required watchNetwork, arm = true}) async => schedules.add((nextAtMillis: nextAtMillis, watchNetwork: watchNetwork, arm: arm)),
       loadGroups: () async => groups,
@@ -109,6 +111,22 @@ void main() {
     expect(applied, ['group-a']);
     expect((await store.load()).state.lastMatchedRuleId, 'r1');
     expect((await store.load()).state.lastAppliedRuleId, 'r1');
+  });
+
+  test('a refused switch does not consume the edge', () async {
+    final service = await buildService(rules: [rule()], applyResult: false);
+
+    final first = await service.evaluate();
+    expect(first.applies, isTrue);
+    expect(applied, ['group-a']);
+    final state = (await store.load()).state;
+    expect(state.lastMatchedRuleId, isNull);
+    expect(state.lastAppliedRuleId, isNull);
+
+    // The edge is still available, so the next event tries again.
+    final second = await service.evaluate();
+    expect(second.applies, isTrue);
+    expect(applied, ['group-a', 'group-a']);
   });
 
   test('an evaluation reads the edge state the headless worker wrote', () async {

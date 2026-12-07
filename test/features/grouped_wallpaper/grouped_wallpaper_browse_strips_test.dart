@@ -1,3 +1,4 @@
+import 'package:aves/features/grouped_wallpaper/data/default_groups.dart';
 import 'package:aves/features/grouped_wallpaper/view/widgets/grouped_wallpaper_browse_strips.dart';
 import 'package:aves/features/visible_range/services/visible_range_gate.dart';
 import 'package:aves/model/filters/mime.dart';
@@ -36,6 +37,12 @@ void main() {
   test('group 0 has no scope of its own to hide', () {
     expect(shown(isEmpty: true, overlay: const VisibleRangeBrowsingOverlay()), isFalse);
     expect(shown(isEmpty: true), isFalse);
+  });
+
+  test('a group with no base source is empty on its own', () {
+    // Its scope resolves to the deny-all filter, so ignoring the gallery range
+    // would reveal nothing: the strip must not offer it.
+    expect(shown(isEmpty: true, overlay: VisibleRangeBrowsingOverlay(groupFilter: wallpaperDenyAllFilter())), isFalse);
   });
 
   group('strip order', () {

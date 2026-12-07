@@ -147,11 +147,18 @@ WHEN the pool's base header is titled, THE SYSTEM SHALL count the sources marked
 on the lamped surface over all its sources, and a pool without sources SHALL show
 no count.
 
+WHEN a group's base has no active source, THE SYSTEM SHALL resolve its media set,
+its browsing result and its card count to zero, even though the pool still stores
+restrictions or supplements: those roles only narrow or widen what a base allows
+and SHALL NOT stand in for a missing one. Only group 0 SHALL mean 「no wallpaper
+range」, and that is the one case where browsing is narrowed by the gallery range
+alone.
+
 WHEN a group is created from the bundled definitions, THE SYSTEM SHALL start its
 source on Home; the first split SHALL also mark it for Lock so the two surfaces
 start identical.
 
-Rules: `MOD-2`, `MOD-10`, `STO-2`, `MIG-5`, `POOL-1`, `POOL-2`, `POOL-3`, `POOL-4`.
+Rules: `MOD-2`, `MOD-10`, `STO-2`, `MIG-5`, `POOL-1`, `POOL-2`, `POOL-3`, `POOL-4`, `POOL-6`.
 
 ### FR-14 — An unseeded marker is re-seeded before the next pick
 

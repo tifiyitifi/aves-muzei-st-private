@@ -40,6 +40,41 @@ void main() {
     expect((filter as SetAndFilter).innerFilters, containsAll({MimeFilter.image, wallpaperDenyAllFilter()}));
   });
 
+  test('a restriction cannot stand in for a missing base source', () {
+    // Restrictions and supplements only narrow or widen what a base allows, so
+    // a pool that keeps them but no source has no material at all.
+    final filter = wallpaperMediaSetFilter(
+      range(
+        rules: [
+          VisibleRangeRule(id: 'r1', rangeId: 'g.range', kind: VisibleRangeRuleKind.restriction, filters: {PathFilter('/pictures')}),
+          VisibleRangeRule(id: 'r2', rangeId: 'g.range', kind: VisibleRangeRuleKind.supplement, filters: {PathFilter('/movies')}),
+        ],
+      ),
+    );
+
+    expect(filter, isA<SetAndFilter>());
+    expect((filter as SetAndFilter).innerFilters, containsAll({MimeFilter.image, wallpaperDenyAllFilter()}));
+  });
+
+  test('a parked source is switched off, not unrestricted', () {
+    final parked = range(baseFilters: {PathFilter('/pictures')}).parkSources();
+
+    expect(parked.sourceFilter, isNull);
+    expect(wallpaperGroupResultFilter(parked), wallpaperDenyAllFilter());
+  });
+
+  test('group 0 narrows nothing while a source-less group matches nothing', () {
+    expect(wallpaperGroupResultFilter(null), isNull);
+    expect(wallpaperGroupResultFilter(range()), wallpaperDenyAllFilter());
+    expect(wallpaperGroupResultFilter(range(baseFilters: {PathFilter('/pictures')})), PathFilter('/pictures'));
+  });
+
+  test('only the internal deny-all filter is recognised as matching nothing', () {
+    expect(isWallpaperDenyAllFilter(wallpaperDenyAllFilter()), isTrue);
+    expect(isWallpaperDenyAllFilter(MimeFilter.image), isFalse);
+    expect(isWallpaperDenyAllFilter(PathFilter('/pictures')), isFalse);
+  });
+
   test('a range narrows the images to its result', () {
     final filter = wallpaperMediaSetFilter(range(baseFilters: {PathFilter('/pictures')}));
 

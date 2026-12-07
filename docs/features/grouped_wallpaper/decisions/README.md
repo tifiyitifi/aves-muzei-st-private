@@ -25,3 +25,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0018](0018-a-kept-frame-is-not-a-slot-id.md) | A kept frame is the photo on screen in the same group, never a recycled slot id |
 | [0019](0019-next-is-a-new-photo-not-a-history-step.md) | Next is a new photo; history is the usage-history page |
 | [0020](0020-the-bar-is-one-notification-with-surface-gates.md) | The bar is one notification: surfaces gate its foreground state, a group switch is confirmed before it applies, and the standard title/text carry the custom view's text |
+| [0021](0021-a-restriction-cannot-replace-a-base.md) | A restriction or supplement cannot replace a missing base source; a source-less group resolves to zero everywhere |

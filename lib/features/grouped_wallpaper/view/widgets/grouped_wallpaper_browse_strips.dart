@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:aves/features/collection_paging/lens/paged_collection_lens.dart';
+import 'package:aves/features/grouped_wallpaper/model/wallpaper_media_set.dart';
 import 'package:aves/features/grouped_wallpaper/services/grouped_wallpaper_restore_notice.dart';
 import 'package:aves/features/grouped_wallpaper/view/widgets/grouped_wallpaper_restore_bar.dart';
 import 'package:aves/features/visible_range/services/visible_range_candidate_stats.dart';
@@ -29,7 +30,11 @@ bool groupedWallpaperScopeHidesMediaSet({
 }) {
   if (!isEmpty || !galleryRestricted) return false;
   if (overlay == null || overlay.gallerySuspended) return false;
-  return overlay.groupFilter != null;
+  final groupFilter = overlay.groupFilter;
+  if (groupFilter == null) return false;
+  // A group with no base source is empty on its own: blaming the gallery range
+  // would offer an 「ignore the range」 action that cannot reveal anything.
+  return !isWallpaperDenyAllFilter(groupFilter);
 }
 
 /// The strips a grouped-wallpaper browsing surface can put above its content.

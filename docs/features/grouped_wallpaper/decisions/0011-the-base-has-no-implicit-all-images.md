@@ -55,3 +55,6 @@ the *absence* of a source, not one a user added.
 - A user who wants every image pins it once into the groups that should have it.
 - The gallery page keeps its own 「Unrestricted」 browsing sentinel; this
   decision is wallpaper-only.
+
+Refined by `0021`: the fail-closed rule also covers a pool that still stores
+restrictions or supplements, not only one with no rules at all.

@@ -536,9 +536,11 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
       }
       return;
     }
-    final groupFilter = _controller.range?.resolve();
+    final groupFilter = wallpaperGroupResultFilter(_controller.range);
     // Group 0 means "no group restriction": the overlay is dropped rather than
-    // kept empty, so browsing falls back to the gallery range alone.
+    // kept empty, so browsing falls back to the gallery range alone. A group
+    // whose pool has no base source resolves to the deny-all filter, so browsing
+    // shows the same zero the wallpaper and the group card do.
     final next = groupFilter == null
         ? null
         : VisibleRangeBrowsingOverlay(

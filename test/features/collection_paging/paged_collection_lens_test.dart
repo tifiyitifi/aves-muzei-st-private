@@ -604,6 +604,17 @@ void main() {
       expect(lens.loadedEntries.single.trashDetails, isNotNull);
     });
 
+    test('the bin derives its layout factors from its own sort', () {
+      final lens = PagedCollectionLens(source: source, filters: {TrashFilter.instance});
+      addTearDown(lens.dispose);
+      // The grid builds the bin's sections from the full filter set, so the
+      // factors the section header reads must come from it too: the bin sorts
+      // by deletion time and has no date section to title.
+      expect(lens.sortFactor, SortFactor.trashDate);
+      expect(lens.sectionFactor, EntrySectionFactor.none);
+      expect(lens.showHeaders, isFalse);
+    });
+
     test('album scope pages one directory', () async {
       final service = await drift();
       await service.insertEntries({entry(1, dir: '/a'), entry(2, dir: '/a/sub'), entry(3, dir: '/b')});

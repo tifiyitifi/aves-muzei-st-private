@@ -127,6 +127,9 @@ evidence.
   stay valid.
 - WHEN the No-date section header is turned into a trait, THE SYSTEM SHALL cover
   exactly the rows without a usable date.
+- WHEN the collection is the bin, THE SYSTEM SHALL derive its sort and section
+  factors from the bin's own sort, so its section keys and headers agree with
+  the grid.
 - WHEN a viewer copy is asked for a position, THE SYSTEM SHALL resolve it across
   windows, keeping shuffle inverse to the global index.
 - WHEN a slideshow opens, THE SYSTEM SHALL keep a window-backed, seeded

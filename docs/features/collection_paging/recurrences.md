@@ -12,6 +12,7 @@
 | R6 | The catalogue prompt appears on every launch, or never | The session answer or the opt-out was not read | `CAT-1`, `CAT-2`, `CAT-3` | The prompt state moves into a rebuilt controller | implementation, 2026 |
 | R7 | Scrolling a huge album stutters and memory climbs | The view walks the lazy list or materializes windows ahead without a bound | `LEN-5`, `LEN-33`, `SEL-9` | A caller iterates `lens.entries` instead of the loaded rows | implementation, 2026 |
 | R8 | A bulk action over a paged library silently does nothing | The action read the in-memory source, which is empty by design | `LEN-36`, `LEN-33` | `pagedScopeUnsupported` is dropped from an action | implementation, 2026 |
+| R9 | A section header shows as a blank or grey band | The lens factors and the sections were derived from different filter sets, so the header cast ran against a key of another kind | `LEN-40` | A header is built from the lens factors instead of the section key it receives | implementation, 2026 |
 
 ## C — the couplings
 

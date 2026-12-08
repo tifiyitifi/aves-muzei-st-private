@@ -451,7 +451,13 @@ class CollectionLens with ChangeNotifier {
 
   void _updateLayoutFactors() {
     burstPatterns = settings.collectionBurstPatterns;
-    final _filters = visibleFilters;
+    // Layout factors must come from the filters the collection actually
+    // carries, or the lens disagrees with the sections built from the same
+    // settings: the bin is a view with its own sort, and `visibleFilters`
+    // drops its chip, which left a month header extent over a single
+    // `SectionKey` section. A live query stays out: it narrows the rows, not
+    // the layout.
+    final _filters = filters.where((v) => !(v is QueryFilter && v.live)).toSet();
     tileLayout = settings.getEffectiveCollectionTileLayout(_filters);
     sortFactor = settings.getEffectiveCollectionSortFactor(_filters);
     sortReverse = settings.getEffectiveCollectionSortReverse(_filters);

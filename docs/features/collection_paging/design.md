@@ -45,6 +45,17 @@ out unsafe.
 A vault contributes a negated directory subtree to the predicate; its rows stay
 in the database and never reach a window.
 
+## One filter set decides the layout
+
+The lens factors (`sortFactor`, `sectionFactor`, `showHeaders`) and the sections
+themselves are read from the same filters. The bin keeps its `TrashFilter`: it
+sorts by deletion time and has no date grouping, so no section header is titled.
+Reading the factors from `visibleFilters` (which drops the bin chip) left the
+lens on the global month grouping while the windowed resolver built one plain
+section, and the month header's date lookup received a key of another kind. A
+live query is not a layout either: it narrows the rows, so it is excluded from
+both sides.
+
 ## Windows never block
 
 `WindowCache` is a window-aligned LRU over an async row source:

@@ -125,6 +125,12 @@ abstract interface class WallpaperEngineConnection {
   /// Makes the next (`delta > 0`) or previous enabled group current.
   Future<GroupedWallpaperSyncResult> switchGroup(int delta);
 
+  /// Makes the confirmed picker target current, exactly once.
+  ///
+  /// The target id is resolved against the committed groups, so walking from
+  /// group 1 to 5 never applies 2, 3 and 4 on the way.
+  Future<GroupedWallpaperSyncResult> switchGroupTo(String groupId);
+
   /// Steps the decoy lock surface to a new photo (the view page's action).
   Future<GroupedWallpaperSyncResult> nextLockArtwork();
 
@@ -322,6 +328,8 @@ class WallpaperEngineLink {
   Future<bool> promotePhoto({required bool previous}) async => await _connection?.promotePhoto(previous: previous) ?? false;
 
   Future<GroupedWallpaperSyncResult> switchGroup(int delta) async => await _connection?.switchGroup(delta) ?? GroupedWallpaperSyncResult.notActive;
+
+  Future<GroupedWallpaperSyncResult> switchGroupTo(String groupId) async => await _connection?.switchGroupTo(groupId) ?? GroupedWallpaperSyncResult.notActive;
 
   Future<GroupedWallpaperSyncResult> nextLockArtwork() async => await _connection?.nextLockArtwork() ?? GroupedWallpaperSyncResult.notActive;
 

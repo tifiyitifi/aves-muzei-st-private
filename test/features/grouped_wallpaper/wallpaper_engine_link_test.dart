@@ -295,6 +295,9 @@ class _FakeConnection implements WallpaperEngineConnection {
   Future<GroupedWallpaperSyncResult> switchGroup(int delta) async => GroupedWallpaperSyncResult.unchanged;
 
   @override
+  Future<GroupedWallpaperSyncResult> switchGroupTo(String groupId) async => GroupedWallpaperSyncResult.unchanged;
+
+  @override
   Future<GroupedWallpaperSyncResult> nextLockArtwork() async => GroupedWallpaperSyncResult.unchanged;
 
   @override

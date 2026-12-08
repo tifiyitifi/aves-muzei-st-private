@@ -161,6 +161,39 @@ page stays bound to the group it opened on, so a background group switch cannot
 retarget an edit under the user's finger; it reads the current aggregate from
 the controller on every notification so summaries do not go stale.
 
+## The view pad's group picker
+
+The pad's +1/-1 buttons mirror the bar's picker instead of switching at once: a
+tap only moves the picked target, the panel names it, and the two cells chosen in
+the editor become cancel and confirm. Every other button is hidden, not merely
+disabled, so the pad cannot be read as still offering a photo step or the menu
+while a group is pending. Confirm sends the target id through `switchGroupTo`,
+the same once-only resolution the bar's confirmed command uses, so walking from
+group 1 to 5 bakes only group 5.
+
+The pair is stored as two slot positions in the pad config
+(`groupSwitchSlots`, in AppMeta with the rest of the pad JSON), because the
+editor is a position grid and the user places the buttons where the thumb can
+reach them. The live pad resolves each position through the action drawn there:
+a compressed grid (`fitToActions`) renumbers the cells, so the position maps to
+the action's drawn index; an empty or compressed-away position falls back to a
+free cell that is not a group step. A group-step cell is never eligible, in the
+editor or in the fallback, because the walk is what the picker depends on. The
+bottom row draws at most three actions, so a pair that does not fit is appended
+after them.
+
+The picker grows the pad by its two extra cells while it is open (the shape asks
+for `actionCount + 2`), so a compact pad never runs out of room. The pad's
+top-left is kept fixed across that resize, and its saved place is restored
+afterwards unless the user dragged it meanwhile. The picker ends on cancel, on
+confirm, after 30 seconds, or as soon as its target disappears or the group lock
+turns on.
+
+Group stepping is drawn as +/−, not as up/down arrows: the group page's
+"move up/down" reorders the list (up means a lower number) while a rotation step
+under the same arrow means the opposite. The +/− pair says which number changes
+and leaves the arrows to list movement.
+
 ## Reload and retention
 
 A reload only drops frames the new state no longer names. The slot on screen and

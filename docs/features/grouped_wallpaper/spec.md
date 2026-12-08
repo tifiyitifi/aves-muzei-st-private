@@ -380,6 +380,22 @@ appear while the draft has unsaved changes.
 
 Rules: `SET-8`.
 
+### FR-31 — The view pad picks a group before it switches
+
+WHEN a group step button on the view page's pad is tapped, THE SYSTEM SHALL
+select the adjacent enabled group without changing the wallpaper; repeated taps
+SHALL walk the rotation and SHALL wrap. While a target is selected, THE SYSTEM
+SHALL show it in the panel, SHALL turn two configured cells into cancel and
+confirm, and SHALL hide every other pad button. Confirm SHALL apply the selected
+group once; cancel or a 30-second deadline SHALL leave the playing group
+untouched. The pad editor SHALL offer a group-switch tab that chooses the two
+cells; a cell holding a group step SHALL NOT be selectable, and the default pair
+SHALL be the previous/next photo cells. A compressed grid or the single bottom
+row SHALL still resolve both cells. Group stepping SHALL be presented as a
+group-number change (the +/− pair), never as a list-direction arrow.
+
+Rules: `PAD-4`, `PAD-5`, `PAD-6`.
+
 ## Regression requirements
 
 - WHEN the page and the headless worker write the same state root, THE SYSTEM SHALL serialize the read-modify-write.

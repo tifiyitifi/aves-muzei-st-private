@@ -45,7 +45,7 @@ Which file holds which rule family:
 | `test/features/grouped_wallpaper/wallpaper_group_page_settings_page_test.dart` | `SET-6`, `SET-7` |
 | `test/features/grouped_wallpaper/wallpaper_menu_row_test.dart` | `SET-9` |
 | `test/features/grouped_wallpaper/grouped_wallpaper_nav_test.dart` | `NAV-3` (the drawer entry's shared/separate destination) |
-| `test/features/grouped_wallpaper/model/grouped_wallpaper_pad_config_test.dart` | `PAD-2` (history at row 3, column 2 and its read migration) |
+| `test/features/grouped_wallpaper/model/grouped_wallpaper_pad_config_test.dart` | `PAD-2` (history at row 3, column 2 and its read migration), `PAD-5` (the picker pair resolves in every shape) |
 | `test/features/grouped_wallpaper/wallpaper_group_controller_test.dart` | `SETW-2` (one-entry source, idempotent per surface) |
 
 Database tests need a full native sqlite3 on a Windows host; see `AGENTS.md`
@@ -200,6 +200,17 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
   split group it must ask home or lock before changing anything, and without a
   split it must change the home wallpaper directly. The row must move to the top
   of the list after the change.
+- **`PAD-4` / `PAD-6`** — open the view page and tap the +1 group button on the
+  pad: the panel must name the target, the wallpaper must not move, and the pad
+  must keep only the group steps and the cross/check. Tap +1 twice more and the
+  cross: nothing may bake. Repeat and tap the check: the panel must show
+  「Switching groups」 and exactly one bake must apply the target, without the
+  groups in between. Walk back to the playing group and confirm: nothing bakes.
+  Leave the picker idle for 30 seconds: it must cancel itself. In **View page
+  buttons › Group switch**, a cell holding a group step must be greyed and
+  untappable, and the chosen cross/check cells must be the ones that change.
+  The group step symbols must read +/−, with − before +, while the group page's
+  move up/down keeps its arrows.
 - **`PAD-1` – `PAD-3`** — open the view page: row 2, column 3 must be **Share
   copy**, and row 3, column 2 must be **History**, on a fresh or untouched older
   pad. Tap **Share copy**: the current photo is copied

@@ -2579,6 +2579,51 @@
   "@groupedWallpaperPadEditorFull": {
     "description": "Shown instead of the available-actions list when every pad cell is assigned"
   },
+  "groupedWallpaperPadEditorTabLayout": "Panel layout",
+  "@groupedWallpaperPadEditorTabLayout": {
+    "description": "Tab of the pad editor that assigns actions to the nine cells"
+  },
+  "groupedWallpaperPadEditorTabGroupSwitch": "Group switch",
+  "@groupedWallpaperPadEditorTabGroupSwitch": {
+    "description": "Tab of the pad editor that chooses where cancel and confirm appear while picking a group"
+  },
+  "groupedWallpaperPadEditorGroupSwitchBanner": "While you pick a group, the pad shows the target first instead of switching. The cross cancels, the check confirms, and every other button is hidden until one of them is tapped. The +/− cells keep walking the rotation and cannot be replaced.",
+  "@groupedWallpaperPadEditorGroupSwitchBanner": {
+    "description": "Explains the two-step group switch and the hidden buttons"
+  },
+  "groupedWallpaperPadEditorGroupSwitchCancel": "Cancel button",
+  "@groupedWallpaperPadEditorGroupSwitchCancel": {
+    "description": "Row that chooses which pad cell shows the cross while picking"
+  },
+  "groupedWallpaperPadEditorGroupSwitchConfirm": "Confirm button",
+  "@groupedWallpaperPadEditorGroupSwitchConfirm": {
+    "description": "Row that chooses which pad cell shows the check while picking"
+  },
+  "groupedWallpaperPadEditorGroupSwitchPickTitle": "Choose a cell: {role}",
+  "@groupedWallpaperPadEditorGroupSwitchPickTitle": {
+    "description": "Title of the sheet that assigns a picker role to a pad cell",
+    "placeholders": {
+      "role": {
+        "type": "String"
+      }
+    }
+  },
+  "groupedWallpaperPadEditorGroupSwitchLocked": "This cell steps the groups and cannot be replaced",
+  "@groupedWallpaperPadEditorGroupSwitchLocked": {
+    "description": "Why a group-step cell cannot host the picker"
+  },
+  "groupedWallpaperPadEditorGroupSwitchTaken": "Already the other button",
+  "@groupedWallpaperPadEditorGroupSwitchTaken": {
+    "description": "Why a cell already used by the other picker role cannot be picked"
+  },
+  "groupedWallpaperPadEditorGroupSwitchAutomatic": "Automatic",
+  "@groupedWallpaperPadEditorGroupSwitchAutomatic": {
+    "description": "Shown when the picker has no configured cell and the live pad picks one"
+  },
+  "groupedWallpaperPadEditorGroupSwitchReset": "Reset to previous/next photo",
+  "@groupedWallpaperPadEditorGroupSwitchReset": {
+    "description": "Action that puts the picker back on the historical default cells"
+  },
   "groupedWallpaperPadActionMore": "Menu",
   "@groupedWallpaperPadActionMore": {
     "description": "Pad action that opens the view page's overflow menu"
@@ -2665,6 +2710,30 @@
   "wallpaperGroupSwitching": "Switching groups",
   "wallpaperGroupSwitchingPrevious": "Switching to previous",
   "wallpaperGroupSwitchingNext": "Switching to next",
+  "wallpaperGroupSelectGroup": "Select group",
+  "@wallpaperGroupSelectGroup": {
+    "description": "Title while the view page's pad picks a target group before applying it"
+  },
+  "wallpaperGroupSelectGroupInfo": "Group {number} {name}",
+  "@wallpaperGroupSelectGroupInfo": {
+    "description": "The group the pad's picker is pointing at",
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "wallpaperGroupConfirmSwitch": "Confirm",
+  "@wallpaperGroupConfirmSwitch": {
+    "description": "Tooltip of the check button that applies a picked group"
+  },
+  "wallpaperGroupCancelSwitch": "Cancel",
+  "@wallpaperGroupCancelSwitch": {
+    "description": "Tooltip of the cross button that drops a picked group"
+  },
   "wallpaperGroupSwitchingInfo": "From group {fromNumber} {fromName} to group {toNumber} {toName}",
   "@wallpaperGroupSwitchingInfo": {
     "description": "Shown while the wallpaper switches to another group",

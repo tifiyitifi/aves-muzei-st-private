@@ -956,13 +956,13 @@ object GroupedWallpaperNotification {
     private fun selectionButtons(context: Context, big: Boolean): List<NotificationButton> {
         val previousGroup = NotificationButton(
             R.id.grouped_notification_button_1,
-            R.drawable.baseline_arrow_downward_24,
+            R.drawable.baseline_remove_24,
             ACTION_PREVIOUS_GROUP,
             context.getString(R.string.grouped_wallpaper_action_previous_group),
         )
         val nextGroup = NotificationButton(
             R.id.grouped_notification_button_2,
-            R.drawable.baseline_arrow_upward_24,
+            R.drawable.baseline_add_24,
             ACTION_NEXT_GROUP,
             context.getString(R.string.grouped_wallpaper_action_next_group),
         )
@@ -988,13 +988,13 @@ object GroupedWallpaperNotification {
             ),
             NotificationButton(
                 R.id.grouped_notification_button_2,
-                R.drawable.baseline_arrow_downward_24,
+                R.drawable.baseline_remove_24,
                 ACTION_PREVIOUS_GROUP,
                 context.getString(R.string.grouped_wallpaper_action_previous_group),
             ),
             NotificationButton(
                 R.id.grouped_notification_button_3,
-                R.drawable.baseline_arrow_upward_24,
+                R.drawable.baseline_add_24,
                 ACTION_NEXT_GROUP,
                 context.getString(R.string.grouped_wallpaper_action_next_group),
             ),
@@ -1036,14 +1036,14 @@ object GroupedWallpaperNotification {
         val locked = lockedFor(state)
         val previousGroup = NotificationButton(
             R.id.grouped_notification_button_1,
-            R.drawable.baseline_arrow_downward_24,
+            R.drawable.baseline_remove_24,
             ACTION_PREVIOUS_GROUP,
             context.getString(R.string.grouped_wallpaper_action_previous_group),
             enabled = canSwitch,
         )
         val nextGroup = NotificationButton(
             R.id.grouped_notification_button_2,
-            R.drawable.baseline_arrow_upward_24,
+            R.drawable.baseline_add_24,
             ACTION_NEXT_GROUP,
             context.getString(R.string.grouped_wallpaper_action_next_group),
             enabled = canSwitch,
@@ -1068,14 +1068,14 @@ object GroupedWallpaperNotification {
             ),
             NotificationButton(
                 R.id.grouped_notification_button_2,
-                R.drawable.baseline_arrow_downward_24,
+                R.drawable.baseline_remove_24,
                 ACTION_PREVIOUS_GROUP,
                 context.getString(R.string.grouped_wallpaper_action_previous_group),
                 enabled = canSwitch,
             ),
             NotificationButton(
                 R.id.grouped_notification_button_3,
-                R.drawable.baseline_arrow_upward_24,
+                R.drawable.baseline_add_24,
                 ACTION_NEXT_GROUP,
                 context.getString(R.string.grouped_wallpaper_action_next_group),
                 enabled = canSwitch,

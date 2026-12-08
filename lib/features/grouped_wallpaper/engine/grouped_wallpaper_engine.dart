@@ -589,6 +589,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   /// resolving the id once here skips the intermediate groups entirely. The
   /// group-switch lock only accepts a return to the locked group, which keeps a
   /// confirmed switch from leaving the group the lock protects.
+  @override
   Future<GroupedWallpaperSyncResult> switchGroupTo(String groupId) {
     return _serialize(() async {
       if (groupId.isEmpty || _refuseLockedGroupSwitch(groupId)) return GroupedWallpaperSyncResult.unchanged;

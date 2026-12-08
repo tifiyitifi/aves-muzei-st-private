@@ -13,6 +13,9 @@ void main() {
       expect(config.slots[6], GroupedWallpaperPadAction.delete);
       expect(config.slots[7], GroupedWallpaperPadAction.history);
       expect(config.slots[8], isNull);
+      // −1 comes before +1, like the notification bar.
+      expect(config.slots[3], GroupedWallpaperPadAction.previousGroup);
+      expect(config.slots[4], GroupedWallpaperPadAction.nextGroup);
       expect(config.actionCount, 8);
       expect(config.fitToActions, isFalse);
       expect(config.bottomBar, isFalse);
@@ -45,6 +48,17 @@ void main() {
       expect(previous.slots[7], GroupedWallpaperPadAction.history);
       // The migrated default carries eight actions, so the one-row mode is off.
       expect(previous.bottomBar, isFalse);
+    });
+
+    test('the previous group-step order migrates to −1 then +1', () {
+      final previous = GroupedWallpaperPadConfig.fromJsonMap({
+        'slots': [for (final action in GroupedWallpaperPadConfig.groupStepOrderDefaultSlots) action?.name],
+        'fitToActions': false,
+        'bottomBar': false,
+      });
+      expect(previous.slots, GroupedWallpaperPadConfig.defaultSlots);
+      expect(previous.slots[3], GroupedWallpaperPadAction.previousGroup);
+      expect(previous.slots[4], GroupedWallpaperPadAction.nextGroup);
     });
 
     test('a customized pad is not rewritten by the migration', () {
@@ -203,6 +217,107 @@ void main() {
     });
   });
 
+  group('group switch picker', () {
+    test('the default replaces previous and next photo', () {
+      expect(GroupedWallpaperPadConfig.defaultConfig.groupSwitchSlots, [0, 1]);
+    });
+
+    test('an older stored config derives the picker slots from its actions', () {
+      final config = GroupedWallpaperPadConfig.fromJsonMap({
+        'slots': [GroupedWallpaperPadAction.nextPhoto.name, GroupedWallpaperPadAction.previousPhoto.name, GroupedWallpaperPadAction.more.name],
+      });
+      // The pair is [cancel, confirm]: previous is at slot 1, next at slot 0.
+      expect(config.groupSwitchSlots, [1, 0]);
+    });
+
+    test('a slot that walks the groups cannot host the picker', () {
+      final config = GroupedWallpaperPadConfig.safe(
+        slots: const [
+          GroupedWallpaperPadAction.nextGroup,
+          GroupedWallpaperPadAction.previousGroup,
+          GroupedWallpaperPadAction.more,
+          GroupedWallpaperPadAction.delete,
+        ],
+        groupSwitchSlots: const [0, 1],
+      );
+      expect(config.groupSwitchSlots, [2, 3]);
+    });
+
+    test('the two picker slots are always distinct', () {
+      final config = GroupedWallpaperPadConfig.safe(
+        slots: const [GroupedWallpaperPadAction.delete, GroupedWallpaperPadAction.share, GroupedWallpaperPadAction.more],
+        groupSwitchSlots: const [0, 0],
+      );
+      expect(config.groupSwitchSlots, [0, 1]);
+    });
+
+    test('reassigning a picker slot to a group step moves the picker away', () {
+      final config = GroupedWallpaperPadConfig.defaultConfig.withSlot(0, GroupedWallpaperPadAction.nextGroup);
+      // The pair keeps its −1/+1 order, so the inserted step takes the earlier
+      // cell and the old previous step moves to the later one.
+      expect(config.slots[0], GroupedWallpaperPadAction.previousGroup);
+      expect(config.slots[3], GroupedWallpaperPadAction.nextGroup);
+      expect(config.groupSwitchSlots, isNot(contains(0)));
+      expect(config.groupSwitchSlots, hasLength(2));
+    });
+
+    test('the group-step pair is stored −1 then +1', () {
+      final config = GroupedWallpaperPadConfig.safe(
+        slots: const [GroupedWallpaperPadAction.nextGroup, GroupedWallpaperPadAction.more, GroupedWallpaperPadAction.previousGroup],
+      );
+      expect(config.slots[0], GroupedWallpaperPadAction.previousGroup);
+      expect(config.slots[1], GroupedWallpaperPadAction.more);
+      expect(config.slots[2], GroupedWallpaperPadAction.nextGroup);
+    });
+
+    test('a configured slot resolves through the compressed grid', () {
+      final config = GroupedWallpaperPadConfig.safe(
+        slots: const [
+          GroupedWallpaperPadAction.delete,
+          GroupedWallpaperPadAction.nextGroup,
+          GroupedWallpaperPadAction.more,
+          GroupedWallpaperPadAction.share,
+        ],
+        fitToActions: true,
+        groupSwitchSlots: const [0, 3],
+      );
+      final shape = config.shapeFor(portrait: true);
+      expect(shape, const GroupedWallpaperPadShape(2, 2));
+      expect(config.groupSwitchCells(config.cellsFor(shape)), (cancel: 0, confirm: 3, extra: 0));
+    });
+
+    test('an empty configured cell falls back to a drawn cell', () {
+      final config = GroupedWallpaperPadConfig.safe(
+        slots: const [null, GroupedWallpaperPadAction.nextGroup, GroupedWallpaperPadAction.more, GroupedWallpaperPadAction.share],
+        fitToActions: true,
+        groupSwitchSlots: const [0, 1],
+      );
+      final shape = config.shapeFor(portrait: true);
+      // Slot 0 compresses away and slot 1 is a group step: confirm takes the
+      // menu's drawn cell and cancel takes the next free one.
+      expect(config.groupSwitchCells(config.cellsFor(shape)), (cancel: 2, confirm: 1, extra: 0));
+    });
+
+    test('the bottom bar appends a cell when every drawn button is reserved', () {
+      final config = GroupedWallpaperPadConfig.safe(
+        slots: const [GroupedWallpaperPadAction.nextGroup, GroupedWallpaperPadAction.more],
+      );
+      final actions = config.actions.take(3).toList();
+      expect(config.groupSwitchCells(actions), (cancel: 1, confirm: 2, extra: 1));
+    });
+
+    test('the picking shape reserves the two picker cells', () {
+      final config = GroupedWallpaperPadConfig.safe(
+        slots: const [GroupedWallpaperPadAction.nextGroup, GroupedWallpaperPadAction.more],
+        fitToActions: true,
+      );
+      final browsing = config.shapeFor(portrait: true);
+      final picking = config.shapeFor(portrait: true, extraCells: 2);
+      expect(browsing.capacity, 2);
+      expect(picking.capacity, greaterThanOrEqualTo(config.actionCount + 2));
+    });
+  });
+
   group('serialization', () {
     test('a config round-trips', () {
       final config = GroupedWallpaperPadConfig.safe(
@@ -214,6 +329,7 @@ void main() {
         ],
         fitToActions: true,
         bottomBar: false,
+        groupSwitchSlots: const [3, 0],
       );
       expect(GroupedWallpaperPadConfig.tryParse(config.encode()), config);
     });

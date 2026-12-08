@@ -212,6 +212,15 @@ class AIcons {
   static const expand = Symbols.expand_more;
   static const up = Symbols.keyboard_arrow_up;
   static const down = Symbols.keyboard_arrow_down;
+
+  /// Group rotation expressed as a group-number change, not a list direction.
+  ///
+  /// A plain arrow is read as "earlier/later in the list" by some and as
+  /// "lower/higher number" by others, and the group page's "move up/down" uses
+  /// the list meaning. The plain +/− pair says which number changes without
+  /// tying it to a direction.
+  static const groupNext = Symbols.add;
+  static const groupPrevious = Symbols.remove;
   static const previous = Symbols.chevron_left;
   static const next = Symbols.chevron_right;
 

@@ -119,8 +119,9 @@ enum _ViewAction {
 enum _PendingStep {
   previousPhoto,
   nextPhoto,
-  previousGroup,
-  nextGroup,
+
+  /// The group picker's target is being baked after confirm.
+  groupPick,
 }
 
 class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> with WidgetsBindingObserver {
@@ -173,6 +174,26 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
   /// The group a pending switch is heading to, for the title's second line.
   GroupedWallpaperGroup? _pendingGroup;
 
+  /// The group the pad's picker points at, or null when not picking.
+  ///
+  /// Stepping groups no longer switches the wallpaper directly: the +1/-1
+  /// buttons walk this target, and only the confirm button applies it. The
+  /// pad's other buttons are hidden meanwhile, so the pad cannot do two things
+  /// at once.
+  GroupedWallpaperGroup? _pickingGroup;
+
+  /// Ends a pick the user left alone, like the notification's deadline.
+  Timer? _groupPickTimer;
+
+  /// The pad place before picking grew the pad, restored when picking ends.
+  GroupedWallpaperControlPadPosition? _padPositionBeforePick;
+
+  /// Whether the pad was dragged while picking, so the saved place is stale.
+  bool _padMovedWhilePicking = false;
+
+  /// How long a pick stays open without a tap.
+  static const _groupPickTimeout = Duration(seconds: 30);
+
   /// Aspect ratio of the photo on screen, for the cover layout.
   double? _aspect;
 
@@ -214,6 +235,7 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     wallpaperLockService.removeListener(_onLockChanged);
+    _groupPickTimer?.cancel();
     _setSystemUiVisible(true);
     _viewport.dispose();
     _padPosition.dispose();
@@ -223,7 +245,9 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
   /// Rebuilds the controls when the group lock changes elsewhere (the group
   /// page, the bar, or the settings page).
   void _onLockChanged() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(() {});
+    _reconcileGroupPick();
   }
 
   /// Re-reads the frame when the page comes back into the foreground.
@@ -271,6 +295,9 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
       _aspect = aspect;
       _loading = false;
     });
+    // The rotation can change under an open picker (a group deleted or
+    // disabled elsewhere, a lock turning on): the target must still exist.
+    _reconcileGroupPick();
   }
 
   Future<WallpaperGroupStore> _wallpaperStore() async => WallpaperGroupStore(await getIt<AppDatabaseProvider>().open());
@@ -340,6 +367,9 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
   /// notifier, so a drag costs one database write instead of one per frame.
   void _onPadMoved(GroupedWallpaperControlPadPosition position) {
     _padPlaceSettled = true;
+    // A place chosen while picking belongs to the grown pad; it is kept as is
+    // instead of restoring the pre-pick one.
+    if (_pickingGroup != null) _padMovedWhilePicking = true;
     unawaited(_savePadPosition(position));
   }
 
@@ -389,25 +419,102 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
     }
   }
 
-  /// Steps to the next or previous enabled group and re-reads the frame.
+  /// The pad's shape, grown while picking so cancel and confirm have room.
+  GroupedWallpaperPadShape _padShape({required Size viewport, bool picking = false}) =>
+      _padConfig.shapeFor(portrait: viewport.height >= viewport.width, extraCells: picking ? 2 : 0);
+
+  /// Grows or shrinks the pad for the picker without moving its top-left corner.
   ///
-  /// A group change selects another range and bakes, so there is no instant path:
-  /// like the bar, the page names the target while it waits and greys every step
-  /// control. The rotation only walks the enabled groups and never enters group 0,
-  /// which is "nothing is playing".
-  Future<void> _stepGroup({required bool next}) async {
+  /// The place is a fraction of the free space, so a larger pad would otherwise
+  /// slide up-left under the same fraction. The place is put back when picking
+  /// ends, unless the user dragged it meanwhile.
+  void _resizePadForPick(bool picking) {
+    if (!mounted) return;
+    final viewport = MediaQuery.sizeOf(context);
+    final insets = MediaQuery.viewPaddingOf(context);
+    // The call happens before the state flips, so the current shape is the
+    // opposite of the shape asked for.
+    final from = _padShape(viewport: viewport, picking: !picking);
+    final to = _padShape(viewport: viewport, picking: picking);
+    final fromExtent = groupedWallpaperControlPadExtentFor(columns: from.columns, rows: from.rows);
+    final toExtent = groupedWallpaperControlPadExtentFor(columns: to.columns, rows: to.rows);
+    if (fromExtent == toExtent) return;
+    if (picking) {
+      _padMovedWhilePicking = false;
+      _padPositionBeforePick = _padPosition.value;
+      _padPosition.value = groupedWallpaperControlPadPositionFrom(
+        topLeft: groupedWallpaperControlPadTopLeft(position: _padPosition.value, viewportSize: viewport, safeInsets: insets, extent: fromExtent),
+        viewportSize: viewport,
+        safeInsets: insets,
+        extent: toExtent,
+      );
+      return;
+    }
+    final saved = _padPositionBeforePick;
+    _padPositionBeforePick = null;
+    final base = _padMovedWhilePicking || saved == null ? _padPosition.value : saved;
+    _padPosition.value = clampGroupedWallpaperControlPadPosition(
+      position: base,
+      viewportSize: viewport,
+      safeInsets: insets,
+      extent: toExtent,
+    );
+  }
+
+  /// Opens the picker, or moves it, and restarts its deadline.
+  void _setPickingGroup(GroupedWallpaperGroup? target) {
+    final wasPicking = _pickingGroup != null;
+    final willPick = target != null;
+    if (wasPicking != willPick) _resizePadForPick(willPick);
+    setState(() => _pickingGroup = target);
+    _groupPickTimer?.cancel();
+    if (target == null) {
+      _groupPickTimer = null;
+      return;
+    }
+    _groupPickTimer = Timer(_groupPickTimeout, () {
+      if (mounted && _pickingGroup != null) _setPickingGroup(null);
+    });
+  }
+
+  /// Walks the picker's target one group without touching the wallpaper.
+  ///
+  /// Repeated taps compose, and the walk wraps like the notification's own
+  /// picker: it starts from the target already shown, not from the playing
+  /// group, so stepping back undoes exactly what stepping forward selected.
+  void _walkGroupPick({required bool next}) {
     if (_stepping) return;
     final state = _state;
     if (state == null) return;
-    final delta = next ? 1 : -1;
-    final target = groupedWallpaperViewGroupTarget(groups: state.groups, currentId: state.groupId, delta: delta);
+    final baseId = _pickingGroup?.id ?? state.groupId;
+    final target = groupedWallpaperViewGroupTarget(groups: state.groups, currentId: baseId, delta: next ? 1 : -1);
     if (target == null) return;
+    _setPickingGroup(target);
+  }
+
+  /// Drops the picker; the playing group is untouched.
+  void _cancelGroupPick() {
+    if (_pickingGroup == null) return;
+    _setPickingGroup(null);
+  }
+
+  /// Applies the picked group once and re-reads the frame.
+  ///
+  /// The target id travels to the engine, so walking from group 1 to 5 bakes
+  /// only group 5. Confirming the group already playing is a cancel, like the
+  /// notification's picker.
+  Future<void> _confirmGroupPick() async {
+    final target = _pickingGroup;
+    if (target == null || _stepping) return;
+    final currentId = _state?.groupId;
+    _setPickingGroup(null);
+    if (target.id == currentId) return;
     setState(() {
-      _pending = next ? _PendingStep.nextGroup : _PendingStep.previousGroup;
+      _pending = _PendingStep.groupPick;
       _pendingGroup = target;
     });
     try {
-      await wallpaperEngineLink.switchGroup(delta);
+      await wallpaperEngineLink.switchGroupTo(target.id);
       await _load(baked: true);
     } finally {
       if (mounted) {
@@ -416,6 +523,27 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
           _pendingGroup = null;
         });
       }
+    }
+  }
+
+  /// Ends a pick whose target disappeared or whose groups are now locked.
+  void _reconcileGroupPick() {
+    final picking = _pickingGroup;
+    if (picking == null) return;
+    final state = _state;
+    GroupedWallpaperGroup? fresh;
+    if (state != null) {
+      for (final group in state.groups) {
+        if (group.id == picking.id) {
+          fresh = group;
+          break;
+        }
+      }
+    }
+    if (fresh == null || wallpaperLockService.groupSwitchLocked) {
+      _setPickingGroup(null);
+    } else if (fresh != picking) {
+      setState(() => _pickingGroup = fresh);
     }
   }
 
@@ -568,6 +696,9 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
   /// app bar under the status bar. The bars come back for the pushed page and
   /// are hidden again only when the user returns here.
   Future<void> _pushImmersive(Route<void> route) async {
+    // The picker is transient: leaving the page ends it instead of returning
+    // to a target the user stopped looking at.
+    _cancelGroupPick();
     _setSystemUiVisible(true);
     await Navigator.of(context).push(route);
     if (!mounted) return;
@@ -902,14 +1033,19 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
     final locked = wallpaperLockService.groupSwitchLocked;
     final lock = _surface.isLock ? state?.lock : null;
     final photoTitle = _surface.isLock ? (lock?.title ?? '') : (state?.entryTitle ?? '');
+    final picking = _pickingGroup;
     final title = switch (_pending) {
       _PendingStep.previousPhoto => l10n.wallpaperGroupSwitchingPrevious,
       _PendingStep.nextPhoto => l10n.wallpaperGroupSwitchingNext,
-      _PendingStep.previousGroup || _PendingStep.nextGroup => l10n.wallpaperGroupSwitching,
-      null => photoTitle,
+      _PendingStep.groupPick => l10n.wallpaperGroupSwitching,
+      null => picking != null ? l10n.wallpaperGroupSelectGroup : photoTitle,
     };
     final pendingGroup = _pendingGroup;
-    final status = state != null && pendingGroup != null ? l10n.wallpaperGroupSwitchingInfo(state.groupNumber, state.groupName, pendingGroup.number, pendingGroup.name) : null;
+    final status = state != null && pendingGroup != null
+        ? l10n.wallpaperGroupSwitchingInfo(state.groupNumber, state.groupName, pendingGroup.number, pendingGroup.name)
+        : picking != null
+        ? l10n.wallpaperGroupSelectGroupInfo(picking.number, picking.name)
+        : null;
     final canOpenGroup = state != null && state.groupId.isNotEmpty && state.groupId != wallpaperGroupNoneId;
     final hasLockSurface = _hasLockSurface;
     final disabled = state?.status == GroupedWallpaperStatus.disabled;
@@ -936,8 +1072,14 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
         ? l10n.groupedWallpaperViewInfoRotated(info)
         : info;
     final viewport = MediaQuery.sizeOf(context);
-    final padShape = _padConfig.shapeFor(portrait: viewport.height >= viewport.width);
+    final padShape = _padShape(viewport: viewport, picking: picking != null);
     final padCells = _padConfig.cellsFor(padShape);
+    // Only meaningful while picking: which drawn cells carry cancel/confirm,
+    // and how many cells the bottom bar must append after its actions. The
+    // bottom bar draws its actions in a row rather than the pad's grid, so it
+    // resolves against that shorter list.
+    final pickerDrawn = _padConfig.usesBottomBar ? _padConfig.actions.take(3).toList() : padCells;
+    final pickerCells = picking == null ? null : _padConfig.groupSwitchCells(pickerDrawn);
 
     Widget moreCell() => SizedBox(
       width: groupedWallpaperControlPadCell,
@@ -1071,16 +1213,16 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
         case GroupedWallpaperPadAction.nextGroup:
           return _padButton(
             tooltip: label,
-            icon: AIcons.up,
-            onPressed: canStepGroup && !_stepping ? () => unawaited(_stepGroup(next: true)) : null,
-            pending: _pending == _PendingStep.nextGroup,
+            icon: AIcons.groupNext,
+            onPressed: canStepGroup && !_stepping ? () => _walkGroupPick(next: true) : null,
+            pending: false,
           );
         case GroupedWallpaperPadAction.previousGroup:
           return _padButton(
             tooltip: label,
-            icon: AIcons.down,
-            onPressed: canStepGroup && !_stepping ? () => unawaited(_stepGroup(next: false)) : null,
-            pending: _pending == _PendingStep.previousGroup,
+            icon: AIcons.groupPrevious,
+            onPressed: canStepGroup && !_stepping ? () => _walkGroupPick(next: false) : null,
+            pending: false,
           );
         case GroupedWallpaperPadAction.delete:
           return _padButton(tooltip: label, icon: AIcons.delete, onPressed: canDelete ? _deletePhoto : null, pending: false);
@@ -1166,6 +1308,59 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
         case GroupedWallpaperPadAction.about:
           return _padButton(tooltip: label, icon: groupedWallpaperPadActionIcon(action), onPressed: () => unawaited(_onAction(_ViewAction.about)), pending: false);
       }
+    }
+
+    /// One of the two buttons that replace configured cells while picking.
+    Widget pickerButton({required bool confirm}) => _padButton(
+      tooltip: confirm ? l10n.wallpaperGroupConfirmSwitch : l10n.wallpaperGroupCancelSwitch,
+      icon: confirm ? AIcons.checked : AIcons.clear,
+      onPressed: _stepping ? null : (confirm ? () => unawaited(_confirmGroupPick()) : _cancelGroupPick),
+      pending: false,
+    );
+
+    /// A hidden cell that still keeps its place, so the pad never reflows.
+    Widget padPlaceholder() => const SizedBox(width: groupedWallpaperControlPadCell, height: groupedWallpaperControlPadCell);
+
+    /// One grid cell: the picker's pair while picking, else the configured
+    /// action. Everything the picker does not need is hidden.
+    Widget? padCellAt(int index) {
+      final cells = pickerCells;
+      if (cells == null) {
+        final action = padCells[index];
+        return action == null ? null : cellFor(action);
+      }
+      if (index == cells.cancel) return pickerButton(confirm: false);
+      if (index == cells.confirm) return pickerButton(confirm: true);
+      final action = padCells[index];
+      return action != null && GroupedWallpaperPadConfig.isGroupStep(action) ? cellFor(action) : null;
+    }
+
+    /// The bottom bar's buttons: its first three actions, or the picker's set.
+    ///
+    /// While picking, every button but the group steps and the picker is
+    /// hidden; the picker appends cells after the row when the three drawn
+    /// actions leave no room for it.
+    Widget bottomBarActions() {
+      final actions = _padConfig.actions.take(3).toList();
+      final cells = pickerCells;
+      if (cells == null) {
+        return Row(mainAxisSize: MainAxisSize.min, children: [for (final action in actions) cellFor(action)]);
+      }
+      final total = actions.length + cells.extra;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < total; i++)
+            if (i == cells.cancel)
+              pickerButton(confirm: false)
+            else if (i == cells.confirm)
+              pickerButton(confirm: true)
+            else if (i < actions.length && GroupedWallpaperPadConfig.isGroupStep(actions[i]))
+              cellFor(actions[i])
+            else
+              padPlaceholder(),
+        ],
+      );
     }
 
     final page = Scaffold(
@@ -1263,14 +1458,7 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
                   subtitle: subtitle,
                   onViewArtwork: () => unawaited(_openArtworkByTarget()),
                   onOpenWith: () => unawaited(_openWith()),
-                  actions: _padConfig.usesBottomBar
-                      ? <Widget>[
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [for (final action in _padConfig.actions.take(3)) cellFor(action)],
-                          ),
-                        ]
-                      : const <Widget>[],
+                  actions: _padConfig.usesBottomBar ? <Widget>[bottomBarActions()] : const <Widget>[],
                 ),
               ),
             ),
@@ -1286,7 +1474,7 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
               onMoved: _onPadMoved,
               visible: _chromeVisible,
               shape: padShape,
-              cells: [for (final action in padCells) action == null ? null : cellFor(action)],
+              cells: [for (var i = 0; i < padCells.length; i++) padCellAt(i)],
             ),
         ],
       ),

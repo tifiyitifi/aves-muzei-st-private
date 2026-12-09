@@ -14,6 +14,7 @@ import 'package:aves/features/grouped_wallpaper/model/wallpaper_media_set.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
 import 'package:aves/features/grouped_wallpaper/services/grouped_wallpaper_empty_notice.dart';
 import 'package:aves/features/grouped_wallpaper/services/grouped_wallpaper_nav_controller.dart';
+import 'package:aves/features/grouped_wallpaper/services/grouped_wallpaper_restore_notice.dart';
 import 'package:aves/features/grouped_wallpaper/services/grouped_wallpaper_session.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_engine_link.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_group_page_session.dart';
@@ -302,7 +303,7 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
   /// Turned-off wallpaper is not "running": its last frame stays but no group is
   /// in play, so the page must not adopt it as a browsing constraint.
   Future<String?> _runningGroupId() async {
-    if (!await wallpaperEngineLink.refreshActive()) return null;
+    if (!await wallpaperEngineLink.refreshActive() || !wallpaperEngineLink.isRunning) return null;
     final state = await wallpaperEngineLink.readState();
     if (state == null || state.status == GroupedWallpaperStatus.disabled) return null;
     final id = state.groupId;
@@ -364,6 +365,9 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     }
     await _warnIfOverwritten(state, active: active);
     await _alignFrameWidth(state);
+    // The service can die while this page is open, and the strip is the way
+    // back; re-asking here keeps it from waiting for an app resume.
+    unawaited(groupedWallpaperRestoreNotice.refresh());
   }
 
   /// Replaces a wide frame the device cannot pan, once.
@@ -1632,7 +1636,9 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     // Ignoring the gallery range is what the range's lock protects, so the entry
     // stays available and asks for the PIN; restoring never needs one.
     final canSuspendGallery = visibleRangeController.galleryRestricted;
-    final engineActive = wallpaperEngineLink.isActive;
+    // The binding alone is not enough: a crashed service keeps it, so the rows
+    // that act on the live wallpaper must also see the service running.
+    final engineActive = wallpaperEngineLink.isActive && wallpaperEngineLink.isRunning;
     return [
       // Settings come first and carry a chevron: they open a page instead of
       // acting now, and the two scopes are named so the user knows which page
@@ -1895,7 +1901,9 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     final result = await wallpaperEngineLink.prepare();
     await _refreshEngine();
     if (!mounted) return;
-    if (!wallpaperEngineLink.isActive) {
+    // A bound but dead service keeps `isActive` true while nothing draws, so
+    // the picker is the only way to bring the wallpaper back.
+    if (!wallpaperEngineLink.isActive || !wallpaperEngineLink.isRunning) {
       await _setWallpaper();
       return;
     }
@@ -1922,7 +1930,7 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
   Future<void> _syncNow() async {
     await _refreshEngine();
     if (!mounted) return;
-    if (!wallpaperEngineLink.isActive) {
+    if (!wallpaperEngineLink.isActive || !wallpaperEngineLink.isRunning) {
       _showMessage(context.l10n.wallpaperGroupSyncInactive);
       return;
     }

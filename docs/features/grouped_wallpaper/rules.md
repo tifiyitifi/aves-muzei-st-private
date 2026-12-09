@@ -67,6 +67,8 @@ it `superseded by <ID>` and leave the coverage that used to hold it.
 | --- | --- | --- | --- | --- | --- |
 | RSTR-1 | The wallpaper is gone | The platform says the component is not ours and no other wallpaper was picked | WHEN the loss is real, THE SYSTEM SHALL offer one tap to re-apply | `643b992fc`, `de0aa5173`: an OEM reset is not a user choice | `F:grouped_wallpaper_restore_notice_test#offers nothing until the platform says the wallpaper is gone` |
 | RSTR-2 | The user accepts | The offer is tapped | WHEN the user accepts, THE SYSTEM SHALL open the system picker and SHALL NOT rebind silently | `643b992fc`: `SET_WALLPAPER_COMPONENT` is `signature\|privileged` | `F:grouped_wallpaper_restore_notice_test#re-applying opens the system picker` |
+| RSTR-3 | The device restarts before the unlock | The service is `directBootAware`, and `filesDir` and the default preferences are credential-encrypted | WHEN the service starts before the user unlocks, THE SYSTEM SHALL NOT read credential-encrypted storage, and SHALL reload the frame after `ACTION_USER_UNLOCKED` | device report, 2026-12-09: a CE `SharedPreferences` read crashed the service at boot and left a black wallpaper | `M` |
+| RSTR-4 | The component is bound but nothing runs | `wallpaperInfo` still names our service after a crash | WHEN the bound service is not running, THE SYSTEM SHALL NOT report the wallpaper as playing, and SHALL offer to re-apply it | device report, 2026-12-09: setting it in the app claimed success while the screen stayed black; the picker only opened after another wallpaper changed the binding | `F:wallpaper_engine_link_test#a bound service that is not running is not playing`; `-:native GroupedWallpaperRestoreDecisionTest` |
 
 ## System transition
 

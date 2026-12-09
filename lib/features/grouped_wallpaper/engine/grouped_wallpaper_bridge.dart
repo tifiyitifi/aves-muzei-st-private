@@ -32,6 +32,12 @@ abstract interface class GroupedWallpaperPlatform {
   /// Whether [GroupedLiveWallpaperService] is the current system wallpaper.
   Future<bool> isActive();
 
+  /// Whether the bound wallpaper service is actually alive.
+  ///
+  /// [isActive] only reports the system binding, which survives a crashed
+  /// service (a reboot before the unlock); liveness is a separate answer.
+  Future<bool> isRunning();
+
   /// Where the wallpaper is bound and what the launcher can do with it.
   ///
   /// The engine asks before every bake: a device that cannot pan is baked at the
@@ -144,6 +150,12 @@ class GroupedWallpaperBridge implements GroupedWallpaperPlatform {
   Future<bool> isActive() async {
     final active = await _invoke<bool>('isActive');
     return active ?? false;
+  }
+
+  @override
+  Future<bool> isRunning() async {
+    final running = await _invoke<bool>('isRunning');
+    return running ?? false;
   }
 
   @override

@@ -107,6 +107,9 @@ class _FakeConnection implements WallpaperEngineConnection {
   Future<bool> isActive() async => false;
 
   @override
+  Future<bool> isRunning() async => true;
+
+  @override
   Future<WallpaperCapability> capability() async => WallpaperCapability.unknown;
 
   @override

@@ -20,8 +20,58 @@ import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.os.ParcelFileDescriptor
+import android.os.UserManager
 import android.util.Log
+
+/** What the platform reports for the wallpaper binding, for [shouldOfferRestore]. */
+internal enum class RestoreBinding {
+    /** No live wallpaper is bound. */
+    none,
+
+    /** The grouped wallpaper service is the bound component. */
+    ours,
+
+    /** Another live wallpaper is bound, so the user picked it. */
+    otherLive,
+}
+
+/**
+ * Whether a lost wallpaper should be offered back.
+ *
+ * One pure decision, so the boot, package-replace and in-app paths cannot
+ * disagree, and so the combinations can be tested without a device:
+ * - ours but not running: the component survived while its engine did not
+ *   (a reboot crash); only offer when a baked state says it was playing;
+ * - another live wallpaper: the user's own choice, never offer;
+ * - no live wallpaper: the OEM reset is ours unless a static photo, which is
+ *   also the user's own choice, is left behind.
+ */
+internal fun shouldOfferRestore(
+    binding: RestoreBinding,
+    serviceRunning: Boolean,
+    inUse: Boolean,
+    staticWallpaper: Boolean,
+): Boolean = when (binding) {
+    RestoreBinding.ours -> !serviceRunning && inUse
+    RestoreBinding.otherLive -> false
+    RestoreBinding.none -> inUse && !staticWallpaper
+}
+
+/**
+ * Whether credential-encrypted storage is readable now.
+ *
+ * The grouped wallpaper service is `directBootAware` and starts before the
+ * first unlock, when `filesDir` and the default `SharedPreferences` are not
+ * available. Direct boot only exists from Android 7, so older devices are
+ * always unlocked.
+ */
+internal fun canUseCredentialStorage(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return true
+    val userManager = context.getSystemService(Context.USER_SERVICE) as? UserManager ?: return true
+    return userManager.isUserUnlocked
+}
 
 /**
  * Brings the grouped wallpaper back after the system dropped it.
@@ -99,27 +149,24 @@ object GroupedWallpaperRestore {
             Log.w(TAG, "restore.stateUnavailable", t)
             return false
         }
+        val ours = current?.serviceName == GroupedLiveWallpaperService::class.java.name
+        val running = GroupedLiveWallpaperService.isRunning
         // The app is opened all the time, so the common case has to stay cheap:
         // leave before touching the state file or the wallpaper file.
-        if (current?.serviceName == GroupedLiveWallpaperService::class.java.name) return false
+        if (ours && running) return false
+        val binding = when {
+            ours -> RestoreBinding.ours
+            current != null -> RestoreBinding.otherLive
+            else -> RestoreBinding.none
+        }
         // The probe is the only place that sees the platform's answer, so its
         // inputs are logged together: a reset and a wallpaper the user picked
         // are otherwise indistinguishable in a bug report.
         val inUse = wasInUse(context)
-        val static = current == null && hasStaticWallpaper(manager)
-        Log.i(TAG, "restore.probe current=$current inUse=$inUse static=$static")
-        if (current != null) {
-            // Another live wallpaper is bound: the user picked it, so it is theirs.
-            return false
-        }
-        if (!inUse) return false
-        if (static) {
-            // A static photo is the user's own choice, and the OEM's fallback is
-            // distinguishable from it: after a reset the system keeps no wallpaper
-            // file (verified on the target device), so this case is not ours.
-            return false
-        }
-        return true
+        val static = binding == RestoreBinding.none && hasStaticWallpaper(manager)
+        val offer = shouldOfferRestore(binding, running, inUse, static)
+        Log.i(TAG, "restore.probe current=$current running=$running inUse=$inUse static=$static offer=$offer")
+        return offer
     }
 
     /**
@@ -144,6 +191,17 @@ object GroupedWallpaperRestore {
      * @return whether the wallpaper was bound again.
      */
     fun restoreOnStart(context: Context): Boolean = restore(context, postHint = false)
+
+    /**
+     * Puts the wallpaper back after a reboot.
+     *
+     * A reboot can leave the component bound while its service crashed before
+     * the unlock. The user is not in the app to see the in-app notice then, so
+     * this path may post the one-tap hint; a service that comes back cancels it.
+     *
+     * @return whether the wallpaper was bound again.
+     */
+    fun restoreOnBoot(context: Context): Boolean = restore(context, postHint = true)
 
     private fun restore(context: Context, postHint: Boolean): Boolean {
         if (!restoreOffer(context)) return false
@@ -201,6 +259,9 @@ object GroupedWallpaperRestore {
      * "it stopped" notification stale, and a later loss must be able to hint again.
      */
     fun onWallpaperActive(context: Context) {
+        // The service may be created before the first unlock; the hint record
+        // lives in credential-encrypted preferences and is cleared after it.
+        if (!canUseCredentialStorage(context)) return
         GroupedWallpaperNotification.cancelRestoreHint(context)
         context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
             .edit()
@@ -246,6 +307,7 @@ object GroupedWallpaperRestore {
      * not important enough to nag about.
      */
     private fun postHintOnce(context: Context) {
+        if (!canUseCredentialStorage(context)) return
         val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
         if (preferences.getBoolean(KEY_HINT_SHOWN, false)) return
         preferences.edit().putBoolean(KEY_HINT_SHOWN, true).apply()

@@ -67,6 +67,7 @@ class GroupedWallpaperHandler(
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "isActive" -> safe(call, result, ::isActive)
+            "isRunning" -> safe(call, result, ::isRunning)
             "capability" -> safe(call, result, ::capability)
             "restoreOffer" -> safe(call, result, ::restoreOffer)
             "reload" -> safe(call, result, ::reload)
@@ -171,6 +172,17 @@ class GroupedWallpaperHandler(
             manager.wallpaperInfo?.serviceName == ours
         }
         result.success(active)
+    }
+
+    /**
+     * Whether the wallpaper service is alive in this process.
+     *
+     * [isActive] only says the system still binds the component: a service that
+     * crashed (a reboot before the unlock) keeps that binding, so the app must
+     * ask liveness separately before it claims the wallpaper is playing.
+     */
+    private fun isRunning(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
+        result.success(GroupedLiveWallpaperService.isRunning)
     }
 
     /**

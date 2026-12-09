@@ -224,6 +224,23 @@ offers: a one-tap notification when the app is closed, and an in-app strip when
 it is open. The decision (`restoreOffer`) distinguishes a reset from a wallpaper
 the user deliberately picked.
 
+The binding is not the liveness. `WallpaperManager.wallpaperInfo` keeps naming
+our component after the service crashed, so `isActive` only answers "the system
+still binds us" and `isRunning` (the service's `onCreate`/`onDestroy`) answers
+"something is there to draw". `isPlaying` is both plus the feature switch, and
+`restoreOffer` offers a re-apply when the component is bound but the service is
+not running and a recent state says it was playing. Without that pair, "set as
+wallpaper" prepared a frame and reported success while the screen stayed black.
+
+The service is `directBootAware`, so a reboot starts it before the first unlock,
+when `filesDir` and the default preferences are credential-encrypted. `onCreate`
+does only what is safe in that window (instance, channel, liveness) and resumes
+the rest on `ACTION_USER_UNLOCKED`: the restore hint bookkeeping, the bar and a
+renderer reload, since the first reload read no state. The lock screen still
+shows the renderer's placeholder until the unlock; mirroring the state into
+device-protected storage for a pre-unlock frame is deliberately not done
+([0023](decisions/0023-the-reboot-window-is-guarded-not-mirrored.md)).
+
 ## The previous-wallpaper transition
 
 Switching to this service replaces the previous live wallpaper. The system keeps

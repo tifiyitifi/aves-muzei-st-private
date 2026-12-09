@@ -402,14 +402,16 @@
             android:exported="false" />
 
         <!--
-            puts the grouped wallpaper back after the package is replaced, when the
-            OEM reset it to its default wallpaper instead of rebinding it
+            puts the grouped wallpaper back after the package is replaced or the
+            device boots, when the OEM reset it or its service crashed before the
+            first unlock while the component stayed bound
         -->
         <receiver
             android:name=".features.grouped_wallpaper.GroupedWallpaperRestoreReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
 

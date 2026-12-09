@@ -250,16 +250,77 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         Log.d(TAG, "service.create")
         isRunning = true
         instance = this
-        // The wallpaper is bound again, so a "it stopped" hint left from an update
-        // is stale, and the next loss must be able to hint again.
-        GroupedWallpaperRestore.onWallpaperActive(this)
-        // A restart rebuilds the bar from scratch: the keyguard picks the set.
+        // The service is `directBootAware`, so the system can create it before
+        // the user unlocks, when credential-encrypted files and preferences are
+        // not readable. Only work that is safe in that window runs here; the
+        // rest waits for ACTION_USER_UNLOCKED.
         GroupedWallpaperNotification.resetGroupActionsOverride()
         GroupedWallpaperNotification.ensureChannel(this)
+        if (canUseCredentialStorage(this)) {
+            onStorageReady()
+        } else {
+            Log.d(TAG, "storage.locked waiting for the user unlock")
+            registerUserUnlockedReceiver()
+        }
+    }
+
+    /**
+     * The part of [onCreate] that reads credential-encrypted storage.
+     *
+     * It runs again after the user unlocks: the renderer's first reload happened
+     * while `state.json` was unreadable, so the frame has to be re-read now.
+     */
+    private fun onStorageReady() {
+        if (destroying) return
+        // The wallpaper is bound again, so an "it stopped" hint left from an
+        // update is stale, and the next loss must be able to hint again.
+        GroupedWallpaperRestore.onWallpaperActive(this)
         updateNotification()
+        GroupedWallpaperRenderBus.reload()
         // The app may already be running: ask it for a frame right away instead
         // of waiting for the next time the page is opened.
         GroupedWallpaperAppBridge.requestSync()
+    }
+
+    /** The receiver that resumes [onStorageReady] after the first unlock. */
+    private var userUnlockedReceiver: BroadcastReceiver? = null
+
+    /**
+     * Waits for the user unlock instead of crashing on credential-encrypted
+     * storage.
+     *
+     * A reboot starts this service before the unlock, so the storage is the one
+     * thing it cannot read yet. The receiver is registered on the service, not
+     * the engine: the engine may not exist until the wallpaper is visible.
+     */
+    private fun registerUserUnlockedReceiver() {
+        if (userUnlockedReceiver != null) return
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != Intent.ACTION_USER_UNLOCKED) return
+                unregisterUserUnlockedReceiver()
+                Log.d(TAG, "storage.unlocked")
+                onStorageReady()
+            }
+        }
+        try {
+            ContextCompat.registerReceiver(this, receiver, IntentFilter(Intent.ACTION_USER_UNLOCKED), ContextCompat.RECEIVER_NOT_EXPORTED)
+            userUnlockedReceiver = receiver
+        } catch (t: Throwable) {
+            // The next visibility change still asks the renderer to reload, so a
+            // missed receiver only costs the immediate refresh.
+            Log.w(TAG, "failed to wait for the user unlock", t)
+        }
+    }
+
+    private fun unregisterUserUnlockedReceiver() {
+        val receiver = userUnlockedReceiver ?: return
+        userUnlockedReceiver = null
+        try {
+            unregisterReceiver(receiver)
+        } catch (t: Throwable) {
+            Log.d(TAG, "user unlock receiver was already unregistered", t)
+        }
     }
 
     override fun onDestroy() {
@@ -270,6 +331,7 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         destroying = true
         isRunning = false
         instance = null
+        unregisterUserUnlockedReceiver()
         unregisterAutoSwitchSignals()
         // The measured surface dies with the service; a bake without one falls
         // back to the display size instead of a size from another orientation.
@@ -338,6 +400,9 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         // The wallpaper is going away: whatever the engines report on their way
         // out must not bring the bar back.
         if (destroying) return
+        // Before the first unlock there is no readable state to describe, and
+        // posting a bar from it would outlive the boot window it cannot fill.
+        if (!canUseCredentialStorage(this)) return
         // The renderer owns the frame on screen; its state and slot id travel
         // together so the bar never resolves an id against a newer state (`C1`).
         val snapshot = displayedSnapshot

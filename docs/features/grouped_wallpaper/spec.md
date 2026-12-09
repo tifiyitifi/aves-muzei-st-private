@@ -75,7 +75,14 @@ Rules: `SIZE-1`, `SIZE-2`.
 WHEN an OEM resets or replaces the wallpaper, THE SYSTEM SHALL offer the user a
 one-tap way back and SHALL NOT rebind silently.
 
-Rules: `RSTR-1`, `RSTR-2`.
+WHEN the device restarts before the user unlocks, THE SYSTEM SHALL start the
+wallpaper service without reading credential-encrypted storage, and SHALL
+reload the frame after the unlock.
+
+WHEN the wallpaper component is bound but its service is not running, THE SYSTEM
+SHALL treat it as a lost wallpaper and offer to re-apply it.
+
+Rules: `RSTR-1`, `RSTR-2`, `RSTR-3`, `RSTR-4`.
 
 ### FR-8 — The system transitions to and from this wallpaper
 

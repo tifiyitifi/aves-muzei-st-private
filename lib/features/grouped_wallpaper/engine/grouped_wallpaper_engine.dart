@@ -177,6 +177,9 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   Future<bool> isActive() => platform.isActive();
 
   @override
+  Future<bool> isRunning() => platform.isRunning();
+
+  @override
   Future<WallpaperCapability> capability() => platform.capability();
 
   @override

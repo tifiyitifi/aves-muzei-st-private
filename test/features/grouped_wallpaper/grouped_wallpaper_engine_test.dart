@@ -2370,6 +2370,13 @@ class _FakePlatform implements GroupedWallpaperPlatform {
   @override
   Future<bool> isActive() async => active;
 
+  /// Whether the bound service is alive; false mirrors a reboot crash that
+  /// kept the component bound.
+  bool running = true;
+
+  @override
+  Future<bool> isRunning() async => running;
+
   /// The capability the platform answers with; the engine reads it on every
   /// bake to decide how wide the frame should be.
   WallpaperHost host = WallpaperHost.none;

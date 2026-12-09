@@ -35,6 +35,7 @@ Which file holds which rule family:
 | `test/features/grouped_wallpaper/grouped_wallpaper_entry_source_test.dart` | `ORD-10` (the permutation itself) |
 | `test/features/grouped_wallpaper/grouped_wallpaper_state_test.dart` | `ORD-9`, `ORD-11` (the seed and cursor round-trip) |
 | `test/features/grouped_wallpaper/grouped_wallpaper_restore_notice_test.dart` | `RSTR-1`, `RSTR-2` |
+| `test/features/grouped_wallpaper/wallpaper_engine_link_test.dart` | `RSTR-4` (a bound but dead service is not playing) |
 | `test/features/grouped_wallpaper/wallpaper_capability_test.dart` or `model/wallpaper_capability_test.dart` | supporting cases for `SIZE-2` |
 | `test/features/grouped_wallpaper/grouped_wallpaper_engine_test.dart` (`displayed slot` group) | the display rules |
 | `test/features/grouped_wallpaper/grouped_wallpaper_state_test.dart` | the pure display selection, if it is moved there |
@@ -104,6 +105,16 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
   swipe home again; it must show the live photo.
 - **R5** — update the app, or force-stop it, then confirm the in-app restore
   strip and the one-tap notification (on an OEM that resets the wallpaper).
+- **R12 / `RSTR-3`** — with the grouped wallpaper set, reboot and do not unlock
+  for a minute. `adb logcat -b crash` must show no fatal for
+  `GroupedLiveWallpaperService`; after unlocking, the wallpaper must show the
+  last photo (not black, not the placeholder), and `dumpsys wallpaper` must show
+  a live connection to our component.
+- **R12 / `RSTR-4`** — kill the wallpaper service while the component stays
+  bound (for example `adb shell am kill <app package>`), reopen Aves: the page
+  must report the wallpaper as not playing and the restore strip must offer the
+  picker. Setting the current group as wallpaper must open the system picker
+  instead of claiming success.
 - **R3** — tap the wallpaper quickly twice while the next slot is still baking;
   both steps must land.
 - **R2** — return to the home screen after the wallpaper was hidden; it must show

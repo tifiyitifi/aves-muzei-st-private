@@ -15,6 +15,13 @@ abstract interface class WallpaperEngineConnection {
   /// Whether the grouped service is the current system wallpaper.
   Future<bool> isActive();
 
+  /// Whether the bound service is actually alive.
+  ///
+  /// [isActive] only reports the system binding, which survives a crashed
+  /// service (a reboot before the unlock), so the page asks both before it
+  /// calls the wallpaper playing.
+  Future<bool> isRunning();
+
   /// Where the wallpaper is bound and whether the launcher can pan it.
   Future<WallpaperCapability> capability();
 
@@ -150,6 +157,7 @@ abstract interface class WallpaperEngineConnection {
 class WallpaperEngineLink {
   WallpaperEngineConnection? _connection;
   bool _active = false;
+  bool _running = false;
   bool _disabled = false;
   bool _notification = true;
 
@@ -159,6 +167,10 @@ class WallpaperEngineLink {
   /// Whether the grouped wallpaper is the system wallpaper, as of the last
   /// [refreshActive].
   bool get isActive => isAttached && _active;
+
+  /// Whether the bound wallpaper service is alive, as of the last
+  /// [refreshActive].
+  bool get isRunning => isAttached && _running;
 
   /// Whether the grouped wallpaper is explicitly turned off.
   bool get isDisabled => _disabled;
@@ -170,8 +182,9 @@ class WallpaperEngineLink {
   /// Whether the grouped wallpaper is on screen and following its group.
   ///
   /// A disabled feature keeps its last frame, so it is not "playing" even while
-  /// its service is still the system wallpaper.
-  bool get isPlaying => isActive && !_disabled;
+  /// its service is still the system wallpaper. A bound but dead service is not
+  /// playing either: the component outlives a crash.
+  bool get isPlaying => isActive && isRunning && !_disabled;
 
   void attach(WallpaperEngineConnection connection) {
     _connection = connection;
@@ -180,6 +193,7 @@ class WallpaperEngineLink {
   void detach() {
     _connection = null;
     _active = false;
+    _running = false;
     _disabled = false;
   }
 
@@ -193,10 +207,14 @@ class WallpaperEngineLink {
     }
     try {
       _active = await connection.isActive();
+      // A bound service can still be dead (a reboot crash), so liveness is
+      // asked only when the binding exists.
+      _running = _active && await connection.isRunning();
     } catch (_) {
       // A failed probe is "not active": the page then explains why instead of
       // offering a sync that cannot apply anything.
       _active = false;
+      _running = false;
     }
     return _active;
   }

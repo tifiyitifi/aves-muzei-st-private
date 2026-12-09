@@ -78,6 +78,21 @@ void main() {
     expect(await link.refreshRestoreOffer(), isFalse);
   });
 
+  test('a bound service that is not running is not playing', () async {
+    link.attach(connection);
+    await link.refreshActive();
+    await link.refreshDisabled();
+    expect(link.isActive, isTrue);
+    expect(link.isPlaying, isTrue);
+
+    // The component stays bound after a crash, so liveness is its own answer.
+    connection.running = false;
+    await link.refreshActive();
+    expect(link.isActive, isTrue);
+    expect(link.isRunning, isFalse);
+    expect(link.isPlaying, isFalse);
+  });
+
   test('playing needs both the service on screen and the feature on', () async {
     link.attach(connection);
     await link.refreshActive();
@@ -163,6 +178,7 @@ void main() {
 
 class _FakeConnection implements WallpaperEngineConnection {
   bool active = true;
+  bool running = true;
   bool disabled = false;
   Object? error;
   int prepares = 0;
@@ -174,6 +190,13 @@ class _FakeConnection implements WallpaperEngineConnection {
     final failure = error;
     if (failure != null) throw failure;
     return active;
+  }
+
+  @override
+  Future<bool> isRunning() async {
+    final failure = error;
+    if (failure != null) throw failure;
+    return running;
   }
 
   @override

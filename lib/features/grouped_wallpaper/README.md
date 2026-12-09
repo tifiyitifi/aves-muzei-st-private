@@ -1200,29 +1200,48 @@ AOSP rebinds the component when the package is replaced, but some OEM builds
 stops the wallpaper. Nothing in the app can rebind it silently:
 `SET_WALLPAPER_COMPONENT` is `signature|privileged`, and a normal install is
 refused with a `SecurityException` even through reflection. Muzei answers the
-same problem the same way, by checking on entry and offering one tap to re-apply;
-it has no boot or package-replaced receiver either.
+same problem the same way, by checking on entry and offering one tap to re-apply.
+
+A reboot is the other moment the component can outlive its service: the live
+wallpaper is `directBootAware` and starts before the first unlock, when
+credential-encrypted files and preferences are unavailable. `onCreate` therefore
+only does storage-free work before the unlock and registers
+`ACTION_USER_UNLOCKED`; after it, the restore bookkeeping, the bar and a renderer
+reload run. Reading the prefs in the boot window used to crash the service and
+leave a black wallpaper (`recurrences.md` R12).
 
 So the restore has two channels, and both start from one decision:
 
-- `GroupedWallpaperRestore.restoreIfLost` runs from `MainActivity.onCreate` (a
+- `GroupedWallpaperRestore.restoreOnStart` runs from `MainActivity.onCreate` (a
   force-stopped package receives no `MY_PACKAGE_REPLACED`, and MIUI does not
-  deliver it either) and from the receiver on builds that do. Where the
+  deliver it either), `restoreAfterReplace` from the `MY_PACKAGE_REPLACED`
+  receiver and `restoreOnBoot` from the `BOOT_COMPLETED` one. Where the
   permission happens to be granted it binds the component; otherwise it posts a
   one-tap notification.
 - `GroupedWallpaperRestore.restoreOffer` is the same decision, side-effect free,
   exposed on the channel and polled by `GroupedWallpaperRestoreNotice`. It drives
   `GroupedWallpaperRestoreBody`, the strip on the collection and filter-grid
-  pages, because an OEM that resets a wallpaper also tends to silence the app's
-  notifications (MIUI: every post of this app muted), so a notification is not
-  what the user reads. Applying from the strip opens the system picker; the
-  answer is re-read on every resume, so a committed switch drops the strip.
+  pages (including the wallpaper group page), because an OEM that resets a
+  wallpaper also tends to silence the app's notifications (MIUI: every post of
+  this app muted), so a notification is not what the user reads. Applying from
+  the strip opens the system picker; the answer is re-read on every resume and
+  when the wallpaper page refreshes its engine, so a committed switch drops the
+  strip.
 
 The decision only fires when the wallpaper was in use (`state.json` recent and
-not `disabled`), the component is not ours, no *other* live wallpaper is bound,
-and no static wallpaper file exists. That last pair is what keeps the
-notice from nagging a user who picked another wallpaper, and the OEM's fallback
-is distinguishable because after a reset the system keeps no wallpaper file.
+not `disabled`), and then:
+- the component is bound to our service but the service is not running (a
+  reboot crash keeps the binding) — offer the picker;
+- no live wallpaper is bound and no static wallpaper file exists (the OEM's
+  reset leaves no file, while a static photo is the user's own choice) — offer
+  the picker;
+- anything else, including *another* live wallpaper or a static photo, is the
+  user's choice and is left alone.
+
+`isActive` stays "the system binds us" and `isRunning` is "the service is
+alive": the page needs both before it calls the wallpaper playing, and setting
+the current group as wallpaper opens the picker when either is false instead of
+claiming success.
 
 The headless path is shared with Muzei instead: `features/live_wallpaper_refill/`
 owns the `vm:entry-point` isolate, the warm engine and the WorkManager chain, and

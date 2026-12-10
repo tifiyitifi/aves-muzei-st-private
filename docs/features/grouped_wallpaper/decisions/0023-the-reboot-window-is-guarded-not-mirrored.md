@@ -2,6 +2,9 @@
 
 Date: 2026-12-10
 
+Superseded by `0025` for the "no pre-unlock frame" part: the guard stays, the
+placeholder does not.
+
 ## Context
 
 The grouped wallpaper service is `directBootAware`, like Muzei's, so a reboot

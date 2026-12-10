@@ -1212,6 +1212,15 @@ auto-switch instant, the network/clock signals and WorkManager enqueueing are
 skipped until the unlock. Reading that storage in the boot window used to crash
 the service twice and leave a black wallpaper (`recurrences.md` R12).
 
+The lock screen still needs a frame in that window, so Dart mirrors **one file**
+into device-protected storage after every state write: the image the lock screen
+draws (`state.lock` for a split group, otherwise the current photo's lock effect),
+copied — never re-encoded — as `boot.webp` beside a small `boot.json`. The
+renderer draws it while `state.json` is unreadable and drops the texture once the
+real state loads; a state with no photo deletes the snapshot. It is exactly what
+the keyguard would show anyway, so it adds no exposure, and it is one file rather
+than a second copy of the queue (`decisions/0025`).
+
 So the restore has two channels, and both start from one decision:
 
 - `GroupedWallpaperRestore.restoreOnStart` runs from `MainActivity.onCreate` (a
@@ -1250,6 +1259,13 @@ the lock surface still held our dead component.
 alive": the page needs both before it calls the wallpaper playing, and setting
 the current group as wallpaper opens the picker when either is false instead of
 claiming success.
+
+The offer carries a **reason** (`stopped` / `partial`) so the strip names what
+happened. `partial` is the surface split ROMs produce: the service runs, but the
+system draws it on the lock screen only. That case also gets a permanent
+「Re-enable grouped wallpaper」 entry in the group page's menu, and 「Set current
+group as wallpaper」 opens the picker instead of reporting success, so the user
+never has to find the OEM's wallpaper settings.
 
 The headless path is shared with Muzei instead: `features/live_wallpaper_refill/`
 owns the `vm:entry-point` isolate, the warm engine and the WorkManager chain, and

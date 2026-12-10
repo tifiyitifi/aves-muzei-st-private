@@ -1,3 +1,4 @@
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_restore_reason.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_engine_link.dart';
 import 'package:flutter/foundation.dart';
 
@@ -17,6 +18,7 @@ class GroupedWallpaperRestoreNotice extends ChangeNotifier {
   final WallpaperEngineLink _link;
   bool _offered = false;
   bool _dismissed = false;
+  GroupedWallpaperRestoreReason _reason = GroupedWallpaperRestoreReason.none;
 
   new({WallpaperEngineLink? link}) : _link = link ?? wallpaperEngineLink;
 
@@ -26,11 +28,16 @@ class GroupedWallpaperRestoreNotice extends ChangeNotifier {
   /// ([refresh] answering true after it answered false) is a new event.
   bool get isOffered => _offered && !_dismissed;
 
+  /// Why the notice is offered, so it can name what went wrong.
+  GroupedWallpaperRestoreReason get reason => _reason;
+
   /// Re-asks the platform and notifies when the answer changed.
   Future<void> refresh() async {
     final offered = await _link.refreshRestoreOffer();
-    if (offered == _offered) return;
+    final reason = _link.restoreReason;
+    if (offered == _offered && reason == _reason) return;
     _offered = offered;
+    _reason = reason;
     if (offered) _dismissed = false;
     notifyListeners();
   }

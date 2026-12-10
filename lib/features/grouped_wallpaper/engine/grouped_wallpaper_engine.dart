@@ -19,6 +19,7 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_re
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_gestures.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_limit.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_restore_reason.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_ordering.dart';
@@ -135,6 +136,10 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     final root = await platform.stateRoot();
     if (root == null) return;
     final store = GroupedWallpaperStateStore(Directory(root));
+    // Device-protected storage, readable before the first unlock: the snapshot
+    // there is what the lock screen draws until this root becomes readable.
+    final bootRoot = await platform.bootRoot();
+    if (bootRoot != null) store.bootDir = Directory(bootRoot);
     await store.ensureLayout();
     // A crash or a kill leaves its staging file behind, and the frame cache only
     // deletes whole directories, so a kept key would keep the garbage forever.
@@ -184,6 +189,9 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
 
   @override
   Future<bool> restoreOffer() => platform.restoreOffer();
+
+  @override
+  Future<GroupedWallpaperRestoreReason> restoreReason() => platform.restoreReason();
 
   @override
   Future<bool> isDisabled() async => (await planStore.load()).disabled;

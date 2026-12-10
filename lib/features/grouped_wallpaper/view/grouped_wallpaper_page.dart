@@ -124,6 +124,7 @@ enum _PageAction {
   closePage,
   syncNow,
   setCurrentAsWallpaper,
+  reapplyWallpaper,
   disableWallpaper,
   viewCurrent,
   history,
@@ -1688,6 +1689,16 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
                     : null)
               : l10n.wallpaperGroupEngineUnavailable,
         ),
+      // The system picker is the only way to bind the wallpaper, and some ROMs
+      // bind it to the lock screen only. This entry is always here, so the user
+      // never has to find the OEM's wallpaper settings themselves.
+      _actionItem(
+        _PageAction.reapplyWallpaper,
+        AIcons.wallpaperPlaying,
+        l10n.wallpaperGroupReapply,
+        enabled: wallpaperEngineLink.isAttached,
+        subtitle: _capability.host == WallpaperHost.lock ? l10n.wallpaperGroupStatusLockOnly : null,
+      ),
       _actionItem(
         _PageAction.syncNow,
         AIcons.sync,
@@ -1770,6 +1781,8 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
         await _syncNow();
       case _PageAction.setCurrentAsWallpaper:
         if (group != null) await _setCurrentAsWallpaper(group);
+      case _PageAction.reapplyWallpaper:
+        await _setWallpaper();
       case _PageAction.disableWallpaper:
         await _disableWallpaper();
       case _PageAction.viewCurrent:
@@ -1901,9 +1914,10 @@ class _GroupedWallpaperPageState extends State<GroupedWallpaperPage> with Widget
     final result = await wallpaperEngineLink.prepare();
     await _refreshEngine();
     if (!mounted) return;
-    // A bound but dead service keeps `isActive` true while nothing draws, so
-    // the picker is the only way to bring the wallpaper back.
-    if (!wallpaperEngineLink.isActive || !wallpaperEngineLink.isRunning) {
+    // A bound but dead service keeps `isActive` true while nothing draws, and a
+    // ROM can bind the service to the lock screen only: the picker is the only
+    // way to bring the wallpaper back on every surface the user expects.
+    if (!wallpaperEngineLink.isActive || !wallpaperEngineLink.isRunning || _capability.host == WallpaperHost.lock) {
       await _setWallpaper();
       return;
     }

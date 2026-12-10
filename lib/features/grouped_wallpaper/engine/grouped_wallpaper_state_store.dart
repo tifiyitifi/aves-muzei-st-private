@@ -72,11 +72,25 @@ class GroupedWallpaperStateStore {
   static const String framesDirName = 'frames';
   static const String frameMetaFileName = 'frame.json';
 
+  /// The pre-unlock snapshot, in device-protected storage.
+  static const String bootPhotoFileName = 'boot.webp';
+  static const String bootMetaFileName = 'boot.json';
+
   /// Serializes the Dart writers (the page and the headless refill) across
   /// isolates. The native renderer owns `runtime.json` and does not take it.
   static const String lockFileName = 'writer.lock';
 
   final Directory root;
+
+  /// Where the pre-unlock snapshot is mirrored, or null on a host without the
+  /// direct-boot service.
+  ///
+  /// The snapshot is one small file in **device-protected** storage: the
+  /// `directBootAware` service starts before the first unlock, when [root] is
+  /// unreadable, and the lock screen would otherwise show its placeholder. It is
+  /// exactly the frame the lock screen draws (the decoy when the group splits),
+  /// so it exposes nothing the screen behind it does not already show.
+  Directory? bootDir;
 
   /// Nesting depth of [runExclusive] in this isolate.
   int _lockDepth = 0;
@@ -463,6 +477,66 @@ class GroupedWallpaperStateStore {
     }
     await _writeJson(stateFile, state.toJsonMap(), 'state.json');
     groupedWallpaperLog.d('state.write generation=${state.generation} status=${state.status.name} entry=${state.entryId}');
+    await writeBootSnapshot(state);
+  }
+
+  /// Mirrors the frame the lock screen draws into device-protected storage.
+  ///
+  /// A copy, not a new encode: the baked file is already the right pixels, so
+  /// this costs one file write per state change and nothing on the GPU. The
+  /// native renderer reads it only when `state.json` is unreadable, i.e. before
+  /// the first unlock after a reboot. Best effort: a host without a direct-boot
+  /// service, or a full disk, must not fail the bake it belongs to.
+  Future<void> writeBootSnapshot(GroupedWallpaperState state) async {
+    final dir = bootDir;
+    if (dir == null) return;
+    final photo = state.lockScreenPhoto;
+    final entryId = state.lockScreenEntryId;
+    final bootPhoto = File(p.join(dir.path, bootPhotoFileName));
+    final bootMeta = File(p.join(dir.path, bootMetaFileName));
+    try {
+      if (photo == null || entryId == null) {
+        // Nothing to draw: keeping an old snapshot would show a photo the
+        // wallpaper no longer has.
+        await _deleteQuietly(bootPhoto);
+        await _deleteQuietly(bootMeta);
+        return;
+      }
+      final source = File(p.join(root.path, photo));
+      if (!await source.exists()) {
+        // The renderer's own cache eviction can remove a frame still named by
+        // the state; the previous snapshot is closer than no frame at all.
+        return;
+      }
+      await dir.create(recursive: true);
+      final tmp = File(p.join(dir.path, '$bootPhotoFileName.${DateTime.now().microsecondsSinceEpoch}.tmp'));
+      try {
+        await source.copy(tmp.path);
+        await _replace(tmp, bootPhoto);
+      } catch (_) {
+        await _deleteQuietly(tmp);
+        rethrow;
+      }
+      await _writeBootJson(bootMeta, {
+        'version': 1,
+        'entryId': entryId,
+        'photo': photo,
+        'generation': state.generation,
+      });
+    } catch (error, stack) {
+      groupedWallpaperLog.w('failed to write the boot snapshot', error, stack);
+    }
+  }
+
+  Future<void> _writeBootJson(File target, Map<String, Object?> json) async {
+    final tmp = File('${target.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
+    try {
+      await tmp.writeAsString(jsonEncode(json), flush: true);
+      await _replace(tmp, target);
+    } catch (_) {
+      await _deleteQuietly(tmp);
+      rethrow;
+    }
   }
 
   /// Removes the photos of slots that are no longer part of the queue.

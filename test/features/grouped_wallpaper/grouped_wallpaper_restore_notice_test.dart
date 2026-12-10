@@ -3,6 +3,7 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_re
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_restore_reason.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_capability.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
@@ -91,6 +92,17 @@ void main() {
     expect(notifications, 2);
   });
 
+  test('a partial loss is offered with its own reason', () async {
+    link.attach(connection);
+    connection.offer = true;
+    connection.reason = GroupedWallpaperRestoreReason.partial;
+
+    await notice.refresh();
+
+    expect(notice.isOffered, isTrue);
+    expect(notice.reason, GroupedWallpaperRestoreReason.partial);
+  });
+
   test('re-applying opens the system picker', () async {
     link.attach(connection);
 
@@ -102,6 +114,7 @@ void main() {
 class _FakeConnection implements WallpaperEngineConnection {
   bool offer = false;
   bool chooserOpened = false;
+  GroupedWallpaperRestoreReason reason = GroupedWallpaperRestoreReason.stopped;
 
   @override
   Future<bool> isActive() async => false;
@@ -114,6 +127,9 @@ class _FakeConnection implements WallpaperEngineConnection {
 
   @override
   Future<bool> restoreOffer() async => offer;
+
+  @override
+  Future<GroupedWallpaperRestoreReason> restoreReason() async => offer ? reason : GroupedWallpaperRestoreReason.none;
 
   @override
   Future<bool> openChooser() async {

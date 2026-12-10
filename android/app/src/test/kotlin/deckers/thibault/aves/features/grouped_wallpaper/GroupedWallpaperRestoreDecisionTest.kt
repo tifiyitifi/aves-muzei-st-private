@@ -17,167 +17,83 @@
 package deckers.thibault.aves.features.grouped_wallpaper
 
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * `restoreBinding` / `shouldOfferRestore`: when a lost wallpaper is offered back.
+ * `restoreReasonFor`: when the app offers the grouped wallpaper back, and why.
  *
  * A reboot can leave the component bound while its service crashed before the
- * unlock, and an OEM reset leaves its own live wallpaper behind; the app must
- * tell those from a wallpaper the user picked.
+ * unlock, a ROM can bind the service to one surface only, and an OEM reset
+ * leaves its own live wallpaper behind; the notice must tell those apart from a
+ * wallpaper the user picked.
  */
 class GroupedWallpaperRestoreDecisionTest {
+    private fun reason(
+        oursOnSystem: Boolean = false,
+        oursOnLock: Boolean = false,
+        running: Boolean = false,
+        inUse: Boolean = true,
+        otherUser: Boolean = false,
+        staticWallpaper: Boolean = false,
+    ) = restoreReasonFor(oursOnSystem, oursOnLock, running, inUse, otherUser, staticWallpaper)
+
     @Test
-    fun `a bound service that is not running is offered back`() {
-        assertTrue(
-            shouldOfferRestore(
-                binding = RestoreBinding.ours,
-                serviceRunning = false,
-                inUse = true,
-                staticWallpaper = false,
-            ),
-        )
+    fun `a bound service that is not running is stopped`() {
+        assertEquals(RestoreReason.stopped, reason(oursOnLock = true))
     }
 
     @Test
-    fun `a healthy bound service is not offered`() {
-        assertFalse(
-            shouldOfferRestore(
-                binding = RestoreBinding.ours,
-                serviceRunning = true,
-                inUse = true,
-                staticWallpaper = false,
-            ),
-        )
+    fun `a healthy wallpaper on both surfaces offers nothing`() {
+        assertEquals(RestoreReason.none, reason(oursOnSystem = true, oursOnLock = true, running = true))
     }
 
     @Test
-    fun `a dead service that never played is not offered`() {
-        assertFalse(
-            shouldOfferRestore(
-                binding = RestoreBinding.ours,
-                serviceRunning = false,
-                inUse = false,
-                staticWallpaper = false,
-            ),
-        )
+    fun `a dead service that never played offers nothing`() {
+        assertEquals(RestoreReason.none, reason(oursOnLock = true, inUse = false))
     }
 
     @Test
-    fun `another live wallpaper installed by the user is their choice`() {
-        assertFalse(
-            shouldOfferRestore(
-                binding = RestoreBinding.otherLiveUser,
-                serviceRunning = true,
-                inUse = true,
-                staticWallpaper = false,
-            ),
-        )
+    fun `a lock-only binding is partial, not stopped`() {
+        assertEquals(RestoreReason.partial, reason(oursOnLock = true, running = true))
+    }
+
+    @Test
+    fun `a home-only binding is partial too`() {
+        assertEquals(RestoreReason.partial, reason(oursOnSystem = true, running = true))
+    }
+
+    @Test
+    fun `a user live wallpaper on the other surface is the user's choice`() {
+        assertEquals(RestoreReason.none, reason(oursOnLock = true, running = true, otherUser = true))
+    }
+
+    @Test
+    fun `a turned-off feature is not offered`() {
+        assertEquals(RestoreReason.none, reason(oursOnLock = true, running = true, inUse = false))
     }
 
     @Test
     fun `an OEM live wallpaper is a reset, not a choice`() {
-        assertTrue(
-            shouldOfferRestore(
-                binding = RestoreBinding.otherLiveSystem,
-                serviceRunning = false,
-                inUse = true,
-                staticWallpaper = false,
-            ),
-        )
+        assertEquals(RestoreReason.stopped, reason())
     }
 
     @Test
-    fun `an OEM reset with no static wallpaper is offered back`() {
-        assertTrue(
-            shouldOfferRestore(
-                binding = RestoreBinding.none,
-                serviceRunning = false,
-                inUse = true,
-                staticWallpaper = false,
-            ),
-        )
+    fun `an OEM reset with no static wallpaper is stopped`() {
+        assertEquals(RestoreReason.stopped, reason())
     }
 
     @Test
     fun `a static photo is the user's choice`() {
-        assertFalse(
-            shouldOfferRestore(
-                binding = RestoreBinding.none,
-                serviceRunning = false,
-                inUse = true,
-                staticWallpaper = true,
-            ),
-        )
+        assertEquals(RestoreReason.none, reason(staticWallpaper = true))
     }
 
     @Test
-    fun `a wallpaper that never played is not offered`() {
-        assertFalse(
-            shouldOfferRestore(
-                binding = RestoreBinding.none,
-                serviceRunning = false,
-                inUse = false,
-                staticWallpaper = false,
-            ),
-        )
+    fun `a user live wallpaper alone offers nothing`() {
+        assertEquals(RestoreReason.none, reason(otherUser = true))
     }
 
     @Test
-    fun `a dead lock component is ours even when home shows the OEM fallback`() {
-        assertEquals(
-            RestoreBinding.ours,
-            restoreBinding(
-                oursOnSystem = false,
-                oursOnLock = true,
-                liveOnSystem = true,
-                liveOnLock = false,
-                otherIsSystem = true,
-            ),
-        )
-    }
-
-    @Test
-    fun `a system live wallpaper alone is the OEM fallback`() {
-        assertEquals(
-            RestoreBinding.otherLiveSystem,
-            restoreBinding(
-                oursOnSystem = false,
-                oursOnLock = false,
-                liveOnSystem = true,
-                liveOnLock = false,
-                otherIsSystem = true,
-            ),
-        )
-    }
-
-    @Test
-    fun `a user live wallpaper is the user's choice`() {
-        assertEquals(
-            RestoreBinding.otherLiveUser,
-            restoreBinding(
-                oursOnSystem = false,
-                oursOnLock = false,
-                liveOnSystem = true,
-                liveOnLock = false,
-                otherIsSystem = false,
-            ),
-        )
-    }
-
-    @Test
-    fun `no live wallpaper on either surface is none`() {
-        assertEquals(
-            RestoreBinding.none,
-            restoreBinding(
-                oursOnSystem = false,
-                oursOnLock = false,
-                liveOnSystem = false,
-                liveOnLock = false,
-                otherIsSystem = false,
-            ),
-        )
+    fun `a wallpaper that never played offers nothing`() {
+        assertEquals(RestoreReason.none, reason(inUse = false))
     }
 }

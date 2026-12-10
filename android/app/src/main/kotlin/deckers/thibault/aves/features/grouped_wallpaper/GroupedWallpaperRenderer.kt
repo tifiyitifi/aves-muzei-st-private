@@ -110,7 +110,10 @@ class GroupedWallpaperRenderer(
 
     /** What the loader thread decoded for one reload. */
     private class LoadedFrame(
-        val state: GroupedWallpaperFileState,
+        /** Null before the first unlock: only the boot snapshot is readable then. */
+        val state: GroupedWallpaperFileState?,
+        /** The pre-unlock snapshot, when the credential-encrypted state was unreadable. */
+        val bootBitmap: Bitmap?,
         val bitmaps: Map<Int, Bitmap>,
         /** The decoy frame decoded for the lock surface, when it changed. */
         val lockBitmap: Bitmap?,
@@ -278,6 +281,19 @@ class GroupedWallpaperRenderer(
 
     private var placeholderTexture = 0
 
+    /**
+     * The pre-unlock snapshot, uploaded while `state.json` is unreadable.
+     *
+     * It is the frame the lock screen drew last, mirrored into device-protected
+     * storage, so a reboot shows the wallpaper instead of the placeholder. A
+     * real reload replaces it as soon as the credential-encrypted state can be
+     * read.
+     */
+    private var bootTexture = 0
+
+    /** Width/height of the snapshot, so it is never stretched to the surface. */
+    private var bootAspect = 1f
+
     private val texCoords = FloatArray(8)
 
     private val fullVertexBuffer: FloatBuffer = ByteBuffer
@@ -380,6 +396,11 @@ class GroupedWallpaperRenderer(
         // must not be drawn from a dead id.
         val fade = fading
         if (fade != null && !GLES20.glIsTexture(fade.slot.texture)) fading = null
+        // The pre-unlock snapshot belongs to the same context.
+        if (bootTexture != 0 && !GLES20.glIsTexture(bootTexture)) {
+            bootTexture = 0
+            bootAspect = 1f
+        }
         return lost
     }
 
@@ -426,6 +447,11 @@ class GroupedWallpaperRenderer(
             val decoy = lockUploaded
             if (decoy != null) {
                 drawSlot(decoy, alpha = 1f)
+            } else if (bootTexture != 0) {
+                // Pre-unlock: the mirrored snapshot is the decoy the lock screen
+                // drew last, so it is the honest frame to show until the state
+                // becomes readable.
+                drawBoot()
             } else if (placeholderTexture != 0) {
                 drawQuad(placeholderVertexBuffer, placeholderTexCoords, placeholderTexture, alpha = 1f)
             }
@@ -450,9 +476,18 @@ class GroupedWallpaperRenderer(
         }
         if (current != null) {
             drawSlot(current, alpha = 1f)
+        } else if (bootTexture != 0) {
+            drawBoot()
         } else if (placeholderTexture != 0) {
             drawQuad(placeholderVertexBuffer, placeholderTexCoords, placeholderTexture, alpha = 1f)
         }
+    }
+
+    /** Draws the pre-unlock snapshot with the same pan window as a slot. */
+    private fun drawBoot() {
+        GroupedWallpaperViewport.texCoords(texCoords, bootAspect, viewWidth.toFloat() / viewHeight.toFloat(), if (lockScreenVisible) 0.5f else offsetX)
+        texCoordBuffer.put(texCoords).position(0)
+        drawQuad(fullVertexBuffer, texCoordBuffer, bootTexture, alpha = 1f)
     }
 
     /**
@@ -709,7 +744,16 @@ class GroupedWallpaperRenderer(
             onScreen = uploaded
         }
         val lockScreen = lockScreenVisible
-        val state = GroupedWallpaperStateFile.read(context) ?: return null
+        val state = GroupedWallpaperStateFile.read(context)
+        if (state == null) {
+            // Before the first unlock the credential-encrypted state cannot be
+            // read, so the mirrored snapshot is the only frame there is. It is
+            // exactly the photo the lock screen drew last, so nothing private is
+            // revealed that the screen behind the keyguard would not show.
+            val boot = if (bootTexture == 0) GroupedWallpaperStateFile.bootPhotoFile(context)?.let(::decode) else null
+            Log.d(TAG, "reload.boot hasFrame=${boot != null}")
+            return LoadedFrame(state = null, bootBitmap = boot, bitmaps = emptyMap(), lockBitmap = null, lockEntryId = -1, lockPhoto = "", epoch = epoch, lockScreen = lockScreen)
+        }
         val bitmaps = mutableMapOf<Int, Bitmap>()
         val skipped = mutableListOf<Int>()
         val failed = mutableListOf<Int>()
@@ -767,7 +811,7 @@ class GroupedWallpaperRenderer(
         // went back a photo; the reload log makes the difference between "skipped
         // because it is already on the GPU" and "nothing decoded" readable.
         Log.d(TAG, "reload.loaded epoch=$epoch stateGen=${state.generation} skip=$skipped decode=${bitmaps.keys.sorted()} failed=$failed lock=${lockBitmap != null}")
-        return LoadedFrame(state, bitmaps, lockBitmap, lockFrame?.entryId ?: -1, lockFrame?.photo ?: "", epoch, lockScreen)
+        return LoadedFrame(state, null, bitmaps, lockBitmap, lockFrame?.entryId ?: -1, lockFrame?.photo ?: "", epoch, lockScreen)
     }
 
     private fun decode(file: File): Bitmap? = try {
@@ -792,9 +836,44 @@ class GroupedWallpaperRenderer(
         null
     }
 
+    /** Uploads the pre-unlock snapshot, or re-renders when there is none. */
+    private fun uploadBoot(bitmap: Bitmap?) {
+        if (bitmap == null) {
+            requestRender()
+            return
+        }
+        try {
+            bootAspect = aspectOf(bitmap)
+            if (bootTexture == 0) {
+                bootTexture = createTexture(bitmap)
+            } else {
+                upload(bootTexture, bitmap)
+            }
+            Log.d(TAG, "boot.uploaded")
+        } finally {
+            bitmap.recycle()
+        }
+        requestRender()
+    }
+
     private fun consumePending() {
         val loaded = pending ?: return
         pending = null
+        val loadedState = loaded.state
+        if (loadedState == null) {
+            // Pre-unlock: there is no state to adopt and no queue to publish, so
+            // only the snapshot goes up. The next reload after the unlock takes
+            // the normal path.
+            uploadBoot(loaded.bootBitmap)
+            return
+        }
+        // The real state is readable again: the snapshot has done its job and
+        // must not compete with the queue for memory.
+        if (bootTexture != 0) {
+            deleteTexture(bootTexture)
+            bootTexture = 0
+            bootAspect = 1f
+        }
         // A reload can outlive the frames its skips were based on: they were
         // checked against `uploaded` from a context that no longer draws. The
         // decoded bitmaps themselves do not belong to any context, so they are
@@ -817,13 +896,13 @@ class GroupedWallpaperRenderer(
             // A reload can race a writer and read a file older than the state
             // already on screen; adopting it would make retention treat the
             // newer slots as garbage.
-            stale = GroupedDisplay.isStaleGeneration(loaded.state.generation, previousGeneration)
+            stale = GroupedDisplay.isStaleGeneration(loadedState.generation, previousGeneration)
             if (stale) {
-                next = loaded.state
+                next = loadedState
             } else {
                 // A newer state can still point at the slot a local promotion
                 // just left; keep what is on screen instead of rewinding to it.
-                next = keepDisplayedSlot(loaded.state, previousState)
+                next = keepDisplayedSlot(loadedState, previousState)
                 state = next
             }
         }
@@ -832,7 +911,7 @@ class GroupedWallpaperRenderer(
             // chase; keeping the current frame is better than rewinding.
             loaded.bitmaps.values.forEach { it.recycle() }
             loaded.lockBitmap?.recycle()
-            Log.d(TAG, "reload.discard reason=generation loaded=${loaded.state.generation} current=$previousGeneration")
+            Log.d(TAG, "reload.discard reason=generation loaded=${loadedState.generation} current=$previousGeneration")
             return
         }
 

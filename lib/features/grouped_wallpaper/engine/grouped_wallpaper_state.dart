@@ -798,6 +798,22 @@ class GroupedWallpaperState extends Equatable {
   /// Whether the lock screen draws its own frame.
   bool get hasLock => lock != null;
 
+  /// The image the lock screen draws from this state, as a root-relative path.
+  ///
+  /// A split group draws its decoy; a joined one draws the current photo with
+  /// the lock effect. The pre-unlock snapshot copies exactly this file, so the
+  /// boot-time lock screen shows what the unlocked one would.
+  String? get lockScreenPhoto {
+    final decoy = lock;
+    if (decoy != null) return decoy.photo;
+    final slot = currentSlot;
+    if (slot == null) return null;
+    return slot.effectLock.isNotEmpty ? slot.effectLock : slot.photo;
+  }
+
+  /// The entry of [lockScreenPhoto], or null when there is nothing to draw.
+  int? get lockScreenEntryId => lock?.entryId ?? currentSlot?.entryId;
+
   int? get lockEntryId => lock?.entryId;
 
   String get lockTitle => lock?.title ?? '';

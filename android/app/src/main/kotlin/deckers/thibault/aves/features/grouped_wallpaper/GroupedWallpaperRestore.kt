@@ -27,70 +27,57 @@ import android.os.UserManager
 import android.util.Log
 
 /**
- * What the platform reports for the wallpaper binding, for [shouldOfferRestore].
+ * Why the app should offer the grouped wallpaper back.
+ *
+ * The names travel across the channel, so the notice can word the offer instead
+ * of always claiming the wallpaper "stopped".
+ */
+enum class RestoreReason(val wire: String) {
+    /** Nothing to offer. */
+    none("none"),
+
+    /** The wallpaper is gone from every surface. */
+    stopped("stopped"),
+
+    /** The service is alive but the system draws it on one surface only. */
+    partial("partial"),
+}
+
+/**
+ * One pure decision over the platform facts.
  *
  * Live wallpapers are separate per surface from Android 14, and an OEM reset
- * leaves its own live wallpaper behind, so "another live wallpaper" alone does
- * not mean the user picked it.
+ * leaves its own live wallpaper behind, so "the other surface shows another
+ * wallpaper" alone does not mean the user chose it:
+ * - ours but not running: the component survived while its engine did not (a
+ *   reboot crash), on either surface; offer when a baked state says it played;
+ * - ours and running on one surface only: the ROM bound it there and left the
+ *   other surface to its fallback, so the offer names that, unless the other
+ *   surface is a live wallpaper the user installed;
+ * - ours on both and running: nothing to do;
+ * - ours nowhere: another live wallpaper the user installed is their choice; a
+ *   system one is the OEM's fallback and is offered, and so is a reset that left
+ *   no static photo behind.
  */
-internal enum class RestoreBinding {
-    /** No live wallpaper is bound. */
-    none,
-
-    /** The grouped wallpaper service is the bound component. */
-    ours,
-
-    /** Another live wallpaper is bound, and it belongs to the system image. */
-    otherLiveSystem,
-
-    /** Another live wallpaper is bound, and the user installed it. */
-    otherLiveUser,
-}
-
-/**
- * Resolves the binding from the two wallpaper surfaces.
- *
- * Ours wins over anything on the other surface: a dead grouped component on
- * the lock screen is still our loss when the home surface shows the OEM
- * fallback. Only when ours is nowhere does the other wallpaper's ownership
- * decide: a system package is the OEM's fallback, anything else is the user's.
- */
-internal fun restoreBinding(
+internal fun restoreReasonFor(
     oursOnSystem: Boolean,
     oursOnLock: Boolean,
-    liveOnSystem: Boolean,
-    liveOnLock: Boolean,
-    otherIsSystem: Boolean,
-): RestoreBinding = when {
-    oursOnSystem || oursOnLock -> RestoreBinding.ours
-    liveOnSystem || liveOnLock -> if (otherIsSystem) RestoreBinding.otherLiveSystem else RestoreBinding.otherLiveUser
-    else -> RestoreBinding.none
-}
-
-/**
- * Whether a lost wallpaper should be offered back.
- *
- * One pure decision, so the boot, package-replace and in-app paths cannot
- * disagree, and so the combinations can be tested without a device:
- * - ours but not running: the component survived while its engine did not
- *   (a reboot crash), on either surface; only offer when a baked state says it
- *   was playing;
- * - another live wallpaper from the system image: the OEM's fallback after a
- *   reset, so the loss is ours too;
- * - another live wallpaper the user installed: their own choice, never offer;
- * - no live wallpaper: the OEM reset is ours unless a static photo, which is
- *   also the user's own choice, is left behind.
- */
-internal fun shouldOfferRestore(
-    binding: RestoreBinding,
     serviceRunning: Boolean,
     inUse: Boolean,
+    otherIsUserLive: Boolean,
     staticWallpaper: Boolean,
-): Boolean = when (binding) {
-    RestoreBinding.ours -> !serviceRunning && inUse
-    RestoreBinding.otherLiveSystem -> inUse
-    RestoreBinding.otherLiveUser -> false
-    RestoreBinding.none -> inUse && !staticWallpaper
+): RestoreReason {
+    if (!oursOnSystem && !oursOnLock) {
+        if (!inUse || otherIsUserLive) return RestoreReason.none
+        // A static photo is also the user's own choice; the OEM's reset leaves
+        // no wallpaper file behind.
+        if (staticWallpaper) return RestoreReason.none
+        return RestoreReason.stopped
+    }
+    if (!serviceRunning) return if (inUse) RestoreReason.stopped else RestoreReason.none
+    if (oursOnSystem && oursOnLock) return RestoreReason.none
+    if (!inUse || otherIsUserLive) return RestoreReason.none
+    return RestoreReason.partial
 }
 
 /**
@@ -173,7 +160,15 @@ object GroupedWallpaperRestore {
      *
      * Side-effect free, so the app can re-ask every time it comes back.
      */
-    fun restoreOffer(context: Context): Boolean {
+    fun restoreOffer(context: Context): Boolean = restoreReason(context) != RestoreReason.none
+
+    /**
+     * The reason behind [restoreOffer], so the notice can name the loss.
+     *
+     * Side-effect free like the offer itself: the app asks on every return and
+     * the page asks whenever it refreshes its engine.
+     */
+    fun restoreReason(context: Context): RestoreReason {
         val manager = WallpaperManager.getInstance(context)
         val oursName = GroupedLiveWallpaperService::class.java.name
         val system = try {
@@ -186,7 +181,7 @@ object GroupedWallpaperRestore {
             // Without the answer there is no safe decision: guessing could replace
             // a wallpaper the user just chose.
             Log.w(TAG, "restore.stateUnavailable", t)
-            return false
+            return RestoreReason.none
         }
         val lock = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -203,20 +198,17 @@ object GroupedWallpaperRestore {
         val oursOnSystem = system?.serviceName == oursName
         val oursOnLock = lock?.serviceName == oursName
         val running = GroupedLiveWallpaperService.isRunning
-        // The app is opened all the time, so the common case has to stay cheap:
-        // leave before touching the state file or the wallpaper file.
-        if ((oursOnSystem || oursOnLock) && running) return false
-        val otherInfos = listOfNotNull(system, lock).filter { it.serviceName != oursName }
-        val otherIsSystem = otherInfos.isNotEmpty() && otherInfos.all { isSystemPackage(context, it.packageName) }
-        val binding = restoreBinding(oursOnSystem, oursOnLock, system != null, lock != null, otherIsSystem)
+        val otherIsUserLive = listOfNotNull(system, lock)
+            .filter { it.serviceName != oursName }
+            .any { !isSystemPackage(context, it.packageName) }
         // The probe is the only place that sees the platform's answer, so its
         // inputs are logged together: a reset and a wallpaper the user picked
         // are otherwise indistinguishable in a bug report.
         val inUse = wasInUse(context)
-        val static = binding == RestoreBinding.none && hasStaticWallpaper(manager)
-        val offer = shouldOfferRestore(binding, running, inUse, static)
-        Log.i(TAG, "restore.probe system=$system lock=$lock running=$running binding=$binding inUse=$inUse static=$static offer=$offer")
-        return offer
+        val static = if (oursOnSystem || oursOnLock) false else hasStaticWallpaper(manager)
+        val reason = restoreReasonFor(oursOnSystem, oursOnLock, running, inUse, otherIsUserLive, static)
+        Log.i(TAG, "restore.probe system=$system lock=$lock running=$running inUse=$inUse otherUser=$otherIsUserLive static=$static reason=${reason.wire}")
+        return reason
     }
 
     /**
@@ -269,7 +261,12 @@ object GroupedWallpaperRestore {
     fun restoreOnBoot(context: Context): Boolean = restore(context, postHint = true)
 
     private fun restore(context: Context, postHint: Boolean): Boolean {
-        if (!restoreOffer(context)) return false
+        val reason = restoreReason(context)
+        if (reason == RestoreReason.none) return false
+        // The hint's wording is "the wallpaper stopped", which is false for a
+        // partial binding: the lock screen is drawing normally, and the in-app
+        // strip says what is actually missing.
+        val notify = postHint && reason == RestoreReason.stopped
 
         val manager = WallpaperManager.getInstance(context)
         val component = ComponentName(context, GroupedLiveWallpaperService::class.java)
@@ -277,8 +274,8 @@ object GroupedWallpaperRestore {
             // `SET_WALLPAPER_COMPONENT` is a signature|privileged permission, so a
             // normal install can never bind the component itself. Only the
             // background path can notify; the in-app notice covers the rest.
-            Log.i(TAG, "restore.hint silent binding needs a system permission")
-            if (postHint) postHintOnce(context)
+            Log.i(TAG, "restore.hint silent binding needs a system permission reason=${reason.wire}")
+            if (notify) postHintOnce(context)
             return false
         }
 
@@ -291,7 +288,7 @@ object GroupedWallpaperRestore {
         } catch (t: Throwable) {
             // An OEM may still refuse the component; the hint is what is left.
             Log.w(TAG, "restore.failed component=$component", t)
-            if (postHint) postHintOnce(context)
+            if (notify) postHintOnce(context)
             false
         }
     }

@@ -20,6 +20,7 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_restore_reason.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_ordering.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_capability.dart';
@@ -99,7 +100,7 @@ void main() {
   setUp(() async {
     groupedWallpaperEmptyNotice.clearEpisode();
     dir = await Directory.systemTemp.createTemp('aves_grouped_engine_');
-    platform = _FakePlatform(dir.path);
+    platform = _FakePlatform(dir.path)..bootRootValue = '${dir.path}${Platform.pathSeparator}boot';
     baker = _FakeBaker();
     planStore = _FakePlanStore(plan);
     entrySource = _FakeEntrySource();
@@ -139,6 +140,40 @@ void main() {
     expect(platform.syncHandler, isNotNull);
     // Still the system wallpaper: the bar this service may have posted is kept.
     expect(platform.notificationCancels, 0);
+  });
+
+  test('a bake mirrors the frame the lock screen draws for the pre-unlock window', () async {
+    serve(entries(2));
+    await engine.prepare();
+
+    final bootRoot = platform.bootRootValue!;
+    final boot = File('$bootRoot${Platform.pathSeparator}${GroupedWallpaperStateStore.bootPhotoFileName}');
+    final meta = File('$bootRoot${Platform.pathSeparator}${GroupedWallpaperStateStore.bootMetaFileName}');
+    expect(await boot.exists(), isTrue);
+    expect(await meta.exists(), isTrue);
+
+    // The snapshot is a copy of the frame the lock screen would draw, not a
+    // second encode: the pre-unlock screen must show the same pixels.
+    final state = (await store.readState())!;
+    final drawing = File('${dir.path}${Platform.pathSeparator}${state.lockScreenPhoto}');
+    expect(await boot.readAsBytes(), await drawing.readAsBytes());
+    final bootMeta = jsonDecode(await meta.readAsString()) as Map<String, Object?>;
+    expect(bootMeta['entryId'], state.lockScreenEntryId);
+  });
+
+  test('a state with no photo drops the pre-unlock snapshot', () async {
+    serve(entries(2));
+    await engine.prepare();
+    final bootRoot = platform.bootRootValue!;
+    final boot = File('$bootRoot${Platform.pathSeparator}${GroupedWallpaperStateStore.bootPhotoFileName}');
+    expect(await boot.exists(), isTrue);
+
+    // A first-run bake failure has nothing to keep: a snapshot from an earlier
+    // install would show a picture the wallpaper does not have.
+    store.bootDir = Directory(bootRoot);
+    await store.writeState(const GroupedWallpaperState(status: GroupedWallpaperStatus.unavailable, slots: []));
+
+    expect(await boot.exists(), isFalse);
   });
 
   test('attach drops a leftover bar once the wallpaper is no longer ours', () async {
@@ -2403,7 +2438,17 @@ class _FakePlatform implements GroupedWallpaperPlatform {
   bool offer = false;
 
   @override
+  Future<GroupedWallpaperRestoreReason> restoreReason() async => offer ? GroupedWallpaperRestoreReason.stopped : GroupedWallpaperRestoreReason.none;
+
+  @override
   Future<String?> stateRoot() async => root;
+
+  /// The device-protected directory of the pre-unlock snapshot; the tests keep
+  /// it beside the state root so a bake can be checked.
+  String? bootRootValue;
+
+  @override
+  Future<String?> bootRoot() async => bootRootValue;
 
   @override
   Future<Size?> wallpaperSize() async => size;

@@ -121,6 +121,14 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
   with `mService=null`. Opening Aves must still show the restore strip (the
   system live wallpaper is not the user's choice), and applying must open the
   picker. Repeat with a user-installed live wallpaper on one surface: no strip.
+  When the service is alive but bound to one surface, the strip must say the
+  wallpaper is only on the lock screen, and the group page's menu must offer
+  「Re-enable grouped wallpaper」 without going through the OEM settings.
+- **`RSTR-6`** — before unlocking after a reboot, the lock screen must show the
+  photo it showed last, not the placeholder: `adb exec-out screencap -p` captures
+  it, and `adb logcat -s AvesGroupedWallpaper` must show `reload.boot hasFrame=true`
+  then `boot.uploaded`. After the unlock the log must show a `reload.loaded`
+  with the real generation.
 - **R3** — tap the wallpaper quickly twice while the next slot is still baking;
   both steps must land.
 - **R2** — return to the home screen after the wallpaper was hidden; it must show

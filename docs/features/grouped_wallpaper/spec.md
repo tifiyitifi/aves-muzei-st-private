@@ -76,8 +76,9 @@ WHEN an OEM resets or replaces the wallpaper, THE SYSTEM SHALL offer the user a
 one-tap way back and SHALL NOT rebind silently.
 
 WHEN the device restarts before the user unlocks, THE SYSTEM SHALL start the
-wallpaper service without reading credential-encrypted storage, and SHALL
-reload the frame after the unlock.
+wallpaper service without reading credential-encrypted storage, SHALL draw the
+mirrored lock-screen frame instead of its placeholder, and SHALL reload the real
+state after the unlock.
 
 WHEN the wallpaper component is bound but its service is not running, THE SYSTEM
 SHALL treat it as a lost wallpaper and offer to re-apply it.
@@ -86,7 +87,10 @@ WHEN the wallpaper is bound on only one surface, THE SYSTEM SHALL judge the loss
 from that surface and SHALL NOT treat the other surface's live wallpaper as the
 user's choice.
 
-Rules: `RSTR-1`, `RSTR-2`, `RSTR-3`, `RSTR-4`, `RSTR-5`.
+WHEN the wallpaper is running on one surface only, THE SYSTEM SHALL say so and
+SHALL offer to apply it again from the wallpaper page itself.
+
+Rules: `RSTR-1`, `RSTR-2`, `RSTR-3`, `RSTR-4`, `RSTR-5`, `RSTR-6`.
 
 ### FR-8 — The system transitions to and from this wallpaper
 

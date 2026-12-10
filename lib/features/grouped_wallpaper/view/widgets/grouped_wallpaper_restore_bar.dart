@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_restore_reason.dart';
 import 'package:aves/features/grouped_wallpaper/services/grouped_wallpaper_restore_notice.dart';
 import 'package:aves/theme/icons.dart';
 import 'package:aves/widgets/common/extensions/build_context.dart';
@@ -68,7 +69,11 @@ class GroupedWallpaperRestoreBar extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                context.l10n.wallpaperGroupRestoreLost,
+                // The two losses read differently: a stopped wallpaper is gone
+                // everywhere, one that is only on the lock screen still runs.
+                groupedWallpaperRestoreNotice.reason == GroupedWallpaperRestoreReason.partial
+                    ? context.l10n.wallpaperGroupRestorePartial
+                    : context.l10n.wallpaperGroupRestoreLost,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(color: colors.onSecondaryContainer),

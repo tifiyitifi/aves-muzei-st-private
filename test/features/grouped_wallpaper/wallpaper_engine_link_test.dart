@@ -3,6 +3,7 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_re
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_restore_reason.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_capability.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
@@ -209,7 +210,15 @@ class _FakeConnection implements WallpaperEngineConnection {
     return offer;
   }
 
+  @override
+  Future<GroupedWallpaperRestoreReason> restoreReason() async {
+    final failure = error;
+    if (failure != null) throw failure;
+    return offer ? reason : GroupedWallpaperRestoreReason.none;
+  }
+
   bool offer = false;
+  GroupedWallpaperRestoreReason reason = GroupedWallpaperRestoreReason.stopped;
 
   @override
   Future<bool> isDisabled() async => disabled;

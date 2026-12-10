@@ -247,10 +247,20 @@ the rest on `ACTION_USER_UNLOCKED`: the restore hint bookkeeping, the bar and a
 renderer reload, since the first reload read no state. Every engine callback
 that touches CE storage stops in the same window: the seen flags, the
 auto-switch instant, the network/clock signals and WorkManager enqueueing are
-skipped until the unlock, and the unlock path re-registers the signals. The
-lock screen still shows the renderer's placeholder until the unlock; mirroring
-the state into device-protected storage for a pre-unlock frame is deliberately
-not done ([0023](decisions/0023-the-reboot-window-is-guarded-not-mirrored.md)).
+skipped until the unlock, and the unlock path re-registers the signals.
+
+The boot frame is one file, not a mirrored state. Dart copies the image the lock
+screen draws (`state.lock` when the group splits, else the current photo's lock
+effect) into **device-protected** storage after every state write, and the
+renderer draws it while `state.json` is unreadable, then drops it as soon as the
+real state loads. It is a copy, not a second encode, and it exposes exactly what
+the screen behind the keyguard already shows
+([0025](decisions/0025-the-boot-frame-is-one-mirrored-file.md)).
+
+A binding on one surface only is a loss the user can see: the app reports it as
+`partial`, names it in the strip and in the wallpaper page's menu, and offers the
+system picker — never a silent success
+([0024](decisions/0024-a-binding-is-read-on-both-surfaces.md)).
 
 ## The previous-wallpaper transition
 

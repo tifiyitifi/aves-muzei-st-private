@@ -70,6 +70,7 @@ class GroupedWallpaperHandler(
             "isRunning" -> safe(call, result, ::isRunning)
             "capability" -> safe(call, result, ::capability)
             "restoreOffer" -> safe(call, result, ::restoreOffer)
+            "restoreReason" -> safe(call, result, ::restoreReason)
             "reload" -> safe(call, result, ::reload)
             "promotePhoto" -> safe(call, result, ::promotePhoto)
             "openChooser" -> safe(call, result, ::openChooser)
@@ -77,6 +78,7 @@ class GroupedWallpaperHandler(
             "displayedSlot" -> safe(call, result, ::displayedSlot)
             "lockSurfaceStatus" -> safe(call, result, ::lockSurfaceStatus)
             "stateRoot" -> safe(call, result, ::stateRoot)
+            "bootRoot" -> safe(call, result, ::bootRoot)
             "writeFrame" -> defaultScope.launch { safeSuspend(call, result, ::writeFrame) }
             "setRequestHandler" -> safe(call, result, ::setRequestHandler)
             "scheduleAutoAdvance" -> safe(call, result, ::scheduleAutoAdvance)
@@ -216,6 +218,11 @@ class GroupedWallpaperHandler(
      */
     private fun restoreOffer(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
         result.success(GroupedWallpaperRestore.restoreOffer(context))
+    }
+
+    /** The reason behind [restoreOffer], so the notice can word the offer. */
+    private fun restoreReason(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
+        result.success(GroupedWallpaperRestore.restoreReason(context).wire)
     }
 
     private fun reload(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
@@ -380,6 +387,16 @@ class GroupedWallpaperHandler(
 
     private fun stateRoot(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
         result.success(GroupedWallpaperStateFile.ensureRoot(context).absolutePath)
+    }
+
+    /**
+     * The device-protected directory of the pre-unlock snapshot.
+     *
+     * It is the only location the `directBootAware` service can read before the
+     * first unlock; Dart mirrors the lock-screen frame there after every bake.
+     */
+    private fun bootRoot(@Suppress("unused_parameter") call: MethodCall, result: MethodChannel.Result) {
+        result.success(GroupedWallpaperStateFile.ensureBootRoot(context).absolutePath)
     }
 
     /**

@@ -3,6 +3,7 @@ import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_re
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_restore_reason.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_transition.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_capability.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
@@ -27,6 +28,9 @@ abstract interface class WallpaperEngineConnection {
 
   /// Whether the wallpaper was in use and the system dropped it.
   Future<bool> restoreOffer();
+
+  /// Why the wallpaper should be offered back, for the notice's wording.
+  Future<GroupedWallpaperRestoreReason> restoreReason();
 
   /// Whether the grouped wallpaper is explicitly turned off.
   Future<bool> isDisabled();
@@ -160,6 +164,11 @@ class WallpaperEngineLink {
   bool _running = false;
   bool _disabled = false;
   bool _notification = true;
+  GroupedWallpaperRestoreReason _restoreReason = GroupedWallpaperRestoreReason.none;
+
+  /// Why the wallpaper should be offered back, as of the last
+  /// [refreshRestoreOffer].
+  GroupedWallpaperRestoreReason get restoreReason => _restoreReason;
 
   /// Whether the engine is wired to the platform channel.
   bool get isAttached => _connection != null;
@@ -195,6 +204,7 @@ class WallpaperEngineLink {
     _active = false;
     _running = false;
     _disabled = false;
+    _restoreReason = GroupedWallpaperRestoreReason.none;
   }
 
   /// Re-reads whether the grouped service is the current system wallpaper and
@@ -240,14 +250,18 @@ class WallpaperEngineLink {
   /// the user re-applies through the system chooser.
   Future<bool> refreshRestoreOffer() async {
     final connection = _connection;
-    if (connection == null) return false;
+    if (connection == null) {
+      _restoreReason = GroupedWallpaperRestoreReason.none;
+      return false;
+    }
     try {
-      return await connection.restoreOffer();
+      _restoreReason = await connection.restoreReason();
     } catch (_) {
       // Without an answer there is nothing to offer: a wrong notice would send
       // the user to a picker that takes over a wallpaper they did not lose.
-      return false;
+      _restoreReason = GroupedWallpaperRestoreReason.none;
     }
+    return _restoreReason.isOffered;
   }
 
   /// Re-reads the explicit off switch, which the page may have just written.

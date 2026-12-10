@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_state.dart';
 import 'package:aves/features/grouped_wallpaper/log.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_restore_reason.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_capability.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_frame_geometry.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
@@ -52,8 +53,17 @@ abstract interface class GroupedWallpaperPlatform {
   /// wallpaper file tell them apart.
   Future<bool> restoreOffer();
 
+  /// The reason behind [restoreOffer], so the notice can say what happened.
+  Future<GroupedWallpaperRestoreReason> restoreReason();
+
   /// Absolute directory the renderer and Dart share for `state.json`.
   Future<String?> stateRoot();
+
+  /// Absolute device-protected directory holding the pre-unlock snapshot.
+  ///
+  /// It is readable before the first unlock, which is the only window the
+  /// credential-encrypted [stateRoot] is not.
+  Future<String?> bootRoot();
 
   /// Desired wallpaper bitmap size, including the launcher's scrollable width.
   Future<Size?> wallpaperSize();
@@ -171,7 +181,16 @@ class GroupedWallpaperBridge implements GroupedWallpaperPlatform {
   }
 
   @override
+  Future<GroupedWallpaperRestoreReason> restoreReason() async {
+    final raw = await _invoke<String>('restoreReason');
+    return GroupedWallpaperRestoreReason.parse(raw);
+  }
+
+  @override
   Future<String?> stateRoot() => _invoke<String>('stateRoot');
+
+  @override
+  Future<String?> bootRoot() => _invoke<String>('bootRoot');
 
   @override
   Future<Size?> wallpaperSize() async {

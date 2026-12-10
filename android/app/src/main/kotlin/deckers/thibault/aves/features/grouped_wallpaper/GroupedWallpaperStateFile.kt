@@ -281,7 +281,29 @@ object GroupedWallpaperStateFile {
      */
     const val LOCK_REQUEST_FILE_NAME = "lock_request.json"
 
+    /**
+     * The pre-unlock snapshot, in device-protected storage.
+     *
+     * The service is `directBootAware`, so it starts before the first unlock,
+     * when [root] (credential-encrypted) is unreadable. Dart mirrors the frame
+     * the lock screen draws into this directory after every bake, and the
+     * renderer draws it until the real state becomes readable.
+     */
+    const val BOOT_DIR_NAME = "grouped_wallpaper_boot"
+    const val BOOT_PHOTO_FILE_NAME = "boot.webp"
+
     fun root(context: Context): File = File(context.filesDir, DIR_NAME)
+
+    fun bootRoot(context: Context): File = File(context.createDeviceProtectedStorageContext().filesDir, BOOT_DIR_NAME)
+
+    fun ensureBootRoot(context: Context): File {
+        val root = bootRoot(context)
+        if (!root.exists()) root.mkdirs()
+        return root
+    }
+
+    /** The pre-unlock frame, or null when none was mirrored yet. */
+    fun bootPhotoFile(context: Context): File? = File(bootRoot(context), BOOT_PHOTO_FILE_NAME).takeIf { it.isFile }
 
     fun stateFile(context: Context): File = File(root(context), STATE_FILE_NAME)
 

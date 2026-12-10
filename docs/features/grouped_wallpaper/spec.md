@@ -82,7 +82,11 @@ reload the frame after the unlock.
 WHEN the wallpaper component is bound but its service is not running, THE SYSTEM
 SHALL treat it as a lost wallpaper and offer to re-apply it.
 
-Rules: `RSTR-1`, `RSTR-2`, `RSTR-3`, `RSTR-4`.
+WHEN the wallpaper is bound on only one surface, THE SYSTEM SHALL judge the loss
+from that surface and SHALL NOT treat the other surface's live wallpaper as the
+user's choice.
+
+Rules: `RSTR-1`, `RSTR-2`, `RSTR-3`, `RSTR-4`, `RSTR-5`.
 
 ### FR-8 — The system transitions to and from this wallpaper
 

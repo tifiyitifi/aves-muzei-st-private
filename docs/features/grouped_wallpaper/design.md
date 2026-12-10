@@ -232,14 +232,25 @@ still binds us" and `isRunning` (the service's `onCreate`/`onDestroy`) answers
 not running and a recent state says it was playing. Without that pair, "set as
 wallpaper" prepared a frame and reported success while the screen stayed black.
 
+The binding is also per surface from Android 14. `restoreOffer` reads
+`FLAG_SYSTEM` and `FLAG_LOCK`, and ours on either one wins: after a reboot the
+home surface can show the OEM's fallback live wallpaper while the lock surface
+still names our dead component. Only when ours is nowhere does the other live
+wallpaper's package decide: one from the system image is the OEM's fallback,
+one the user installed is their choice. Reading only `wallpaperInfo` (home) made
+every OEM reset look like a wallpaper the user picked.
+
 The service is `directBootAware`, so a reboot starts it before the first unlock,
 when `filesDir` and the default preferences are credential-encrypted. `onCreate`
 does only what is safe in that window (instance, channel, liveness) and resumes
 the rest on `ACTION_USER_UNLOCKED`: the restore hint bookkeeping, the bar and a
-renderer reload, since the first reload read no state. The lock screen still
-shows the renderer's placeholder until the unlock; mirroring the state into
-device-protected storage for a pre-unlock frame is deliberately not done
-([0023](decisions/0023-the-reboot-window-is-guarded-not-mirrored.md)).
+renderer reload, since the first reload read no state. Every engine callback
+that touches CE storage stops in the same window: the seen flags, the
+auto-switch instant, the network/clock signals and WorkManager enqueueing are
+skipped until the unlock, and the unlock path re-registers the signals. The
+lock screen still shows the renderer's placeholder until the unlock; mirroring
+the state into device-protected storage for a pre-unlock frame is deliberately
+not done ([0023](decisions/0023-the-reboot-window-is-guarded-not-mirrored.md)).
 
 ## The previous-wallpaper transition
 

@@ -1207,8 +1207,10 @@ wallpaper is `directBootAware` and starts before the first unlock, when
 credential-encrypted files and preferences are unavailable. `onCreate` therefore
 only does storage-free work before the unlock and registers
 `ACTION_USER_UNLOCKED`; after it, the restore bookkeeping, the bar and a renderer
-reload run. Reading the prefs in the boot window used to crash the service and
-leave a black wallpaper (`recurrences.md` R12).
+reload run. The engine callbacks are the same window: the seen flags, the
+auto-switch instant, the network/clock signals and WorkManager enqueueing are
+skipped until the unlock. Reading that storage in the boot window used to crash
+the service twice and leave a black wallpaper (`recurrences.md` R12).
 
 So the restore has two channels, and both start from one decision:
 
@@ -1230,13 +1232,19 @@ So the restore has two channels, and both start from one decision:
 
 The decision only fires when the wallpaper was in use (`state.json` recent and
 not `disabled`), and then:
-- the component is bound to our service but the service is not running (a
-  reboot crash keeps the binding) — offer the picker;
-- no live wallpaper is bound and no static wallpaper file exists (the OEM's
-  reset leaves no file, while a static photo is the user's own choice) — offer
-  the picker;
-- anything else, including *another* live wallpaper or a static photo, is the
-  user's choice and is left alone.
+- the component is bound to our service on **either surface** but the service is
+  not running (a reboot crash keeps the binding) — offer the picker;
+- no live wallpaper is bound on either surface and no static wallpaper file
+  exists (the OEM's reset leaves no file, while a static photo is the user's own
+  choice) — offer the picker;
+- a live wallpaper from the system image is bound instead (the OEM's fallback
+  after a reset) — offer the picker;
+- another live wallpaper the user installed, or a static photo, is the user's
+  choice and is left alone.
+
+Home and lock are read separately from Android 14: reading only
+`wallpaperInfo` (home) made the OEM's fallback look like the user's choice while
+the lock surface still held our dead component.
 
 `isActive` stays "the system binds us" and `isRunning` is "the service is
 alive": the page needs both before it calls the wallpaper playing, and setting

@@ -16,15 +16,17 @@
 
 package deckers.thibault.aves.features.grouped_wallpaper
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * `shouldOfferRestore`: when a lost wallpaper is offered back.
+ * `restoreBinding` / `shouldOfferRestore`: when a lost wallpaper is offered back.
  *
  * A reboot can leave the component bound while its service crashed before the
- * unlock; the app must offer a re-apply there instead of believing the binding.
+ * unlock, and an OEM reset leaves its own live wallpaper behind; the app must
+ * tell those from a wallpaper the user picked.
  */
 class GroupedWallpaperRestoreDecisionTest {
     @Test
@@ -64,11 +66,23 @@ class GroupedWallpaperRestoreDecisionTest {
     }
 
     @Test
-    fun `another live wallpaper is the user's choice`() {
+    fun `another live wallpaper installed by the user is their choice`() {
         assertFalse(
             shouldOfferRestore(
-                binding = RestoreBinding.otherLive,
+                binding = RestoreBinding.otherLiveUser,
                 serviceRunning = true,
+                inUse = true,
+                staticWallpaper = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `an OEM live wallpaper is a reset, not a choice`() {
+        assertTrue(
+            shouldOfferRestore(
+                binding = RestoreBinding.otherLiveSystem,
+                serviceRunning = false,
                 inUse = true,
                 staticWallpaper = false,
             ),
@@ -107,6 +121,62 @@ class GroupedWallpaperRestoreDecisionTest {
                 serviceRunning = false,
                 inUse = false,
                 staticWallpaper = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `a dead lock component is ours even when home shows the OEM fallback`() {
+        assertEquals(
+            RestoreBinding.ours,
+            restoreBinding(
+                oursOnSystem = false,
+                oursOnLock = true,
+                liveOnSystem = true,
+                liveOnLock = false,
+                otherIsSystem = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `a system live wallpaper alone is the OEM fallback`() {
+        assertEquals(
+            RestoreBinding.otherLiveSystem,
+            restoreBinding(
+                oursOnSystem = false,
+                oursOnLock = false,
+                liveOnSystem = true,
+                liveOnLock = false,
+                otherIsSystem = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `a user live wallpaper is the user's choice`() {
+        assertEquals(
+            RestoreBinding.otherLiveUser,
+            restoreBinding(
+                oursOnSystem = false,
+                oursOnLock = false,
+                liveOnSystem = true,
+                liveOnLock = false,
+                otherIsSystem = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `no live wallpaper on either surface is none`() {
+        assertEquals(
+            RestoreBinding.none,
+            restoreBinding(
+                oursOnSystem = false,
+                oursOnLock = false,
+                liveOnSystem = false,
+                liveOnLock = false,
+                otherIsSystem = false,
             ),
         )
     }

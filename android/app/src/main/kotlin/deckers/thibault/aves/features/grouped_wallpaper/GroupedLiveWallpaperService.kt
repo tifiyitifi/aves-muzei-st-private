@@ -277,6 +277,9 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         GroupedWallpaperRestore.onWallpaperActive(this)
         updateNotification()
         GroupedWallpaperRenderBus.reload()
+        // The signals were skipped while locked; a real engine that attached
+        // before the unlock still needs them.
+        if (realEngines > 0) registerAutoSwitchSignals()
         // The app may already be running: ask it for a frame right away instead
         // of waiting for the next time the page is opened.
         GroupedWallpaperAppBridge.requestSync()
@@ -550,6 +553,9 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
      * moves every window at once.
      */
     private fun registerAutoSwitchSignals() {
+        // A signal that fires before the unlock would read credential-encrypted
+        // preferences; the unlock path registers these again.
+        if (!canUseCredentialStorage(this)) return
         if (autoSwitchNetworkCallback != null) return
         try {
             val manager = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -612,6 +618,7 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
      * joining a Wi-Fi from waking the app for nothing.
      */
     private fun requestAutoSwitchEvaluation(reason: String) {
+        if (!canUseCredentialStorage(this)) return
         if (reason == "network" && !LiveWallpaperRefillScheduler.autoSwitchWatchesNetwork(this, LiveWallpaperTarget.GROUPED)) return
         if (GroupedWallpaperAppBridge.requestCommand(LiveWallpaperRefillScheduler.TRIGGER_COMMAND)) {
             Log.d(TAG, "switch.evaluate reason=$reason served=app")
@@ -629,6 +636,9 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
      * already overdue, and the first look should show its group.
      */
     private fun runDueAutoSwitch() {
+        // The armed instant lives in credential-encrypted preferences, which the
+        // direct-boot service cannot read before the unlock.
+        if (!canUseCredentialStorage(this)) return
         val due = LiveWallpaperRefillScheduler.autoSwitchAt(this, LiveWallpaperTarget.GROUPED)
         if (due <= 0L || due > System.currentTimeMillis()) return
         requestAutoSwitchEvaluation("due")
@@ -778,6 +788,17 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         }
 
         /**
+         * Whether the credential-encrypted storage behind this engine is
+         * readable.
+         *
+         * On a reboot the engine attaches before the first unlock: `state.json`,
+         * the seen flags, the auto-switch instant and WorkManager all live in CE
+         * storage then. Every callback that touches them stops here instead of
+         * crashing the wallpaper service.
+         */
+        private fun storageReady(): Boolean = canUseCredentialStorage(this@GroupedLiveWallpaperService)
+
+        /**
          * Records which surface the user is looking at.
          *
          * A joined group draws the home photo on both surfaces, so either glance
@@ -785,6 +806,7 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
          * decoys: seeing the lock screen never marks the home photo as seen.
          */
         private fun recordSeen(home: Boolean, lock: Boolean) {
+            if (!storageReady()) return
             val split = GroupedWallpaperStateFile.read(this@GroupedLiveWallpaperService)?.lockRangeId?.isNotEmpty() == true
             val seen = LiveWallpaperRefillScheduler.readSeen(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED)
             val updated = when {
@@ -919,12 +941,16 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
                 gestureHandler.post { this@GroupedLiveWallpaperService.onFrameLoaded(displayed) }
             }
             if (GroupedWallpaperAppBridge.requestSync()) return
+            if (!storageReady()) return
             Log.d(TAG, "advance notification: no listening app, using the background refill")
             LiveWallpaperRefillScheduler.enqueueTapRefill(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED)
         }
 
         /** Asks for a refill even though no slot was promoted. */
         private fun requestRefill() {
+            // Enqueueing starts WorkManager and the refill Flutter engine, both
+            // backed by credential-encrypted storage the boot window cannot read.
+            if (!storageReady()) return
             if (GroupedWallpaperAppBridge.requestSync()) return
             Log.d(TAG, "refill notification: no listening app, using the background refill")
             LiveWallpaperRefillScheduler.enqueueTapRefill(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED)

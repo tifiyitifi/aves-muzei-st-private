@@ -19,13 +19,20 @@ package deckers.thibault.aves.features.grouped_wallpaper
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.UserManager
 import android.util.Log
 
-/** What the platform reports for the wallpaper binding, for [shouldOfferRestore]. */
+/**
+ * What the platform reports for the wallpaper binding, for [shouldOfferRestore].
+ *
+ * Live wallpapers are separate per surface from Android 14, and an OEM reset
+ * leaves its own live wallpaper behind, so "another live wallpaper" alone does
+ * not mean the user picked it.
+ */
 internal enum class RestoreBinding {
     /** No live wallpaper is bound. */
     none,
@@ -33,8 +40,31 @@ internal enum class RestoreBinding {
     /** The grouped wallpaper service is the bound component. */
     ours,
 
-    /** Another live wallpaper is bound, so the user picked it. */
-    otherLive,
+    /** Another live wallpaper is bound, and it belongs to the system image. */
+    otherLiveSystem,
+
+    /** Another live wallpaper is bound, and the user installed it. */
+    otherLiveUser,
+}
+
+/**
+ * Resolves the binding from the two wallpaper surfaces.
+ *
+ * Ours wins over anything on the other surface: a dead grouped component on
+ * the lock screen is still our loss when the home surface shows the OEM
+ * fallback. Only when ours is nowhere does the other wallpaper's ownership
+ * decide: a system package is the OEM's fallback, anything else is the user's.
+ */
+internal fun restoreBinding(
+    oursOnSystem: Boolean,
+    oursOnLock: Boolean,
+    liveOnSystem: Boolean,
+    liveOnLock: Boolean,
+    otherIsSystem: Boolean,
+): RestoreBinding = when {
+    oursOnSystem || oursOnLock -> RestoreBinding.ours
+    liveOnSystem || liveOnLock -> if (otherIsSystem) RestoreBinding.otherLiveSystem else RestoreBinding.otherLiveUser
+    else -> RestoreBinding.none
 }
 
 /**
@@ -43,8 +73,11 @@ internal enum class RestoreBinding {
  * One pure decision, so the boot, package-replace and in-app paths cannot
  * disagree, and so the combinations can be tested without a device:
  * - ours but not running: the component survived while its engine did not
- *   (a reboot crash); only offer when a baked state says it was playing;
- * - another live wallpaper: the user's own choice, never offer;
+ *   (a reboot crash), on either surface; only offer when a baked state says it
+ *   was playing;
+ * - another live wallpaper from the system image: the OEM's fallback after a
+ *   reset, so the loss is ours too;
+ * - another live wallpaper the user installed: their own choice, never offer;
  * - no live wallpaper: the OEM reset is ours unless a static photo, which is
  *   also the user's own choice, is left behind.
  */
@@ -55,7 +88,8 @@ internal fun shouldOfferRestore(
     staticWallpaper: Boolean,
 ): Boolean = when (binding) {
     RestoreBinding.ours -> !serviceRunning && inUse
-    RestoreBinding.otherLive -> false
+    RestoreBinding.otherLiveSystem -> inUse
+    RestoreBinding.otherLiveUser -> false
     RestoreBinding.none -> inUse && !staticWallpaper
 }
 
@@ -141,32 +175,63 @@ object GroupedWallpaperRestore {
      */
     fun restoreOffer(context: Context): Boolean {
         val manager = WallpaperManager.getInstance(context)
-        val current = try {
-            manager.wallpaperInfo
+        val oursName = GroupedLiveWallpaperService::class.java.name
+        val system = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                manager.getWallpaperInfo(WallpaperManager.FLAG_SYSTEM)
+            } else {
+                manager.wallpaperInfo
+            }
         } catch (t: Throwable) {
             // Without the answer there is no safe decision: guessing could replace
             // a wallpaper the user just chose.
             Log.w(TAG, "restore.stateUnavailable", t)
             return false
         }
-        val ours = current?.serviceName == GroupedLiveWallpaperService::class.java.name
+        val lock = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK)
+            } else {
+                null
+            }
+        } catch (t: Throwable) {
+            // The home answer still decides on its own; an unreadable lock is
+            // treated as no lock wallpaper instead of losing the whole probe.
+            Log.w(TAG, "restore.lockStateUnavailable", t)
+            null
+        }
+        val oursOnSystem = system?.serviceName == oursName
+        val oursOnLock = lock?.serviceName == oursName
         val running = GroupedLiveWallpaperService.isRunning
         // The app is opened all the time, so the common case has to stay cheap:
         // leave before touching the state file or the wallpaper file.
-        if (ours && running) return false
-        val binding = when {
-            ours -> RestoreBinding.ours
-            current != null -> RestoreBinding.otherLive
-            else -> RestoreBinding.none
-        }
+        if ((oursOnSystem || oursOnLock) && running) return false
+        val otherInfos = listOfNotNull(system, lock).filter { it.serviceName != oursName }
+        val otherIsSystem = otherInfos.isNotEmpty() && otherInfos.all { isSystemPackage(context, it.packageName) }
+        val binding = restoreBinding(oursOnSystem, oursOnLock, system != null, lock != null, otherIsSystem)
         // The probe is the only place that sees the platform's answer, so its
         // inputs are logged together: a reset and a wallpaper the user picked
         // are otherwise indistinguishable in a bug report.
         val inUse = wasInUse(context)
         val static = binding == RestoreBinding.none && hasStaticWallpaper(manager)
         val offer = shouldOfferRestore(binding, running, inUse, static)
-        Log.i(TAG, "restore.probe current=$current running=$running inUse=$inUse static=$static offer=$offer")
+        Log.i(TAG, "restore.probe system=$system lock=$lock running=$running binding=$binding inUse=$inUse static=$static offer=$offer")
         return offer
+    }
+
+    /**
+     * Whether a live wallpaper package belongs to the system image.
+     *
+     * The OEM's fallback after a reset is its own live wallpaper, which must
+     * not read as the user's choice. An unknown package is treated as the
+     * user's, so the restore never offers over a wallpaper it cannot classify.
+     */
+    private fun isSystemPackage(context: Context, packageName: String): Boolean = try {
+        val info = context.packageManager.getApplicationInfo(packageName, 0)
+        (info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP)) != 0
+    } catch (t: Throwable) {
+        Log.w(TAG, "restore.unknownPackage package=$packageName", t)
+        false
     }
 
     /**
@@ -219,7 +284,7 @@ object GroupedWallpaperRestore {
 
         return try {
             bindComponent(manager, component)
-            val bound = manager.wallpaperInfo?.serviceName == GroupedLiveWallpaperService::class.java.name
+            val bound = isOursBound(manager)
             Log.i(TAG, "restore.done component=$component bound=$bound")
             onWallpaperActive(context)
             true
@@ -228,6 +293,17 @@ object GroupedWallpaperRestore {
             Log.w(TAG, "restore.failed component=$component", t)
             if (postHint) postHintOnce(context)
             false
+        }
+    }
+
+    /** Whether either surface is bound to this app's service. */
+    private fun isOursBound(manager: WallpaperManager): Boolean {
+        val ours = GroupedLiveWallpaperService::class.java.name
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            manager.getWallpaperInfo(WallpaperManager.FLAG_SYSTEM)?.serviceName == ours ||
+                manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK)?.serviceName == ours
+        } else {
+            manager.wallpaperInfo?.serviceName == ours
         }
     }
 

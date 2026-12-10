@@ -107,14 +107,20 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
   strip and the one-tap notification (on an OEM that resets the wallpaper).
 - **R12 / `RSTR-3`** — with the grouped wallpaper set, reboot and do not unlock
   for a minute. `adb logcat -b crash` must show no fatal for
-  `GroupedLiveWallpaperService`; after unlocking, the wallpaper must show the
+  `GroupedLiveWallpaperService` (the engine callbacks are the second boot
+  path, not only `onCreate`); after unlocking, the wallpaper must show the
   last photo (not black, not the placeholder), and `dumpsys wallpaper` must show
-  a live connection to our component.
+  `mService` and `mEngine` non-null for our component.
 - **R12 / `RSTR-4`** — kill the wallpaper service while the component stays
   bound (for example `adb shell am kill <app package>`), reopen Aves: the page
   must report the wallpaper as not playing and the restore strip must offer the
   picker. Setting the current group as wallpaper must open the system picker
   instead of claiming success.
+- **R12 / `RSTR-5`** — after a reboot, check `dumpsys wallpaper` before doing
+  anything: home may be the OEM's live wallpaper while lock still names ours
+  with `mService=null`. Opening Aves must still show the restore strip (the
+  system live wallpaper is not the user's choice), and applying must open the
+  picker. Repeat with a user-installed live wallpaper on one surface: no strip.
 - **R3** — tap the wallpaper quickly twice while the next slot is still baking;
   both steps must land.
 - **R2** — return to the home screen after the wallpaper was hidden; it must show

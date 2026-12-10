@@ -129,6 +129,11 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
   it, and `adb logcat -s AvesGroupedWallpaper` must show `reload.boot hasFrame=true`
   then `boot.uploaded`. After the unlock the log must show a `reload.loaded`
   with the real generation.
+- **`RSTR-7`** — when `dumpsys wallpaper` reports `mWhich=3 mSystemWasBoth=true`
+  (the lock follows home), apply from the strip: `restore.probe` must log
+  `lock=null ... reason=none` and the strip must disappear. Open Aves again (and
+  restart it): it must stay gone while the binding is healthy, and the group
+  page's 「Re-enable grouped wallpaper」 entry must remain.
 - **R3** — tap the wallpaper quickly twice while the next slot is still baking;
   both steps must land.
 - **R2** — return to the home screen after the wallpaper was hidden; it must show

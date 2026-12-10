@@ -262,6 +262,13 @@ A binding on one surface only is a loss the user can see: the app reports it as
 system picker — never a silent success
 ([0024](decisions/0024-a-binding-is-read-on-both-surfaces.md)).
 
+A null lock answer is not a missing surface. When the lock screen follows the
+home wallpaper (`mSystemWasBoth`), `getWallpaperInfo(FLAG_LOCK)` is null and the
+lock draws whatever home draws; the restore, capability and lock-surface probes
+all resolve it that way. Reading the null as "lock is not ours" kept the
+one-surface strip on a correctly applied wallpaper
+([0026](decisions/0026-a-null-lock-wallpaper-follows-home.md)).
+
 ## The previous-wallpaper transition
 
 Switching to this service replaces the previous live wallpaper. The system keeps

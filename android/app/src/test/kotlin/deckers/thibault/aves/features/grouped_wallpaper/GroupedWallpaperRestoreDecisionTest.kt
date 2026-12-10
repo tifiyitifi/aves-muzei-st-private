@@ -17,6 +17,8 @@
 package deckers.thibault.aves.features.grouped_wallpaper
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
@@ -45,6 +47,20 @@ class GroupedWallpaperRestoreDecisionTest {
     @Test
     fun `a healthy wallpaper on both surfaces offers nothing`() {
         assertEquals(RestoreReason.none, reason(oursOnSystem = true, oursOnLock = true, running = true))
+    }
+
+    @Test
+    fun `a null lock wallpaper follows the home one`() {
+        // `FLAG_LOCK` is null when `mSystemWasBoth`: the lock screen draws the
+        // home wallpaper, so a correct shared binding must not read as a loss.
+        assertTrue(effectiveLockIsOurs(lockInfoPresent = false, lockIsOurs = false, systemIsOurs = true))
+        assertFalse(effectiveLockIsOurs(lockInfoPresent = false, lockIsOurs = false, systemIsOurs = false))
+    }
+
+    @Test
+    fun `an explicit lock wallpaper keeps its own answer`() {
+        assertTrue(effectiveLockIsOurs(lockInfoPresent = true, lockIsOurs = true, systemIsOurs = false))
+        assertFalse(effectiveLockIsOurs(lockInfoPresent = true, lockIsOurs = false, systemIsOurs = true))
     }
 
     @Test

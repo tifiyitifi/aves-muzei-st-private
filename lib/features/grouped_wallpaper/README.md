@@ -1255,6 +1255,12 @@ Home and lock are read separately from Android 14: reading only
 `wallpaperInfo` (home) made the OEM's fallback look like the user's choice while
 the lock surface still held our dead component.
 
+A null lock answer is not a missing surface: when the lock follows home
+(`mSystemWasBoth`), `getWallpaperInfo(FLAG_LOCK)` is null and the lock draws the
+home wallpaper. The restore, capability and lock-surface probes all resolve it
+that way; reading it as "lock is not ours" kept the one-surface strip on a
+correctly applied wallpaper (`decisions/0026`).
+
 `isActive` stays "the system binds us" and `isRunning` is "the service is
 alive": the page needs both before it calls the wallpaper playing, and setting
 the current group as wallpaper opens the picker when either is false instead of

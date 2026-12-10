@@ -90,7 +90,10 @@ user's choice.
 WHEN the wallpaper is running on one surface only, THE SYSTEM SHALL say so and
 SHALL offer to apply it again from the wallpaper page itself.
 
-Rules: `RSTR-1`, `RSTR-2`, `RSTR-3`, `RSTR-4`, `RSTR-5`, `RSTR-6`.
+WHEN the lock surface has no wallpaper of its own, THE SYSTEM SHALL judge it by
+the home surface and SHALL NOT report a one-surface loss.
+
+Rules: `RSTR-1`, `RSTR-2`, `RSTR-3`, `RSTR-4`, `RSTR-5`, `RSTR-6`, `RSTR-7`.
 
 ### FR-8 — The system transitions to and from this wallpaper
 

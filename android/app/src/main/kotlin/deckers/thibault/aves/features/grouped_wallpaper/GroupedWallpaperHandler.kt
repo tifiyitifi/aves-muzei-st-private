@@ -110,8 +110,15 @@ class GroupedWallpaperHandler(
             manager.wallpaperInfo?.serviceName == ours
         }
         // Android only separates the lock screen's live wallpaper from API 34.
+        // A null lock wallpaper follows the home one, so it is ours exactly when
+        // home is; reading it as "not ours" reported `home` on a shared wallpaper.
+        val lockInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK)
+        } else {
+            null
+        }
         val lockOurs = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-            manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK)?.serviceName == ours
+            effectiveLockIsOurs(lockInfo != null, lockInfo?.serviceName == ours, systemOurs)
         val host = when {
             systemOurs && lockOurs -> "both"
             systemOurs -> "home"
@@ -199,7 +206,11 @@ class GroupedWallpaperHandler(
         val status = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             "unknown"
         } else {
-            val info = WallpaperManager.getInstance(context).getWallpaperInfo(WallpaperManager.FLAG_LOCK)
+            val manager = WallpaperManager.getInstance(context)
+            // The lock screen can follow the home wallpaper, in which case only
+            // the home answer describes what it draws.
+            val info = manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK)
+                ?: manager.getWallpaperInfo(WallpaperManager.FLAG_SYSTEM)
             when {
                 info == null -> "none"
                 info.serviceName == GroupedLiveWallpaperService::class.java.name -> "ours"

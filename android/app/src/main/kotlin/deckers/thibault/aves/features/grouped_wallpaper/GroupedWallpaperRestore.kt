@@ -44,6 +44,16 @@ enum class RestoreReason(val wire: String) {
 }
 
 /**
+ * Whether the lock surface draws our service.
+ *
+ * A null `FLAG_LOCK` wallpaper is not "no lock wallpaper": it means the lock
+ * screen follows the home one (`mSystemWasBoth`). Reading it as "not ours" made
+ * a correctly applied wallpaper look like a one-surface loss forever.
+ */
+internal fun effectiveLockIsOurs(lockInfoPresent: Boolean, lockIsOurs: Boolean, systemIsOurs: Boolean): Boolean =
+    if (lockInfoPresent) lockIsOurs else systemIsOurs
+
+/**
  * One pure decision over the platform facts.
  *
  * Live wallpapers are separate per surface from Android 14, and an OEM reset
@@ -196,7 +206,11 @@ object GroupedWallpaperRestore {
             null
         }
         val oursOnSystem = system?.serviceName == oursName
-        val oursOnLock = lock?.serviceName == oursName
+        val oursOnLock = effectiveLockIsOurs(
+            lockInfoPresent = lock != null,
+            lockIsOurs = lock?.serviceName == oursName,
+            systemIsOurs = oursOnSystem,
+        )
         val running = GroupedLiveWallpaperService.isRunning
         val otherIsUserLive = listOfNotNull(system, lock)
             .filter { it.serviceName != oursName }

@@ -30,3 +30,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0023](0023-the-reboot-window-is-guarded-not-mirrored.md) | The reboot window is guarded, not mirrored: no pre-unlock frame in device-protected storage |
 | [0024](0024-a-binding-is-read-on-both-surfaces.md) | A binding is read on both surfaces, and liveness is not ownership |
 | [0025](0025-the-boot-frame-is-one-mirrored-file.md) | The boot frame is one mirrored file, not a mirrored state |
+| [0026](0026-a-null-lock-wallpaper-follows-home.md) | A null lock wallpaper follows the home one |

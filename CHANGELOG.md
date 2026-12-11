@@ -6,7 +6,6 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- Viewer/Info: show invisible characters in title and path
 - Batch: named output sinks with per-sink retention (age or count) and an output time (run time or source time)
 - Batch: "Refresh original time" action, and a "No output" mode for runs that only change the originals
 - Search assist: a cleanup tag listing the files a batch output still holds
@@ -19,6 +18,23 @@ All notable changes to this project will be documented in this file.
 - Batch: cleanup only deletes the file a record still matches; older records stay as history and can be cleared
 - Batch: the share panel lists each action with its values, and the wallpaper entry reads its own folder and preset
 - Batch: batch processing is offered while browsing (no selection) to prepare presets, the records page filters by sink and is reachable from the editor, share and wallpaper settings, and a finished run reports what it did instead of "results ready"
+
+## <a id="v1.15.14"></a>[v1.15.14] - 2026-12-05
+
+### Added
+
+- Viewer/Info: show invisible characters in title and path
+
+### Changed
+
+- upgraded Flutter to stable v3.50.2
+
+### Fixed
+
+- crash when discovering large RAW/TIFF from Media Store
+- deleting vaults with untracked files on storage
+- renaming vaults multiple times
+- conversion metadata copy
 
 ## <a id="v1.15.13"></a>[v1.15.13] - 2026-11-28
 

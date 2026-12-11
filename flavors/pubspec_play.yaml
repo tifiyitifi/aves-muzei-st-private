@@ -8,13 +8,13 @@ publish_to: none
 # - edit GitHub changelog:     /CHANGELOG.md
 # - edit Play Store changelog: /whatsnew/whatsnew-en-US
 # - run `scripts/apply_version_bump.sh`
-version: 1.15.13+1115
+version: 1.15.13+1116
 
 environment:
   # this project bundles Flutter SDK via `flutter_wrapper`
   # cf https://github.com/passsy/flutter_wrapper
-  flutter: 3.50.1
-  sdk: ">=3.14.0 <4.0.0"
+  flutter: 3.50.2
+  sdk: ">=3.14.2 <4.0.0"
 
 platforms:
   android:
@@ -179,9 +179,8 @@ dev_dependencies:
   flutter_lints:
   shared_preferences_platform_interface:
   test:
-  # Drift toolchain pinned to the 2.30.x line (sqlite3 2.x + sqlite3_flutter_libs),
-  # matching the known-good setup of the iris reference. Drift >= 2.32 switches to
-  # the sqlite3 3.x native-assets path, which this project has not validated on Android.
+  # Drift toolchain tracks the sqlite3 3.x native-assets path, which Flutter
+  # 3.50 / Dart 3.14 require (the old 2.30 pin cannot resolve against this SDK).
   build_runner: ^2.10.5
   drift_dev: ^2.35.0
   sqlite3: ^3.4.0

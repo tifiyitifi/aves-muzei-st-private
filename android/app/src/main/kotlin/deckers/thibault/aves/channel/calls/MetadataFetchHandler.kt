@@ -280,7 +280,7 @@ class MetadataFetchHandler(private val context: Context) : MethodCallHandler {
                                 && it !is AviDirectory
                     }.groupBy { dir -> dir.name }
 
-                    for ((baseDirName, sameNameDirs) in dirByName) {
+                    for ([baseDirName, sameNameDirs] in dirByName) {
                         // exclude directories known to be redundant with info derived on the Dart side
                         // they are excluded by name instead of runtime type because excluding `Mp4Directory`
                         // would also exclude derived directories, such as `Mp4UuidBoxDirectory`
@@ -496,7 +496,7 @@ class MetadataFetchHandler(private val context: Context) : MethodCallHandler {
             // and only identify at most one
         } else if (isIsoBMFFImage(mimeType)) {
             try {
-                Mp4ParserHelper.getSamsungSefd(context, contentAddress.uri)?.let { (_, bytes) ->
+                Mp4ParserHelper.getSamsungSefd(context, contentAddress.uri)?.let { [_, bytes] ->
                     metadataMap[Mp4ParserHelper.SAMSUNG_MAKERNOTE_BOX_TYPE] = hashMapOf(
                         "Size" to bytes.size.toString(),
                     )
@@ -509,7 +509,7 @@ class MetadataFetchHandler(private val context: Context) : MethodCallHandler {
         if (metadataMap.isNotEmpty()) {
             result.success(metadataMap)
         } else {
-            result.error("getAllMetadata-failure", "failed to get metadata for $contentAddress", null)
+            result.error("getAllMetadata-failure", "failed to get metadata for $contentAddress sizeBytes=$sizeBytes", null)
         }
     }
 
@@ -517,7 +517,7 @@ class MetadataFetchHandler(private val context: Context) : MethodCallHandler {
         val dirMap = HashMap<String, String>()
         val retriever = StorageUtils.openMetadataRetriever(context, contentAddress) ?: return dirMap
         try {
-            for ((code, name) in MediaMetadataRetrieverHelper.allKeys) {
+            for ([code, name] in MediaMetadataRetrieverHelper.allKeys) {
                 retriever.getSafeDescription(code) { dirMap[name] = it }
             }
             if (retriever.embeddedPicture != null) {
@@ -644,12 +644,16 @@ class MetadataFetchHandler(private val context: Context) : MethodCallHandler {
 
         val metadataMap = HashMap<String, Any>()
 
-        // the reported size from source may be defined but missing
-        if (sizeBytes == 0L) {
-            contentAddress.path?.let { path ->
+        // the reported size from source may be defined but wrong
+        contentAddress.path?.let { path ->
+            val file = File(path)
+            if (file.exists()) {
                 try {
-                    sizeBytes = File(path).length()
-                    metadataMap[EntryFields.SIZE_BYTES] = sizeBytes
+                    val fileSize = file.length()
+                    if (fileSize > (sizeBytes ?: 0L)) {
+                        sizeBytes = fileSize
+                        metadataMap[EntryFields.SIZE_BYTES] = sizeBytes
+                    }
                 } catch (_: Exception) {
                     // ignore
                 }

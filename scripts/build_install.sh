@@ -205,7 +205,7 @@ cat "$LOG"
 [ "$BUILD_STATUS" -eq 0 ] || die "build failed with status $BUILD_STATUS"
 
 # The version code offset proves the ABI split was applied for this device.
-EXPECTED=$(sed -n "s/.*output versionCodeOverride=\([0-9][0-9]*\) for abi=$ABI.*/\1/p" "$LOG" | head -n 1)
+EXPECTED=$(sed -n "s/.*output versionCodeOverride=\([0-9][0-9]*\) for versionCode=[0-9][0-9]* abi=$ABI.*/\1/p" "$LOG" | head -n 1)
 [ -n "$EXPECTED" ] || die "ABI version code offset was not applied for abi=$ABI; refusing to install"
 
 [ -f "$APK" ] || {

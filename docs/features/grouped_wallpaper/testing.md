@@ -48,6 +48,9 @@ Which file holds which rule family:
 | `test/features/grouped_wallpaper/grouped_wallpaper_nav_test.dart` | `NAV-3` (the drawer entry's shared/separate destination) |
 | `test/features/grouped_wallpaper/model/grouped_wallpaper_pad_config_test.dart` | `PAD-2` (history at row 3, column 2 and its read migration), `PAD-5` (the picker pair resolves in every shape) |
 | `test/features/grouped_wallpaper/wallpaper_group_controller_test.dart` | `SETW-2` (one-entry source, idempotent per surface) |
+| `test/features/grouped_wallpaper/grouped_wallpaper_history_filter_test.dart` | `HIST-5`, `HIST-7`, `HIST-8`, `HIST-9` |
+| `test/features/grouped_wallpaper/grouped_wallpaper_history_content_sheet_test.dart` | `HIST-6` |
+| `test/features/grouped_wallpaper/grouped_wallpaper_history_store_test.dart` | `HIST-1`, `HIST-2`, `HIST-6`, `HIST-8` |
 
 Database tests need a full native sqlite3 on a Windows host; see `AGENTS.md`
 (`AVES_SQLITE3_DLL`). The Microsoft `winsqlite3.dll` is not a substitute.
@@ -224,6 +227,18 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
   that photo, the usage history must gain it at the top, and the group's source
   list must gain a short **Show temporarily** entry. Repeat with the same photo:
   the source list must not gain a second entry.
+- **`HIST-5` – `HIST-9`** — open the usage history from the view's pad (row 3,
+  column 2). It must start on the current group with both Home and Lock selected.
+  Open **Show content**: **All groups** must be the first row with the total
+  count under the selected screens, not a real group at the bottom. Switch
+  between **Single** and **Multiple** group selection: Single replaces the
+  previous group, Multiple keeps several; unchecking every group must disable
+  **Apply** and show the hint. Toggle Home and Lock: the last selected screen
+  cannot be cleared, counts reload, and with both screens selected each row
+  shows a Home or Lock badge. Apply, then reopen the page from another entry:
+  the selection resets to that entry's current group and both screens. Lock a
+  group and reopen history: only the locked group is selectable while the
+  screen chips still work.
 - **`HIST-3` / `HIST-4`** — open the usage history from the view's pad (row 3,
   column 2). Open a row's ⋮ menu: **Set as current wallpaper**, Open in viewer,
   Share and Share copy must be there. Choose **Set as current wallpaper**; with a

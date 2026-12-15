@@ -7,6 +7,7 @@ import 'package:aves/features/grouped_wallpaper/db/grouped_wallpaper_history_sto
 import 'package:aves/features/grouped_wallpaper/db/wallpaper_group_store.dart';
 import 'package:aves/features/grouped_wallpaper/log.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_entry.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_filter.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_limit.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_group.dart';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
@@ -14,7 +15,7 @@ import 'package:aves/features/grouped_wallpaper/services/grouped_wallpaper_set_w
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_engine_link.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_group_controller.dart';
 import 'package:aves/features/grouped_wallpaper/view/wallpaper_group_labels.dart';
-import 'package:aves/features/grouped_wallpaper/view/widgets/grouped_wallpaper_history_group_dialog.dart';
+import 'package:aves/features/grouped_wallpaper/view/widgets/grouped_wallpaper_history_content_sheet.dart';
 import 'package:aves/features/grouped_wallpaper/view/widgets/grouped_wallpaper_history_limit_dialog.dart';
 import 'package:aves/features/wallpaper_lock/services/wallpaper_lock_service.dart';
 import 'package:aves/model/entry/entry.dart';
@@ -52,8 +53,7 @@ class GroupedWallpaperHistoryPage extends StatefulWidget {
 }
 
 enum _HistoryAction {
-  switchGroup,
-  switchSurface,
+  showContent,
   limit,
   clear,
   toggleClearConfirm,
@@ -72,10 +72,13 @@ class _GroupedWallpaperHistoryPageState extends State<GroupedWallpaperHistoryPag
   AppDatabase? _db;
   List<_HistoryItem> _items = const [];
   List<WallpaperGroup> _groups = const [];
-  WallpaperGroup? _group;
-  String? _groupId;
-  WallpaperSurface _surface = WallpaperSurface.home;
+  GroupedWallpaperHistoryFilter _filter = GroupedWallpaperHistoryFilter(
+    groupIds: null,
+    surfaces: const {WallpaperSurface.home, WallpaperSurface.lock},
+  );
+  String? _preferredGroupId;
   int _rowCount = 0;
+  int _filteredRowCount = 0;
   int _limit = GroupedWallpaperHistoryLimit.defaultLimit;
   bool _loaded = false;
   bool _scopeResolved = false;
@@ -95,7 +98,8 @@ class _GroupedWallpaperHistoryPageState extends State<GroupedWallpaperHistoryPag
       final groupStore = WallpaperGroupStore(db);
       final groups = await groupStore.loadGroups();
       await _resolveScope(groups);
-      final rows = await GroupedWallpaperHistoryStore(db).load(groupId: _groupId, surface: _surface);
+      final store = GroupedWallpaperHistoryStore(db);
+      final rows = await store.load(groupIds: _filter.groupIds, surfaces: _filter.surfaces);
       // The browsing source never materializes entries in this fork (the paged
       // engine loads rows on demand), so the photos are read straight from the
       // database by id; looking them up in `CollectionSource` returned nothing
@@ -104,16 +108,16 @@ class _GroupedWallpaperHistoryPageState extends State<GroupedWallpaperHistoryPag
       final byId = {for (final entry in entries) entry.id: entry};
       final limit = await groupStore.readHistoryLimit();
       final skipClearConfirm = await groupStore.readHistoryClearSkipConfirm();
-      final group = _groupId == null ? null : groups.firstWhereOrNull((group) => group.id == _groupId);
+      final totalRowCount = await store.count();
       if (!mounted) return;
       setState(() {
         _groups = groups;
-        _group = group;
         _items = [
           for (final row in rows)
             if (byId[row.entryId] case final entry?) (row: row, entry: entry),
         ];
-        _rowCount = rows.length;
+        _filteredRowCount = rows.length;
+        _rowCount = totalRowCount;
         _limit = limit;
         _skipClearConfirm = skipClearConfirm;
         _loaded = true;
@@ -125,31 +129,41 @@ class _GroupedWallpaperHistoryPageState extends State<GroupedWallpaperHistoryPag
     }
   }
 
-  /// Picks the group the page is scoped to, once.
+  /// Picks the group the page starts on, once: the current group on both
+  /// screens, or every group when there is no valid current group.
   ///
-  /// The group switch lock wins over the caller: a locked group's history is the
-  /// only one reachable, even from a notification button or a stale page. A group
-  /// that no longer exists falls back to every group: its rows have no name or
-  /// range to show, so the whole history is more useful than a scope the user
-  /// cannot name.
+  /// The group switch lock wins over the caller and keeps the locked group id
+  /// even if that group was deleted, so the page cannot fall back to other
+  /// groups' history while the switch is locked. Group 0 and unknown ids are not
+  /// real groups, so they resolve to every group.
   Future<void> _resolveScope(List<WallpaperGroup> groups) async {
     if (_scopeResolved) return;
     _scopeResolved = true;
+    final available = [for (final group in groups) group.id];
     if (wallpaperLockService.groupSwitchLocked) {
       final lockedId = wallpaperLockService.groupSwitchLockedGroupId;
-      _groupId = groups.any((group) => group.id == lockedId) ? lockedId : null;
-      return;
+      if (lockedId != null) {
+        _preferredGroupId = lockedId;
+        _filter = GroupedWallpaperHistoryFilter.initial(
+          currentGroupId: lockedId,
+          availableGroupIds: [...available, lockedId],
+        );
+        return;
+      }
     }
     final candidate = widget.groupId ?? (await wallpaperEngineLink.readState())?.groupId;
-    _groupId = groups.any((group) => group.id == candidate) ? candidate : null;
+    final currentGroupId = candidate != null && candidate != wallpaperGroupNoneId && available.contains(candidate) ? candidate : null;
+    _preferredGroupId = currentGroupId;
+    _filter = GroupedWallpaperHistoryFilter.initial(
+      currentGroupId: currentGroupId,
+      availableGroupIds: available,
+    );
   }
 
   Future<void> _onAction(_HistoryAction action) async {
     switch (action) {
-      case _HistoryAction.switchGroup:
-        await _switchGroup();
-      case _HistoryAction.switchSurface:
-        await _switchSurface();
+      case _HistoryAction.showContent:
+        await _showContent();
       case _HistoryAction.limit:
         await _editLimit();
       case _HistoryAction.clear:
@@ -200,25 +214,24 @@ class _GroupedWallpaperHistoryPageState extends State<GroupedWallpaperHistoryPag
     setState(() => _skipClearConfirm = value);
   }
 
-  Future<void> _switchGroup() async {
-    final store = GroupedWallpaperHistoryStore(await _openDb());
-    final counts = <String, int>{};
-    for (final group in _groups) {
-      counts[group.id] = await store.count(groupId: group.id, surface: _surface);
-    }
-    if (!mounted) return;
-    final id = await showGroupedWallpaperHistoryGroupDialog(context, groups: _groups, counts: counts, selectedGroupId: _groupId);
-    if (id == null || !mounted) return;
-    setState(() => _groupId = id);
-    await _load();
-  }
-
-  /// Switches the page between the home and lock surfaces.
-  ///
-  /// The two surfaces show different photos and keep separate records, so the
-  /// rows must not mix: the scope is `(group | all) × surface`.
-  Future<void> _switchSurface() async {
-    setState(() => _surface = _surface.isLock ? WallpaperSurface.home : WallpaperSurface.lock);
+  Future<void> _showContent() async {
+    final lockedGroupId = wallpaperLockService.groupSwitchLocked ? wallpaperLockService.groupSwitchLockedGroupId : null;
+    final filter = await showGroupedWallpaperHistoryContentSheet(
+      context,
+      initial: _filter,
+      groups: _groups,
+      lockedGroupId: lockedGroupId,
+      preferredGroupId: _preferredGroupId,
+      loadCounts: (surfaces) async {
+        final store = GroupedWallpaperHistoryStore(await _openDb());
+        return (
+          all: await store.count(surfaces: surfaces),
+          byGroup: await store.countsByGroup(surfaces: surfaces),
+        );
+      },
+    );
+    if (filter == null || !mounted) return;
+    setState(() => _filter = filter);
     await _load();
   }
 
@@ -246,50 +259,71 @@ class _GroupedWallpaperHistoryPageState extends State<GroupedWallpaperHistoryPag
     );
   }
 
-  /// A locked group refuses switching away from itself, including reading
-  /// another group's history from here.
-  bool get _canSwitchGroup => _groups.length > 1 && !wallpaperLockService.groupSwitchLocked;
+  String _filterLabel(BuildContext context) {
+    final l10n = context.l10n;
+    final ids = _filter.groupIds;
+    final String groupsLabel;
+    if (ids == null) {
+      groupsLabel = l10n.wallpaperUsageFilterAllGroups;
+    } else if (ids.length == 1) {
+      final id = ids.first;
+      final group = _groups.firstWhereOrNull((group) => group.id == id);
+      if (group != null) {
+        groupsLabel = wallpaperGroupName(context, group);
+      } else if (wallpaperLockService.groupSwitchLocked && wallpaperLockService.groupSwitchLockedGroupId == id) {
+        groupsLabel = l10n.wallpaperGroupHistoryLockedGroup;
+      } else {
+        groupsLabel = l10n.wallpaperUsageFilterGroupCount(1);
+      }
+    } else {
+      groupsLabel = l10n.wallpaperUsageFilterGroupCount(ids.length);
+    }
+    final String surfacesLabel;
+    if (_filter.showsSurfaceBadge) {
+      surfacesLabel = l10n.wallpaperUsageFilterBothSurfaces;
+    } else if (_filter.surfaces.contains(WallpaperSurface.lock)) {
+      surfacesLabel = l10n.wallpaperUsageFilterLock;
+    } else {
+      surfacesLabel = l10n.wallpaperUsageFilterHome;
+    }
+    return l10n.wallpaperUsageFilterLabel(groupsLabel, surfacesLabel);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
-    final group = _group;
+    final filterLabel = _filterLabel(context);
+    final filterNarrows = !_filter.isAllGroups || !_filter.showsSurfaceBadge;
+    final emptyMessage = _limit <= 0
+        ? l10n.wallpaperGroupHistoryEmptyDisabled
+        : _filteredRowCount == 0 && _rowCount > 0 && filterNarrows
+        ? l10n.wallpaperGroupHistoryEmptyFiltered
+        : l10n.wallpaperGroupHistoryEmpty;
     return AvesScaffold(
       appBar: AppBar(
-        title: group == null
-            ? Text(l10n.wallpaperGroupHistoryTitle)
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l10n.wallpaperGroupHistoryTitle),
-                  Text(
-                    wallpaperGroupName(context, group),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                  ),
-                ],
-              ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(l10n.wallpaperGroupHistoryTitle),
+            Text(
+              filterLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ],
+        ),
         actions: [
           PopupMenuButton<_HistoryAction>(
             icon: const Icon(AIcons.more),
             tooltip: MaterialLocalizations.of(context).showMenuTooltip,
             onSelected: (action) => unawaited(_onAction(action)),
             itemBuilder: (context) => [
-              if (_canSwitchGroup)
-                PopupMenuItem(
-                  value: _HistoryAction.switchGroup,
-                  child: _menuRow(AIcons.group, l10n.wallpaperGroupHistorySwitchGroup, subtitle: group == null ? null : wallpaperGroupName(context, group)),
-                ),
               PopupMenuItem(
-                value: _HistoryAction.switchSurface,
-                child: _menuRow(
-                  _surface.isLock ? AIcons.visibleRangeInactive : AIcons.visibleRangeActive,
-                  _surface.isLock ? l10n.wallpaperGroupHistoryHome : l10n.wallpaperGroupHistoryLock,
-                  subtitle: _surface.isLock ? l10n.wallpaperGroupSurfaceLock : l10n.wallpaperGroupSurfaceHome,
-                ),
+                value: _HistoryAction.showContent,
+                child: _menuRow(AIcons.visibleRangeActive, l10n.wallpaperGroupHistoryShowContent, subtitle: filterLabel),
               ),
               PopupMenuItem(
                 value: _HistoryAction.limit,
@@ -317,7 +351,7 @@ class _GroupedWallpaperHistoryPageState extends State<GroupedWallpaperHistoryPag
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
-                      _limit <= 0 ? l10n.wallpaperGroupHistoryEmptyDisabled : l10n.wallpaperGroupHistoryEmpty,
+                      emptyMessage,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
@@ -332,12 +366,15 @@ class _GroupedWallpaperHistoryPageState extends State<GroupedWallpaperHistoryPag
 
   Widget _buildRow(BuildContext context, _HistoryItem item) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
     final row = item.row;
     final entry = item.entry;
     const extent = 56.0;
     final borderRadius = BorderRadius.circular(6);
     final groupName = wallpaperGroupNameOf(context, name: row.groupName, number: row.groupNumber);
     final usedAt = formatDateTime(DateTime.fromMillisecondsSinceEpoch(row.usedAt), settings.avesLocale, MediaQuery.alwaysUse24HourFormatOf(context));
+    final surfaceLabel = row.surface.isLock ? l10n.wallpaperUsageFilterLock : l10n.wallpaperUsageFilterHome;
     return ListTile(
       leading: ClipRRect(
         borderRadius: borderRadius,
@@ -352,7 +389,29 @@ class _GroupedWallpaperHistoryPageState extends State<GroupedWallpaperHistoryPag
         ),
       ),
       title: Text(entry.bestTitle ?? entry.uri, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(l10n.wallpaperGroupHistoryEntrySubtitle(groupName, usedAt), maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: Row(
+        children: [
+          if (_filter.showsSurfaceBadge) ...[
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: colorScheme.secondaryContainer,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                child: Text(
+                  surfaceLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(color: colorScheme.onSecondaryContainer),
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
+          Expanded(
+            child: Text(l10n.wallpaperGroupHistoryEntrySubtitle(groupName, usedAt), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+      ),
       onTap: () => unawaited(_openEntry(entry)),
       trailing: PopupMenuButton<_HistoryItemAction>(
         key: const Key('history-item-menu'),

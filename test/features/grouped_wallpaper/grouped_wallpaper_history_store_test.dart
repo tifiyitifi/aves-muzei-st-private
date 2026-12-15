@@ -69,15 +69,15 @@ void main() {
     await record(7, usedAt: 200, surface: WallpaperSurface.lock);
 
     expect(await store.count(), 2);
-    expect(await store.count(surface: WallpaperSurface.home), 1);
-    expect(await store.count(surface: WallpaperSurface.lock), 1);
-    expect((await store.load(surface: WallpaperSurface.lock)).single.usedAt, 200);
-    expect((await store.load(surface: WallpaperSurface.home)).single.usedAt, 100);
+    expect(await store.count(surfaces: {WallpaperSurface.home}), 1);
+    expect(await store.count(surfaces: {WallpaperSurface.lock}), 1);
+    expect((await store.load(surfaces: {WallpaperSurface.lock})).single.usedAt, 200);
+    expect((await store.load(surfaces: {WallpaperSurface.home})).single.usedAt, 100);
 
     // Re-showing the home photo updates only the home row.
     await record(7, usedAt: 300);
-    expect((await store.load(surface: WallpaperSurface.home)).single.usedAt, 300);
-    expect((await store.load(surface: WallpaperSurface.lock)).single.usedAt, 200);
+    expect((await store.load(surfaces: {WallpaperSurface.home})).single.usedAt, 300);
+    expect((await store.load(surfaces: {WallpaperSurface.lock})).single.usedAt, 200);
   });
 
   test('a zero limit records nothing', () async {
@@ -117,17 +117,59 @@ void main() {
     await record(2, usedAt: 200);
     await record(3, groupId: 'group.2', usedAt: 300);
 
-    expect((await store.load(groupId: 'group.1')).map((row) => row.entryId), [2, 1]);
-    expect((await store.load(groupId: 'group.2')).map((row) => row.entryId), [3]);
-    expect(await store.count(groupId: 'group.1'), 2);
-    expect(await store.count(groupId: 'group.2'), 1);
-    expect(await store.count(groupId: 'group.3'), 0);
+    expect((await store.load(groupIds: {'group.1'})).map((row) => row.entryId), [2, 1]);
+    expect((await store.load(groupIds: {'group.2'})).map((row) => row.entryId), [3]);
+    expect(await store.count(groupIds: {'group.1'}), 2);
+    expect(await store.count(groupIds: {'group.2'}), 1);
+    expect(await store.count(groupIds: {'group.3'}), 0);
 
     await store.clear(groupId: 'group.1');
 
-    expect(await store.load(groupId: 'group.1'), isEmpty);
+    expect(await store.load(groupIds: {'group.1'}), isEmpty);
     expect(await store.count(), 1);
     expect((await store.load()).map((row) => row.entryId), [3]);
+  });
+
+  test('load and count union several groups and surfaces', () async {
+    await record(1, groupId: 'a', usedAt: 100);
+    await record(2, groupId: 'b', usedAt: 200, surface: WallpaperSurface.lock);
+    await record(3, groupId: 'c', usedAt: 300);
+
+    expect((await store.load(groupIds: {'a', 'b'})).map((row) => row.entryId), [2, 1]);
+    expect(await store.count(groupIds: {'a', 'b'}), 2);
+    expect((await store.load(groupIds: {'a', 'c'}, surfaces: {WallpaperSurface.home})).map((row) => row.entryId), [3, 1]);
+    expect(await store.count(groupIds: {'a', 'c'}, surfaces: {WallpaperSurface.home}), 2);
+    expect(await store.count(groupIds: {'b'}, surfaces: {WallpaperSurface.home}), 0);
+  });
+
+  test('empty sets match no rows', () async {
+    await record(1, usedAt: 100);
+    await record(2, usedAt: 200, surface: WallpaperSurface.lock);
+
+    expect(await store.load(groupIds: const {}), isEmpty);
+    expect(await store.load(surfaces: const {}), isEmpty);
+    expect(await store.count(groupIds: const {}), 0);
+    expect(await store.count(surfaces: const {}), 0);
+  });
+
+  test('countsByGroup keeps each group under the chosen surfaces', () async {
+    await record(1, groupId: 'a', usedAt: 100);
+    await record(2, groupId: 'a', usedAt: 200);
+    await record(3, groupId: 'b', usedAt: 300, surface: WallpaperSurface.lock);
+
+    expect(await store.countsByGroup(), {'a': 2, 'b': 1});
+    expect(await store.countsByGroup(surfaces: {WallpaperSurface.home}), {'a': 2});
+    expect(await store.countsByGroup(surfaces: {WallpaperSurface.lock}), {'b': 1});
+    expect(await store.countsByGroup(surfaces: const {}), isEmpty);
+  });
+
+  test('the total count includes records a deleted group left behind', () async {
+    await record(1, groupId: 'a', usedAt: 100);
+    await record(2, groupId: 'deleted', usedAt: 200);
+
+    expect(await store.count(groupIds: {'a'}), 1);
+    expect(await store.count(), 2);
+    expect(await store.countsByGroup(), {'a': 1, 'deleted': 1});
   });
 
   test('the clear confirmation is off by default and survives a round trip', () async {

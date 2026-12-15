@@ -414,6 +414,27 @@ group-number change (the +/− pair), never as a list-direction arrow.
 
 Rules: `PAD-4`, `PAD-5`, `PAD-6`.
 
+### FR-32 — The history page picks one combined content scope
+
+WHEN the usage-history page opens for a valid current group, THE SYSTEM SHALL
+start on that group with both home and lock screens selected; WHEN there is no
+valid current group, THE SYSTEM SHALL start on All groups with both screens
+selected. WHEN the user opens "Show content", THE SYSTEM SHALL offer the groups
+and screens in one sheet. The sheet SHALL list All groups first as an aggregate
+scope counting every record under the chosen screens, including records a
+deleted group left behind; it SHALL NOT present All groups as a real group. In
+single mode, choosing a group SHALL replace the previous choice; in multiple
+mode, choices SHALL be kept. Choosing all existing groups explicitly SHALL stay
+an explicit selection instead of folding into All groups, and switching to
+single mode SHALL keep the current or first selected group. At least one screen
+SHALL stay selected, and the screens SHALL union their records. WHEN no group is
+selected in multiple mode, THE SYSTEM SHALL disable Apply. WHEN both screens are
+selected, THE SYSTEM SHALL mark each row with its recorded screen. The selection
+SHALL remain for the life of the page only, and the group-switch lock SHALL keep
+the group scope on the locked group while the screens stay selectable.
+
+Rules: `HIST-5` … `HIST-9`.
+
 ## Regression requirements
 
 - WHEN the page and the headless worker write the same state root, THE SYSTEM SHALL serialize the read-modify-write.

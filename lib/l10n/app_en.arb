@@ -2887,6 +2887,12 @@
       }
     }
   },
+  "wallpaperGroupHistoryShowContent": "Show content",
+  "wallpaperGroupHistorySelectSingle": "Single",
+  "wallpaperGroupHistorySelectMultiple": "Multiple",
+  "wallpaperGroupHistoryLockedGroup": "Locked group",
+  "wallpaperGroupHistoryEmptyFiltered": "No records match the selected content.",
+  "wallpaperGroupHistorySelectGroupHint": "Select at least one group.",
   "wallpaperGroupDuplicate": "Duplicate group",
   "wallpaperGroupCopyName": "{name} copy",
   "@wallpaperGroupCopyName": {

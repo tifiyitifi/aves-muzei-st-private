@@ -37,6 +37,9 @@ class LiveWallpaperRefillWorker(context: Context, parameters: WorkerParameters) 
         const val KEY_ADVANCE_LOCK = "advanceLock"
 
         const val KEY_COMMAND = "command"
+
+        /** A deferred boundary waking up, with the surfaces already decided. */
+        const val KEY_CATCH_UP = "catchUp"
     }
 
     override suspend fun doWork(): Result {
@@ -46,6 +49,7 @@ class LiveWallpaperRefillWorker(context: Context, parameters: WorkerParameters) 
         val advance = inputData.getBoolean(KEY_ADVANCE, false)
         val advanceLock = inputData.getBoolean(KEY_ADVANCE_LOCK, false)
         val command = inputData.getString(KEY_COMMAND)
-        return LiveWallpaperRefillTargets.run(applicationContext, target, advance, advanceLock, command)
+        val catchUp = inputData.getBoolean(KEY_CATCH_UP, false)
+        return LiveWallpaperRefillTargets.run(applicationContext, target, advance, advanceLock, command, catchUp)
     }
 }

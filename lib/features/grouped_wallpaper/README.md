@@ -99,11 +99,15 @@ write-back list write the pool itself (see *Pinning*).
   clears everything.
 - **Battery.** A scheduled boundary moves only a surface whose current photo has
   been seen (`auto_seen_home_grouped` / `auto_seen_lock_grouped`). Showing a
-  surface marks it seen; it never triggers a catch-up bake. A screen that is off
-  bakes nothing, and a covered but interactive device gets at most one change
-  per unseen stretch: a two-hour video costs one bake per surface, not a dozen,
-  and coming back draws the frame that was already baked. A split group keeps
-  home and lock flags separate; a joined group shares one.
+  surface without a due marks it seen. A screen that is off bakes nothing, and a
+  covered but interactive device gets at most one change per unseen stretch: a
+  two-hour video costs one bake per surface, not a dozen, and coming back draws
+  the frame that was already baked. A boundary that lands while the screen is off
+  is deferred per already-seen surface (`auto_due_home_grouped` /
+  `auto_due_lock_grouped`); when that surface becomes visible again it catches
+  up once and restarts a full interval from the actual change. An unseen photo
+  never catches up. A manual step or interval change clears pending dues. A
+  split group keeps home and lock flags separate; a joined group shares one.
 - **Detection.** From Android 14, `getWallpaperInfo(FLAG_LOCK)` reports whether
   the lock screen draws a live wallpaper. The page warns when the decoy cannot
   be shown (`none`/`other`); older devices answer `unknown` and only the About
@@ -1137,7 +1141,12 @@ first and only creates a new photo at the newest one.
 
 Scheduling reuses the shared native WorkManager chain
 (`LiveWallpaperRefillScheduler`, per target) through the grouped channel's
-`scheduleAutoAdvance`; a finished interval run reschedules itself. The engine
+`scheduleAutoAdvance`; a finished interval run reschedules itself. A boundary
+that lands while the screen is off is stored as a per-surface due instead of
+being consumed; when that surface becomes visible the service runs an immediate
+catch-up under the same unique work name, advances only that surface and
+restarts a full interval from the actual change. An unseen photo never catches
+up, and a manual step or interval change clears pending dues. The engine
 applies the interval on every non-advance run and when the page edits it, and
 schedules **nothing** while the wallpaper is turned off or on group 0, so it does
 not wake up for a frame it would refuse to show. The native scheduler clamps the

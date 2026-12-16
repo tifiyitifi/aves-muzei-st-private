@@ -2,6 +2,11 @@
 
 Date: 2026-11-25
 
+Superseded by [0028](0028-the-screen-off-boundary-defers-one-catch-up.md) for
+the sleeping-screen and deferred-boundary rules: a boundary that lands while the
+screen is off is now deferred per seen surface and caught up once when that
+surface becomes visible.
+
 ## Context
 
 The previous scheduler deferred a due advance until the surface became visible,

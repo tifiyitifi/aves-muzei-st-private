@@ -48,8 +48,12 @@ because the host register checker only resolves Dart test names.
    expect at most one change per surface, then none until that surface is seen.
    Return home and expect one frame, not a change on top of it. Stay on the lock
    screen for three cycles: expect the decoy to change and the home photo to
-   stay. Turn the screen off across a cycle: expect no bake. (`AUT-13`, `AUT-14`,
-   `AUT-15`)
+   stay. Turn the screen off across a cycle and turn it back on: expect no bake
+   while off, then one catch-up on the first visible surface that had already
+   seen its photo, and the next change a full interval after that catch-up. A
+   photo baked while unseen must not be replaced on wake; its next change must
+   be a full interval after it was first seen. (`AUT-13`, `AUT-16`, `AUT-17`,
+   `AUT-18`, `AUT-19`)
 8. Tap the wallpaper once while a home/lock surface switch is still decoding,
    then force-stop and relaunch. Expect the promoted photo to be the one the
    renderer adopted, not the surface that finished decoding later. (`RND-1`)

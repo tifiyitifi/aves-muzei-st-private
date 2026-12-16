@@ -79,10 +79,19 @@ surfaces whose current photo has been seen, and leaves an unseen one for a later
 boundary. A joined group has one photo and one flag (either surface counts as
 seeing it); a split group has two independent decoys and two flags. A sleeping
 screen bakes nothing; a covered but interactive device may move a seen surface
-once, after which it stays unseen until looked at. Because the change happens at
-the boundary, showing a surface again only marks it seen — there is no catch-up
-bake on resume, which is what removes the one-photo-then-another flash. Muzei
-keeps its own policy.
+once, after which it stays unseen until looked at.
+
+The sleeping boundary is deferred, not consumed. A due flag is stored per
+surface for each boundary that lands while the screen is off and its photo has
+already been seen; repeated sleeping boundaries keep one due per surface. When
+that surface becomes visible again, the service catches it up once through an
+immediate worker that replaces the pending delayed run, advances only that
+surface, clears its due and re-arms a full interval from the actual change. An
+unseen photo carries no due and is never replaced on show; its first sighting
+only marks it seen and restarts a full interval from that moment, so a boundary
+from before the sighting cannot fire shortly after it appears. A manual step, a
+group change or an interval change clears the pending dues so an old boundary
+cannot fire on top of the new cycle. Muzei keeps its own policy.
 
 ## Locks are casual, independent and per kind
 

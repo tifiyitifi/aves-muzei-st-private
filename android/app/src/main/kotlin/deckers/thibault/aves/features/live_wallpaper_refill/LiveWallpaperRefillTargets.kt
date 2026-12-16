@@ -38,6 +38,12 @@ import kotlinx.coroutines.CancellationException
 object LiveWallpaperRefillTargets {
     private const val TAG = "AvesLiveWallpaper"
 
+    /** Whether a grouped automatic run is currently baking or deciding. */
+    @Volatile
+    private var autoRunInFlight = false
+
+    fun isAutoRunInFlight(): Boolean = autoRunInFlight
+
     /**
      * Runs one refill for [target].
      *
@@ -46,9 +52,9 @@ object LiveWallpaperRefillTargets {
      * runs, because the page does not own the interval.
      *
      * A grouped interval only moves surfaces whose current photo has been seen.
-     * Nothing is deferred to the next show: a boundary is one moment in time,
-     * and the next one is a full interval away. This is what stops a return to
-     * the home screen from drawing one photo and immediately replacing it.
+     * A boundary that lands while the screen is off defers per already-seen
+     * surface, so that surface catches up once when it becomes visible again
+     * without replacing a photo nobody has seen.
      */
     suspend fun run(
         context: Context,
@@ -56,6 +62,27 @@ object LiveWallpaperRefillTargets {
         advance: Boolean,
         advanceLock: Boolean = false,
         command: String? = null,
+        catchUp: Boolean = false,
+    ): ListenableWorker.Result {
+        // A catch-up enqueued from the service replaces the pending delayed
+        // boundary under the same unique name; while a grouped auto run is
+        // already in flight the service retries instead of cancelling a bake.
+        val groupedAuto = advance && command == null && target == LiveWallpaperTarget.GROUPED
+        if (groupedAuto) autoRunInFlight = true
+        try {
+            return runInternal(context, target, advance, advanceLock, command, catchUp)
+        } finally {
+            if (groupedAuto) autoRunInFlight = false
+        }
+    }
+
+    private suspend fun runInternal(
+        context: Context,
+        target: LiveWallpaperTarget,
+        advance: Boolean,
+        advanceLock: Boolean = false,
+        command: String? = null,
+        catchUp: Boolean = false,
     ): ListenableWorker.Result {
         // The automatic switch changes the saved group, so the app owns it while
         // one is listening: a second isolate writing the database would leave the
@@ -82,16 +109,40 @@ object LiveWallpaperRefillTargets {
             val state = GroupedWallpaperStateFile.read(context)
             split = state?.lockRangeId?.isNotEmpty() == true
             seen = LiveWallpaperRefillScheduler.readSeen(context, target)
-            val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
-            val decision = GroupedAutoAdvancePolicy.decide(split, power.isInteractive, seen)
-            advanceHome = decision.home
-            advanceLockSurface = decision.lock
-            if (!decision.any) {
-                Log.d(TAG, "refill.skip target=${target.id}: no seen surface is due split=$split seen=$seen")
-                LiveWallpaperRefillScheduler.rescheduleAutoAdvance(context, target)
-                return ListenableWorker.Result.success()
+            val due = LiveWallpaperRefillScheduler.readDue(context, target)
+            if (catchUp) {
+                // The service already chose the visible surfaces that were due;
+                // still require the due and seen flags to survive, because a
+                // manual step or an interval change clears them.
+                advanceHome = advance && due.home && seen.home
+                advanceLockSurface = split && advanceLock && due.lock && seen.lock
+                if (!advanceHome && !advanceLockSurface) {
+                    Log.d(TAG, "refill.skip target=${target.id}: catch-up is no longer due split=$split due=$due seen=$seen")
+                    LiveWallpaperRefillScheduler.rescheduleAutoAdvance(context, target)
+                    return ListenableWorker.Result.success()
+                }
+                Log.d(TAG, "refill.catchup target=${target.id} home=$advanceHome lock=$advanceLockSurface split=$split due=$due seen=$seen")
+            } else {
+                val power = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+                if (!power.isInteractive) {
+                    // A sleeping screen consumes no boundary: remember the due per
+                    // surface and let the service catch it up once on reveal.
+                    val deferred = GroupedAutoAdvancePolicy.deferAtBoundary(split, seen, due)
+                    LiveWallpaperRefillScheduler.writeDue(context, target, deferred)
+                    Log.d(TAG, "refill.skip target=${target.id}: screen off deferred=$deferred split=$split seen=$seen")
+                    LiveWallpaperRefillScheduler.rescheduleAutoAdvance(context, target)
+                    return ListenableWorker.Result.success()
+                }
+                val decision = GroupedAutoAdvancePolicy.decide(split, interactive = true, seen = seen)
+                advanceHome = decision.home
+                advanceLockSurface = decision.lock
+                if (!decision.any) {
+                    Log.d(TAG, "refill.skip target=${target.id}: no seen surface is due split=$split seen=$seen")
+                    LiveWallpaperRefillScheduler.rescheduleAutoAdvance(context, target)
+                    return ListenableWorker.Result.success()
+                }
+                Log.d(TAG, "refill.due target=${target.id} split=$split home=${decision.home} lock=${decision.lock} seen=$seen due=$due")
             }
-            Log.d(TAG, "refill.due target=${target.id} split=$split home=${decision.home} lock=${decision.lock} seen=$seen")
         }
 
         Log.d(TAG, "refill.start target=${target.id} advance=$advanceHome advanceLock=$advanceLockSurface command=$command")
@@ -105,16 +156,22 @@ object LiveWallpaperRefillTargets {
                 val visible = GroupedLiveWallpaperService.wallpaperVisible
                 val homeVisible = visible && !GroupedLiveWallpaperService.lockScreenVisible
                 val lockVisible = visible && GroupedLiveWallpaperService.lockScreenVisible
+                val decision = AdvanceDecision(advanceHome, advanceLockSurface)
                 LiveWallpaperRefillScheduler.writeSeen(
                     context,
                     target,
                     GroupedAutoAdvancePolicy.afterAdvance(
                         split = split,
-                        decision = AdvanceDecision(advanceHome, advanceLockSurface),
+                        decision = decision,
                         homeVisible = homeVisible,
                         lockVisible = lockVisible,
                         seen = seen,
                     ),
+                )
+                LiveWallpaperRefillScheduler.writeDue(
+                    context,
+                    target,
+                    GroupedAutoAdvancePolicy.clearDue(LiveWallpaperRefillScheduler.readDue(context, target), decision),
                 )
             }
             onRefilled(context, target, advance)

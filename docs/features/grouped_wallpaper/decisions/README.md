@@ -18,7 +18,7 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0011](0011-the-base-has-no-implicit-all-images.md) | The wallpaper base has no implicit 「all images」; an empty base fails closed and the user pins the image filter |
 | [0012](0012-a-fault-keeps-the-picture.md) | A failed sync keeps the picture already on screen and reports once |
 | [0013](0013-an-external-group-write-joins-the-draft.md) | An external group write is saved immediately and joined into the page draft |
-| [0014](0014-the-interval-waits-for-the-photo-to-be-seen.md) | A boundary moves only a surface whose photo has been seen; no catch-up on show |
+| [0014](0014-the-interval-waits-for-the-photo-to-be-seen.md) | A boundary moves only a surface whose photo has been seen; no catch-up on show. Superseded by [0028](0028-the-screen-off-boundary-defers-one-catch-up.md) for the screen-off deferral |
 | [0015](0015-a-backup-appends-and-omits-device-state.md) | A backup appends groups with fresh ids, omits device facts and never makes a group current |
 | [0016](0016-random-is-a-whole-group-cycle.md) | Random is a persisted whole-group cycle, not a 32-photo recent-window filter |
 | [0017](0017-the-group-tile-marks-the-current-group.md) | The group tile's lamp marks the current group; other enabled groups are paused while playing and stopped when off |
@@ -32,3 +32,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0025](0025-the-boot-frame-is-one-mirrored-file.md) | The boot frame is one mirrored file, not a mirrored state |
 | [0026](0026-a-null-lock-wallpaper-follows-home.md) | A null lock wallpaper follows the home one |
 | [0027](0027-history-shows-one-combined-content-scope.md) | History shows one combined content scope, with an aggregate All groups row and a surface badge for mixed screens |
+| [0028](0028-the-screen-off-boundary-defers-one-catch-up.md) | A boundary that lands while the screen is off defers per seen surface and catches up once when that surface is visible |

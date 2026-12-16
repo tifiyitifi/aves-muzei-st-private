@@ -98,11 +98,21 @@ evidence.
   current photo has been seen since it was baked, and SHALL leave an unseen photo
   on screen.
 - WHEN a grouped advance is due while the screen is off, THE SYSTEM SHALL NOT bake
-  and SHALL re-arm for the next interval.
-- WHEN a wallpaper surface becomes visible, THE SYSTEM SHALL mark that surface's
-  current photo as seen and SHALL NOT advance on top of the frame already drawn.
+  and SHALL record a deferred due per already-seen surface instead of consuming
+  the boundary; repeated sleeping boundaries SHALL keep one due per surface.
+- WHEN a surface with a deferred due becomes visible again and its current photo
+  was already seen, THE SYSTEM SHALL catch that surface up at most once and
+  restart its full interval from the actual change; an unseen photo SHALL NOT be
+  replaced on show.
+- WHEN a deferred catch-up advances one surface, THE SYSTEM SHALL drop only that
+  surface's due and SHALL keep the other surface's due.
+- WHEN a wallpaper surface becomes visible without a deferred due, THE SYSTEM
+  SHALL mark that surface's current photo as seen and SHALL NOT advance on top of
+  the frame already drawn; WHEN that sighting turns an unseen photo into a seen
+  one, THE SYSTEM SHALL restart a full interval from the sighting.
 - WHEN a split group's lock surface is seen, THE SYSTEM SHALL NOT mark the home
-  photo as seen, and vice versa.
+  photo as seen, and vice versa; a deferred catch-up SHALL move each split
+  surface only on its own visibility.
 - WHEN the item is added through the editor, THE SYSTEM SHALL accept only a total
   within bounds and boxes capped at 1000.
 

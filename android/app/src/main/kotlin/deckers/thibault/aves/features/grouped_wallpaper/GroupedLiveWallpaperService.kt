@@ -666,6 +666,9 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         private var lastThreeFingerTap = 0L
         private val gestureHandler = Handler(Looper.getMainLooper())
 
+        /** Retries a catch-up while another grouped automatic run is in flight. */
+        private val catchUpRetry = Runnable { maybeCatchUpAutoAdvance() }
+
         /**
          * The launcher reports the scroll step on every frame; it is only
          * interesting when it changes, and logging it every time buried the
@@ -686,6 +689,7 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
                         updateLockScreen(false)
                         // The decoy was just on screen and home is now in view.
                         recordSeen(home = true, lock = true)
+                        maybeCatchUpAutoAdvance()
                     }
                     Intent.ACTION_SCREEN_OFF -> {
                         updateLockScreen(true)
@@ -699,6 +703,7 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
                         // A glance at the lock screen counts for the decoy; a
                         // device that wakes straight to home counts for home.
                         recordSeen(home = !locked, lock = locked)
+                        maybeCatchUpAutoAdvance()
                     }
                 }
             }
@@ -784,6 +789,7 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
                 // the moment the user can see it, so the group is checked before
                 // the glance ends instead of after the next wake-up.
                 runDueAutoSwitch()
+                maybeCatchUpAutoAdvance()
             }
         }
 
@@ -817,6 +823,55 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
                 else -> seen
             }
             LiveWallpaperRefillScheduler.writeSeen(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED, updated)
+            if (updated != seen) {
+                // An unseen photo is never replaced on show; its first sighting
+                // starts a full interval from now instead of letting a boundary
+                // from before the sighting fire shortly after.
+                val due = LiveWallpaperRefillScheduler.readDue(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED)
+                if (!due.any) {
+                    val interval = LiveWallpaperRefillScheduler.autoAdvanceInterval(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED)
+                    if (interval > 0) {
+                        LiveWallpaperRefillScheduler.restartAutoAdvance(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED, interval)
+                        Log.d(TAG, "auto.seen target=grouped interval=$interval")
+                    }
+                }
+            }
+        }
+
+        /**
+         * Catches up a boundary that came due while the screen was off.
+         *
+         * A sleeping screen defers the boundary instead of consuming it, so the
+         * first visible surface whose photo was already seen advances once now
+         * and restarts its full interval from the actual change. Unseen photos
+         * do not catch up; showing them only marks them seen.
+         */
+        private fun maybeCatchUpAutoAdvance() {
+            gestureHandler.removeCallbacks(catchUpRetry)
+            if (isPreview || !storageReady()) return
+            val visible = GroupedLiveWallpaperService.wallpaperVisible
+            if (!visible) return
+            val split = GroupedWallpaperStateFile.read(this@GroupedLiveWallpaperService)?.lockRangeId?.isNotEmpty() == true
+            val seen = LiveWallpaperRefillScheduler.readSeen(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED)
+            val due = LiveWallpaperRefillScheduler.readDue(this@GroupedLiveWallpaperService, LiveWallpaperTarget.GROUPED)
+            val decision = GroupedAutoAdvancePolicy.catchUp(
+                split = split,
+                homeVisible = visible && !lockScreenVisible,
+                lockVisible = visible && lockScreenVisible,
+                seen = seen,
+                due = due,
+            )
+            if (!decision.any) return
+            val enqueued = LiveWallpaperRefillScheduler.enqueueCatchUpAutoAdvance(
+                this@GroupedLiveWallpaperService,
+                LiveWallpaperTarget.GROUPED,
+                decision.home,
+                decision.lock,
+            )
+            Log.d(TAG, "auto.catchup.request split=$split home=${decision.home} lock=${decision.lock} visible=$visible lockScreen=$lockScreenVisible enqueued=$enqueued due=$due seen=$seen")
+            if (!enqueued) {
+                gestureHandler.postDelayed(catchUpRetry, 500L)
+            }
         }
 
         override fun onOffsetsChanged(
@@ -963,6 +1018,7 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
 
         override fun onDestroy() {
             Log.d(TAG, "engine.destroy")
+            gestureHandler.removeCallbacks(catchUpRetry)
             if (!isPreview) {
                 try {
                     applicationContext.unregisterReceiver(lockScreenReceiver)

@@ -113,4 +113,115 @@ class GroupedAutoAdvancePolicyTest {
         assertTrue(seen.home)
         assertTrue(seen.lock)
     }
+
+    @Test
+    fun `a screen off boundary defers only seen surfaces`() {
+        val due = GroupedAutoAdvancePolicy.deferAtBoundary(
+            split = true,
+            seen = SeenFlags(home = true, lock = false),
+            due = DueFlags(),
+        )
+
+        assertEquals(DueFlags(home = true, lock = false), due)
+        assertEquals(
+            DueFlags(),
+            GroupedAutoAdvancePolicy.deferAtBoundary(split = true, seen = SeenFlags(), due = DueFlags()),
+        )
+    }
+
+    @Test
+    fun `a joined group defers its shared home photo only`() {
+        val due = GroupedAutoAdvancePolicy.deferAtBoundary(
+            split = false,
+            seen = SeenFlags(home = false, lock = true),
+            due = DueFlags(),
+        )
+
+        assertEquals(DueFlags(home = false, lock = false), due)
+        assertEquals(
+            DueFlags(home = true, lock = false),
+            GroupedAutoAdvancePolicy.deferAtBoundary(split = false, seen = SeenFlags(home = true), due = DueFlags()),
+        )
+    }
+
+    @Test
+    fun `a deferred boundary catches up once the surface is visible`() {
+        val seen = SeenFlags(home = true, lock = true)
+        val due = DueFlags(home = true, lock = true)
+
+        assertEquals(
+            AdvanceDecision(home = false, lock = false),
+            GroupedAutoAdvancePolicy.catchUp(split = true, homeVisible = false, lockVisible = false, seen = seen, due = due),
+        )
+        assertEquals(
+            AdvanceDecision(home = true, lock = false),
+            GroupedAutoAdvancePolicy.catchUp(split = true, homeVisible = true, lockVisible = false, seen = seen, due = due),
+        )
+        assertEquals(
+            AdvanceDecision(home = false, lock = true),
+            GroupedAutoAdvancePolicy.catchUp(split = true, homeVisible = false, lockVisible = true, seen = seen, due = due),
+        )
+    }
+
+    @Test
+    fun `a joined group catches up its shared photo on either visible side`() {
+        val seen = SeenFlags(home = true)
+        val due = DueFlags(home = true)
+
+        assertEquals(
+            AdvanceDecision(home = true, lock = false),
+            GroupedAutoAdvancePolicy.catchUp(split = false, homeVisible = false, lockVisible = true, seen = seen, due = due),
+        )
+        assertEquals(
+            AdvanceDecision(home = true, lock = false),
+            GroupedAutoAdvancePolicy.catchUp(split = false, homeVisible = true, lockVisible = false, seen = seen, due = due),
+        )
+    }
+
+    @Test
+    fun `a catch-up requires both a surviving due and a seen photo`() {
+        assertEquals(
+            AdvanceDecision(home = false, lock = false),
+            GroupedAutoAdvancePolicy.catchUp(
+                split = true,
+                homeVisible = true,
+                lockVisible = true,
+                seen = SeenFlags(home = true, lock = true),
+                due = DueFlags(),
+            ),
+        )
+        assertEquals(
+            AdvanceDecision(home = false, lock = false),
+            GroupedAutoAdvancePolicy.catchUp(
+                split = true,
+                homeVisible = true,
+                lockVisible = true,
+                seen = SeenFlags(),
+                due = DueFlags(home = true, lock = true),
+            ),
+        )
+    }
+
+    @Test
+    fun `clearing a catch-up keeps the other due surface`() {
+        val due = DueFlags(home = true, lock = true)
+        val remaining = GroupedAutoAdvancePolicy.clearDue(due, AdvanceDecision(home = false, lock = true))
+
+        assertEquals(DueFlags(home = true, lock = false), remaining)
+        assertEquals(
+            DueFlags(),
+            GroupedAutoAdvancePolicy.clearDue(remaining, AdvanceDecision(home = true, lock = false)),
+        )
+    }
+
+    @Test
+    fun `a repeated screen off boundary keeps one due per surface`() {
+        val seen = SeenFlags(home = true, lock = true)
+        var due = DueFlags()
+        repeat(5) {
+            due = GroupedAutoAdvancePolicy.deferAtBoundary(split = true, seen = seen, due = due)
+        }
+
+        assertEquals(DueFlags(home = true, lock = true), due)
+    }
 }

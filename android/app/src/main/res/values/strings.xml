@@ -41,9 +41,9 @@
 
     <string name="wallpaper_auto_switch_channel_name">Wallpaper auto switch</string>
     <string name="wallpaper_auto_switch_wifi_notice_permission_title">Wi-Fi switching needs location access</string>
-    <string name="wallpaper_auto_switch_wifi_notice_permission_text">Grant precise location so Aves can recognize the specified Wi-Fi network, or cancel this switch.</string>
+    <string name="wallpaper_auto_switch_wifi_notice_permission_text">Grant precise location so Aves can recognize the specified Wi-Fi network. Aves asks at most once per Wi-Fi connection.</string>
     <string name="wallpaper_auto_switch_wifi_notice_location_title">Turn on location for Wi-Fi switching</string>
-    <string name="wallpaper_auto_switch_wifi_notice_location_text">Turn on location services so Aves can recognize the specified Wi-Fi network, or cancel this switch.</string>
+    <string name="wallpaper_auto_switch_wifi_notice_location_text">Turn on location services so Aves can recognize the specified Wi-Fi network. Aves asks at most once per Wi-Fi connection.</string>
     <string name="wallpaper_auto_switch_wifi_notice_action_grant">Allow</string>
     <string name="wallpaper_auto_switch_wifi_notice_action_location">Turn on</string>
     <string name="wallpaper_auto_switch_wifi_notice_action_cancel">Cancel</string>

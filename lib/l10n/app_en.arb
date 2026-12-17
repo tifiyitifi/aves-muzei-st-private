@@ -3158,7 +3158,7 @@
   "wallpaperAutoSwitchRuleEnabled": "Rule enabled",
   "wallpaperAutoSwitchRuleEnabledHint": "A saved but disabled rule is kept and does nothing.",
   "wallpaperAutoSwitchWifiAccessNotice": "Wi-Fi permission notice",
-  "wallpaperAutoSwitchWifiAccessNoticeHint": "Shows an ongoing notice when the Wi-Fi name cannot be read, so this rule cannot be judged. When off, this rule fails silently: no switch and no reminder.",
+  "wallpaperAutoSwitchWifiAccessNoticeHint": "Shows a dismissible notice at most once per Wi-Fi connection when the Wi-Fi name cannot be read, so this rule cannot be judged. When off, this rule fails silently: no switch and no reminder.",
   "wallpaperAutoSwitchNeedTarget": "Choose a target group.",
   "wallpaperAutoSwitchNeedCondition": "Add at least one enabled condition.",
   "wallpaperAutoSwitchDeleteTitle": "Delete rule?",

@@ -1118,6 +1118,9 @@
     "batchSinkDeleteBody": "移除輸出「{name}」？其策略會被忘記，已寫入的檔案會保留。",
     "batchSinkDeleteNotEmpty": "請先清空此輸出：其中仍記錄著刪除後會保留下來的檔案。",
     "batchSinkResultCount": "{count, plural, other{{count} 筆已記錄結果 · {size}}}",
+    "batchSinkInvalidCount": "{count} 筆較早記錄已與檔案不相符",
+    "batchSinkClearInvalid": "清除 {count} 筆不相符記錄",
+    "batchSinkInvalidCleared": "已清除 {count} 筆不相符記錄",
     "cleanupTagFilterLabel": "輸出：{sink}",
     "searchAssistCleanupTag": "輸出",
     "searchAssistCleanupTagTitle": "某個輸出仍保有的檔案",
@@ -2335,6 +2338,7 @@
     "wallpaperGroupSyncFailed": "桌布同步失敗。",
     "wallpaperGroupChooserUnavailable": "此裝置沒有可用的桌布選擇器",
     "wallpaperGroupRestoreLost": "分組桌布已停止，要重新應用嗎？",
+    "wallpaperGroupRestorePartial": "分組桌布只顯示在鎖屏上，要一併套用到主屏嗎？",
     "wallpaperGroupRestoreReapply": "套用",
     "wallpaperGroupRestoreDismiss": "稍後",
     "groupedWallpaperViewEmpty": "分組桌布還沒有可顯示的照片。",
@@ -2349,6 +2353,14 @@
     "@groupedWallpaperSettingsTitle": {
         "description": "Title of the consolidated settings page opened from the grouped wallpaper view menu"
     },
+    "groupedWallpaperSettingsCurrentGroup": "目前分組",
+    "groupedWallpaperSettingsCurrentGroupNamed": "目前分組 · {name}",
+    "groupedWallpaperSettingsGeneral": "一般設定",
+    "groupedWallpaperSettingsSubtitle": "效果、自動前進、手勢、分享",
+    "wallpaperGroupPageSettingsTitle": "桌布分組頁面設定",
+    "wallpaperGroupPageSettingsSubtitle": "分組切換器、範圍樣式、鎖屏範圍",
+    "wallpaperGroupSeparateLockHint": "主屏與鎖屏對同一批條件各自保留標記。",
+    "wallpaperGroupEditingSurface": "編輯對象",
     "groupedWallpaperSettingsArtworkTap": "輕觸照片標題",
     "@groupedWallpaperSettingsArtworkTap": {
         "description": "Setting for where tapping the photo title or info line on the grouped wallpaper view opens it"
@@ -2445,6 +2457,16 @@
     "@groupedWallpaperPadEditorFull": {
         "description": "Shown instead of the available-actions list when every pad cell is assigned"
     },
+    "groupedWallpaperPadEditorTabLayout": "面板佈局",
+    "groupedWallpaperPadEditorTabGroupSwitch": "分組切換",
+    "groupedWallpaperPadEditorGroupSwitchBanner": "選擇分組時，面板會先顯示目標分組，而不是直接切換。叉號取消，勾號確認，點按其中之一前，其他按鈕都會隱藏。+/− 格子繼續輪換，不能被替換。",
+    "groupedWallpaperPadEditorGroupSwitchCancel": "取消按鈕",
+    "groupedWallpaperPadEditorGroupSwitchConfirm": "確認按鈕",
+    "groupedWallpaperPadEditorGroupSwitchPickTitle": "選擇格子：{role}",
+    "groupedWallpaperPadEditorGroupSwitchLocked": "此格用於切換分組，不能被替換",
+    "groupedWallpaperPadEditorGroupSwitchTaken": "已是另一個按鈕",
+    "groupedWallpaperPadEditorGroupSwitchAutomatic": "自動",
+    "groupedWallpaperPadEditorGroupSwitchReset": "重設為上一張/下一張照片",
     "groupedWallpaperPadActionMore": "選單",
     "@groupedWallpaperPadActionMore": {
         "description": "Pad action that opens the view page's overflow menu"
@@ -2531,6 +2553,10 @@
     "wallpaperGroupSwitching": "正在切換分組",
     "wallpaperGroupSwitchingPrevious": "正在切到上一張",
     "wallpaperGroupSwitchingNext": "正在切到下一張",
+    "wallpaperGroupSelectGroup": "選擇分組",
+    "wallpaperGroupSelectGroupInfo": "分組 {number} {name}",
+    "wallpaperGroupConfirmSwitch": "確認",
+    "wallpaperGroupCancelSwitch": "取消",
     "wallpaperGroupSwitchingInfo": "從第 {fromNumber} 組 {fromName} 切到第 {toNumber} 組 {toName}",
     "@wallpaperGroupSwitchingInfo": {
         "description": "Shown while the wallpaper switches to another group",
@@ -2682,6 +2708,12 @@
             }
         }
     },
+    "wallpaperGroupHistoryShowContent": "顯示內容",
+    "wallpaperGroupHistorySelectSingle": "單選",
+    "wallpaperGroupHistorySelectMultiple": "多選",
+    "wallpaperGroupHistoryLockedGroup": "已鎖定分組",
+    "wallpaperGroupHistoryEmptyFiltered": "目前顯示內容下沒有記錄。",
+    "wallpaperGroupHistorySelectGroupHint": "請至少選擇一個分組。",
     "wallpaperGroupDuplicate": "複製為新組",
     "wallpaperGroupCopyName": "{name} 副本",
     "@wallpaperGroupCopyName": {
@@ -2917,7 +2949,7 @@
     "wallpaperAutoSwitchRuleEnabled": "規則已啟用",
     "wallpaperAutoSwitchRuleEnabledHint": "已儲存但停用的規則會保留，但不會生效。",
     "wallpaperAutoSwitchWifiAccessNotice": "Wi-Fi 權限提醒",
-    "wallpaperAutoSwitchWifiAccessNoticeHint": "Wi-Fi 名稱讀不到時傳送常駐通知，提醒授權或開啟定位。關閉後該規則靜默失敗：不切換、不提醒。",
+    "wallpaperAutoSwitchWifiAccessNoticeHint": "Wi-Fi 名稱讀不到時，每次連線 Wi-Fi 最多傳送一次可滑掉的通知，提醒授權或開啟定位。關閉後該規則靜默失敗：不切換、不提醒。",
     "wallpaperAutoSwitchNeedTarget": "請選擇目標分組。",
     "wallpaperAutoSwitchNeedCondition": "請至少新增一個啟用的條件。",
     "wallpaperAutoSwitchDeleteTitle": "刪除規則？",
@@ -3532,7 +3564,12 @@
             }
         }
     },
+    "batchRunDone": "{count, plural, =1{已完成 {count} 個項目} other{已完成 {count} 個項目}}",
     "batchViewResults": "檢視",
+    "batchViewRecords": "記錄",
+    "batchRecordsTitle": "記錄",
+    "batchResultsFilterAll": "全部",
+    "batchResultsFilterChip": "{name}（{count}）",
     "batchProfilePickerHint": "從方案開始",
     "batchPresetsSectionTitle": "預設",
     "batchPresetFooterBottom": "檔名條帶（底部）",

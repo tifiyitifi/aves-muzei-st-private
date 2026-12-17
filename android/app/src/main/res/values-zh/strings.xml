@@ -3,6 +3,8 @@
     <string name="app_name">Aves</string>
     <string name="app_widget_label">相框</string>
     <string name="wallpaper">壁纸</string>
+    <string name="live_wallpaper_label">Muzei 壁纸</string>
+    <string name="live_wallpaper_description">Muzei 的移植：本地照片，支持模糊、调暗和灰度效果</string>
     <string name="grouped_live_wallpaper_label">分组壁纸</string>
     <string name="grouped_live_wallpaper_description">显示当前壁纸组的一张照片</string>
     <string name="search_shortcut_short_label">搜索</string>
@@ -23,6 +25,8 @@
     <string name="grouped_wallpaper_action_lock">锁定当前分组</string>
     <string name="grouped_wallpaper_action_unlock">解锁分组</string>
     <string name="grouped_wallpaper_switching_title">切换分组中</string>
+    <string name="grouped_wallpaper_switching_previous_title">正在切换到上一张</string>
+    <string name="grouped_wallpaper_switching_next_title">正在切换到下一张</string>
     <string name="grouped_wallpaper_switching_text">由 %1$d 组 %2$s 切换至 %3$d 组 %4$s</string>
     <string name="grouped_wallpaper_action_switch_actions">切换操作</string>
     <string name="grouped_wallpaper_action_copy">复制并分享</string>
@@ -37,9 +41,9 @@
 
     <string name="wallpaper_auto_switch_channel_name">壁纸自动切换</string>
     <string name="wallpaper_auto_switch_wifi_notice_permission_title">壁纸自动切换需要定位权限</string>
-    <string name="wallpaper_auto_switch_wifi_notice_permission_text">请授予精确定位权限以识别指定的 Wi-Fi，或取消本次切换。</string>
+    <string name="wallpaper_auto_switch_wifi_notice_permission_text">请授予精确定位权限以识别指定的 Wi-Fi。每次连接 Wi-Fi 最多提醒一次。</string>
     <string name="wallpaper_auto_switch_wifi_notice_location_title">壁纸自动切换需要开启定位</string>
-    <string name="wallpaper_auto_switch_wifi_notice_location_text">请开启定位服务以识别指定的 Wi-Fi，或取消本次切换。</string>
+    <string name="wallpaper_auto_switch_wifi_notice_location_text">请开启定位服务以识别指定的 Wi-Fi。每次连接 Wi-Fi 最多提醒一次。</string>
     <string name="wallpaper_auto_switch_wifi_notice_action_grant">授权</string>
     <string name="wallpaper_auto_switch_wifi_notice_action_location">去开启</string>
     <string name="wallpaper_auto_switch_wifi_notice_action_cancel">取消</string>

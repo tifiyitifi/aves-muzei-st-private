@@ -2,6 +2,8 @@
 <resources>
     <string name="videos_shortcut_short_label">影片</string>
     <string name="wallpaper">桌布</string>
+    <string name="live_wallpaper_label">Muzei 桌布</string>
+    <string name="live_wallpaper_description">Muzei 的移植版：本機照片，支援模糊、調暗與灰階效果</string>
     <string name="analysis_notification_default_title">掃描媒體中</string>
     <string name="app_name">Aves</string>
     <string name="app_widget_label">相框</string>
@@ -10,11 +12,38 @@
     <string name="analysis_notification_action_stop">停止</string>
     <string name="map_shortcut_short_label">地圖</string>
 
+    <string name="grouped_live_wallpaper_label">分組桌布</string>
+    <string name="grouped_live_wallpaper_description">顯示目前桌布分組的一張照片</string>
+    <string name="grouped_wallpaper_channel_name">分組桌布</string>
+    <string name="grouped_wallpaper_notification_fallback_title">分組桌布</string>
+    <string name="grouped_wallpaper_notification_no_photo">沒有可用的桌布</string>
+    <string name="grouped_wallpaper_notification_badge_empty">–</string>
+    <string name="grouped_wallpaper_action_previous">上一張</string>
+    <string name="grouped_wallpaper_action_next">下一張</string>
+    <string name="grouped_wallpaper_action_previous_group">上一組</string>
+    <string name="grouped_wallpaper_action_next_group">下一組</string>
+    <string name="grouped_wallpaper_action_lock">鎖定目前分組</string>
+    <string name="grouped_wallpaper_action_unlock">解鎖分組</string>
+    <string name="grouped_wallpaper_switching_title">切換分組中</string>
+    <string name="grouped_wallpaper_switching_previous_title">正在切換到上一張</string>
+    <string name="grouped_wallpaper_switching_next_title">正在切換到下一張</string>
+    <string name="grouped_wallpaper_switching_text">由第 %1$d 組 %2$s 切換至第 %3$d 組 %4$s</string>
+    <string name="grouped_wallpaper_action_switch_actions">切換動作</string>
+    <string name="grouped_wallpaper_action_copy">複製並分享</string>
+    <string name="grouped_wallpaper_action_used">使用記錄</string>
+    <string name="grouped_wallpaper_action_confirm">確認</string>
+    <string name="grouped_wallpaper_action_cancel">取消</string>
+    <string name="grouped_wallpaper_select_group_title">選擇分組</string>
+    <string name="grouped_wallpaper_select_group_text">第 %1$d 組 %2$s</string>
+    <string name="grouped_wallpaper_restore_hint_title">分組桌布已停止</string>
+    <string name="grouped_wallpaper_restore_hint_text">點按即可重新套用。</string>
+    <string name="grouped_wallpaper_restore_hint_action">還原</string>
+
     <string name="wallpaper_auto_switch_channel_name">桌布自動切換</string>
     <string name="wallpaper_auto_switch_wifi_notice_permission_title">桌布自動切換需要定位權限</string>
-    <string name="wallpaper_auto_switch_wifi_notice_permission_text">請授予精確定位權限以識別指定的 Wi-Fi，或取消本次切換。</string>
+    <string name="wallpaper_auto_switch_wifi_notice_permission_text">請授予精確定位權限以識別指定的 Wi-Fi。每次連線 Wi-Fi 最多提醒一次。</string>
     <string name="wallpaper_auto_switch_wifi_notice_location_title">桌布自動切換需要開啟定位</string>
-    <string name="wallpaper_auto_switch_wifi_notice_location_text">請開啟定位服務以識別指定的 Wi-Fi，或取消本次切換。</string>
+    <string name="wallpaper_auto_switch_wifi_notice_location_text">請開啟定位服務以識別指定的 Wi-Fi。每次連線 Wi-Fi 最多提醒一次。</string>
     <string name="wallpaper_auto_switch_wifi_notice_action_grant">授權</string>
     <string name="wallpaper_auto_switch_wifi_notice_action_location">去開啟</string>
     <string name="wallpaper_auto_switch_wifi_notice_action_cancel">取消</string>

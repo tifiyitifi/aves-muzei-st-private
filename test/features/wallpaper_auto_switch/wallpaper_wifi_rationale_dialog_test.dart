@@ -36,6 +36,7 @@ void main() {
     expect(find.text('Why Aves needs location access for Wi-Fi rules'), findsOneWidget);
     expect(find.textContaining('precise location'), findsOneWidget);
     expect(find.textContaining('cannot match'), findsOneWidget);
+    expect(find.textContaining('cannot turn location off'), findsOneWidget);
 
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();

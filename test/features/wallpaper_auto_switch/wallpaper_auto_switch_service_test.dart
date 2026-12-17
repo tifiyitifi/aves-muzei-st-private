@@ -45,6 +45,7 @@ void main() {
     String id = 'r1',
     String target = 'group-a',
     bool enabled = true,
+    bool wifiAccessNotice = true,
     WallpaperSwitchLockPolicy lockPolicy = WallpaperSwitchLockPolicy.respect,
     int authorized = 0,
     List<WallpaperSwitchCondition>? conditions,
@@ -52,6 +53,7 @@ void main() {
     id: id,
     targetGroupId: target,
     enabled: enabled,
+    wifiAccessNotice: wifiAccessNotice,
     lockPolicy: lockPolicy,
     lockAuthorizedGeneration: authorized,
     conditions: conditions ?? [WallpaperSwitchCondition.weekday(id: '$id.c', days: workdayNumbers)],
@@ -163,6 +165,88 @@ void main() {
     );
     expect(accessNotices, [false]);
     expect(applied, isEmpty);
+  });
+
+  test('a silent named Wi-Fi rule fails without switching or reminding', () async {
+    final service = await buildService(
+      rules: [
+        rule(
+          wifiAccessNotice: false,
+          conditions: [
+            WallpaperSwitchCondition.network(id: 'r1.n', transport: WallpaperNetworkTransport.wifi, ssids: const ['home-wifi']),
+          ],
+        ),
+      ],
+    );
+    final decision = await service.evaluate();
+    expect(decision.skip, WallpaperSwitchSkip.noMatch);
+    expect(applied, isEmpty);
+    expect(accessNotices, [false]);
+    expect((await store.load()).state.lastMatchedRuleId, isNull);
+
+    network.snapshot = const WallpaperNetworkSnapshot(
+      transport: WallpaperNetworkTransport.wifi,
+      ssid: 'home-wifi',
+      ssidReadable: true,
+    );
+    expect((await service.evaluate()).applies, isTrue);
+    expect(applied, ['group-a']);
+  });
+
+  test('turning the rule notice off clears the access notice', () async {
+    final named = rule(
+      conditions: [
+        WallpaperSwitchCondition.network(id: 'r1.n', transport: WallpaperNetworkTransport.wifi, ssids: const ['home-wifi']),
+      ],
+    );
+    final service = await buildService(rules: [named]);
+    await service.evaluate();
+    expect(accessNotices.last, isTrue);
+    await service.saveRule(named.copyWith(wifiAccessNotice: false));
+    expect(accessNotices.last, isFalse);
+    expect(applied, isEmpty);
+  });
+
+  test('another notifying rule keeps the access notice alive', () async {
+    final named = [
+      WallpaperSwitchCondition.network(id: 'n', transport: WallpaperNetworkTransport.wifi, ssids: const ['home-wifi']),
+    ];
+    final service = await buildService(
+      rules: [
+        rule(id: 'silent', wifiAccessNotice: false, conditions: named),
+        rule(id: 'loud', target: 'group-b', conditions: named),
+      ],
+    );
+    await service.evaluate();
+    expect(accessNotices.last, isTrue);
+
+    final bothSilent = await buildService(
+      rules: [
+        rule(id: 'silent', wifiAccessNotice: false, conditions: named),
+        rule(id: 'loud', target: 'group-b', wifiAccessNotice: false, conditions: named),
+      ],
+    );
+    await bothSilent.evaluate();
+    expect(accessNotices.last, isFalse);
+  });
+
+  test('a rule whose other conditions fail does not raise the access notice', () async {
+    final service = await buildService(
+      rules: [
+        rule(
+          conditions: [
+            WallpaperSwitchCondition.network(id: 'r1.n', transport: WallpaperNetworkTransport.wifi, ssids: const ['home-wifi']),
+            WallpaperSwitchCondition.timeOfDay(id: 'r1.t', startMinute: 18 * 60, endMinute: 20 * 60),
+          ],
+        ),
+      ],
+    );
+    await service.evaluate();
+    expect(accessNotices.last, isFalse);
+
+    now = DateTime(2026, 11, 27, 19);
+    await service.evaluate();
+    expect(accessNotices.last, isTrue);
   });
 
   test('a matching rule is applied once and remembered', () async {

@@ -7,6 +7,7 @@ import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_condi
 import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_rule.dart';
 import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';
 import 'package:aves/features/wallpaper_auto_switch/view/widgets/wallpaper_switch_condition_editor.dart';
+import 'package:aves/features/wallpaper_auto_switch/view/widgets/wallpaper_switch_conditions_help.dart';
 import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_switch_labels.dart';
 import 'package:aves/features/wallpaper_lock/model/wallpaper_lock_kind.dart';
 import 'package:aves/features/wallpaper_lock/services/wallpaper_lock_service.dart';
@@ -42,6 +43,7 @@ class _WallpaperSwitchRuleEditorPageState extends State<WallpaperSwitchRuleEdito
   late WallpaperSwitchLockPolicy _lockPolicy = widget.rule?.lockPolicy ?? WallpaperSwitchLockPolicy.respect;
   late int _lockAuthorizedGeneration = widget.rule?.lockAuthorizedGeneration ?? 0;
   late bool _enabled = widget.rule?.enabled ?? true;
+  late bool _wifiAccessNotice = widget.rule?.wifiAccessNotice ?? true;
   late String? _targetGroupId = widget.rule?.targetGroupId ?? widget.presetTargetGroupId;
 
   List<WallpaperGroup>? _groups;
@@ -193,6 +195,7 @@ class _WallpaperSwitchRuleEditorPageState extends State<WallpaperSwitchRuleEdito
       lockPolicy: _lockPolicy,
       lockAuthorizedGeneration: _lockPolicy == WallpaperSwitchLockPolicy.ignore ? _lockAuthorizedGeneration : 0,
       enabled: _enabled,
+      wifiAccessNotice: _wifiAccessNotice,
       position: existing?.position ?? 0,
       createdAt: existing?.createdAt ?? now.millisecondsSinceEpoch,
       updatedAt: now.millisecondsSinceEpoch,
@@ -275,8 +278,17 @@ class _WallpaperSwitchRuleEditorPageState extends State<WallpaperSwitchRuleEdito
             ),
             const Divider(),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: Text(l10n.wallpaperAutoSwitchConditionsSection, style: theme.textTheme.titleMedium),
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 4),
+              child: Row(
+                children: [
+                  Expanded(child: Text(l10n.wallpaperAutoSwitchConditionsSection, style: theme.textTheme.titleMedium)),
+                  TextButton.icon(
+                    onPressed: () => unawaited(showWallpaperSwitchConditionsHelp(context)),
+                    icon: const Icon(Icons.info_outline, size: 18),
+                    label: Text(l10n.wallpaperAutoSwitchConditionsHelp),
+                  ),
+                ],
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -318,6 +330,14 @@ class _WallpaperSwitchRuleEditorPageState extends State<WallpaperSwitchRuleEdito
               title: Text(l10n.wallpaperAutoSwitchConditionAdd),
               onTap: () => unawaited(_addCondition()),
             ),
+            if (_conditions.any((condition) => condition.enabled && condition.namesWifiNetwork))
+              SwitchListTile(
+                secondary: const Icon(Icons.notifications_active_outlined),
+                title: Text(l10n.wallpaperAutoSwitchWifiAccessNotice),
+                subtitle: Text(l10n.wallpaperAutoSwitchWifiAccessNoticeHint),
+                value: _wifiAccessNotice,
+                onChanged: (value) => setState(() => _wifiAccessNotice = value),
+              ),
             const Divider(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -352,9 +372,7 @@ class _WallpaperSwitchRuleEditorPageState extends State<WallpaperSwitchRuleEdito
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        _pinGeneration != null && _pinGeneration == _lockAuthorizedGeneration
-                            ? l10n.wallpaperAutoSwitchLockAuthorized
-                            : l10n.wallpaperAutoSwitchLockStale,
+                        _pinGeneration != null && _pinGeneration == _lockAuthorizedGeneration ? l10n.wallpaperAutoSwitchLockAuthorized : l10n.wallpaperAutoSwitchLockStale,
                         style: theme.textTheme.bodySmall,
                       ),
                     ),

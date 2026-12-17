@@ -17,3 +17,4 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0010](0010-an-automatic-switch-bypasses-a-clean-page-draft.md) | An automatic switch persists the current group through a clean page draft, and a refused bake does not consume the edge |
 | [0011](0011-same-kind-conditions-or-different-kinds-and.md) | Same-kind conditions are alternatives (OR), different kinds are AND |
 | [0012](0012-a-blocked-wifi-rule-asks-through-an-ongoing-notice.md) | A blocked named Wi-Fi rule asks through an ongoing notice; no fingerprint or any-Wi-Fi fallback |
+| [0013](0013-the-wifi-access-notice-is-per-rule.md) | The Wi-Fi access notice is per rule, only for otherwise-eligible rules; silent rules fail closed; location turn-off stays manual |

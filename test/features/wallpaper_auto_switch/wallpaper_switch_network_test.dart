@@ -118,4 +118,63 @@ void main() {
       isTrue,
     );
   });
+
+  test('a silent named Wi-Fi rule does not ask for access', () {
+    final rule = WallpaperSwitchRule(
+      id: 'r1',
+      targetGroupId: 'group-a',
+      enabled: true,
+      wifiAccessNotice: false,
+      conditions: [
+        WallpaperSwitchCondition.network(id: 'c', transport: WallpaperNetworkTransport.wifi, ssids: const ['home-wifi']),
+      ],
+    );
+    expect(
+      wallpaperSwitchWifiAccessBlocked(
+        rules: [rule],
+        moment: WallpaperSwitchMoment(now: DateTime(2026, 11, 28), transport: WallpaperNetworkTransport.wifi),
+      ),
+      isFalse,
+    );
+  });
+
+  test('a rule whose other kinds already fail is not blocked', () {
+    final rule = WallpaperSwitchRule(
+      id: 'r1',
+      targetGroupId: 'group-a',
+      enabled: true,
+      conditions: [
+        WallpaperSwitchCondition.network(id: 'n', transport: WallpaperNetworkTransport.wifi, ssids: const ['home-wifi']),
+        WallpaperSwitchCondition.timeOfDay(id: 't', startMinute: 18 * 60, endMinute: 20 * 60),
+      ],
+    );
+    final unreadable = WallpaperSwitchMoment(now: DateTime(2026, 11, 28, 12), transport: WallpaperNetworkTransport.wifi);
+    expect(wallpaperSwitchWifiAccessBlocked(rules: [rule], moment: unreadable), isFalse);
+    expect(
+      wallpaperSwitchWifiAccessBlocked(
+        rules: [rule],
+        moment: WallpaperSwitchMoment(now: DateTime(2026, 11, 28, 19), transport: WallpaperNetworkTransport.wifi),
+      ),
+      isTrue,
+    );
+  });
+
+  test('any Wi-Fi in the same kind satisfies the rule without the name', () {
+    final rule = WallpaperSwitchRule(
+      id: 'r1',
+      targetGroupId: 'group-a',
+      enabled: true,
+      conditions: [
+        WallpaperSwitchCondition.network(id: 'named', transport: WallpaperNetworkTransport.wifi, ssids: const ['home-wifi']),
+        WallpaperSwitchCondition.network(id: 'any', transport: WallpaperNetworkTransport.wifi),
+      ],
+    );
+    expect(
+      wallpaperSwitchWifiAccessBlocked(
+        rules: [rule],
+        moment: WallpaperSwitchMoment(now: DateTime(2026, 11, 28), transport: WallpaperNetworkTransport.wifi),
+      ),
+      isFalse,
+    );
+  });
 }

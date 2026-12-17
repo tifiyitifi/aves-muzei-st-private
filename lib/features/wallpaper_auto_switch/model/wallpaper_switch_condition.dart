@@ -167,7 +167,9 @@ class WallpaperSwitchCondition extends Equatable {
     id: id,
     kind: WallpaperSwitchConditionKind.weekday,
     enabled: enabled,
-    settings: {'days': [for (final day in days.toList()..sort()) day]},
+    settings: {
+      'days': [for (final day in days.toList()..sort()) day],
+    },
   );
 
   static WallpaperSwitchCondition dateRange({
@@ -218,6 +220,13 @@ class WallpaperSwitchCondition extends Equatable {
     }
     return identities;
   }
+
+  /// Whether this condition names Wi-Fi networks or saved-network identities.
+  ///
+  /// Such a condition needs the platform to expose the connected network's name
+  /// or identity, which is location-gated (decision 0009). "Any Wi-Fi" and
+  /// mobile data do not.
+  bool get namesWifiNetwork => kind == WallpaperSwitchConditionKind.network && networkTransport == WallpaperNetworkTransport.wifi && (networkSsids.isNotEmpty || networkIdentities.isNotEmpty);
 
   int? get startMinute => kind == WallpaperSwitchConditionKind.timeOfDay && settings['start'] is num ? (settings['start']! as num).toInt() : null;
 

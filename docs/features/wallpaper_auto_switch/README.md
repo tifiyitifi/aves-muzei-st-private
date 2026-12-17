@@ -1,8 +1,8 @@
 # Automatic wallpaper group switch
 
-Switches the grouped wallpaper to a chosen group when a rule's conditions all
-hold: the active network (Wi-Fi name or mobile data), the time of day, the
-weekday or a date window.
+Switches the grouped wallpaper to a chosen group when a rule's conditions hold:
+different kinds AND together, several conditions of the same kind OR together
+(the active network, the time of day, the weekday or a date window).
 
 Status: **in progress** (implemented on `avest-dev`, not released).
 
@@ -23,7 +23,8 @@ In scope:
   PIN proved once, which lapses when the PIN changes;
 - evaluation from the app, the wallpaper service and the headless worker;
 - an ongoing high-importance notice that asks for Wi-Fi permission/location
-  services or offers Cancel (no switch, no fallback to any Wi-Fi).
+  services or offers Cancel (no switch, no fallback to any Wi-Fi), with a
+  per-rule switch that makes the rule fail silently instead.
 
 Out of scope:
 
@@ -52,11 +53,15 @@ Android redacts the connected Wi-Fi name and the saved-network identity unless
 the app holds precise location and location services are on, on every release
 (decision 0009). Without them, SSID and hidden-network conditions fail closed;
 「Any Wi-Fi」, mobile data, time, weekday and date conditions keep working. The
-permission rationale dialog and the in-app Known issue (entry 10) tell the user
-the same thing. While a named Wi-Fi rule is blocked on Wi-Fi, an ongoing
-high-importance notice asks for the permission or location services, with Cancel
-that leaves the current group unchanged and suppresses the same cause until it
-clears or changes (decisions 0011 and 0012). No network-layer fingerprint or
+permission rationale dialog, the condition help dialog and the in-app Known
+issue (entry 10) tell the user the same thing, including that the app cannot
+turn location services off and the user must do so manually in Quick Settings or
+system settings. While an otherwise-eligible named Wi-Fi rule is blocked on
+Wi-Fi and its Wi-Fi permission notice is on, an ongoing high-importance notice
+asks for the permission or location services, with Cancel that leaves the current
+group unchanged and suppresses the same cause until it clears or changes
+(decisions 0011–0013). A rule with its notice off still fails closed but stays
+silent; the page banner uses the same predicate. No network-layer fingerprint or
 「Any Wi-Fi」 fallback is used: the rule stays specific and fails closed.
 
 ## Reading order

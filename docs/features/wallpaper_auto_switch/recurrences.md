@@ -18,7 +18,8 @@ The likely causes, in the order to check them:
    was forgotten and re-added, the rule fails closed (`NET-6`/`NET-7`). While a
    named Wi-Fi rule is blocked on Wi-Fi, an ongoing notice asks for permission or
    location with Cancel; Cancel keeps the group unchanged and suppresses the same
-   cause (`NOTICE-1`/`NOTICE-2`).
+   cause (`NOTICE-1`/`NOTICE-2`). A rule can turn the notice off to fail silently
+   (`NOTICE-3`), and only an otherwise-eligible rule that names Wi-Fi prompts.
 5. A same-kind condition group is an OR, so two Wi-Fi conditions `CMCC-zAne` and
    `CMCC-nVen` match either network (`COND-4`); different kinds such as network
    and time remain AND.

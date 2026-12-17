@@ -76,7 +76,7 @@
     page's current-group mark follows, the page does not become dirty and leaving
     it asks for no discard. With an unsaved edit on the page, the same event must
     postpone the switch instead (DRAFT-1).
-16. **Blocked named Wi-Fi notice (NOTICE-1, NOTICE-2, ENTRY-2).** With automatic
+16. **Blocked named Wi-Fi notice (NOTICE-1, NOTICE-2, NOTICE-3, ENTRY-2).** With automatic
     switching and the grouped wallpaper on, a rule naming `home-wifi`, a current
     group different from its target, and the phone on Wi-Fi: turn location
     services off. Connect/reconnect Wi-Fi while the device is unlocked: the
@@ -92,6 +92,18 @@
     permission or disable the channel: the notice is not shown and the in-app
     Wi-Fi banner offers the same repair. Reboot while still blocked and not
     canceled: the next evaluation re-posts the notice.
+    Add a time window that is not active to that rule: no notice appears until
+    the window opens. Open the rule and turn off 「Wi-Fi 权限提醒」 while still
+    blocked on Wi-Fi with location off: the notice and in-app banner clear, the
+    rule does not switch, and reconnecting Wi-Fi stays silent. Turn the switch
+    back on: the notice returns on the next evaluation.
+17. **Why location and manual turn-off (PERM-8).** Open the rule editor, tap
+    「条件说明」: the dialog explains same-kind OR / different-kind AND, the
+    inclusive/exclusive bounds, why Android ties the Wi-Fi name to location, and
+    that Aves cannot turn location off. The permission rationale and Known issue
+    10 say the same. After enabling location, switching works; the app never
+    turns location off by itself—the user closes it from Quick Settings, and the
+    named Wi-Fi rule then fails closed (silently if its notice is off).
 
 ## Fixtures
 

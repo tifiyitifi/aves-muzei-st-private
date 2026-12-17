@@ -43,6 +43,30 @@ void main() {
     expect(loaded.rules[0].conditions[1].networkSsids, ['home']);
   });
 
+  test('the Wi-Fi access notice flag round-trips and defaults to on', () async {
+    final silent = WallpaperSwitchRule(
+      id: 'silent',
+      targetGroupId: 'group-a',
+      enabled: true,
+      wifiAccessNotice: false,
+      conditions: [
+        WallpaperSwitchCondition.network(id: 'silent.n', transport: WallpaperNetworkTransport.wifi, ssids: const ['home']),
+      ],
+    );
+    await store.saveRules([silent]);
+    expect((await store.load()).rules.single.wifiAccessNotice, isFalse);
+
+    final legacy = WallpaperAutoSwitchStore.decodeRules(
+      '[{"id":"old","target":"group-a","enabled":true,"conditions":[{"id":"old.n","kind":"network","enabled":true,"settings":{"transport":"wifi","ssids":["home"]}}]}]',
+    );
+    expect(legacy.single.wifiAccessNotice, isTrue);
+    expect(legacy.single.hasNamedWifiCondition, isTrue);
+    final anyWifi = legacy.single.copyWith(
+      conditions: [WallpaperSwitchCondition.network(id: 'old.n', transport: WallpaperNetworkTransport.wifi)],
+    );
+    expect(anyWifi.hasNamedWifiCondition, isFalse);
+  });
+
   test('identities round-trip with their labels', () async {
     final withIdentity = WallpaperSwitchRule(
       id: 'c',

@@ -44,6 +44,14 @@ class WallpaperSwitchRule extends Equatable {
   /// withdraws every standing authorization.
   final int lockAuthorizedGeneration;
   final bool enabled;
+
+  /// Whether this rule asks for Wi-Fi access through the ongoing notice when a
+  /// named Wi-Fi condition cannot be judged.
+  ///
+  /// When false the rule still fails closed; it just stays silent instead of
+  /// posting the permission/location notice or raising the page's repair banner.
+  /// Defaults to true so rules saved before the switch existed keep prompting.
+  final bool wifiAccessNotice;
   final int position;
   final int createdAt;
   final int updatedAt;
@@ -56,6 +64,7 @@ class WallpaperSwitchRule extends Equatable {
     this.lockPolicy = WallpaperSwitchLockPolicy.respect,
     this.lockAuthorizedGeneration = 0,
     this.enabled = false,
+    this.wifiAccessNotice = true,
     this.position = 0,
     this.createdAt = 0,
     this.updatedAt = 0,
@@ -66,6 +75,12 @@ class WallpaperSwitchRule extends Equatable {
   /// A rule with none never matches: an always-true row would silently pin the
   /// wallpaper to one group, which is the opposite of a triggered switch.
   bool get hasRequiredConditions => conditions.any((condition) => condition.enabled);
+
+  /// Whether an enabled condition names a Wi-Fi network or identity.
+  ///
+  /// The editor only offers the Wi-Fi access notice switch for such rules; the
+  /// notice predicate relies on the same condition-level definition.
+  bool get hasNamedWifiCondition => conditions.any((condition) => condition.enabled && condition.namesWifiNetwork);
 
   /// Whether every required condition kind holds for [moment].
   ///
@@ -95,6 +110,7 @@ class WallpaperSwitchRule extends Equatable {
     WallpaperSwitchLockPolicy? lockPolicy,
     int? lockAuthorizedGeneration,
     bool? enabled,
+    bool? wifiAccessNotice,
     int? position,
     int? updatedAt,
   }) => WallpaperSwitchRule(
@@ -105,6 +121,7 @@ class WallpaperSwitchRule extends Equatable {
     lockPolicy: lockPolicy ?? this.lockPolicy,
     lockAuthorizedGeneration: lockAuthorizedGeneration ?? this.lockAuthorizedGeneration,
     enabled: enabled ?? this.enabled,
+    wifiAccessNotice: wifiAccessNotice ?? this.wifiAccessNotice,
     position: position ?? this.position,
     createdAt: createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
@@ -118,6 +135,7 @@ class WallpaperSwitchRule extends Equatable {
     'lock': lockPolicy.name,
     'lockAuthorized': lockAuthorizedGeneration,
     'enabled': enabled,
+    if (!wifiAccessNotice) 'wifiAccessNotice': false,
     'position': position,
     'createdAt': createdAt,
     'updatedAt': updatedAt,
@@ -146,6 +164,7 @@ class WallpaperSwitchRule extends Equatable {
       lockPolicy: WallpaperSwitchLockPolicy.parse(map['lock']),
       lockAuthorizedGeneration: asInt(map['lockAuthorized'], 0),
       enabled: map['enabled'] == true,
+      wifiAccessNotice: map['wifiAccessNotice'] != false,
       position: asInt(map['position'], fallbackPosition),
       createdAt: asInt(map['createdAt'], 0),
       updatedAt: asInt(map['updatedAt'], 0),
@@ -153,40 +172,52 @@ class WallpaperSwitchRule extends Equatable {
   }
 
   @override
-  List<Object?> get props => [id, name, targetGroupId, conditions, lockPolicy, lockAuthorizedGeneration, enabled, position, createdAt, updatedAt];
+  List<Object?> get props => [id, name, targetGroupId, conditions, lockPolicy, lockAuthorizedGeneration, enabled, wifiAccessNotice, position, createdAt, updatedAt];
 }
 
-/// Whether an enabled rule cannot judge a named Wi-Fi condition right now.
+/// Whether an enabled rule asks for Wi-Fi access while it cannot judge a named
+/// Wi-Fi condition.
 ///
 /// The platform hides the connected SSID without precise location and location
-/// services (decision 0009). An identity-only condition can still be judged by
-/// its fingerprint; a condition with SSIDs needs the readable name unless one
-/// of its stored identities matches the connected network. This is the single
-/// predicate shared by the page's banner and the permission notice so the two
-/// never disagree about when access is missing.
+/// services (decision 0009). A rule is blocked only when:
+/// - it is enabled, has required conditions and its notice is on;
+/// - it has an enabled condition naming Wi-Fi networks or identities;
+/// - every other kind it requires already holds, so the rule could otherwise
+///   match; and
+/// - no network condition holds, neither by a stored identity match nor by an
+///   「Any Wi-Fi」 alternative.
+///
+/// This is the single predicate shared by the page's banner and the permission
+/// notice so the two never disagree about when a rule is blocked or silent.
 bool wallpaperSwitchWifiAccessBlocked({
   required List<WallpaperSwitchRule> rules,
   required WallpaperSwitchMoment moment,
 }) {
   if (!moment.isWifi || moment.wifiNameReadable) return false;
-  final fingerprint = moment.wifiFingerprint;
   for (final rule in rules) {
-    if (!rule.enabled || !rule.hasRequiredConditions) continue;
-    for (final condition in rule.conditions) {
-      if (!condition.enabled || condition.kind != WallpaperSwitchConditionKind.network) continue;
-      if (condition.networkTransport != WallpaperNetworkTransport.wifi) continue;
-      final ssids = condition.networkSsids;
-      final identities = condition.networkIdentities;
-      if (ssids.isEmpty && identities.isEmpty) continue;
-      final identityMatches = fingerprint != null && identities.any((identity) => identity.fingerprint == fingerprint);
-      if (ssids.isNotEmpty) {
-        if (!identityMatches) return true;
-      } else if (fingerprint == null) {
-        return true;
-      }
-    }
+    if (!rule.enabled || !rule.hasRequiredConditions || !rule.wifiAccessNotice) continue;
+    if (_ruleWifiAccessBlocked(rule, moment)) return true;
   }
   return false;
+}
+
+bool _ruleWifiAccessBlocked(WallpaperSwitchRule rule, WallpaperSwitchMoment moment) {
+  final enabled = [
+    for (final condition in rule.conditions)
+      if (condition.enabled) condition,
+  ];
+  if (!enabled.any((condition) => condition.namesWifiNetwork)) return false;
+  final satisfiedKinds = <WallpaperSwitchConditionKind>{
+    for (final condition in enabled)
+      if (condition.matches(moment)) condition.kind,
+  };
+  // A rule whose other kinds already fail cannot match anyway: asking for
+  // location then would be a false alarm. The network kind must be the only
+  // unsatisfied one.
+  for (final condition in enabled) {
+    if (condition.kind != WallpaperSwitchConditionKind.network && !satisfiedKinds.contains(condition.kind)) return false;
+  }
+  return !satisfiedKinds.contains(WallpaperSwitchConditionKind.network);
 }
 
 /// Which rule the engine applied last, so a still-matching rule is not

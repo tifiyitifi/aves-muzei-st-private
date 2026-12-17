@@ -127,6 +127,21 @@ void main() {
       expect(condition.networkTransport, isNull);
       expect(condition.matches(_moment(now: DateTime(2026, 11, 28), transport: WallpaperNetworkTransport.wifi)), isFalse);
     });
+
+    test('only network conditions that name Wi-Fi need the readable name', () {
+      final named = WallpaperSwitchCondition.network(id: 'c', transport: WallpaperNetworkTransport.wifi, ssids: ['home']);
+      final identity = WallpaperSwitchCondition.network(
+        id: 'c',
+        transport: WallpaperNetworkTransport.wifi,
+        identities: const [WallpaperNetworkIdentity(fingerprint: 'fp-home')],
+      );
+      final anyWifi = WallpaperSwitchCondition.network(id: 'c', transport: WallpaperNetworkTransport.wifi);
+      final mobile = WallpaperSwitchCondition.network(id: 'c', transport: WallpaperNetworkTransport.mobile);
+      expect(named.namesWifiNetwork, isTrue);
+      expect(identity.namesWifiNetwork, isTrue);
+      expect(anyWifi.namesWifiNetwork, isFalse);
+      expect(mobile.namesWifiNetwork, isFalse);
+    });
   });
 
   group('time of day condition', () {

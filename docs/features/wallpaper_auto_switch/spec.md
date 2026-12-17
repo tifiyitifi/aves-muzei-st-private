@@ -10,7 +10,7 @@ that holds it.
 | --- | --- |
 | **Rule** | A target group plus conditions: different kinds must all hold (AND); several conditions of the same kind are alternatives (OR). |
 | **Condition** | One test: network, time of day, weekday or date window. A disabled condition is parked and does not have to hold. |
-| **Access notice** | The ongoing notification asking for the Wi-Fi permission or location services when a named Wi-Fi rule cannot be judged; its action opens the repair surface and its Cancel action leaves the current group unchanged. |
+| **Access notice** | The ongoing notification asking for the Wi-Fi permission or location services when a named Wi-Fi rule cannot be judged and that rule's Wi-Fi permission notice is on; its action opens the repair surface and its Cancel action leaves the current group unchanged. |
 | **Identity** | An opaque, device-local fingerprint of a saved Wi-Fi configuration, used to match a network whose name the platform hides. |
 | **Edge** | The transition from "this rule did not match" to "this rule matches". A switch happens once per edge. |
 | **Master switch** | The feature's own on/off, independent of the per-rule switch and of saving. |
@@ -167,9 +167,11 @@ connected name, and a read that still fails SHALL be explained as no Wi-Fi,
 hidden location services or a hidden name, not as one generic error.
 
 WHEN the permission is missing, THE SYSTEM SHALL still save the rule and SHALL
-mark it as unable to judge that condition.
+mark it as unable to judge that condition. The condition help and permission
+rationale SHALL explain why Android ties the connected Wi-Fi name to location
+services and that the app cannot turn location services off for the user.
 
-Rules: `PERM-1`, `PERM-2`, `PERM-3`, `PERM-4`, `PERM-5`, `PERM-7`.
+Rules: `PERM-1`, `PERM-2`, `PERM-3`, `PERM-4`, `PERM-5`, `PERM-7`, `PERM-8`.
 
 ### FR-13 — The rules are reachable from the wallpaper surfaces
 
@@ -201,7 +203,10 @@ WHEN the automatic switch and the grouped wallpaper are enabled, the device is
 connected to Wi-Fi, and an enabled rule names a Wi-Fi network or saved-network
 identity that the platform cannot judge because precise location or location
 services are unavailable, THE SYSTEM SHALL fail closed: it SHALL NOT switch, SHALL
-NOT fall back to any Wi-Fi, and SHALL NOT consume the edge.
+NOT fall back to any Wi-Fi, and SHALL NOT consume the edge. Such a rule SHALL only
+count as blocked when every other kind of condition it requires already holds and
+no enabled condition of the network kind already holds, so an unrelated rule or a
+same-kind 「Any Wi-Fi」 alternative does not trigger a false notice.
 
 THE SYSTEM SHALL post an ongoing, high-importance notification naming the needed
 action (permission or location services) with a Cancel action. Tapping the action
@@ -210,10 +215,23 @@ location settings), even after the process was killed. Cancel SHALL dismiss the
 notice, leave the current group unchanged and suppress the same cause until the
 cause clears or changes. The notice SHALL be canceled once the name becomes
 readable or no enabled rule needs it; it SHALL NOT reveal the SSID or rule name.
+WHEN another non-silent rule remains blocked, THE SYSTEM SHALL keep the notice.
+
+Each rule SHALL carry its own Wi-Fi permission notice switch, defaulting to on,
+including for rules stored before the switch existed. WHEN that switch is off,
+THE SYSTEM SHALL keep failing closed but SHALL NOT post or update the notice for
+that rule and SHALL NOT raise the page's repair banner from it; the top-level
+Wi-Fi banner remains consistent with the same predicate. Turning the switch off
+SHALL clear a notice that no other rule still needs.
+
+THE SYSTEM SHALL explain in the condition help and the permission rationale why
+Android requires location access for the connected Wi-Fi name and identity, and
+that the app cannot turn location services off for the user: the user must turn
+it off manually in Quick Settings or system settings after the switch.
 
 WHEN notifications are disabled or the notice channel is blocked, THE SYSTEM
 SHALL NOT pretend the notice was shown; the in-app Wi-Fi banner SHALL remain the
 fallback, and enabling automatic switching SHALL request the notification
 permission.
 
-Rules: `NOTICE-1`, `NOTICE-2`, `ENTRY-2`, `SCHED-7`.
+Rules: `NOTICE-1`, `NOTICE-2`, `NOTICE-3`, `PERM-8`, `ENTRY-2`, `SCHED-7`.

@@ -24,6 +24,9 @@ typedef WallpaperSwitchApplier = Future<bool> Function(String groupId);
 /// Pushes the next boundary to the native scheduler; null cancels it.
 typedef WallpaperSwitchScheduler = Future<void> Function({int? nextAtMillis, required bool watchNetwork, bool arm});
 
+/// Reports whether the user needs to grant Wi-Fi access for a named condition.
+typedef WallpaperSwitchAccessNotice = Future<void> Function({required bool blocked});
+
 /// The groups a rule can target, reduced to what the decision needs.
 typedef WallpaperSwitchGroupsLoader = Future<List<WallpaperSwitchGroupFact>> Function();
 
@@ -58,6 +61,7 @@ class WallpaperAutoSwitchService extends ChangeNotifier {
   final WallpaperNetworkReader network;
   final WallpaperSwitchApplier apply;
   final WallpaperSwitchScheduler schedule;
+  final WallpaperSwitchAccessNotice accessNotice;
   final WallpaperSwitchGroupsLoader loadGroups;
   final Future<int> Function() pinGeneration;
   final bool Function() groupSwitchLocked;
@@ -77,6 +81,7 @@ class WallpaperAutoSwitchService extends ChangeNotifier {
     WallpaperNetworkReader? network,
     WallpaperSwitchApplier? apply,
     WallpaperSwitchScheduler? schedule,
+    WallpaperSwitchAccessNotice? accessNotice,
     WallpaperSwitchGroupsLoader? loadGroups,
     Future<int> Function()? pinGeneration,
     bool Function()? groupSwitchLocked,
@@ -88,6 +93,7 @@ class WallpaperAutoSwitchService extends ChangeNotifier {
   }) : network = network ?? const PlatformWallpaperNetworkReader(),
        apply = apply ?? applyWallpaperGroupSwitch,
        schedule = schedule ?? scheduleWallpaperAutoSwitch,
+       accessNotice = accessNotice ?? updateWallpaperWifiAccessNotice,
        loadGroups = loadGroups ?? _loadWallpaperGroups,
        pinGeneration = pinGeneration ?? wallpaperLockService.pinGeneration,
        groupSwitchLocked = groupSwitchLocked ?? (() => wallpaperLockService.groupSwitchLocked),
@@ -189,6 +195,7 @@ class WallpaperAutoSwitchService extends ChangeNotifier {
       await evaluate(force: true);
     } else {
       await refreshSchedule();
+      await _updateAccessNotice(blocked: false);
     }
   }
 
@@ -208,7 +215,11 @@ class WallpaperAutoSwitchService extends ChangeNotifier {
       for (var index = 0; index < next.length; index++) next[index].copyWith(position: index),
     ];
     await _writeRules(normalized);
-    if (rule.enabled) await evaluate(force: true);
+    if (rule.enabled) {
+      await evaluate(force: true);
+    } else {
+      await _refreshAccessNotice();
+    }
   }
 
   Future<void> deleteRule(String id) async {
@@ -283,6 +294,9 @@ class WallpaperAutoSwitchService extends ChangeNotifier {
       final locked = groupSwitchLocked();
       final lockedGroup = lockedGroupId();
       final disabled = wallpaperDisabled();
+      await _updateAccessNotice(
+        blocked: _settings.masterEnabled && !disabled && wallpaperSwitchWifiAccessBlocked(rules: _settings.rules, moment: moment),
+      );
       final decision = decideWallpaperSwitch(
         rules: _settings.rules,
         state: _settings.state,
@@ -360,6 +374,25 @@ class WallpaperAutoSwitchService extends ChangeNotifier {
       return const WallpaperSwitchDecision(skip: WallpaperSwitchSkip.invalid);
     } finally {
       _evaluating = false;
+    }
+  }
+
+  Future<void> _refreshAccessNotice() async {
+    try {
+      final moment = (await network.read()).toMoment(now());
+      await _updateAccessNotice(
+        blocked: _settings.masterEnabled && !wallpaperDisabled() && wallpaperSwitchWifiAccessBlocked(rules: _settings.rules, moment: moment),
+      );
+    } catch (error, stack) {
+      wallpaperAutoSwitchLog.w('failed to refresh the Wi-Fi access notice', error, stack);
+    }
+  }
+
+  Future<void> _updateAccessNotice({required bool blocked}) async {
+    try {
+      await accessNotice(blocked: blocked);
+    } catch (error, stack) {
+      wallpaperAutoSwitchLog.w('failed to update the Wi-Fi access notice', error, stack);
     }
   }
 

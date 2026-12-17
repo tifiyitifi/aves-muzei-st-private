@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_condition.dart';
+import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_rule.dart';
 import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_switch_network.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -26,5 +30,92 @@ void main() {
     final line = describeSwitchMoment(moment);
     expect(line, contains('identity=true'));
     expect(line, isNot(contains('fp-office')));
+  });
+
+  test('every connectivity update reaches the listener', () async {
+    final controller = StreamController<List<ConnectivityResult>>();
+    final received = PlatformWallpaperNetworkReader.changesOf(controller.stream).toList();
+    controller.add(const [ConnectivityResult.mobile]);
+    controller.add(const [ConnectivityResult.mobile]);
+    controller.add(const [ConnectivityResult.wifi]);
+    await controller.close();
+    expect(await received, hasLength(3));
+  });
+
+  test('a named Wi-Fi rule is blocked only while the platform hides the name', () {
+    final rule = WallpaperSwitchRule(
+      id: 'r1',
+      targetGroupId: 'group-a',
+      enabled: true,
+      conditions: [
+        WallpaperSwitchCondition.network(id: 'c', transport: WallpaperNetworkTransport.wifi, ssids: const ['home-wifi']),
+      ],
+    );
+    final now = DateTime(2026, 11, 28);
+    expect(
+      wallpaperSwitchWifiAccessBlocked(
+        rules: [rule],
+        moment: WallpaperSwitchMoment(now: now, transport: WallpaperNetworkTransport.wifi),
+      ),
+      isTrue,
+    );
+    expect(
+      wallpaperSwitchWifiAccessBlocked(
+        rules: [rule],
+        moment: WallpaperSwitchMoment(now: now, transport: WallpaperNetworkTransport.wifi, wifiSsid: 'home-wifi', wifiNameReadable: true),
+      ),
+      isFalse,
+    );
+    expect(
+      wallpaperSwitchWifiAccessBlocked(
+        rules: [rule],
+        moment: WallpaperSwitchMoment(now: now, transport: WallpaperNetworkTransport.mobile),
+      ),
+      isFalse,
+    );
+
+    final anyWifi = WallpaperSwitchRule(
+      id: 'r2',
+      targetGroupId: 'group-a',
+      enabled: true,
+      conditions: [WallpaperSwitchCondition.network(id: 'any', transport: WallpaperNetworkTransport.wifi)],
+    );
+    expect(
+      wallpaperSwitchWifiAccessBlocked(
+        rules: [anyWifi],
+        moment: WallpaperSwitchMoment(now: now, transport: WallpaperNetworkTransport.wifi),
+      ),
+      isFalse,
+    );
+  });
+
+  test('a hidden identity that matches is still judgeable without a name', () {
+    final rule = WallpaperSwitchRule(
+      id: 'r1',
+      targetGroupId: 'group-a',
+      enabled: true,
+      conditions: [
+        WallpaperSwitchCondition.network(
+          id: 'c',
+          transport: WallpaperNetworkTransport.wifi,
+          identities: const [WallpaperNetworkIdentity(fingerprint: 'fp-office')],
+        ),
+      ],
+    );
+    final now = DateTime(2026, 11, 28);
+    expect(
+      wallpaperSwitchWifiAccessBlocked(
+        rules: [rule],
+        moment: WallpaperSwitchMoment(now: now, transport: WallpaperNetworkTransport.wifi, wifiFingerprint: 'fp-office'),
+      ),
+      isFalse,
+    );
+    expect(
+      wallpaperSwitchWifiAccessBlocked(
+        rules: [rule],
+        moment: WallpaperSwitchMoment(now: now, transport: WallpaperNetworkTransport.wifi),
+      ),
+      isTrue,
+    );
   });
 }

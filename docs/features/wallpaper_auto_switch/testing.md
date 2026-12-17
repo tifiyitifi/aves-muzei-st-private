@@ -13,6 +13,11 @@
 
 ## Device checks
 
+0. **Condition semantics (COND-1, COND-4).** Add two network conditions for
+   `home-wifi` and `office-wifi` to one rule targeting group B, with the phone on
+   one of them: the rule matches either network, not only both. Add a time window
+   that is not active: the rule stops matching until the window opens (different
+   kinds AND). Two time windows or two weekday sets behave as alternatives.
 1. **Current Wi-Fi name (PERM-1, PERM-7).** Open a rule, add a network condition.
    The row shows whether the name can be read and offers 「Grant permission」.
    Tapping it first shows the rationale dialog (why precise location, what is read,
@@ -71,6 +76,22 @@
     page's current-group mark follows, the page does not become dirty and leaving
     it asks for no discard. With an unsaved edit on the page, the same event must
     postpone the switch instead (DRAFT-1).
+16. **Blocked named Wi-Fi notice (NOTICE-1, NOTICE-2, ENTRY-2).** With automatic
+    switching and the grouped wallpaper on, a rule naming `home-wifi`, a current
+    group different from its target, and the phone on Wi-Fi: turn location
+    services off. Connect/reconnect Wi-Fi while the device is unlocked: the
+    ongoing 「壁纸自动切换」 notice must appear (permission cause first if precise
+    location is missing; location cause otherwise), the group must not change,
+    and the rule edge must not be consumed. On MIUI test it in the shade and with
+    the screen locked; it must not be silent, cannot be swiped away accidentally,
+    and survives killing Aves. Tap 「授权」/「去开启」: the matching repair surface
+    opens; with permission missing the page's rationale and system prompt appear.
+    Tap 「取消」: the notice disappears, the group stays unchanged, and it is not
+    re-posted while the same cause persists; after enabling access the next
+    evaluation cancels the notice and switches normally. Deny the notification
+    permission or disable the channel: the notice is not shown and the in-app
+    Wi-Fi banner offers the same repair. Reboot while still blocked and not
+    canceled: the next evaluation re-posts the notice.
 
 ## Fixtures
 

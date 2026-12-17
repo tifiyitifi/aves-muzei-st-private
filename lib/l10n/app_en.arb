@@ -2992,7 +2992,7 @@
   "wallpaperGroupClose": "Close wallpaper groups",
 
   "wallpaperAutoSwitchTitle": "Automatic group switching",
-  "wallpaperAutoSwitchDescription": "Switches the wallpaper group when every condition of a rule holds. The first enabled rule in the list wins, and a rule that stops matching and matches again switches again.",
+  "wallpaperAutoSwitchDescription": "Switches the wallpaper group when a rule's conditions hold: different kinds of conditions must all hold, while several conditions of the same kind are alternatives (any one). The first enabled rule in the list wins, and a rule that stops matching and matches again switches again.",
   "wallpaperAutoSwitchMaster": "Enable automatic switching",
   "wallpaperAutoSwitchMasterHint": "Rules are kept but do nothing while this is off.",
   "wallpaperAutoSwitchRulesSection": "Rules",
@@ -3068,7 +3068,7 @@
   "wallpaperAutoSwitchTargetLabel": "Target group",
   "wallpaperAutoSwitchTargetPick": "Choose the group to switch to",
   "wallpaperAutoSwitchConditionsSection": "Conditions",
-  "wallpaperAutoSwitchConditionsHint": "Every enabled condition must hold at the same time.",
+  "wallpaperAutoSwitchConditionsHint": "Different kinds of conditions must all hold at the same time; several conditions of the same kind are alternatives (any one matches).",
   "wallpaperAutoSwitchConditionAdd": "Add a condition",
   "wallpaperAutoSwitchConditionPick": "Choose a condition",
   "wallpaperAutoSwitchConditionSeparator": " + ",

@@ -21,13 +21,12 @@ WallpaperSwitchRule _rule({
   conditions: conditions ?? [WallpaperSwitchCondition.weekday(id: 'c', days: workdayNumbers)],
 );
 
-WallpaperSwitchMoment _moment({DateTime? now, WallpaperNetworkTransport transport = WallpaperNetworkTransport.wifi, String? ssid, bool readable = true}) =>
-    WallpaperSwitchMoment(
-      now: now ?? DateTime(2026, 11, 27, 9, 0),
-      transport: transport,
-      wifiSsid: ssid,
-      wifiNameReadable: readable,
-    );
+WallpaperSwitchMoment _moment({DateTime? now, WallpaperNetworkTransport transport = WallpaperNetworkTransport.wifi, String? ssid, bool readable = true}) => WallpaperSwitchMoment(
+  now: now ?? DateTime(2026, 11, 27, 9, 0),
+  transport: transport,
+  wifiSsid: ssid,
+  wifiNameReadable: readable,
+);
 
 const _groups = [
   WallpaperSwitchGroupFact(id: 'group-a', enabled: true, current: false),
@@ -72,7 +71,114 @@ void main() {
     );
     expect(_decide(rules: [rule]).applies, isTrue);
     // Friday 11:00: the weekday holds, the window does not.
-    expect(_decide(rules: [rule], moment: _moment(now: DateTime(2026, 11, 27, 11))).skip, WallpaperSwitchSkip.noMatch);
+    expect(
+      _decide(
+        rules: [rule],
+        moment: _moment(now: DateTime(2026, 11, 27, 11)),
+      ).skip,
+      WallpaperSwitchSkip.noMatch,
+    );
+  });
+
+  test('multiple network conditions are alternatives', () {
+    final rule = _rule(
+      id: 'r1',
+      conditions: [
+        WallpaperSwitchCondition.network(id: 'c1', transport: WallpaperNetworkTransport.wifi, ssids: const ['CMCC-zAne']),
+        WallpaperSwitchCondition.network(id: 'c2', transport: WallpaperNetworkTransport.wifi, ssids: const ['CMCC-nVen']),
+      ],
+    );
+    expect(
+      _decide(
+        rules: [rule],
+        moment: _moment(ssid: 'CMCC-nVen', readable: true),
+      ).applies,
+      isTrue,
+    );
+    expect(
+      _decide(
+        rules: [rule],
+        moment: _moment(ssid: 'CMCC-other', readable: true),
+      ).skip,
+      WallpaperSwitchSkip.noMatch,
+    );
+  });
+
+  test('Wi-Fi and mobile conditions are alternatives', () {
+    final rule = _rule(
+      id: 'r1',
+      conditions: [
+        WallpaperSwitchCondition.network(id: 'c1', transport: WallpaperNetworkTransport.wifi, ssids: const ['CMCC-nVen']),
+        WallpaperSwitchCondition.network(id: 'c2', transport: WallpaperNetworkTransport.mobile),
+      ],
+    );
+    expect(
+      _decide(
+        rules: [rule],
+        moment: _moment(transport: WallpaperNetworkTransport.mobile, readable: false),
+      ).applies,
+      isTrue,
+    );
+    expect(
+      _decide(
+        rules: [rule],
+        moment: _moment(ssid: 'CMCC-nVen', readable: true),
+      ).applies,
+      isTrue,
+    );
+  });
+
+  test('same-kind time, weekday and date conditions are alternatives', () {
+    final now = DateTime(2026, 11, 28, 19); // Saturday
+    final rule = _rule(
+      id: 'r1',
+      conditions: [
+        WallpaperSwitchCondition.timeOfDay(id: 't1', startMinute: 8 * 60, endMinute: 10 * 60),
+        WallpaperSwitchCondition.timeOfDay(id: 't2', startMinute: 18 * 60, endMinute: 20 * 60),
+        WallpaperSwitchCondition.weekday(id: 'd1', days: {1}),
+        WallpaperSwitchCondition.weekday(id: 'd2', days: {6}),
+        WallpaperSwitchCondition.dateRange(id: 'r1.date1', from: DateTime(2026, 12, 1), to: DateTime(2026, 12, 2)),
+        WallpaperSwitchCondition.dateRange(id: 'r1.date2', from: DateTime(2026, 11, 28), to: DateTime(2026, 11, 29)),
+      ],
+    );
+    expect(
+      _decide(
+        rules: [rule],
+        moment: _moment(now: now),
+      ).applies,
+      isTrue,
+    );
+    expect(
+      _decide(
+        rules: [rule],
+        moment: _moment(now: DateTime(2026, 11, 28, 12)),
+      ).skip,
+      WallpaperSwitchSkip.noMatch,
+    );
+  });
+
+  test('different kinds still have to hold together', () {
+    final rule = _rule(
+      id: 'r1',
+      conditions: [
+        WallpaperSwitchCondition.network(id: 'c1', transport: WallpaperNetworkTransport.wifi, ssids: const ['CMCC-nVen']),
+        WallpaperSwitchCondition.timeOfDay(id: 't1', startMinute: 18 * 60, endMinute: 20 * 60),
+      ],
+    );
+    expect(
+      _decide(
+        rules: [rule],
+        moment: _moment(now: DateTime(2026, 11, 27, 19), ssid: 'CMCC-nVen', readable: true),
+      ).applies,
+      isTrue,
+    );
+    expect(
+      _decide(
+        rules: [rule],
+        moment: _moment(now: DateTime(2026, 11, 27, 12), ssid: 'CMCC-nVen', readable: true),
+      ).skip,
+      WallpaperSwitchSkip.noMatch,
+    );
   });
 
   test('a parked condition does not have to hold', () {
@@ -87,7 +193,10 @@ void main() {
   });
 
   test('a rule with no enabled condition never matches', () {
-    final rule = _rule(id: 'r1', conditions: [WallpaperSwitchCondition.weekday(id: 'c', days: workdayNumbers, enabled: false)]);
+    final rule = _rule(
+      id: 'r1',
+      conditions: [WallpaperSwitchCondition.weekday(id: 'c', days: workdayNumbers, enabled: false)],
+    );
     expect(_decide(rules: [rule]).skip, WallpaperSwitchSkip.noMatch);
   });
 
@@ -107,7 +216,10 @@ void main() {
 
   test('a consumed edge is not applied again', () {
     final rule = _rule(id: 'r1');
-    final decision = _decide(rules: [rule], state: const WallpaperAutoSwitchState(lastMatchedRuleId: 'r1'));
+    final decision = _decide(
+      rules: [rule],
+      state: const WallpaperAutoSwitchState(lastMatchedRuleId: 'r1'),
+    );
     expect(decision.skip, WallpaperSwitchSkip.edgeConsumed);
     expect(decision.applies, isFalse);
     expect(decision.consumesEdge, isFalse);
@@ -115,32 +227,57 @@ void main() {
 
   test('a forced evaluation bypasses the consumed edge', () {
     final rule = _rule(id: 'r1');
-    expect(_decide(rules: [rule], state: const WallpaperAutoSwitchState(lastMatchedRuleId: 'r1'), force: true).applies, isTrue);
+    expect(
+      _decide(
+        rules: [rule],
+        state: const WallpaperAutoSwitchState(lastMatchedRuleId: 'r1'),
+        force: true,
+      ).applies,
+      isTrue,
+    );
   });
 
   test('a rule that already names the current group consumes the edge without a switch', () {
     final rule = _rule(id: 'r1', target: 'group-a');
-    final decision = _decide(rules: [rule], groups: const [WallpaperSwitchGroupFact(id: 'group-a', enabled: true, current: true)]);
+    final decision = _decide(
+      rules: [rule],
+      groups: const [WallpaperSwitchGroupFact(id: 'group-a', enabled: true, current: true)],
+    );
     expect(decision.applies, isFalse);
     expect(decision.consumesEdge, isTrue);
     expect(decision.alreadyCurrent, isTrue);
   });
 
   test('a missing or disabled target is refused and records nothing', () {
-    expect(_decide(rules: [_rule(id: 'r1', target: 'group-gone')]).skip, WallpaperSwitchSkip.targetMissing);
-    final disabled = _decide(rules: [_rule(id: 'r1', target: 'group-disabled')]);
+    expect(
+      _decide(
+        rules: [_rule(id: 'r1', target: 'group-gone')],
+      ).skip,
+      WallpaperSwitchSkip.targetMissing,
+    );
+    final disabled = _decide(
+      rules: [_rule(id: 'r1', target: 'group-disabled')],
+    );
     expect(disabled.skip, WallpaperSwitchSkip.targetDisabled);
     expect(disabled.consumesEdge, isFalse);
   });
 
   test('respecting the group lock blocks a switch to another group', () {
-    final decision = _decide(rules: [_rule(id: 'r1', target: 'group-a')], locked: true, lockedGroup: 'group-b');
+    final decision = _decide(
+      rules: [_rule(id: 'r1', target: 'group-a')],
+      locked: true,
+      lockedGroup: 'group-b',
+    );
     expect(decision.skip, WallpaperSwitchSkip.groupLocked);
     expect(decision.consumesEdge, isFalse);
   });
 
   test('a locked group is allowed to switch to itself', () {
-    final decision = _decide(rules: [_rule(id: 'r1', target: 'group-b')], locked: true, lockedGroup: 'group-b');
+    final decision = _decide(
+      rules: [_rule(id: 'r1', target: 'group-b')],
+      locked: true,
+      lockedGroup: 'group-b',
+    );
     expect(decision.applies, isTrue);
   });
 
@@ -171,7 +308,10 @@ void main() {
   });
 
   test('no match is reported instead of an error', () {
-    final decision = _decide(rules: [_rule(id: 'r1')], moment: _moment(now: DateTime(2026, 11, 28, 9)));
+    final decision = _decide(
+      rules: [_rule(id: 'r1')],
+      moment: _moment(now: DateTime(2026, 11, 28, 9)),
+    );
     expect(decision.skip, WallpaperSwitchSkip.noMatch);
     expect(decision.rule, isNull);
   });

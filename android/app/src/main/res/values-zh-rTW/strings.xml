@@ -9,4 +9,13 @@
     <string name="analysis_channel_name">媒體掃描</string>
     <string name="analysis_notification_action_stop">停止</string>
     <string name="map_shortcut_short_label">地圖</string>
+
+    <string name="wallpaper_auto_switch_channel_name">桌布自動切換</string>
+    <string name="wallpaper_auto_switch_wifi_notice_permission_title">桌布自動切換需要定位權限</string>
+    <string name="wallpaper_auto_switch_wifi_notice_permission_text">請授予精確定位權限以識別指定的 Wi-Fi，或取消本次切換。</string>
+    <string name="wallpaper_auto_switch_wifi_notice_location_title">桌布自動切換需要開啟定位</string>
+    <string name="wallpaper_auto_switch_wifi_notice_location_text">請開啟定位服務以識別指定的 Wi-Fi，或取消本次切換。</string>
+    <string name="wallpaper_auto_switch_wifi_notice_action_grant">授權</string>
+    <string name="wallpaper_auto_switch_wifi_notice_action_location">去開啟</string>
+    <string name="wallpaper_auto_switch_wifi_notice_action_cancel">取消</string>
 </resources>

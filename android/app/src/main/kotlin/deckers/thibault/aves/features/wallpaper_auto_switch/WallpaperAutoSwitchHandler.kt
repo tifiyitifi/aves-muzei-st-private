@@ -64,8 +64,21 @@ class WallpaperAutoSwitchHandler(private val context: Context) : MethodChannel.M
         when (call.method) {
             "wifiIdentity" -> safe(call, result, ::wifiIdentity)
             "openLocationSettings" -> safe(call, result, ::openLocationSettings)
+            "updateWifiAccessNotice" -> safe(call, result, ::updateWifiAccessNotice)
             else -> result.notImplemented()
         }
+    }
+
+    /**
+     * Posts or clears the ongoing notice that asks for Wi-Fi access.
+     *
+     * The Dart service decides whether an enabled named Wi-Fi rule is blocked;
+     * this side owns the permission/location classification, the notification
+     * and its Cancel suppression state.
+     */
+    private fun updateWifiAccessNotice(call: MethodCall, result: MethodChannel.Result) {
+        val blocked = call.argument<Boolean>("blocked") == true
+        result.success(WallpaperAutoSwitchNotice.update(context.applicationContext, blocked))
     }
 
     private fun wifiIdentity(call: MethodCall, result: MethodChannel.Result) {

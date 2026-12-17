@@ -8,8 +8,9 @@ that holds it.
 
 | Term | Meaning |
 | --- | --- |
-| **Rule** | A target group plus the conditions that must all hold. |
+| **Rule** | A target group plus conditions: different kinds must all hold (AND); several conditions of the same kind are alternatives (OR). |
 | **Condition** | One test: network, time of day, weekday or date window. A disabled condition is parked and does not have to hold. |
+| **Access notice** | The ongoing notification asking for the Wi-Fi permission or location services when a named Wi-Fi rule cannot be judged; its action opens the repair surface and its Cancel action leaves the current group unchanged. |
 | **Identity** | An opaque, device-local fingerprint of a saved Wi-Fi configuration, used to match a network whose name the platform hides. |
 | **Edge** | The transition from "this rule did not match" to "this rule matches". A switch happens once per edge. |
 | **Master switch** | The feature's own on/off, independent of the per-rule switch and of saving. |
@@ -17,15 +18,18 @@ that holds it.
 
 ## Requirements
 
-### FR-1 — A rule is an AND of its conditions
+### FR-1 — Different condition kinds AND, same-kind conditions OR
 
 WHEN a rule is evaluated, THE SYSTEM SHALL match it only when at least one
-condition is enabled and every enabled condition holds at that instant.
+condition is enabled and, for every kind that has an enabled condition, at least
+one enabled condition of that kind holds at that instant. Different kinds of
+conditions SHALL all hold; several enabled conditions of the same kind SHALL be
+alternatives.
 
 A rule with no enabled condition SHALL never match. A parked condition SHALL keep
 its stored values and SHALL NOT have to hold.
 
-Rules: `COND-1`, `COND-2`, `COND-3`.
+Rules: `COND-1`, `COND-2`, `COND-3`, `COND-4`.
 
 ### FR-2 — The network condition names a transport and optionally networks
 
@@ -123,7 +127,7 @@ overdue, THE SYSTEM SHALL evaluate then.
 THE SYSTEM SHALL guarantee the group at the first moment the wallpaper can be
 seen, not at the exact boundary instant.
 
-Rules: `SCHED-1`, `SCHED-2`, `SCHED-3`, `SCHED-4`.
+Rules: `SCHED-1`, `SCHED-2`, `SCHED-3`, `SCHED-4`, `SCHED-7`.
 
 ### FR-10 — One writer at a time
 
@@ -190,3 +194,26 @@ SHALL need the same precise location access as the name (FR-12); a redacted
 read SHALL NOT be captured as an identity.
 
 Rules: `NET-5`, `NET-6`, `NET-7`, `PERM-6`.
+
+### FR-15 — A blocked named Wi-Fi rule asks through an ongoing notice
+
+WHEN the automatic switch and the grouped wallpaper are enabled, the device is
+connected to Wi-Fi, and an enabled rule names a Wi-Fi network or saved-network
+identity that the platform cannot judge because precise location or location
+services are unavailable, THE SYSTEM SHALL fail closed: it SHALL NOT switch, SHALL
+NOT fall back to any Wi-Fi, and SHALL NOT consume the edge.
+
+THE SYSTEM SHALL post an ongoing, high-importance notification naming the needed
+action (permission or location services) with a Cancel action. Tapping the action
+SHALL open the matching repair surface (the app's permission flow or the system
+location settings), even after the process was killed. Cancel SHALL dismiss the
+notice, leave the current group unchanged and suppress the same cause until the
+cause clears or changes. The notice SHALL be canceled once the name becomes
+readable or no enabled rule needs it; it SHALL NOT reveal the SSID or rule name.
+
+WHEN notifications are disabled or the notice channel is blocked, THE SYSTEM
+SHALL NOT pretend the notice was shown; the in-app Wi-Fi banner SHALL remain the
+fallback, and enabling automatic switching SHALL request the notification
+permission.
+
+Rules: `NOTICE-1`, `NOTICE-2`, `ENTRY-2`, `SCHED-7`.

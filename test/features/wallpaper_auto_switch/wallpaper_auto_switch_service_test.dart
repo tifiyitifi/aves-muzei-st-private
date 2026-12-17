@@ -36,6 +36,7 @@ void main() {
   late DateTime now;
   late List<String> applied;
   late List<({int? nextAtMillis, bool watchNetwork, bool arm})> schedules;
+  late List<bool> accessNotices;
   late bool locked;
   late String? lockedGroup;
   late List<WallpaperSwitchGroupFact> groups;
@@ -72,6 +73,7 @@ void main() {
         return applyResult;
       },
       schedule: ({nextAtMillis, required watchNetwork, arm = true}) async => schedules.add((nextAtMillis: nextAtMillis, watchNetwork: watchNetwork, arm: arm)),
+      accessNotice: ({required blocked}) async => accessNotices.add(blocked),
       loadGroups: () async => groups,
       pinGeneration: () async => 0,
       groupSwitchLocked: () => locked,
@@ -91,6 +93,7 @@ void main() {
     now = DateTime(2026, 11, 27, 9);
     applied = [];
     schedules = [];
+    accessNotices = [];
     locked = false;
     lockedGroup = null;
     groups = const [
@@ -102,6 +105,64 @@ void main() {
   tearDown(() async {
     await network.dispose();
     await db.close();
+  });
+
+  test('an unreadable named Wi-Fi raises the access notice and does not switch', () async {
+    final service = await buildService(
+      rules: [
+        rule(
+          conditions: [
+            WallpaperSwitchCondition.network(id: 'r1.n', transport: WallpaperNetworkTransport.wifi, ssids: const ['home-wifi']),
+          ],
+        ),
+      ],
+    );
+    final decision = await service.evaluate();
+    expect(decision.skip, WallpaperSwitchSkip.noMatch);
+    expect(applied, isEmpty);
+    expect(accessNotices, [true]);
+    expect((await store.load()).state.lastMatchedRuleId, isNull);
+
+    network.snapshot = const WallpaperNetworkSnapshot(
+      transport: WallpaperNetworkTransport.wifi,
+      ssid: 'home-wifi',
+      ssidReadable: true,
+    );
+    final readable = await service.evaluate();
+    expect(readable.applies, isTrue);
+    expect(applied, ['group-a']);
+    expect(accessNotices, [true, false]);
+  });
+
+  test('turning the master switch off clears the Wi-Fi access notice', () async {
+    final service = await buildService(
+      rules: [
+        rule(
+          conditions: [
+            WallpaperSwitchCondition.network(id: 'r1.n', transport: WallpaperNetworkTransport.wifi, ssids: const ['home-wifi']),
+          ],
+        ),
+      ],
+    );
+    await service.evaluate();
+    expect(accessNotices.last, isTrue);
+    await service.setMaster(false);
+    expect(accessNotices.last, isFalse);
+  });
+
+  test('saving a parked rule rechecks the access notice', () async {
+    network.snapshot = const WallpaperNetworkSnapshot(transport: WallpaperNetworkTransport.wifi);
+    final service = await buildService();
+    await service.saveRule(
+      rule(
+        enabled: false,
+        conditions: [
+          WallpaperSwitchCondition.network(id: 'r1.n', transport: WallpaperNetworkTransport.wifi, ssids: const ['home-wifi']),
+        ],
+      ),
+    );
+    expect(accessNotices, [false]);
+    expect(applied, isEmpty);
   });
 
   test('a matching rule is applied once and remembered', () async {

@@ -26,6 +26,7 @@ import 'package:aves/features/visible_range/services/visible_range_editor_sessio
 import 'package:aves/features/visible_range/view/visible_range_destination.dart';
 import 'package:aves/features/visible_range/view/visible_range_group_editor_page.dart';
 import 'package:aves/features/visible_range/view/visible_range_page.dart';
+import 'package:aves/features/wallpaper_auto_switch/view/wallpaper_auto_switch_page.dart';
 import 'package:aves/geo/uri.dart';
 import 'package:aves/locale/intl.dart';
 import 'package:aves/model/app/intent.dart';
@@ -91,6 +92,8 @@ class const HomePage({
     GroupedWallpaperViewPage.routeName,
     GroupedWallpaperSharePage.routeName,
     GroupedWallpaperHistoryPage.routeName,
+    WallpaperAutoSwitchPage.routeName,
+    WallpaperAutoSwitchPage.fixWifiRouteName,
     VisibleRangePage.routeName,
     SearchPage.routeName,
     SettingsPage.routeName,
@@ -734,6 +737,13 @@ class _HomePageState extends State<HomePage> with FeedbackMixin {
         // Opened from the notification bar's "used" button, which is a cold-start
         // route: without this case it would fall through to the collection page.
         return buildRoute((context) => const GroupedWallpaperHistoryPage());
+      case WallpaperAutoSwitchPage.routeName:
+      case WallpaperAutoSwitchPage.fixWifiRouteName:
+        // The automatic-switch permission notice deep-links here: the fix route
+        // runs the permission/location flow as soon as the page has loaded.
+        return buildRoute(
+          (context) => WallpaperAutoSwitchPage(fixWifiOnOpen: routeName == WallpaperAutoSwitchPage.fixWifiRouteName),
+        );
       case VisibleRangeGroupEditorPage.routeName:
         {
           final groupId = visibleRangeEditorSession.groupId;

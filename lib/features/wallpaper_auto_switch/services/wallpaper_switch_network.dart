@@ -25,8 +25,7 @@ class WallpaperNetworkSnapshot {
 
   static const unknown = WallpaperNetworkSnapshot(transport: WallpaperNetworkTransport.other);
 
-  WallpaperSwitchMoment toMoment(DateTime now) =>
-      WallpaperSwitchMoment(now: now, transport: transport, wifiSsid: ssid, wifiNameReadable: ssidReadable, wifiFingerprint: wifiFingerprint);
+  WallpaperSwitchMoment toMoment(DateTime now) => WallpaperSwitchMoment(now: now, transport: transport, wifiSsid: ssid, wifiNameReadable: ssidReadable, wifiFingerprint: wifiFingerprint);
 }
 
 /// Reads the active connection, and reports when it may have changed.
@@ -68,7 +67,15 @@ class PlatformWallpaperNetworkReader implements WallpaperNetworkReader {
   }
 
   @override
-  Stream<void> get changes => Connectivity().onConnectivityChanged.map((_) {}).distinct();
+  Stream<void> get changes => changesOf(Connectivity().onConnectivityChanged);
+
+  /// Turns every connectivity update into a change signal.
+  ///
+  /// `connectivity_plus` already deduplicates its own list. Mapping the events
+  /// to void used to be followed by `distinct()`, which compared null with null
+  /// and dropped every update after the first; the in-app listener then stopped
+  /// reacting to Wi-Fi changes until the process restarted.
+  static Stream<void> changesOf(Stream<List<ConnectivityResult>> updates) => updates.map<void>((_) {});
 
   /// The current Wi-Fi name, or null when the platform hides it.
   ///
@@ -106,5 +113,4 @@ class PlatformWallpaperNetworkReader implements WallpaperNetworkReader {
 }
 
 /// Formats the moment for a log line.
-String describeSwitchMoment(WallpaperSwitchMoment moment) =>
-    '${moment.now.toIso8601String()} transport=${moment.transport.name} ssid=${moment.wifiNameReadable ? moment.wifiSsid : '<unreadable>'} identity=${moment.wifiFingerprint != null}';
+String describeSwitchMoment(WallpaperSwitchMoment moment) => '${moment.now.toIso8601String()} transport=${moment.transport.name} ssid=${moment.wifiNameReadable ? moment.wifiSsid : '<unreadable>'} identity=${moment.wifiFingerprint != null}';

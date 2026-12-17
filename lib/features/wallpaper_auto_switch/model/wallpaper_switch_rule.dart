@@ -20,13 +20,13 @@ enum WallpaperSwitchLockPolicy {
   }
 }
 
-/// One automatic group switch: a target group plus every condition that must
-/// hold at the same time.
+/// One automatic group switch: a target group plus the conditions that select it.
 ///
-/// The rule is a preset, not a schedule entry: conditions are AND-ed, the first
-/// enabled rule in list order wins, and saving a rule never changes whether other
-/// rules are active. `enabled` is what makes it act, so a rule can be kept,
-/// reviewed and parked without being deleted.
+/// The rule is a preset, not a schedule entry: conditions of the same kind are
+/// alternatives (OR), different kinds must all hold (AND), the first enabled
+/// rule in list order wins, and saving a rule never changes whether other rules
+/// are active. `enabled` is what makes it act, so a rule can be kept, reviewed
+/// and parked without being deleted.
 @immutable
 class WallpaperSwitchRule extends Equatable {
   final String id;
@@ -67,12 +67,20 @@ class WallpaperSwitchRule extends Equatable {
   /// wallpaper to one group, which is the opposite of a triggered switch.
   bool get hasRequiredConditions => conditions.any((condition) => condition.enabled);
 
-  /// Whether every enabled condition holds for [moment].
+  /// Whether every required condition kind holds for [moment].
+  ///
+  /// Enabled conditions of one kind are alternatives: a single matching
+  /// network or time window satisfies that kind. Different kinds are required
+  /// together, so a network alternative and a time window must both hold.
   bool matches(WallpaperSwitchMoment moment) {
     if (!enabled || !hasRequiredConditions) return false;
+    final satisfiedKinds = <WallpaperSwitchConditionKind>{
+      for (final condition in conditions)
+        if (condition.enabled && condition.matches(moment)) condition.kind,
+    };
     for (final condition in conditions) {
       if (!condition.enabled) continue;
-      if (!condition.matches(moment)) return false;
+      if (!satisfiedKinds.contains(condition.kind)) return false;
     }
     return true;
   }
@@ -146,6 +154,39 @@ class WallpaperSwitchRule extends Equatable {
 
   @override
   List<Object?> get props => [id, name, targetGroupId, conditions, lockPolicy, lockAuthorizedGeneration, enabled, position, createdAt, updatedAt];
+}
+
+/// Whether an enabled rule cannot judge a named Wi-Fi condition right now.
+///
+/// The platform hides the connected SSID without precise location and location
+/// services (decision 0009). An identity-only condition can still be judged by
+/// its fingerprint; a condition with SSIDs needs the readable name unless one
+/// of its stored identities matches the connected network. This is the single
+/// predicate shared by the page's banner and the permission notice so the two
+/// never disagree about when access is missing.
+bool wallpaperSwitchWifiAccessBlocked({
+  required List<WallpaperSwitchRule> rules,
+  required WallpaperSwitchMoment moment,
+}) {
+  if (!moment.isWifi || moment.wifiNameReadable) return false;
+  final fingerprint = moment.wifiFingerprint;
+  for (final rule in rules) {
+    if (!rule.enabled || !rule.hasRequiredConditions) continue;
+    for (final condition in rule.conditions) {
+      if (!condition.enabled || condition.kind != WallpaperSwitchConditionKind.network) continue;
+      if (condition.networkTransport != WallpaperNetworkTransport.wifi) continue;
+      final ssids = condition.networkSsids;
+      final identities = condition.networkIdentities;
+      if (ssids.isEmpty && identities.isEmpty) continue;
+      final identityMatches = fingerprint != null && identities.any((identity) => identity.fingerprint == fingerprint);
+      if (ssids.isNotEmpty) {
+        if (!identityMatches) return true;
+      } else if (fingerprint == null) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 /// Which rule the engine applied last, so a still-matching rule is not

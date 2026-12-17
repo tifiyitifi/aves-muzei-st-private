@@ -15,8 +15,14 @@ The likely causes, in the order to check them:
    Check precise location and location services first (decision 0009): without
    both, every SSID and identity read is redacted, even on Android 13+. A hidden
    network needs a captured identity (`NET-5`); without one, or after the network
-   was forgotten and re-added, the rule fails closed (`NET-6`/`NET-7`).
-5. The boundary passed while the device slept; it is applied on the next show
+   was forgotten and re-added, the rule fails closed (`NET-6`/`NET-7`). While a
+   named Wi-Fi rule is blocked on Wi-Fi, an ongoing notice asks for permission or
+   location with Cancel; Cancel keeps the group unchanged and suppresses the same
+   cause (`NOTICE-1`/`NOTICE-2`).
+5. A same-kind condition group is an OR, so two Wi-Fi conditions `CMCC-zAne` and
+   `CMCC-nVen` match either network (`COND-4`); different kinds such as network
+   and time remain AND.
+6. The boundary passed while the device slept; it is applied on the next show
    (`SCHED-4`).
 
 The page's live hint is the first answer; the `log.wallpaper_auto_switch` channel
@@ -42,6 +48,13 @@ it. Changing the PIN flow, the AppMeta key or the authorization rule touches bot
 `LiveWallpaperRefillTargets` (routing). Renaming it in one place silently disables
 the background path.
 
+## R3 — "Two Wi-Fi conditions never matched"
+
+A rule with two network conditions used to AND them, so `CMCC-zAne` and
+`CMCC-nVen` could never both hold. Same-kind conditions are alternatives
+(decision 0011, `COND-4`); different kinds still AND. The condition summary joins
+same-kind alternatives with the name separator and kinds with ` + `.
+
 ## C3 — The edge memory and the app's group list
 
 A switch writes the `current` flag and the edge. The wallpaper page's draft,
@@ -62,3 +75,12 @@ a rule keeps failing closed without an error. The id is location sensitive like 
 SSID: without precise location and location services it is redacted to `-1`, so
 the capture action must not be offered then (decision 0009). Bump a decision record with any such
 change, and add the device step from `testing.md` that re-captures a hidden network.
+
+## C5 — The Wi-Fi access notice
+
+The Dart predicate `wallpaperSwitchWifiAccessBlocked`, the native notice's cause
+classification (`permission` before `locationOff`), the channel ID, the deep link
+`/wallpaper_auto_switch/fix_wifi` (registered in `HomePage.allowedShortcutRoutes`
+and `HomePage`'s route switch) and the manifest cancel receiver all name the same
+blocked issue. Changing one without the others leaves a notice that cannot be
+posted, opened or cancelled; see decisions 0012 and `NOTICE-1`/`NOTICE-2`.

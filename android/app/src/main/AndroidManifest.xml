@@ -401,6 +401,11 @@
             android:name=".features.grouped_wallpaper.GroupedWallpaperActionReceiver"
             android:exported="false" />
 
+        <!-- cancels the automatic switch's Wi-Fi access notice; not exported -->
+        <receiver
+            android:name=".features.wallpaper_auto_switch.WallpaperAutoSwitchNoticeReceiver"
+            android:exported="false" />
+
         <!--
             puts the grouped wallpaper back after the package is replaced or the
             device boots, when the OEM reset it or its service crashed before the

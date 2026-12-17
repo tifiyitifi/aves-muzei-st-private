@@ -34,4 +34,13 @@
     <string name="grouped_wallpaper_restore_hint_title">分组壁纸已停止</string>
     <string name="grouped_wallpaper_restore_hint_text">点按可重新应用。</string>
     <string name="grouped_wallpaper_restore_hint_action">恢复</string>
+
+    <string name="wallpaper_auto_switch_channel_name">壁纸自动切换</string>
+    <string name="wallpaper_auto_switch_wifi_notice_permission_title">壁纸自动切换需要定位权限</string>
+    <string name="wallpaper_auto_switch_wifi_notice_permission_text">请授予精确定位权限以识别指定的 Wi-Fi，或取消本次切换。</string>
+    <string name="wallpaper_auto_switch_wifi_notice_location_title">壁纸自动切换需要开启定位</string>
+    <string name="wallpaper_auto_switch_wifi_notice_location_text">请开启定位服务以识别指定的 Wi-Fi，或取消本次切换。</string>
+    <string name="wallpaper_auto_switch_wifi_notice_action_grant">授权</string>
+    <string name="wallpaper_auto_switch_wifi_notice_action_location">去开启</string>
+    <string name="wallpaper_auto_switch_wifi_notice_action_cancel">取消</string>
 </resources>

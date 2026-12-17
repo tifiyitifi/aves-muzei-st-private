@@ -59,6 +59,9 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
         /** A three-finger tap fires once per gesture, not once per pointer event. */
         private const val THREE_FINGER_TAP_INTERVAL_MS = 500L
 
+        /** Matches the in-app network settle delay before reading the new Wi-Fi. */
+        private const val AUTO_SWITCH_NETWORK_SETTLE_MS = 3_000L
+
         /** Whether the system currently keeps this service alive. */
         @Volatile
         var isRunning = false
@@ -392,6 +395,8 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
      */
     private var autoSwitchNetworkCallback: ConnectivityManager.NetworkCallback? = null
     private var autoSwitchClockReceiver: BroadcastReceiver? = null
+    private val autoSwitchSignalHandler = Handler(Looper.getMainLooper())
+    private val autoSwitchNetworkSettle = Runnable { requestAutoSwitchEvaluationNow("network") }
 
     /**
      * Re-reads `state.json` and refreshes the notification.
@@ -591,6 +596,7 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
     }
 
     private fun unregisterAutoSwitchSignals() {
+        autoSwitchSignalHandler.removeCallbacks(autoSwitchNetworkSettle)
         autoSwitchNetworkCallback?.let { callback ->
             try {
                 (getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager)?.unregisterNetworkCallback(callback)
@@ -618,6 +624,20 @@ class GroupedLiveWallpaperService : GLWallpaperService() {
      * joining a Wi-Fi from waking the app for nothing.
      */
     private fun requestAutoSwitchEvaluation(reason: String) {
+        if (!canUseCredentialStorage(this)) return
+        if (reason != "network") {
+            requestAutoSwitchEvaluationNow(reason)
+            return
+        }
+        if (!LiveWallpaperRefillScheduler.autoSwitchWatchesNetwork(this, LiveWallpaperTarget.GROUPED)) return
+        // Association is not instant: onAvailable can run before the SSID and
+        // identity reflect the new network. Debounce like the in-app listener,
+        // and re-check the watch flag when the settled run fires.
+        autoSwitchSignalHandler.removeCallbacks(autoSwitchNetworkSettle)
+        autoSwitchSignalHandler.postDelayed(autoSwitchNetworkSettle, AUTO_SWITCH_NETWORK_SETTLE_MS)
+    }
+
+    private fun requestAutoSwitchEvaluationNow(reason: String) {
         if (!canUseCredentialStorage(this)) return
         if (reason == "network" && !LiveWallpaperRefillScheduler.autoSwitchWatchesNetwork(this, LiveWallpaperTarget.GROUPED)) return
         if (GroupedWallpaperAppBridge.requestCommand(LiveWallpaperRefillScheduler.TRIGGER_COMMAND)) {

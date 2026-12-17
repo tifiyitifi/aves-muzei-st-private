@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:aves/features/grouped_wallpaper/model/wallpaper_group.dart';
 import 'package:aves/features/grouped_wallpaper/services/wallpaper_group_controller.dart';
 import 'package:aves/features/grouped_wallpaper/view/wallpaper_group_labels.dart';
-import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_condition.dart';
 import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_decision.dart';
 import 'package:aves/features/wallpaper_auto_switch/model/wallpaper_switch_rule.dart';
 import 'package:aves/features/wallpaper_auto_switch/services/wallpaper_auto_switch_service.dart';
@@ -18,6 +17,7 @@ import 'package:aves/widgets/common/extensions/build_context.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 /// The automatic group switch: one master switch and the ordered rule list.
 ///
@@ -27,10 +27,17 @@ import 'package:material_ui/material_ui.dart';
 class WallpaperAutoSwitchPage extends StatefulWidget {
   static const routeName = '/wallpaper_auto_switch';
 
+  /// Cold-start route the permission notice opens: run the Wi-Fi access fix
+  /// after the page loads instead of making the user tap the banner again.
+  static const fixWifiRouteName = '/wallpaper_auto_switch/fix_wifi';
+
   /// Optional injected service for tests; production uses the process singleton.
   final WallpaperAutoSwitchService? service;
 
-  const new({super.key, this.service});
+  /// Whether opening the page should immediately start the Wi-Fi access flow.
+  final bool fixWifiOnOpen;
+
+  const new({super.key, this.service, this.fixWifiOnOpen = false});
 
   @override
   State<WallpaperAutoSwitchPage> createState() => _WallpaperAutoSwitchPageState();
@@ -49,7 +56,14 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> with 
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_load());
+    unawaited(_initialLoad());
+  }
+
+  Future<void> _initialLoad() async {
+    await _load();
+    if (widget.fixWifiOnOpen && mounted) {
+      await _fixWifiAccess();
+    }
   }
 
   @override
@@ -121,19 +135,8 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> with 
   /// though the name is hidden, so it must not raise the banner.
   bool get _wifiUnreadable {
     final moment = _service.preview?.moment;
-    if (moment == null || !moment.isWifi || moment.wifiNameReadable) return false;
-    final fingerprint = moment.wifiFingerprint;
-    return _service.rules.any(
-      (rule) =>
-          rule.enabled &&
-          rule.conditions.any(
-            (condition) =>
-                condition.enabled &&
-                condition.kind == WallpaperSwitchConditionKind.network &&
-                condition.networkSsids.isNotEmpty &&
-                (fingerprint == null || !condition.networkIdentities.any((identity) => identity.fingerprint == fingerprint)),
-          ),
-    );
+    if (moment == null) return false;
+    return wallpaperSwitchWifiAccessBlocked(rules: _service.rules, moment: moment);
   }
 
   /// Keeps a permanent denial visible after a status check.
@@ -164,6 +167,7 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> with 
     try {
       final state = _wifiAccess;
       if (state == null) return;
+      if (state.access == WallpaperWifiAccess.granted && state.canReadName) return;
       if (state.access == WallpaperWifiAccess.permanentlyDenied) {
         await wallpaperWifiAccess.openSettings();
         return;
@@ -272,7 +276,7 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> with 
                   title: Text(l10n.wallpaperAutoSwitchMaster),
                   subtitle: Text(l10n.wallpaperAutoSwitchMasterHint),
                   value: _service.masterEnabled,
-                  onChanged: (value) => unawaited(_service.setMaster(value)),
+                  onChanged: (value) => unawaited(_setMaster(value)),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
@@ -344,6 +348,21 @@ class _WallpaperAutoSwitchPageState extends State<WallpaperAutoSwitchPage> with 
         ),
       ),
     );
+  }
+
+  /// The feature posts a Wi-Fi permission notice, so ask for notifications when
+  /// it is switched on instead of discovering a missing grant only in the field.
+  Future<void> _setMaster(bool enabled) async {
+    if (enabled) {
+      try {
+        if (await Permission.notification.status != PermissionStatus.granted) {
+          await Permission.notification.request();
+        }
+      } catch (_) {
+        // A refused notification permission must not block enabling the rules.
+      }
+    }
+    await _service.setMaster(enabled);
   }
 
   static IconData _ruleIcon(WallpaperSwitchRule rule) {

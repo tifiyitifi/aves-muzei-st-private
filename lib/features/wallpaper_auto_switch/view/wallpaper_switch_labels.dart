@@ -44,13 +44,22 @@ String wallpaperSwitchConditionLabel(BuildContext context, WallpaperSwitchCondit
 }
 
 /// The enabled conditions joined in evaluation order.
+///
+/// Conditions of the same kind are alternatives (OR), so they are joined with
+/// the name separator inside their kind; different kinds must all hold (AND)
+/// and are joined with the condition separator between groups.
 String wallpaperSwitchConditionsLabel(BuildContext context, WallpaperSwitchRule rule) {
-  final conditions = [
+  final l10n = context.l10n;
+  final enabled = [
     for (final condition in rule.conditions)
       if (condition.enabled) condition,
   ];
-  if (conditions.isEmpty) return context.l10n.wallpaperAutoSwitchNoConditions;
-  return conditions.map((condition) => wallpaperSwitchConditionLabel(context, condition)).join(context.l10n.wallpaperAutoSwitchConditionSeparator);
+  if (enabled.isEmpty) return l10n.wallpaperAutoSwitchNoConditions;
+  final groups = <WallpaperSwitchConditionKind, List<String>>{};
+  for (final condition in enabled) {
+    groups.putIfAbsent(condition.kind, () => []).add(wallpaperSwitchConditionLabel(context, condition));
+  }
+  return groups.values.map((labels) => labels.join(l10n.wallpaperAutoSwitchNameSeparator)).join(l10n.wallpaperAutoSwitchConditionSeparator);
 }
 
 /// The stored name, or the target group's name when the field is empty.

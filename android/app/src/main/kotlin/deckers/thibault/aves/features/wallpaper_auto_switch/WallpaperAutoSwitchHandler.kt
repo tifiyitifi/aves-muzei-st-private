@@ -70,11 +70,11 @@ class WallpaperAutoSwitchHandler(private val context: Context) : MethodChannel.M
     }
 
     /**
-     * Posts or clears the ongoing notice that asks for Wi-Fi access.
+     * Posts or clears the Wi-Fi access notice.
      *
      * The Dart service decides whether an enabled named Wi-Fi rule is blocked;
-     * this side owns the permission/location classification, the notification
-     * and its Cancel suppression state.
+     * this side owns the permission/location classification, the one-shot-per-
+     * connection notification and its dismissal state.
      */
     private fun updateWifiAccessNotice(call: MethodCall, result: MethodChannel.Result) {
         val blocked = call.argument<Boolean>("blocked") == true

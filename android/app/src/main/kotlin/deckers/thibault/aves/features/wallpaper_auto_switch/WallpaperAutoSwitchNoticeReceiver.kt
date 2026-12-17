@@ -21,15 +21,21 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * Handles the Wi-Fi access notice's Cancel action.
+ * Handles the Wi-Fi access notice's actions.
  *
  * Static so it works even when the app process that posted the notice has been
- * killed in the meantime.
+ * killed in the meantime. The repair action cancels the notice first, so a
+ * dismissed request does not linger after its cause was addressed.
  */
 class WallpaperAutoSwitchNoticeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action == WallpaperAutoSwitchNotice.ACTION_CANCEL) {
-            WallpaperAutoSwitchNotice.cancelByUser(context.applicationContext)
+        val appContext = context.applicationContext
+        when (intent?.action) {
+            WallpaperAutoSwitchNotice.ACTION_CANCEL -> WallpaperAutoSwitchNotice.cancelByUser(appContext)
+            WallpaperAutoSwitchNotice.ACTION_GRANT -> {
+                WallpaperAutoSwitchNotice.cancelByUser(appContext)
+                WallpaperAutoSwitchNotice.openRepair(appContext, intent.getStringExtra(WallpaperAutoSwitchNotice.EXTRA_CAUSE))
+            }
         }
     }
 }

@@ -22,8 +22,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * The Wi-Fi access notice's pure decisions: which repair path to offer and when
- * the ongoing notice must be posted, left alone or kept canceled.
+ * The Wi-Fi access notice's pure decisions: which repair path to offer, when the
+ * one-shot notice may be posted, and when a still visible one is refreshed.
  */
 class WallpaperAutoSwitchNoticeDecisionTest {
     private fun cause(
@@ -56,66 +56,48 @@ class WallpaperAutoSwitchNoticeDecisionTest {
 
     @Test
     fun `a disabled notification channel never pretends to post`() {
-        assertFalse(shouldPostWifiAccessNotice(notificationsEnabled = false, notificationActive = false, postedCause = null, canceledCause = null, cause = WifiAccessNoticeCause.permission))
+        assertFalse(shouldPostWifiAccessNotice(notificationsEnabled = false, notified = false))
     }
 
     @Test
-    fun `an active notice of the same cause is left alone`() {
-        assertFalse(
-            shouldPostWifiAccessNotice(
-                notificationsEnabled = true,
+    fun `a fresh connection asks once`() {
+        assertTrue(shouldPostWifiAccessNotice(notificationsEnabled = true, notified = false))
+    }
+
+    @Test
+    fun `a connection that already asked is never asked again`() {
+        // The marker outlives the visible notice: swiping it away must not bring it back.
+        assertFalse(shouldPostWifiAccessNotice(notificationsEnabled = true, notified = true))
+    }
+
+    @Test
+    fun `a still displayed notice of a changed cause is refreshed without alerting`() {
+        assertTrue(
+            shouldRefreshWifiAccessNotice(
+                notified = true,
                 notificationActive = true,
                 postedCause = "permission",
-                canceledCause = null,
-                cause = WifiAccessNoticeCause.permission,
-            ),
-        )
-    }
-
-    @Test
-    fun `a changed cause refreshes the visible notice`() {
-        assertTrue(
-            shouldPostWifiAccessNotice(
-                notificationsEnabled = true,
-                notificationActive = true,
-                postedCause = "permission",
-                canceledCause = null,
                 cause = WifiAccessNoticeCause.locationOff,
             ),
         )
-    }
-
-    @Test
-    fun `a canceled cause stays suppressed while the same cause persists`() {
         assertFalse(
-            shouldPostWifiAccessNotice(
-                notificationsEnabled = true,
-                notificationActive = false,
-                postedCause = null,
-                canceledCause = "locationOff",
+            shouldRefreshWifiAccessNotice(
+                notified = true,
+                notificationActive = true,
+                postedCause = "locationOff",
                 cause = WifiAccessNoticeCause.locationOff,
             ),
         )
     }
 
     @Test
-    fun `a new cause or a cleared cancel can post again`() {
-        assertTrue(
-            shouldPostWifiAccessNotice(
-                notificationsEnabled = true,
+    fun `a dismissed notice is not refreshed`() {
+        assertFalse(
+            shouldRefreshWifiAccessNotice(
+                notified = true,
                 notificationActive = false,
-                postedCause = null,
-                canceledCause = "permission",
+                postedCause = "permission",
                 cause = WifiAccessNoticeCause.locationOff,
-            ),
-        )
-        assertTrue(
-            shouldPostWifiAccessNotice(
-                notificationsEnabled = true,
-                notificationActive = false,
-                postedCause = null,
-                canceledCause = null,
-                cause = WifiAccessNoticeCause.permission,
             ),
         )
     }

@@ -62,35 +62,42 @@ internal fun classifyWifiAccessNoticeCause(
 }
 
 /**
- * Whether to (re)post the ongoing notice instead of staying silent.
+ * Whether to post the notice now instead of staying silent.
  *
- * A visible notice of the current cause is left alone. A canceled cause stays
- * suppressed until the cause clears or changes, so an explicit cancel does not
- * come back on every evaluation. Re-posting after a reboot or an OEM wipe is
- * allowed because no active notice exists and no cancel was recorded.
+ * The notice is one-shot per Wi-Fi connection: the marker is only cleared when
+ * the connection itself ends ([WifiConnectionTracker]), never by a later
+ * evaluation, a dismissal or a cause change. A disabled notification channel
+ * does not mark the connection, so a grant later in the same connection can
+ * still ask.
  */
 internal fun shouldPostWifiAccessNotice(
     notificationsEnabled: Boolean,
+    notified: Boolean,
+): Boolean = notificationsEnabled && !notified
+
+/**
+ * Whether a notice that is still displayed describes an outdated cause.
+ *
+ * The refresh never alerts again (`setOnlyAlertOnce`): the connection keeps its
+ * single reminder, only its action is corrected.
+ */
+internal fun shouldRefreshWifiAccessNotice(
+    notified: Boolean,
     notificationActive: Boolean,
     postedCause: String?,
-    canceledCause: String?,
     cause: WifiAccessNoticeCause,
-): Boolean {
-    if (!notificationsEnabled) return false
-    if (notificationActive && postedCause == cause.wire) return false
-    if (!notificationActive && canceledCause == cause.wire) return false
-    return true
-}
+): Boolean = notified && notificationActive && postedCause != cause.wire
 
 /**
  * Asks for Wi-Fi access when a named automatic-switch rule cannot read the
  * connected SSID.
  *
- * The notice is ongoing so it cannot be swiped away by accident; only the
- * explicit Cancel action (or resolving the block) removes it. Its action opens
- * the app's repair flow for a missing permission and the system location page
- * for location services. When notifications are disabled the native check
- * reports that fact and the in-app banner remains the fallback.
+ * One dismissible, high-importance notice is posted per Wi-Fi connection, the
+ * first time a rule is blocked. It is not ongoing: the user can swipe it away or
+ * use its Cancel action, and neither brings it back for the same connection. Its
+ * action opens the app's repair flow for a missing permission and the system
+ * location page for location services. When notifications are disabled the
+ * native check reports that fact and the in-app banner remains the fallback.
  */
 object WallpaperAutoSwitchNotice {
     private val LOG_TAG = LogUtils.createTag<WallpaperAutoSwitchNotice>()
@@ -98,15 +105,18 @@ object WallpaperAutoSwitchNotice {
     const val CHANNEL_ID = "wallpaper_auto_switch"
     const val NOTICE_ID = 7310
     const val ACTION_CANCEL = "deckers.thibault.aves.action.CANCEL_WIFI_ACCESS_NOTICE"
+    const val ACTION_GRANT = "deckers.thibault.aves.action.GRANT_WIFI_ACCESS"
+    const val EXTRA_CAUSE = "cause"
 
     private const val FIX_WIFI_ROUTE = "/wallpaper_auto_switch/fix_wifi"
     private const val PREF_NAME = "wallpaper_auto_switch_notice"
+    private const val PREF_NOTIFIED = "notified"
     private const val PREF_POSTED_CAUSE = "posted_cause"
-    private const val PREF_CANCELED_CAUSE = "canceled_cause"
 
     private const val REQUEST_GRANT_PERMISSION = 7201
     private const val REQUEST_GRANT_LOCATION = 7202
     private const val REQUEST_CANCEL = 7203
+    private const val REQUEST_GRANT_ACTION = 7204
 
     private fun storage(context: Context): Context = context.createDeviceProtectedStorageContext()
 
@@ -118,8 +128,15 @@ object WallpaperAutoSwitchNotice {
      * @return whether a notice was posted or refreshed.
      */
     fun update(context: Context, blocked: Boolean): Boolean {
+        // Registered before any decision: a loss while the process is alive is
+        // what re-arms the next connection.
+        WifiConnectionTracker.ensure(context)
+        val shared = prefs(context)
         if (!blocked) {
-            cancelAndClear(context)
+            // The cause is gone (granted, left Wi-Fi, rule parked): drop the
+            // visible notice but keep the connection's marker, so a window that
+            // opens later in the same connection stays quiet.
+            cancelOnly(context)
             return false
         }
         val notificationsEnabled = notificationsEnabled(context)
@@ -128,42 +145,54 @@ object WallpaperAutoSwitchNotice {
             return false
         }
         val cause = currentCause(context)
-        val active = isNoticeActive(context)
-        val shared = prefs(context)
-        val postedCause = shared.getString(PREF_POSTED_CAUSE, null)
-        val canceledCause = shared.getString(PREF_CANCELED_CAUSE, null)
-        if (!shouldPostWifiAccessNotice(notificationsEnabled, active, postedCause, canceledCause, cause)) {
+        val notified = shared.getBoolean(PREF_NOTIFIED, false)
+        if (!shouldPostWifiAccessNotice(notificationsEnabled, notified)) {
+            val postedCause = shared.getString(PREF_POSTED_CAUSE, null)
+            if (shouldRefreshWifiAccessNotice(notified, isNoticeActive(context), postedCause, cause)) {
+                if (!post(context, cause)) return false
+                shared.edit().putString(PREF_POSTED_CAUSE, cause.wire).apply()
+                return true
+            }
             return false
         }
-        ensureChannel(context)
-        val notification = build(context, cause)
-        return try {
-            NotificationManagerCompat.from(context).notify(NOTICE_ID, notification)
-            val editor = shared.edit().putString(PREF_POSTED_CAUSE, cause.wire)
-            if (canceledCause != null && canceledCause != cause.wire) editor.remove(PREF_CANCELED_CAUSE)
-            editor.apply()
-            Log.i(LOG_TAG, "wifi.notice posted cause=${cause.wire}")
-            true
+        if (!post(context, cause)) return false
+        shared.edit().putBoolean(PREF_NOTIFIED, true).putString(PREF_POSTED_CAUSE, cause.wire).apply()
+        return true
+    }
+
+    /** A Wi-Fi connection ended: the next one may ask once again. */
+    fun onWifiConnectionLost(context: Context) {
+        prefs(context).edit().remove(PREF_NOTIFIED).remove(PREF_POSTED_CAUSE).apply()
+        cancelOnly(context)
+        Log.i(LOG_TAG, "wifi.notice re-armed after the Wi-Fi connection ended")
+    }
+
+    /** The user dismissed or canceled the notice: quiet for this connection. */
+    fun cancelByUser(context: Context) {
+        // The connection marker is deliberately kept: only a new connection
+        // re-arms the notice.
+        cancelOnly(context)
+        Log.i(LOG_TAG, "wifi.notice dismissed by the user")
+    }
+
+    /** Opens the repair surface from the notice's action, after canceling it. */
+    fun openRepair(context: Context, causeWire: String?) {
+        val cause = WifiAccessNoticeCause.entries.firstOrNull { it.wire == causeWire } ?: WifiAccessNoticeCause.permission
+        try {
+            context.startActivity(repairActivityIntent(context, cause))
         } catch (t: Throwable) {
-            Log.w(LOG_TAG, "failed to post the Wi-Fi access notice", t)
-            false
+            Log.w(LOG_TAG, "failed to open the Wi-Fi repair surface", t)
         }
     }
 
-    /** The user chose Cancel: suppress this cause and stop asking until it changes. */
-    fun cancelByUser(context: Context) {
-        val shared = prefs(context)
-        val cause = shared.getString(PREF_POSTED_CAUSE, null)
-        val editor = shared.edit().remove(PREF_POSTED_CAUSE)
-        if (cause != null) editor.putString(PREF_CANCELED_CAUSE, cause)
-        editor.apply()
-        cancelOnly(context)
-        Log.i(LOG_TAG, "wifi.notice canceled cause=$cause")
-    }
-
-    private fun cancelAndClear(context: Context) {
-        prefs(context).edit().remove(PREF_POSTED_CAUSE).remove(PREF_CANCELED_CAUSE).apply()
-        cancelOnly(context)
+    private fun post(context: Context, cause: WifiAccessNoticeCause): Boolean = try {
+        ensureChannel(context)
+        NotificationManagerCompat.from(context).notify(NOTICE_ID, build(context, cause))
+        Log.i(LOG_TAG, "wifi.notice posted cause=${cause.wire}")
+        true
+    } catch (t: Throwable) {
+        Log.w(LOG_TAG, "failed to post the Wi-Fi access notice", t)
+        false
     }
 
     private fun cancelOnly(context: Context) {
@@ -255,11 +284,13 @@ object WallpaperAutoSwitchNotice {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setOngoing(true)
-            .setAutoCancel(false)
+            // One reminder per connection, not a resident bar: the user may
+            // dismiss it, and the next connection asks again.
+            .setOngoing(false)
+            .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
-            .setContentIntent(grantIntent(context, cause))
+            .setContentIntent(repairPendingIntent(context, cause))
             .addAction(
                 0,
                 context.getString(
@@ -269,31 +300,42 @@ object WallpaperAutoSwitchNotice {
                         R.string.wallpaper_auto_switch_wifi_notice_action_location
                     },
                 ),
-                grantIntent(context, cause),
+                repairActionIntent(context, cause),
             )
             .addAction(0, context.getString(R.string.wallpaper_auto_switch_wifi_notice_action_cancel), cancelIntent(context))
             .build()
 
-    private fun grantIntent(context: Context, cause: WifiAccessNoticeCause): PendingIntent {
+    private fun repairActivityIntent(context: Context, cause: WifiAccessNoticeCause): Intent {
         if (cause == WifiAccessNoticeCause.locationOff) {
-            return PendingIntent.getActivity(
-                context,
-                REQUEST_GRANT_LOCATION,
-                Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-            )
+            return Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        return PendingIntent.getActivity(
-            context,
-            REQUEST_GRANT_PERMISSION,
-            Intent(context, MainActivity::class.java)
-                .setAction(Intent.ACTION_MAIN)
-                .addCategory(Intent.CATEGORY_LAUNCHER)
-                .putExtra(MainActivity.EXTRA_KEY_PAGE, FIX_WIFI_ROUTE)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
+        return Intent(context, MainActivity::class.java)
+            .setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .putExtra(MainActivity.EXTRA_KEY_PAGE, FIX_WIFI_ROUTE)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     }
+
+    private fun repairPendingIntent(context: Context, cause: WifiAccessNoticeCause): PendingIntent = PendingIntent.getActivity(
+        context,
+        if (cause == WifiAccessNoticeCause.locationOff) REQUEST_GRANT_LOCATION else REQUEST_GRANT_PERMISSION,
+        repairActivityIntent(context, cause),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /**
+     * The action goes through the receiver so the notice is canceled before the
+     * repair surface opens; the tap itself is the user gesture that allows the
+     * activity start.
+     */
+    private fun repairActionIntent(context: Context, cause: WifiAccessNoticeCause): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        REQUEST_GRANT_ACTION,
+        Intent(context, WallpaperAutoSwitchNoticeReceiver::class.java)
+            .setAction(ACTION_GRANT)
+            .putExtra(EXTRA_CAUSE, cause.wire),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun cancelIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
         context,

@@ -45,7 +45,7 @@ class WallpaperSwitchRule extends Equatable {
   final int lockAuthorizedGeneration;
   final bool enabled;
 
-  /// Whether this rule asks for Wi-Fi access through the ongoing notice when a
+  /// Whether this rule asks for Wi-Fi access through the one-shot notice when a
   /// named Wi-Fi condition cannot be judged.
   ///
   /// When false the rule still fails closed; it just stays silent instead of

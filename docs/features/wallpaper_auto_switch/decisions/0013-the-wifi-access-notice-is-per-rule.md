@@ -1,5 +1,7 @@
 # 0013 — The Wi-Fi access notice is per rule, and useless prompts are suppressed
 
+Superseded by: [0014](0014-the-wifi-access-notice-asks-once-per-wifi-connection.md) for how often the notice may ask and what Cancel suppresses; the per-rule switch and the manual location explanation stand.
+
 Date: 2026-12-17
 
 ## Context

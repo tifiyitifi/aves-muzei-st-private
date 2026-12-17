@@ -401,7 +401,7 @@
             android:name=".features.grouped_wallpaper.GroupedWallpaperActionReceiver"
             android:exported="false" />
 
-        <!-- cancels the automatic switch's Wi-Fi access notice; not exported -->
+        <!-- handles the automatic switch's Wi-Fi access notice actions; not exported -->
         <receiver
             android:name=".features.wallpaper_auto_switch.WallpaperAutoSwitchNoticeReceiver"
             android:exported="false" />

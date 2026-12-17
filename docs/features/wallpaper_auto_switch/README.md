@@ -22,9 +22,9 @@ In scope:
 - the group lock: respect it (the switch silently fails) or ignore it with the
   PIN proved once, which lapses when the PIN changes;
 - evaluation from the app, the wallpaper service and the headless worker;
-- an ongoing high-importance notice that asks for Wi-Fi permission/location
-  services or offers Cancel (no switch, no fallback to any Wi-Fi), with a
-  per-rule switch that makes the rule fail silently instead.
+- a one-shot, dismissible high-importance notice per Wi-Fi connection that asks
+  for Wi-Fi permission/location services or offers Cancel (no switch, no fallback
+  to any Wi-Fi), with a per-rule switch that makes the rule fail silently instead.
 
 Out of scope:
 
@@ -41,7 +41,7 @@ Out of scope:
 | Storage | AppMeta: `wallpaper.autoSwitch.rules`, `.master`, `.state` (no schema change) |
 | PIN generation | AppMeta `wallpaper.lock.pinGeneration`, bumped by `WallpaperLockService.changePin` |
 | Native channel | `deckers.thibault/aves/grouped_wallpaper`, method `scheduleAutoSwitch`; `deckers.thibault/aves/wallpaper_auto_switch`, methods `wifiIdentity`, `openLocationSettings`, `updateWifiAccessNotice` |
-| Notice | Notification channel `wallpaper_auto_switch` (「壁纸自动切换」); fixed notice ID `7310`; cancel receiver `WallpaperAutoSwitchNoticeReceiver`; fix deep link `/wallpaper_auto_switch/fix_wifi` |
+| Notice | Notification channel `wallpaper_auto_switch` (「壁纸自动切换」); fixed notice ID `7310`; one-shot per Wi-Fi connection, dismissible; action receiver `WallpaperAutoSwitchNoticeReceiver`; fix deep link `/wallpaper_auto_switch/fix_wifi` |
 | Worker command | `applyAutoSwitch` (`GroupedWallpaperCommand.applyAutoSwitch`) |
 | WorkManager names | `live_wallpaper_grouped_auto_switch`, `live_wallpaper_grouped_auto_switch_now` |
 | Page route | `/wallpaper_auto_switch`; rule editor `/wallpaper_auto_switch/rule` |
@@ -57,12 +57,13 @@ permission rationale dialog, the condition help dialog and the in-app Known
 issue (entry 10) tell the user the same thing, including that the app cannot
 turn location services off and the user must do so manually in Quick Settings or
 system settings. While an otherwise-eligible named Wi-Fi rule is blocked on
-Wi-Fi and its Wi-Fi permission notice is on, an ongoing high-importance notice
-asks for the permission or location services, with Cancel that leaves the current
-group unchanged and suppresses the same cause until it clears or changes
-(decisions 0011–0013). A rule with its notice off still fails closed but stays
-silent; the page banner uses the same predicate. No network-layer fingerprint or
-「Any Wi-Fi」 fallback is used: the rule stays specific and fails closed.
+Wi-Fi and its Wi-Fi permission notice is on, a dismissible high-importance notice
+asks for the permission or location services once per Wi-Fi connection, with
+Cancel that leaves the current group unchanged; only the observed end of the
+connection re-arms it (decisions 0011–0014). A rule with its notice off still
+fails closed but stays silent; the page banner uses the same predicate. No
+network-layer fingerprint or 「Any Wi-Fi」 fallback is used: the rule stays
+specific and fails closed.
 
 ## Reading order
 
@@ -84,7 +85,7 @@ silent; the page banner uses the same predicate. No network-layer fingerprint or
 | Service, network reader, Wi-Fi access, applier, platform call | `lib/features/wallpaper_auto_switch/services/` |
 | Pages and widgets | `lib/features/wallpaper_auto_switch/view/` |
 | Native schedule and signals | `LiveWallpaperRefillScheduler.kt`, `LiveWallpaperRefillTargets.kt`, `GroupedLiveWallpaperService.kt`, `GroupedWallpaperHandler.kt` |
-| Native Wi-Fi identity and notice | `features/wallpaper_auto_switch/WallpaperAutoSwitchHandler.kt`, `WallpaperAutoSwitchNotice.kt`, `WallpaperAutoSwitchNoticeReceiver.kt` |
+| Native Wi-Fi identity and notice | `features/wallpaper_auto_switch/WallpaperAutoSwitchHandler.kt`, `WallpaperAutoSwitchNotice.kt`, `WallpaperAutoSwitchNoticeReceiver.kt`, `WifiConnectionTracker.kt` |
 | Tests | `test/features/wallpaper_auto_switch/` |
 
 ## Privacy note

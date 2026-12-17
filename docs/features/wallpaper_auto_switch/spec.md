@@ -10,7 +10,7 @@ that holds it.
 | --- | --- |
 | **Rule** | A target group plus conditions: different kinds must all hold (AND); several conditions of the same kind are alternatives (OR). |
 | **Condition** | One test: network, time of day, weekday or date window. A disabled condition is parked and does not have to hold. |
-| **Access notice** | The ongoing notification asking for the Wi-Fi permission or location services when a named Wi-Fi rule cannot be judged and that rule's Wi-Fi permission notice is on; its action opens the repair surface and its Cancel action leaves the current group unchanged. |
+| **Access notice** | The one-shot, dismissible notification asking for the Wi-Fi permission or location services when a named Wi-Fi rule cannot be judged and that rule's Wi-Fi permission notice is on; its action opens the repair surface and its Cancel action leaves the current group unchanged. |
 | **Identity** | An opaque, device-local fingerprint of a saved Wi-Fi configuration, used to match a network whose name the platform hides. |
 | **Edge** | The transition from "this rule did not match" to "this rule matches". A switch happens once per edge. |
 | **Master switch** | The feature's own on/off, independent of the per-rule switch and of saving. |
@@ -197,7 +197,7 @@ read SHALL NOT be captured as an identity.
 
 Rules: `NET-5`, `NET-6`, `NET-7`, `PERM-6`.
 
-### FR-15 — A blocked named Wi-Fi rule asks through an ongoing notice
+### FR-15 — A blocked named Wi-Fi rule asks once per Wi-Fi connection
 
 WHEN the automatic switch and the grouped wallpaper are enabled, the device is
 connected to Wi-Fi, and an enabled rule names a Wi-Fi network or saved-network
@@ -208,21 +208,28 @@ count as blocked when every other kind of condition it requires already holds an
 no enabled condition of the network kind already holds, so an unrelated rule or a
 same-kind 「Any Wi-Fi」 alternative does not trigger a false notice.
 
-THE SYSTEM SHALL post an ongoing, high-importance notification naming the needed
-action (permission or location services) with a Cancel action. Tapping the action
-SHALL open the matching repair surface (the app's permission flow or the system
-location settings), even after the process was killed. Cancel SHALL dismiss the
-notice, leave the current group unchanged and suppress the same cause until the
-cause clears or changes. The notice SHALL be canceled once the name becomes
-readable or no enabled rule needs it; it SHALL NOT reveal the SSID or rule name.
-WHEN another non-silent rule remains blocked, THE SYSTEM SHALL keep the notice.
+THE SYSTEM SHALL post one high-importance notification naming the needed action
+(permission or location services) with a Cancel action, at most once per Wi-Fi
+connection: the first time a rule is blocked while that connection lasts. The
+notification SHALL be dismissible and SHALL NOT be ongoing. Tapping it SHALL open
+the matching repair surface (the app's permission flow or the system location
+settings), even after the process was killed, and SHALL dismiss it. Cancel SHALL
+only dismiss it; neither Cancel nor a dismissal SHALL change the current group or
+bring the notice back for the same connection. WHEN the cause changes while the
+notice is still displayed, THE SYSTEM SHALL update it without alerting again. The
+notice SHALL be canceled once the name becomes readable or no enabled rule needs
+it, without re-arming the connection. Only the end of the Wi-Fi connection,
+observed by a running Aves process, SHALL re-arm the notice for the next
+connection; a disconnect that no Aves process observed SHALL NOT. The notice
+SHALL NOT reveal the SSID or rule name.
 
 Each rule SHALL carry its own Wi-Fi permission notice switch, defaulting to on,
 including for rules stored before the switch existed. WHEN that switch is off,
 THE SYSTEM SHALL keep failing closed but SHALL NOT post or update the notice for
 that rule and SHALL NOT raise the page's repair banner from it; the top-level
 Wi-Fi banner remains consistent with the same predicate. Turning the switch off
-SHALL clear a notice that no other rule still needs.
+SHALL clear a notice that no other rule still needs, and turning it back on SHALL
+NOT re-arm a connection that was already asked.
 
 THE SYSTEM SHALL explain in the condition help and the permission rationale why
 Android requires location access for the connected Wi-Fi name and identity, and
@@ -230,8 +237,8 @@ that the app cannot turn location services off for the user: the user must turn
 it off manually in Quick Settings or system settings after the switch.
 
 WHEN notifications are disabled or the notice channel is blocked, THE SYSTEM
-SHALL NOT pretend the notice was shown; the in-app Wi-Fi banner SHALL remain the
-fallback, and enabling automatic switching SHALL request the notification
-permission.
+SHALL NOT pretend the notice was shown and SHALL NOT mark the connection as
+asked; the in-app Wi-Fi banner SHALL remain the fallback, and enabling automatic
+switching SHALL request the notification permission.
 
 Rules: `NOTICE-1`, `NOTICE-2`, `NOTICE-3`, `PERM-8`, `ENTRY-2`, `SCHED-7`.

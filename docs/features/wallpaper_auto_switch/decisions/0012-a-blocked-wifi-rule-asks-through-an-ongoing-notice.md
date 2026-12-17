@@ -1,5 +1,7 @@
 # 0012 — A blocked named Wi-Fi rule asks through an ongoing notice
 
+Superseded by: [0014](0014-the-wifi-access-notice-asks-once-per-wifi-connection.md) for the ongoing notice and its Cancel suppression; the fail-closed, no-fallback decision stands.
+
 Date: 2026-12-17
 
 ## Context

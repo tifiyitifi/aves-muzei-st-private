@@ -79,24 +79,27 @@
 16. **Blocked named Wi-Fi notice (NOTICE-1, NOTICE-2, NOTICE-3, ENTRY-2).** With automatic
     switching and the grouped wallpaper on, a rule naming `home-wifi`, a current
     group different from its target, and the phone on Wi-Fi: turn location
-    services off. Connect/reconnect Wi-Fi while the device is unlocked: the
-    ongoing 「壁纸自动切换」 notice must appear (permission cause first if precise
+    services off. Connect/reconnect Wi-Fi while the device is unlocked: one
+    dismissible 「壁纸自动切换」 notice must appear (permission cause first if precise
     location is missing; location cause otherwise), the group must not change,
     and the rule edge must not be consumed. On MIUI test it in the shade and with
-    the screen locked; it must not be silent, cannot be swiped away accidentally,
-    and survives killing Aves. Tap 「授权」/「去开启」: the matching repair surface
-    opens; with permission missing the page's rationale and system prompt appear.
-    Tap 「取消」: the notice disappears, the group stays unchanged, and it is not
-    re-posted while the same cause persists; after enabling access the next
-    evaluation cancels the notice and switches normally. Deny the notification
-    permission or disable the channel: the notice is not shown and the in-app
-    Wi-Fi banner offers the same repair. Reboot while still blocked and not
-    canceled: the next evaluation re-posts the notice.
-    Add a time window that is not active to that rule: no notice appears until
-    the window opens. Open the rule and turn off 「Wi-Fi 权限提醒」 while still
-    blocked on Wi-Fi with location off: the notice and in-app banner clear, the
-    rule does not switch, and reconnecting Wi-Fi stays silent. Turn the switch
-    back on: the notice returns on the next evaluation.
+    the screen locked; it must not be silent, it must not be ongoing (it can be
+    swiped), and it survives killing Aves. Tap the body, then repeat with
+    「去开启」, then with 「取消」: the matching repair surface opens for the first
+    two (with permission missing the page's rationale and system prompt appear),
+    the notice disappears each time, the group stays unchanged, and no later
+    evaluation in this connection re-posts it; after enabling access the next
+    evaluation switches normally. Swiping it away has the same effect.
+    Deny the notification permission or disable the channel: the notice is not
+    shown and the in-app Wi-Fi banner offers the same repair. Reboot while still
+    connected: it is not re-posted for the same connection. Disconnect and
+    reconnect Wi-Fi: the next blocked evaluation asks once again.
+    Add a time window that is not active to that rule: no notice appears, and
+    when the window opens later in the same connection it asks once.
+    Open the rule and turn off 「Wi-Fi 权限提醒」 while still blocked on Wi-Fi with
+    location off: the notice and in-app banner clear and the rule does not
+    switch. Turn the switch back on in the same connection: no new notice; only a
+    new Wi-Fi connection re-arms it.
 17. **Why location and manual turn-off (PERM-8).** Open the rule editor, tap
     「条件说明」: the dialog explains same-kind OR / different-kind AND, the
     inclusive/exclusive bounds, why Android ties the Wi-Fi name to location, and

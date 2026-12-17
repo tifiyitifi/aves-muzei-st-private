@@ -77,10 +77,10 @@ Future<void> scheduleWallpaperAutoSwitch({int? nextAtMillis, required bool watch
 /// Posts or clears the Wi-Fi access notice that asks for the location permission.
 ///
 /// The native side owns the cause (permission or location services), the
-/// ongoing notification, the action and the cancel suppression state. This call
-/// only reports whether a named Wi-Fi rule is currently unable to read the
-/// connected network, so a transient platform failure never affects the
-/// evaluation decision.
+/// one-shot-per-Wi-Fi-connection notification, the action and the dismissal
+/// state. This call only reports whether a named Wi-Fi rule is currently unable
+/// to read the connected network, so a transient platform failure never affects
+/// the evaluation decision.
 Future<void> updateWallpaperWifiAccessNotice({required bool blocked}) async {
   try {
     await _identityChannel.invokeMethod<void>('updateWifiAccessNotice', {'blocked': blocked});

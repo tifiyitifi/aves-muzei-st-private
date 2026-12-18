@@ -32,4 +32,5 @@ Append-only. A decision keeps its text when it is reversed; it gains a
 | [0025](0025-the-boot-frame-is-one-mirrored-file.md) | The boot frame is one mirrored file, not a mirrored state |
 | [0026](0026-a-null-lock-wallpaper-follows-home.md) | A null lock wallpaper follows the home one |
 | [0027](0027-history-shows-one-combined-content-scope.md) | History shows one combined content scope, with an aggregate All groups row and a surface badge for mixed screens |
-| [0028](0028-the-screen-off-boundary-defers-one-catch-up.md) | A boundary that lands while the screen is off defers per seen surface and catches up once when that surface is visible |
+| [0028](0028-the-screen-off-boundary-defers-one-catch-up.md) | A boundary that lands while the screen is off defers per seen surface and catches up once when that surface is visible. Superseded by [0029](0029-the-advance-grid-keeps-its-phase.md) |
+| [0029](0029-the-advance-grid-keeps-its-phase.md) | The advance grid keeps its phase, and a sleeping screen still advances an already-seen photo once |

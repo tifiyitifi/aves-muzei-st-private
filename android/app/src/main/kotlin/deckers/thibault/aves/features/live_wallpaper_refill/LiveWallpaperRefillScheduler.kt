@@ -50,9 +50,11 @@ object LiveWallpaperRefillScheduler {
 
     private const val PREF_SEEN_HOME_PREFIX = "auto_seen_home_"
     private const val PREF_SEEN_LOCK_PREFIX = "auto_seen_lock_"
+    private const val PREF_SEEN_HOME_ENTRY_PREFIX = "auto_seen_home_entry_"
+    private const val PREF_SEEN_LOCK_ENTRY_PREFIX = "auto_seen_lock_entry_"
 
-    private const val PREF_DUE_HOME_PREFIX = "auto_due_home_"
-    private const val PREF_DUE_LOCK_PREFIX = "auto_due_lock_"
+    /** The next grid instant of the automatic advance, in epoch milliseconds. */
+    private const val PREF_NEXT_AT_PREFIX = "auto_next_at_"
 
     /**
      * The command the automatic-switch worker sends to the Dart entrypoint.
@@ -85,9 +87,11 @@ object LiveWallpaperRefillScheduler {
 
     private fun seenLockKey(target: LiveWallpaperTarget) = "$PREF_SEEN_LOCK_PREFIX${target.id}"
 
-    private fun dueHomeKey(target: LiveWallpaperTarget) = "$PREF_DUE_HOME_PREFIX${target.id}"
+    private fun seenHomeEntryKey(target: LiveWallpaperTarget) = "$PREF_SEEN_HOME_ENTRY_PREFIX${target.id}"
 
-    private fun dueLockKey(target: LiveWallpaperTarget) = "$PREF_DUE_LOCK_PREFIX${target.id}"
+    private fun seenLockEntryKey(target: LiveWallpaperTarget) = "$PREF_SEEN_LOCK_ENTRY_PREFIX${target.id}"
+
+    private fun nextAtKey(target: LiveWallpaperTarget) = "$PREF_NEXT_AT_PREFIX${target.id}"
 
     /**
      * Bounds shared with Dart's `WallpaperAdvanceInterval`.
@@ -164,17 +168,22 @@ object LiveWallpaperRefillScheduler {
     }
 
     /**
-     * Replaces the "seen" flags of both surfaces.
+     * Replaces the "seen" record of both surfaces.
      *
      * These flags gate a scheduled advance: a photo that has never been seen is
-     * left alone. They live in preferences rather than process memory because
-     * the service and the headless worker have separate lifecycles.
+     * left alone. Each flag carries the entry id it was written for, so a flag
+     * that survived a manual step or a group switch is dropped by
+     * [GroupedAutoAdvancePolicy.bind] instead of marking the new photo seen.
+     * They live in preferences rather than process memory because the service
+     * and the headless worker have separate lifecycles.
      */
     fun writeSeen(context: Context, target: LiveWallpaperTarget, seen: SeenFlags) {
         context.getSharedPreferences(SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(seenHomeKey(target), seen.home)
             .putBoolean(seenLockKey(target), seen.lock)
+            .putInt(seenHomeEntryKey(target), seen.homeEntryId)
+            .putInt(seenLockEntryKey(target), seen.lockEntryId)
             .apply()
     }
 
@@ -183,23 +192,8 @@ object LiveWallpaperRefillScheduler {
         return SeenFlags(
             home = prefs.getBoolean(seenHomeKey(target), false),
             lock = prefs.getBoolean(seenLockKey(target), false),
-        )
-    }
-
-    /** Records the per-surface boundaries deferred while the screen was off. */
-    fun writeDue(context: Context, target: LiveWallpaperTarget, due: DueFlags) {
-        context.getSharedPreferences(SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(dueHomeKey(target), due.home)
-            .putBoolean(dueLockKey(target), due.lock)
-            .apply()
-    }
-
-    fun readDue(context: Context, target: LiveWallpaperTarget): DueFlags {
-        val prefs = context.getSharedPreferences(SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
-        return DueFlags(
-            home = prefs.getBoolean(dueHomeKey(target), false),
-            lock = prefs.getBoolean(dueLockKey(target), false),
+            homeEntryId = prefs.getInt(seenHomeEntryKey(target), -1),
+            lockEntryId = prefs.getInt(seenLockEntryKey(target), -1),
         )
     }
 
@@ -222,20 +216,21 @@ object LiveWallpaperRefillScheduler {
                 .putInt(key, 0)
                 .remove(seenHomeKey(target))
                 .remove(seenLockKey(target))
-                .remove(dueHomeKey(target))
-                .remove(dueLockKey(target))
+                .remove(seenHomeEntryKey(target))
+                .remove(seenLockEntryKey(target))
+                .remove(nextAtKey(target))
                 .apply()
             manager.cancelUniqueWork(autoWorkName(target))
             Log.d(TAG, "auto.schedule target=${target.id} off")
             return
         }
-        val editor = prefs.edit().putInt(key, clamped)
         if (previous != clamped) {
-            // A new interval starts a new cycle; a pending catch-up from the
-            // previous setting must not fire on top of it.
-            editor.remove(dueHomeKey(target)).remove(dueLockKey(target))
+            // A new interval starts a new grid; the pending run is replaced below.
+            prefs.edit()
+                .putInt(key, clamped)
+                .putLong(nextAtKey(target), System.currentTimeMillis() + clamped * 1000L)
+                .apply()
         }
-        editor.apply()
         val request = OneTimeWorkRequestBuilder<LiveWallpaperRefillWorker>()
             .setInputData(
                 workDataOf(
@@ -264,19 +259,17 @@ object LiveWallpaperRefillScheduler {
         if (clamped <= 0) {
             prefs.edit()
                 .putInt(key, 0)
-                .remove(dueHomeKey(target))
-                .remove(dueLockKey(target))
+                .remove(nextAtKey(target))
                 .apply()
             WorkManager.getInstance(context).cancelUniqueWork(autoWorkName(target))
             Log.d(TAG, "auto.restart target=${target.id} off")
             return
         }
-        // A manual step or a new interval replaces the photo's cycle, so a
-        // deferred boundary from the old photo is no longer due.
+        // A manual step or a new interval starts a new grid; the photo's cycle
+        // before it no longer applies.
         prefs.edit()
             .putInt(key, clamped)
-            .remove(dueHomeKey(target))
-            .remove(dueLockKey(target))
+            .putLong(nextAtKey(target), System.currentTimeMillis() + clamped * 1000L)
             .apply()
         val request = OneTimeWorkRequestBuilder<LiveWallpaperRefillWorker>()
             .setInputData(
@@ -292,40 +285,22 @@ object LiveWallpaperRefillScheduler {
     }
 
     /**
-     * Runs a deferred grouped boundary immediately when its surface is visible.
-     *
-     * The request replaces any pending delayed boundary under the same unique
-     * name, so the catch-up fires once and its completion re-arms a full
-     * interval from the actual change. Returns false while another grouped auto
-     * run is in flight; the caller retries then instead of cancelling a bake.
-     */
-    fun enqueueCatchUpAutoAdvance(context: Context, target: LiveWallpaperTarget, advanceHome: Boolean, advanceLock: Boolean): Boolean {
-        if (LiveWallpaperRefillTargets.isAutoRunInFlight()) return false
-        if (!advanceHome && !advanceLock) return true
-        val request = OneTimeWorkRequestBuilder<LiveWallpaperRefillWorker>()
-            .setInputData(
-                workDataOf(
-                    LiveWallpaperRefillWorker.KEY_TARGET to target.id,
-                    LiveWallpaperRefillWorker.KEY_ADVANCE to advanceHome,
-                    LiveWallpaperRefillWorker.KEY_ADVANCE_LOCK to advanceLock,
-                    LiveWallpaperRefillWorker.KEY_CATCH_UP to true,
-                ),
-            )
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(autoWorkName(target), ExistingWorkPolicy.REPLACE, request)
-        Log.d(TAG, "auto.catchup target=${target.id} home=$advanceHome lock=$advanceLock")
-        return true
-    }
-
-    /**
-     * Starts the next countdown after a run.
+     * Arms the next boundary of the grid after a run.
      *
      * The finished run still owns the unique name, so this appends rather than
      * inserts; `KEEP` would see the running work and drop the next interval.
+     * The delay comes from the stored grid instant, not from the end of this
+     * run, so a slow bake or a doze delay does not move every later change.
      */
     fun rescheduleAutoAdvance(context: Context, target: LiveWallpaperTarget) {
         val seconds = autoAdvanceInterval(context, target)
         if (seconds <= 0) return
+        val prefs = context.getSharedPreferences(SHARED_PREFERENCES_KEY, Context.MODE_PRIVATE)
+        val periodMs = seconds * 1000L
+        val now = System.currentTimeMillis()
+        val next = AutoAdvanceGrid.next(prefs.getLong(nextAtKey(target), 0L), periodMs, now)
+        prefs.edit().putLong(nextAtKey(target), next).apply()
+        val delay = (next - now).coerceAtLeast(0L)
         val request = OneTimeWorkRequestBuilder<LiveWallpaperRefillWorker>()
             .setInputData(
                 workDataOf(
@@ -333,10 +308,10 @@ object LiveWallpaperRefillScheduler {
                     LiveWallpaperRefillWorker.KEY_ADVANCE to true,
                 ),
             )
-            .setInitialDelay(seconds.toLong(), TimeUnit.SECONDS)
+            .setInitialDelay(delay, TimeUnit.MILLISECONDS)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(autoWorkName(target), ExistingWorkPolicy.APPEND_OR_REPLACE, request)
-        Log.d(TAG, "auto.reschedule target=${target.id} seconds=$seconds")
+        Log.d(TAG, "auto.reschedule target=${target.id} seconds=$seconds delay=$delay")
     }
 
     /** The interval currently scheduled for [target], or 0 when it is off. */

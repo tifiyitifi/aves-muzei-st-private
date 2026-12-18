@@ -98,16 +98,15 @@ write-back list write the pool itself (see *Pinning*).
   records, and the history page's More menu filters by surface. Clearing still
   clears everything.
 - **Battery.** A scheduled boundary moves only a surface whose current photo has
-  been seen (`auto_seen_home_grouped` / `auto_seen_lock_grouped`). Showing a
-  surface without a due marks it seen. A screen that is off bakes nothing, and a
-  covered but interactive device gets at most one change per unseen stretch: a
-  two-hour video costs one bake per surface, not a dozen, and coming back draws
-  the frame that was already baked. A boundary that lands while the screen is off
-  is deferred per already-seen surface (`auto_due_home_grouped` /
-  `auto_due_lock_grouped`); when that surface becomes visible again it catches
-  up once and restarts a full interval from the actual change. An unseen photo
-  never catches up. A manual step or interval change clears pending dues. A
-  split group keeps home and lock flags separate; a joined group shares one.
+  been seen (`auto_seen_home_grouped` / `auto_seen_lock_grouped`, each bound to
+  the entry id it describes in `auto_seen_home_entry_grouped` /
+  `auto_seen_lock_entry_grouped`). Showing a surface marks it seen. A boundary
+  that lands while the screen is off still advances an already-seen photo once,
+  and the new photo is recorded unseen (the power state at the end of the bake
+  decides): a two-hour sleep costs one bake, not a dozen, and the screen already
+  shows the new photo when it comes on. A covered but interactive device gets at
+  most one change per unseen stretch. A split group keeps home and lock records
+  separate; a joined group shares one.
 - **Detection.** From Android 14, `getWallpaperInfo(FLAG_LOCK)` reports whether
   the lock screen draws a live wallpaper. The page warns when the decoy cannot
   be shown (`none`/`other`); older devices answer `unknown` and only the About
@@ -1141,18 +1140,25 @@ first and only creates a new photo at the newest one.
 
 Scheduling reuses the shared native WorkManager chain
 (`LiveWallpaperRefillScheduler`, per target) through the grouped channel's
-`scheduleAutoAdvance`; a finished interval run reschedules itself. A boundary
-that lands while the screen is off is stored as a per-surface due instead of
-being consumed; when that surface becomes visible the service runs an immediate
-catch-up under the same unique work name, advances only that surface and
-restarts a full interval from the actual change. An unseen photo never catches
-up, and a manual step or interval change clears pending dues. The engine
-applies the interval on every non-advance run and when the page edits it, and
-schedules **nothing** while the wallpaper is turned off or on group 0, so it does
-not wake up for a frame it would refuse to show. The native scheduler clamps the
-value to `0` or `3 seconds..30 days`, so a corrupt saved value can neither loop
-back-to-back nor schedule work in the far future. The interval and ordering are
-group-level: the Muzei wallpaper keeps its own pair.
+`scheduleAutoAdvance`. The chain keeps an interval grid: the next boundary is
+the stored grid instant plus whole intervals, so a slow bake or a late doze
+round never pushes later changes back, and a run that wakes up late skips the
+rounds it missed. A boundary always checks the seen record of each surface and
+bakes only a photo that has been looked at; a photo nobody saw keeps every
+later round from replacing it. A boundary that lands while the screen is off
+still advances once (the photo on screen had been seen), and the new photo is
+recorded unseen, so a long sleep costs one bake, not one per round, and the
+screen already shows the new photo when it comes on. The seen record names the
+entry id it describes, so a manual step or a group switch cannot inherit it,
+and a re-bake of the same photo keeps it. Showing a surface only marks it seen:
+it never restarts the interval. An explicit previous/next step still restarts
+the grid (`restartAutoAdvance`). The engine applies the interval on every
+non-advance run and when the page edits it, and schedules **nothing** while the
+wallpaper is turned off or on group 0, so it does not wake up for a frame it
+would refuse to show. The native scheduler clamps the value to `0` or
+`3 seconds..30 days`, so a corrupt saved value can neither loop back-to-back nor
+schedule work in the far future. The interval and ordering are group-level: the
+Muzei wallpaper keeps its own pair.
 
 ## Turning it on and off
 

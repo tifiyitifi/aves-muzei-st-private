@@ -46,14 +46,13 @@ because the host register checker only resolves Dart test names.
    `LCK-6`)
 7. Set a short interval on a split group. Stay in another app for three cycles:
    expect at most one change per surface, then none until that surface is seen.
-   Return home and expect one frame, not a change on top of it. Stay on the lock
-   screen for three cycles: expect the decoy to change and the home photo to
-   stay. Turn the screen off across a cycle and turn it back on: expect no bake
-   while off, then one catch-up on the first visible surface that had already
-   seen its photo, and the next change a full interval after that catch-up. A
-   photo baked while unseen must not be replaced on wake; its next change must
-   be a full interval after it was first seen. (`AUT-13`, `AUT-16`, `AUT-17`,
-   `AUT-18`, `AUT-19`)
+   Return home and expect the next change on the interval grid, not a full
+   interval after the return. Stay on the lock screen for three cycles: expect
+   the decoy to change and the home photo to stay. Turn the screen off across a
+   cycle and turn it back on: expect one change baked while off (or the first
+   round after wake if the system deferred the job), the new photo not marked
+   seen until you look at it, and the later boundaries to keep the original
+   phase instead of drifting. (`AUT-20`, `AUT-21`, `AUT-22`, `AUT-23`, `AUT-24`)
 8. Tap the wallpaper once while a home/lock surface switch is still decoding,
    then force-stop and relaunch. Expect the promoted photo to be the one the
    renderer adopted, not the surface that finished decoding later. (`RND-1`)

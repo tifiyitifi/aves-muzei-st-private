@@ -2,6 +2,10 @@
 
 Date: 2026-12-17
 
+Superseded by [0029](0029-the-advance-grid-keeps-its-phase.md): a sleeping
+screen now advances an already-seen photo once instead of deferring, and the
+interval keeps its grid phase instead of restarting after a catch-up.
+
 ## Context
 
 Decision [0014](0014-the-interval-waits-for-the-photo-to-be-seen.md) made the

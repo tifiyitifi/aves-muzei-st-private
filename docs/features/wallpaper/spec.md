@@ -94,25 +94,23 @@ evidence.
 - WHEN all intervals are reset, THE SYSTEM SHALL restore the shipped list and
   reset every selection.
 - WHEN defaults are re-added, THE SYSTEM SHALL fill only the missing built-ins.
-- WHEN a grouped advance is due, THE SYSTEM SHALL move only the surfaces whose
-  current photo has been seen since it was baked, and SHALL leave an unseen photo
-  on screen.
-- WHEN a grouped advance is due while the screen is off, THE SYSTEM SHALL NOT bake
-  and SHALL record a deferred due per already-seen surface instead of consuming
-  the boundary; repeated sleeping boundaries SHALL keep one due per surface.
-- WHEN a surface with a deferred due becomes visible again and its current photo
-  was already seen, THE SYSTEM SHALL catch that surface up at most once and
-  restart its full interval from the actual change; an unseen photo SHALL NOT be
-  replaced on show.
-- WHEN a deferred catch-up advances one surface, THE SYSTEM SHALL drop only that
-  surface's due and SHALL keep the other surface's due.
-- WHEN a wallpaper surface becomes visible without a deferred due, THE SYSTEM
-  SHALL mark that surface's current photo as seen and SHALL NOT advance on top of
-  the frame already drawn; WHEN that sighting turns an unseen photo into a seen
-  one, THE SYSTEM SHALL restart a full interval from the sighting.
+- WHEN a grouped advance boundary arrives, THE SYSTEM SHALL move only the
+  surfaces whose current photo has been seen since it was baked, and SHALL leave
+  an unseen photo on screen without baking.
+- WHEN the screen is off at a boundary, THE SYSTEM SHALL still move an
+  already-seen photo, and SHALL NOT mark the new photo as seen.
+- WHEN a bake leaves a different photo on a surface, THE SYSTEM SHALL mark it
+  seen only if the user can see that surface at the end of the bake; WHEN the
+  bake keeps the same photo, THE SYSTEM SHALL keep its seen flag.
+- WHEN a seen flag was written for another photo, THE SYSTEM SHALL NOT carry it
+  over to the photo that replaced it.
+- WHEN a boundary is skipped, runs late or is replaced, THE SYSTEM SHALL keep
+  the interval's grid phase so later boundaries are not pushed back.
+- WHEN a wallpaper surface becomes visible, THE SYSTEM SHALL mark that
+  surface's current photo as seen and SHALL NOT advance on top of the frame
+  already drawn.
 - WHEN a split group's lock surface is seen, THE SYSTEM SHALL NOT mark the home
-  photo as seen, and vice versa; a deferred catch-up SHALL move each split
-  surface only on its own visibility.
+  photo as seen, and vice versa.
 - WHEN the item is added through the editor, THE SYSTEM SHALL accept only a total
   within bounds and boxes capped at 1000.
 

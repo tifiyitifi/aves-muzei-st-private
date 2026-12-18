@@ -19,11 +19,20 @@ package deckers.thibault.aves.features.live_wallpaper_refill
 /**
  * Whether the current photo on each surface has been seen since it was baked.
  *
+ * Each flag names the photo it belongs to: [homeEntryId] and [lockEntryId] are
+ * the entry ids on screen when the flag was written, so a flag left over from a
+ * manual step or a group switch is dropped instead of marking a new photo seen.
  * Persisted by [LiveWallpaperRefillScheduler] because the wallpaper service and
  * the headless worker are separate lifecycles; kept as a value here so the
  * decision is pure and host-testable.
  */
-data class SeenFlags(val home: Boolean = false, val lock: Boolean = false)
+data class SeenFlags(
+    val home: Boolean = false,
+    val lock: Boolean = false,
+    /** The home photo's entry id this record describes, or -1 when unknown. */
+    val homeEntryId: Int = -1,
+    val lockEntryId: Int = -1,
+)
 
 /** Which surfaces a scheduled boundary may move. */
 data class AdvanceDecision(val home: Boolean, val lock: Boolean) {
@@ -31,100 +40,75 @@ data class AdvanceDecision(val home: Boolean, val lock: Boolean) {
 }
 
 /**
- * Per-surface boundaries that came due while the screen was off.
- *
- * A boundary is not consumed by a sleeping screen: the surface's catch-up stays
- * pending until the surface is visible again and its already-seen photo can be
- * replaced. Unseen surfaces never carry a due, so waking the phone cannot
- * replace a photo nobody saw.
- */
-data class DueFlags(val home: Boolean = false, val lock: Boolean = false) {
-    val any: Boolean get() = home || lock
-}
-
-/**
  * The time gate of the grouped wallpaper.
  *
- * The interval is a wall-clock boundary, not visible time: a photo that has not
- * been seen is simply left on screen and the boundary re-arms. When the surfaces
- * are joined the lock screen draws the home photo, so either surface counts as
- * seeing that one photo; a split group has two independent decoys and gates
- * them separately. A boundary that lands while the screen is off is remembered
- * per surface and caught up once when that surface is visible again.
+ * The interval is a wall-clock grid, not visible time: every boundary checks
+ * whether each surface's photo has been seen, changes it when it has, and
+ * leaves it alone (no bake) while it has not. A sleeping screen changes the
+ * photo at the first boundary like any other, because the old photo was seen;
+ * the new one then blocks every later round until somebody looks at it. That
+ * is the battery rule: a long sleep costs one bake, not one per missed round.
+ * When the surfaces are joined the lock screen draws the home photo, so either
+ * surface counts as seeing that one photo; a split group has two independent
+ * decoys and gates them separately.
  */
 internal object GroupedAutoAdvancePolicy {
     /**
-     * A covered but interactive device may still bake: that is the one silent
-     * change an unseen-later photo earns. A sleeping screen earns none.
+     * Keeps only the flags that still describe the photos on screen.
+     *
+     * The current ids are recorded even when a flag is dropped: the record then
+     * says "this photo has not been seen yet", which is what the next boundary
+     * and the next show need. An unknown id (-1, no photo yet) leaves its flag
+     * alone rather than dropping it.
      */
-    fun decide(split: Boolean, interactive: Boolean, seen: SeenFlags): AdvanceDecision {
-        if (!interactive) return AdvanceDecision(false, false)
-        return AdvanceDecision(seen.home, split && seen.lock)
-    }
+    fun bind(seen: SeenFlags, split: Boolean, homeEntryId: Int, lockEntryId: Int): SeenFlags = SeenFlags(
+        home = seen.home && !(homeEntryId > 0 && seen.homeEntryId != homeEntryId),
+        lock = split && seen.lock && !(lockEntryId > 0 && seen.lockEntryId != lockEntryId),
+        homeEntryId = homeEntryId,
+        lockEntryId = lockEntryId,
+    )
 
-    /**
-     * After a change, a surface is seen only if the user is looking at it. The
-     * flags of surfaces that did not change are left alone.
-     */
-    fun afterAdvance(
-        split: Boolean,
-        decision: AdvanceDecision,
-        homeVisible: Boolean,
-        lockVisible: Boolean,
-        seen: SeenFlags,
-    ): SeenFlags = SeenFlags(
-        home = when {
-            !decision.home -> seen.home
-            split -> homeVisible
-            else -> homeVisible || lockVisible
-        },
-        lock = if (decision.lock) lockVisible else seen.lock,
+    /** A boundary moves only a surface whose current photo has been seen. */
+    fun decide(split: Boolean, seen: SeenFlags): AdvanceDecision = AdvanceDecision(
+        home = seen.home,
+        lock = split && seen.lock,
     )
 
     /**
-     * A boundary that arrives while the screen is off is deferred, not consumed.
+     * Re-evaluates the seen flags after a bake from the photos it now shows.
      *
-     * Only surfaces whose current photo has already been seen carry the due, so
-     * an unseen photo is never replaced the moment the screen comes on. A joined
-     * group has one shared photo and one `home` due flag.
+     * A surface whose entry did not change keeps its flag: re-baking the same
+     * photo for an effect or a layout must not make it unseen again. A surface
+     * whose entry changed is seen only if the user is looking at it; [screenOn]
+     * is the power state at the end of the bake, because a sleeping screen sees
+     * nothing whatever the wallpaper service last reported. The new ids are
+     * recorded so the next boundary can tell a carried flag from a fresh photo.
      */
-    fun deferAtBoundary(split: Boolean, seen: SeenFlags, due: DueFlags): DueFlags = DueFlags(
-        home = due.home || seen.home,
-        lock = if (split) due.lock || seen.lock else false,
-    )
-
-    /**
-     * Surfaces whose deferred boundary may catch up now.
-     *
-     * A catch-up requires both a surviving due and a visible surface whose photo
-     * was seen before the screen went off. For a joined group either visible side
-     * counts as seeing the shared home photo; a split surface catches up only on
-     * its own visibility.
-     */
-    fun catchUp(
+    fun afterBake(
         split: Boolean,
+        screenOn: Boolean,
         homeVisible: Boolean,
         lockVisible: Boolean,
         seen: SeenFlags,
-        due: DueFlags,
-    ): AdvanceDecision {
-        if (!split) {
-            return AdvanceDecision(
-                home = due.home && seen.home && (homeVisible || lockVisible),
-                lock = false,
-            )
-        }
-        return AdvanceDecision(
-            home = due.home && seen.home && homeVisible,
-            lock = due.lock && seen.lock && lockVisible,
+        homeEntryId: Int,
+        lockEntryId: Int,
+    ): SeenFlags {
+        val homeShown = screenOn && homeVisible
+        val lockShown = screenOn && lockVisible
+        val homeChanged = homeEntryId > 0 && homeEntryId != seen.homeEntryId
+        val lockChanged = split && lockEntryId > 0 && lockEntryId != seen.lockEntryId
+        return SeenFlags(
+            home = when {
+                !homeChanged -> seen.home
+                // A joined group draws the one photo on both surfaces.
+                split -> homeShown
+                else -> homeShown || lockShown
+            },
+            lock = if (lockChanged) lockShown else seen.lock,
+            homeEntryId = homeEntryId,
+            lockEntryId = lockEntryId,
         )
     }
-
-    /** Drops the due flags of the surfaces this decision has just advanced. */
-    fun clearDue(due: DueFlags, decision: AdvanceDecision): DueFlags = DueFlags(
-        home = due.home && !decision.home,
-        lock = due.lock && !decision.lock,
-    )
 
     /** The surface that just became visible is the one the user has seen. */
     fun onVisible(split: Boolean, lockSurface: Boolean, seen: SeenFlags): SeenFlags =

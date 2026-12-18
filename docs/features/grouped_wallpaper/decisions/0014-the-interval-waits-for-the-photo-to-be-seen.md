@@ -7,6 +7,10 @@ the sleeping-screen and deferred-boundary rules: a boundary that lands while the
 screen is off is now deferred per seen surface and caught up once when that
 surface becomes visible.
 
+Further superseded by [0029](0029-the-advance-grid-keeps-its-phase.md) for the
+sleeping-screen rule: a boundary now advances an already-seen photo even while
+the screen is off, and the interval keeps its grid phase.
+
 ## Context
 
 The previous scheduler deferred a due advance until the surface became visible,

@@ -73,25 +73,25 @@ selections that used the deleted value; the fan-out seam
 (`WallpaperIntervalSelectionReset`) writes the group rows in a way that does not
 bump `updatedAt` (no rebake) and re-arms both schedules.
 
-For the grouped wallpaper the interval is a wall-clock boundary, not visible
-time. Each surface carries a persisted "seen" flag: a boundary moves only the
-surfaces whose current photo has been seen, and leaves an unseen one for a later
-boundary. A joined group has one photo and one flag (either surface counts as
-seeing it); a split group has two independent decoys and two flags. A sleeping
-screen bakes nothing; a covered but interactive device may move a seen surface
-once, after which it stays unseen until looked at.
+For the grouped wallpaper the interval is a wall-clock grid, not visible time.
+Each surface carries a persisted "seen" record, bound to the entry id on
+screen: a boundary moves only the surfaces whose current photo has been seen,
+and leaves an unseen one for later boundaries. A joined group has one photo and
+one record (either surface counts as seeing it); a split group has two
+independent decoys. A sleeping screen still takes the first boundary after the
+photo was seen (the photo was visible before the sleep), but the new photo is
+recorded unseen, so every later round skips it until somebody looks: a long
+sleep costs one bake, not one per missed round. A re-bake of the same photo
+keeps its seen flag; a manual step or a group switch leaves a flag that no
+longer matches the new entry, so it is dropped instead of marking the new photo
+seen.
 
-The sleeping boundary is deferred, not consumed. A due flag is stored per
-surface for each boundary that lands while the screen is off and its photo has
-already been seen; repeated sleeping boundaries keep one due per surface. When
-that surface becomes visible again, the service catches it up once through an
-immediate worker that replaces the pending delayed run, advances only that
-surface, clears its due and re-arms a full interval from the actual change. An
-unseen photo carries no due and is never replaced on show; its first sighting
-only marks it seen and restarts a full interval from that moment, so a boundary
-from before the sighting cannot fire shortly after it appears. A manual step, a
-group change or an interval change clears the pending dues so an old boundary
-cannot fire on top of the new cycle. Muzei keeps its own policy.
+The grid keeps its phase. The next boundary is derived from a stored grid
+instant (`anchor + k * interval`), not from the end of the last run, so a bake
+that takes seconds or a doze delay that takes minutes never pushes later
+changes back. A round that runs late skips the rounds it missed instead of
+bursting through them. Showing a photo only marks it seen; it never restarts
+the interval. Muzei keeps its own policy.
 
 ## Locks are casual, independent and per kind
 

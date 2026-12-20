@@ -516,4 +516,61 @@ void main() {
     expect(selection.slot?.entryId, state.currentSlot?.entryId);
     expect(selection.lockScreen, isFalse);
   });
+
+  group('pruning deleted usage records', () {
+    GroupedWallpaperState walking() => state.copyWith(
+      rewind: const [
+        GroupedWallpaperRewindEntry(entryId: 10),
+        GroupedWallpaperRewindEntry(entryId: 7),
+        GroupedWallpaperRewindEntry(entryId: 6),
+      ],
+      rewindCursor: 1,
+    );
+
+    test('a deleted record before the cursor keeps the cursor on the same photo', () {
+      final pruned = walking().withoutHistoryRecords(homeEntryIds: {10});
+
+      expect(pruned.rewind.map((record) => record.entryId), [7, 6]);
+      expect(pruned.rewindCursor, 0);
+      expect(pruned.currentSlot?.entryId, 7);
+    });
+
+    test('the current photo stays the anchor when its own record is deleted', () {
+      final pruned = walking().withoutHistoryRecords(homeEntryIds: {7, 6});
+
+      expect(pruned.rewind.map((record) => record.entryId), [10, 7]);
+      expect(pruned.rewindCursor, 1);
+    });
+
+    test('a queued previous frame of a deleted record is dropped', () {
+      final pruned = walking().withoutHistoryRecords(homeEntryIds: {9});
+
+      expect(pruned.previous, -1);
+      expect(pruned.canGoPrevious, isFalse);
+    });
+
+    test('the lock walk drops deleted lock records but keeps its photo', () {
+      const lock = GroupedWallpaperLockFrame(
+        entryId: 12,
+        photo: 'frames/12/lock/photo.webp',
+        recent: [
+          GroupedWallpaperRecentEntry(entryId: 12),
+          GroupedWallpaperRecentEntry(entryId: 11),
+          GroupedWallpaperRecentEntry(entryId: 10),
+        ],
+      );
+      final withLock = state.copyWith(lock: lock);
+
+      final pruned = withLock.withoutHistoryRecords(lockEntryIds: {11, 10});
+
+      expect(pruned.lock?.entryId, 12);
+      expect(pruned.lock?.recent.map((record) => record.entryId), [12]);
+    });
+
+    test('a state without matching records is returned unchanged', () {
+      final untouched = walking();
+
+      expect(identical(untouched.withoutHistoryRecords(homeEntryIds: {999}), untouched), isTrue);
+    });
+  });
 }

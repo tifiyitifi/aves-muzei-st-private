@@ -761,18 +761,28 @@ screen, so the user can look back at them and step to the previous one.
   state's `current`: a fresh queue recycles slot ids, so the reload never keeps
   the old frame by id (`recurrences.md` R1d, `decisions/0018`), and a photo that
   never reached the screen is never recorded.
-- **Per photo, per group**: the unique key is `(entryId, groupId)`, so showing the
-  same photo again only moves its `usedAt` to the front, while the same photo in
-  another group is a different wallpaper and keeps its own row. The row stores the
-  group name/number as a snapshot, so it still reads correctly after the group was
-  renamed or deleted.
+- **Per photo, per group, per surface**: the unique key is
+  `(entryId, groupId, surface)`, so showing the same photo again only moves its
+  `usedAt` to the front, while the same photo in another group, or on the lock
+  screen of the same group, is a different wallpaper and keeps its own row. The
+  row stores the group name/number as a snapshot, so it still reads correctly
+  after the group was renamed or deleted.
 - **Limit**: `wallpaper.groupedHistoryLimit` (AppMeta, 0–1000, default 200). `0`
   turns recording off and greys the notification's "previous" button, and the
   engine's `previousArtwork()` becomes a no-op. Changing the number **never
   deletes** history rows: the next recorded photo prunes the oldest beyond the
-  limit, and only "clear history" removes rows. The rewind stack is trimmed at
-  the same time, and clearing the history clears it too (with its cached
-  frames), so "previous" never walks a private copy of records the user removed.
+  limit, and only an explicit delete or "clear history" removes rows. The
+  rewind stack is trimmed at the same time, and clearing the history clears it
+  too (with its cached frames), so "previous" never walks a private copy of
+  records the user removed.
+- **Selection and batch actions**: long-pressing a row selects records with the
+  app-wide XOR-range rule; the selection is keyed by `(entryId, groupId,
+  surface)` and re-resolved after every reload. Media actions (batch, share,
+  share copy, move, copy, temporary collection) run once per unique photo,
+  while record actions (delete, copy info, set as wallpaper) keep every row.
+  Deleting records forgets history only: the photos stay, and the playing
+  group's rewind stack and lock `recent` walk are pruned with the photo on
+  screen kept as the anchor. Another group's walk is untouched.
 - **Where it lives**: `/grouped_wallpaper/history`, reachable from the group
   page's More, the view page's More and the notification's "history" button (an
   activity intent, not a broadcast). Rows whose photo left the library are

@@ -1,5 +1,6 @@
 import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_state.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_retention.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_entry.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
@@ -162,6 +163,15 @@ void main() {
     expect(await link.openChooser(), isTrue);
   });
 
+  test('pruning the history walk is forwarded to the engine', () async {
+    link.attach(connection);
+    const key = (entryId: 7, groupId: 'group.1', surface: WallpaperSurface.home);
+
+    await link.pruneHistory({key});
+
+    expect(connection.pruned, {key});
+  });
+
   test('detaching forgets the engine and the cached flags', () async {
     link.attach(connection);
     await link.refreshActive();
@@ -298,6 +308,11 @@ class _FakeConnection implements WallpaperEngineConnection {
   Future<void> clearRewind() async => rewinds++;
 
   int rewinds = 0;
+
+  @override
+  Future<void> pruneHistory(Iterable<GroupedWallpaperHistoryRecordKey> removed) async => pruned.addAll(removed);
+
+  final pruned = <GroupedWallpaperHistoryRecordKey>{};
 
   @override
   Future<void> refreshLock() async {}

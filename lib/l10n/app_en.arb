@@ -2893,6 +2893,49 @@
   "wallpaperGroupHistoryLockedGroup": "Locked group",
   "wallpaperGroupHistoryEmptyFiltered": "No records match the selected content.",
   "wallpaperGroupHistorySelectGroupHint": "Select at least one group.",
+  "wallpaperGroupHistorySelectionTitle": "{recordCount, plural, =1{1 record} other{{recordCount} records}}{photoScope, select, same{} other{ · {photoCount, plural, =1{1 photo} other{{photoCount} photos}}}}",
+  "@wallpaperGroupHistorySelectionTitle": {
+    "placeholders": {
+      "recordCount": {
+        "type": "int"
+      },
+      "photoCount": {
+        "type": "int"
+      },
+      "photoScope": {
+        "type": "String"
+      }
+    }
+  },
+  "wallpaperGroupHistoryInvertSelection": "Invert selection",
+  "wallpaperGroupHistoryShowInCollection": "Show in collection",
+  "wallpaperGroupHistoryCopyInfo": "Copy record info",
+  "wallpaperGroupHistoryCopiedInfo": "{count, plural, =1{Copied 1 record} other{Copied {count} records}}",
+  "@wallpaperGroupHistoryCopiedInfo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wallpaperGroupHistoryDeleteRecords": "Delete records",
+  "wallpaperGroupHistoryDeleteRecordsConfirmTitle": "Delete usage records?",
+  "wallpaperGroupHistoryDeleteRecordsConfirmBody": "{count, plural, =1{1 record will be deleted. The photo itself is not deleted.} other{{count} records will be deleted. The photos themselves are not deleted.}}",
+  "@wallpaperGroupHistoryDeleteRecordsConfirmBody": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wallpaperGroupHistoryDeleteRecordsDone": "{count, plural, =1{Deleted 1 record} other{Deleted {count} records}}",
+  "@wallpaperGroupHistoryDeleteRecordsDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "wallpaperGroupDuplicate": "Duplicate group",
   "wallpaperGroupCopyName": "{name} copy",
   "@wallpaperGroupCopyName": {

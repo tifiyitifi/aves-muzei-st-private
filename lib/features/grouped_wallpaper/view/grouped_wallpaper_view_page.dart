@@ -420,8 +420,7 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
   }
 
   /// The pad's shape, grown while picking so cancel and confirm have room.
-  GroupedWallpaperPadShape _padShape({required Size viewport, bool picking = false}) =>
-      _padConfig.shapeFor(portrait: viewport.height >= viewport.width, extraCells: picking ? 2 : 0);
+  GroupedWallpaperPadShape _padShape({required Size viewport, bool picking = false}) => _padConfig.shapeFor(portrait: viewport.height >= viewport.width, extraCells: picking ? 2 : 0);
 
   /// Grows or shrinks the pad for the picker without moving its top-left corner.
   ///
@@ -779,9 +778,7 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
     await _pushImmersive(
       MaterialPageRoute<void>(
         settings: RouteSettings(name: sharedEntry ? VisibleRangePage.routeName : GroupedWallpaperPage.routeName),
-        builder: (_) => sharedEntry
-            ? const VisibleRangeShellPage(selectCurrentWallpaperGroup: true)
-            : const GroupedWallpaperPage(selectCurrent: true),
+        builder: (_) => sharedEntry ? const VisibleRangeShellPage(selectCurrentWallpaperGroup: true) : const GroupedWallpaperPage(selectCurrent: true),
       ),
     );
     if (mounted) await _load();
@@ -1261,7 +1258,7 @@ class _GroupedWallpaperViewPageState extends State<GroupedWallpaperViewPage> wit
             tooltip: label,
             icon: groupedWallpaperPadActionIcon(action),
             iconSize: groupedWallpaperPadActionIconSize(action),
-            onPressed: entry != null ? () => unawaited(runGroupedWallpaperShare(context, entry)) : null,
+            onPressed: entry != null ? () => unawaited(runGroupedWallpaperShare(context, {entry})) : null,
             pending: false,
           );
         case GroupedWallpaperPadAction.history:

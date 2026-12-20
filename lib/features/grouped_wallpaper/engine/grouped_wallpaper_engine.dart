@@ -17,6 +17,7 @@ import 'package:aves/features/grouped_wallpaper/log.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_command.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_retention.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_gestures.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_entry.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_limit.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_restore_reason.dart';
@@ -115,15 +116,15 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     int Function()? now,
     bool Function()? groupSwitchLocked,
     this.prewarm = true,
-  })  : frameBaker = frameBaker ?? NativeFrameBaker(platform),
-        planStore = planStore ?? SavedGroupedWallpaperPlanStore(),
-        entrySource = entrySource ?? GroupedWallpaperDbEntrySource(),
-        nameResolver = nameResolver ?? resolveGroupedWallpaperName,
-        link = link ?? wallpaperEngineLink,
-        history = history ?? DbGroupedWallpaperHistoryRecorder(),
-        now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
-        _groupSwitchLocked = groupSwitchLocked ?? (() => wallpaperLockService.groupSwitchLocked),
-        _targetSize = targetSize ?? platform.wallpaperSize;
+  }) : frameBaker = frameBaker ?? NativeFrameBaker(platform),
+       planStore = planStore ?? SavedGroupedWallpaperPlanStore(),
+       entrySource = entrySource ?? GroupedWallpaperDbEntrySource(),
+       nameResolver = nameResolver ?? resolveGroupedWallpaperName,
+       link = link ?? wallpaperEngineLink,
+       history = history ?? DbGroupedWallpaperHistoryRecorder(),
+       now = now ?? (() => DateTime.now().millisecondsSinceEpoch),
+       _groupSwitchLocked = groupSwitchLocked ?? (() => wallpaperLockService.groupSwitchLocked),
+       _targetSize = targetSize ?? platform.wallpaperSize;
 
   bool get isAttached => _store != null;
 
@@ -341,16 +342,16 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   /// screen does not move.
   @override
   Future<void> setNotificationSurfaces(Set<GroupedWallpaperNotificationSurface> surfaces) => _serialize(() async {
-        await planStore.setNotificationSurfaces(surfaces);
-        final store = _store;
-        if (store != null) {
-          final state = await store.readState();
-          if (state != null) {
-            await store.writeState(state.copyWith(notification: surfaces.isNotEmpty, notificationSurfaces: surfaces));
-          }
-        }
-        await platform.refreshNotification();
-      });
+    await planStore.setNotificationSurfaces(surfaces);
+    final store = _store;
+    if (store != null) {
+      final state = await store.readState();
+      if (state != null) {
+        await store.writeState(state.copyWith(notification: surfaces.isNotEmpty, notificationSurfaces: surfaces));
+      }
+    }
+    await platform.refreshNotification();
+  });
 
   /// Records which button set the unlocked bar shows and re-posts it.
   ///
@@ -361,16 +362,16 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   /// the lock is protecting.
   @override
   Future<void> setNotificationActions(GroupedWallpaperNotificationActions actions) => _serialize(() async {
-        await planStore.setNotificationActions(actions);
-        final store = _store;
-        if (store != null) {
-          final state = await store.readState();
-          if (state != null && state.notificationActions != actions) {
-            await store.writeState(state.copyWith(notificationActions: actions));
-          }
-        }
-        await platform.refreshNotification();
-      });
+    await planStore.setNotificationActions(actions);
+    final store = _store;
+    if (store != null) {
+      final state = await store.readState();
+      if (state != null && state.notificationActions != actions) {
+        await store.writeState(state.copyWith(notificationActions: actions));
+      }
+    }
+    await platform.refreshNotification();
+  });
 
   /// Shows the queued neighbour without waiting for a bake.
   ///
@@ -487,13 +488,56 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       if (state == null) return;
       final current = state.currentSlot;
       final rewind = current == null ? const <GroupedWallpaperRewindEntry>[] : [GroupedWallpaperRewindEntry(entryId: current.entryId)];
-      if (state.rewind.length == rewind.length && state.rewindCursor == 0) return;
-      final cleared = state.copyWith(generation: state.generation + 1, rewind: rewind, rewindCursor: 0, previous: -1);
+      // The lock decoy keeps its own walk of the same history: clearing the
+      // records must reset it too, or "previous lock photo" walks a private
+      // copy of what the user just removed.
+      final lock = state.lock;
+      final lockKept = lock?.withRecent([
+        if (lock.entryId > 0) GroupedWallpaperRecentEntry(entryId: lock.entryId, uri: lock.uri, title: lock.title, groupId: state.groupId),
+      ]);
+      final lockChanged = lockKept != null && lockKept != lock;
+      if (state.rewind.length == rewind.length && state.rewindCursor == 0 && !lockChanged) return;
+      final cleared = state.copyWith(generation: state.generation + 1, rewind: rewind, rewindCursor: 0, previous: -1, lock: lockKept);
       await store.writeState(cleared);
       // The frames of the cleared records are the same private copy: dropping the
       // records must drop them too, not just hide the button.
       _prewarmed = null;
       await store.clearFrames(keep: _keepPaths(cleared));
+      await platform.reload();
+      await platform.refreshNotification();
+    });
+  }
+
+  /// Drops usage records the user deleted from the history page.
+  ///
+  /// The rows live in the app database, but the walks that navigate them live
+  /// here: the home rewind stack and the lock decoy's recent list. Only the
+  /// playing group's records are removed; another group's walk is never touched
+  /// by a delete made from this group's history.
+  @override
+  Future<void> pruneHistory(Iterable<GroupedWallpaperHistoryRecordKey> removed) {
+    final keys = removed.toList(growable: false);
+    if (keys.isEmpty) return Future.value();
+    return _serialize(() async {
+      final store = _store;
+      if (store == null) return;
+      final state = await store.readState();
+      if (state == null) return;
+      final groupId = state.groupId;
+      if (groupId.isEmpty) return;
+      final home = <int>{
+        for (final key in keys)
+          if (key.groupId == groupId && key.surface == WallpaperSurface.home) key.entryId,
+      };
+      final lock = <int>{
+        for (final key in keys)
+          if (key.groupId == groupId && key.surface == WallpaperSurface.lock) key.entryId,
+      };
+      final pruned = state.withoutHistoryRecords(homeEntryIds: home, lockEntryIds: lock);
+      if (identical(pruned, state)) return;
+      // A generation bump makes the renderer drop a neighbour it can no longer
+      // show, exactly like a history-limit trim.
+      await store.writeState(pruned.copyWith(generation: state.generation + 1));
       await platform.reload();
       await platform.refreshNotification();
     });
@@ -1225,8 +1269,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
             // The walk belongs to the group that is playing: a record left over
             // from the group the user switched away from can never be shown by
             // this range, and keeping it would make "previous" a dead button.
-            ...(previous?.recent ?? const <GroupedWallpaperRecentEntry>[])
-                .where((candidate) => candidate.entryId != entry.id && candidate.groupId == plan.group.id),
+            ...(previous?.recent ?? const <GroupedWallpaperRecentEntry>[]).where((candidate) => candidate.entryId != entry.id && candidate.groupId == plan.group.id),
           ].take(GroupedWallpaperState.maxRecent).toList(growable: false)
         : previous?.recent ?? const <GroupedWallpaperRecentEntry>[];
     return GroupedWallpaperLockFrame(
@@ -1311,7 +1354,6 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       return GroupedWallpaperSyncResult.unchanged;
     });
   }
-
 
   /// Steps the wallpaper through the usage history by [delta].
   ///
@@ -1447,7 +1489,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     // The queue is starting over: the frame baked for the old one is no longer
     // the step this group will take.
     _prewarmed = null;
-    var base = previous?.copyWith(
+    var base =
+        previous?.copyWith(
           status: GroupedWallpaperStatus.ready,
           current: -1,
           previous: -1,
@@ -1502,7 +1545,10 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     // Keep every old slot id reserved so the fresh frame cannot reuse the id the
     // renderer is currently showing. That id difference is what makes it honor
     // the restart without a generation pre-bump.
-    final reservedSlotIds = {if (previous != null) for (final slot in previous.slots) slot.id};
+    final reservedSlotIds = {
+      if (previous != null)
+        for (final slot in previous.slots) slot.id,
+    };
     for (var attempt = 0; attempt < maxBakeAttempts; attempt++) {
       final pick = await entrySource.pick(
         plan.range,
@@ -1575,7 +1621,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     // The forced photo takes its own slot id: keeping the old current's id would
     // make `previous` and `current` the same slot.
     final slot = await _slotForEntry(store, plan, entry, _nextSlotId({?current?.id}), surface, scrollEffect);
-    final base = state ??
+    final base =
+        state ??
         GroupedWallpaperState(
           status: GroupedWallpaperStatus.ready,
           groupId: plan.group.id,
@@ -1748,6 +1795,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       if (id != null && !usedIds.contains(id) && (allowReserved || !reservedIds.contains(id))) return id;
       return _nextSlotId({...usedIds, if (!allowReserved) ...reservedIds});
     }
+
     var pickCursor = state.cursor;
     var pickShuffleSeed = state.shuffleSeed;
     var pickShuffleTotal = state.shuffleTotal;
@@ -2008,24 +2056,24 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
 
   /// Every file the state may draw, for the frame cache's eviction.
   static Set<String> _framePaths(GroupedWallpaperState state) => {
-        for (final slot in state.slots) ..._slotPaths(slot),
-        if (state.lock != null) state.lock!.photo,
-      };
+    for (final slot in state.slots) ..._slotPaths(slot),
+    if (state.lock != null) state.lock!.photo,
+  };
 
   static Set<String> _slotPaths(GroupedWallpaperSlot slot) => {
-        slot.photo,
-        if (slot.effectHome.isNotEmpty) slot.effectHome,
-        if (slot.effectLock.isNotEmpty) slot.effectLock,
-      };
+    slot.photo,
+    if (slot.effectHome.isNotEmpty) slot.effectHome,
+    if (slot.effectLock.isNotEmpty) slot.effectLock,
+  };
 
   /// [_framePaths] plus the prewarmed frame, which no slot references yet.
   ///
   /// Without this the eviction would treat the frame baked ahead of the queue as
   /// garbage and delete it before the step that needs it.
   Set<String> _keepPaths(GroupedWallpaperState state) => {
-        ..._framePaths(state),
-        if (_prewarmed != null) ..._slotPaths(_prewarmed!),
-      };
+    ..._framePaths(state),
+    if (_prewarmed != null) ..._slotPaths(_prewarmed!),
+  };
 
   /// How many frames the cache keeps, so stepping back stays instant.
   ///
@@ -2099,10 +2147,10 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
       effectLockPath: store.frameFile(entry.id, key, GroupedWallpaperStateStore.slotEffectLockFileName).path,
     );
     String effectPathOf(GroupedFrameEffect effect) => switch (effect) {
-          GroupedFrameEffect.none => '',
-          GroupedFrameEffect.home => store.framePath(entry.id, key, GroupedWallpaperStateStore.slotEffectHomeFileName),
-          GroupedFrameEffect.lock => store.framePath(entry.id, key, GroupedWallpaperStateStore.slotEffectLockFileName),
-        };
+      GroupedFrameEffect.none => '',
+      GroupedFrameEffect.home => store.framePath(entry.id, key, GroupedWallpaperStateStore.slotEffectHomeFileName),
+      GroupedFrameEffect.lock => store.framePath(entry.id, key, GroupedWallpaperStateStore.slotEffectLockFileName),
+    };
     final photo = store.framePath(entry.id, key, GroupedWallpaperStateStore.framePhotoFileName);
     if (photo.isEmpty) throw GroupedWallpaperBakeException('the frame of entry ${entry.id} was not written');
     // An identity effect is the sharp frame: leaving the path empty makes the
@@ -2279,7 +2327,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     final wide = capability.bakesWide;
     // Logged on change only: the launcher reports its step on every frame, and
     // the capability is re-read on every sync.
-    final line = 'capability host=${capability.host.name} launcher=${capability.launcherPackage} '
+    final line =
+        'capability host=${capability.host.name} launcher=${capability.launcherPackage} '
         'span=${capability.scrollSpan} step=${capability.scrollStep} moved=${capability.scrollOffsetMoved} wide=$wide';
     if (line != _lastCapabilityLog) {
       _lastCapabilityLog = line;
@@ -2376,7 +2425,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     // The status alone is not enough: renaming a group, changing its ordering or
     // gestures edits the plan, and the notification bar and renderer read that
     // config from the state. Rewrite when any of it differs.
-    final configMatches = previous != null &&
+    final configMatches =
+        previous != null &&
         previous.groupNumber == plan.group.number &&
         previous.groupName == _resolveName(plan.group) &&
         previous.ordering == plan.ordering &&
@@ -2392,7 +2442,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
         const ListEquality<GroupedWallpaperGroup>().equals(previous.groups, _groupSnapshot(plan));
     final recorded = previous != null && previous.groupId == plan.group.id && previous.status == GroupedWallpaperStatus.emptyGroup && previous.count == 0 && configMatches;
     if (!recorded) {
-      final next = previous?.copyWith(
+      final next =
+          previous?.copyWith(
             version: GroupedWallpaperState.currentVersion,
             generation: previous.generation + 1,
             status: GroupedWallpaperStatus.emptyGroup,
@@ -2460,9 +2511,7 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
     // would bump the generation a second time and rewind the queue to a slot the
     // failed run already freed, so the newer state on disk stays authoritative.
     final stored = await store.readState();
-    final writtenAlready = previous == null
-        ? (stored?.generation ?? 0) > 0
-        : stored != null && stored.generation > previous.generation;
+    final writtenAlready = previous == null ? (stored?.generation ?? 0) > 0 : stored != null && stored.generation > previous.generation;
     if (writtenAlready) {
       groupedWallpaperLog.w('sync.failure after a write generation=${stored!.generation}');
       if (groupId.isNotEmpty) groupedWallpaperEmptyNotice.report(groupId: groupId, groupName: groupName, failed: true);
@@ -2554,8 +2603,8 @@ class GroupedWallpaperEngine implements WallpaperEngineConnection {
   /// Resolved on write so the native side never has to know an `@arbKey` or the
   /// app language: the bar keeps working while the app is not running.
   List<GroupedWallpaperGroup> _groupSnapshot(GroupedWallpaperPlan plan) => [
-        for (final group in plan.groups) GroupedWallpaperGroup(id: group.id, number: group.number, name: _resolveName(group)),
-      ];
+    for (final group in plan.groups) GroupedWallpaperGroup(id: group.id, number: group.number, name: _resolveName(group)),
+  ];
 
   Future<Size> _resolveTargetSize() async {
     final requested = await _targetSize();

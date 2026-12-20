@@ -1,5 +1,6 @@
 import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_state.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_retention.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_entry.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
@@ -193,6 +194,9 @@ class _FakeConnection implements WallpaperEngineConnection {
 
   @override
   Future<void> clearRewind() async {}
+
+  @override
+  Future<void> pruneHistory(Iterable<GroupedWallpaperHistoryRecordKey> removed) async {}
 
   @override
   Future<void> refreshLock() async {}

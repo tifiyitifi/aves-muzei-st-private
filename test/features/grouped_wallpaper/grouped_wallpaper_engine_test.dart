@@ -482,7 +482,10 @@ void main() {
       final before = (await store.readState())!;
       entrySource.newest = 40;
       // The current photo left the range: the walk starts over in this group.
-      entrySource.entries = [for (final item in entrySource.entries) if (item.id != before.currentSlot!.entryId) item];
+      entrySource.entries = [
+        for (final item in entrySource.entries)
+          if (item.id != before.currentSlot!.entryId) item,
+      ];
 
       await engine.prepare();
 
@@ -1261,7 +1264,9 @@ void main() {
     serve(entries(2));
     await engine.prepare();
     serve(const []);
-    planStore.plan = const GroupedWallpaperPlan(group: WallpaperGroup(id: 'group.2', number: 2, name: 'B', current: true, updatedAt: 11));
+    planStore.plan = const GroupedWallpaperPlan(
+      group: WallpaperGroup(id: 'group.2', number: 2, name: 'B', current: true, updatedAt: 11),
+    );
     await engine.prepare();
     final first = (await store.readState())!;
     expect(first.status, GroupedWallpaperStatus.emptyGroup);
@@ -2017,6 +2022,82 @@ void main() {
     expect(state.rewind.map((entry) => entry.entryId), [state.entryId]);
     expect(state.rewindCursor, 0);
     expect(state.canGoPrevious, isFalse);
+  });
+
+  test('clearRewind trims the lock walk too', () async {
+    final homeRange = VisibleRange(id: wallpaperGroupRangeId('group.1'), scope: VisibleRangeScope.wallpaper, ownerId: 'group.1', updatedAt: 1);
+    final lockRange = VisibleRange(id: wallpaperGroupLockRangeId('group.1'), scope: VisibleRangeScope.wallpaper, ownerId: wallpaperGroupLockOwnerId('group.1'), updatedAt: 1);
+    planStore.plan = GroupedWallpaperPlan(group: dcimGroup.copyWith(separateLockRange: true), range: homeRange, lockRange: lockRange);
+    serve(entries(5));
+    await engine.prepare();
+    await engine.refill(advance: true);
+    expect((await store.readState())!.lock!.recent, hasLength(2));
+
+    await engine.clearRewind();
+
+    final lock = (await store.readState())!.lock!;
+    expect(lock.recent.map((record) => record.entryId), [lock.entryId]);
+  });
+
+  test('pruning a deleted record keeps the current photo as the anchor', () async {
+    serve(entries(12));
+    await engine.prepare();
+    await engine.syncNow();
+    await engine.syncNow();
+    final before = (await store.readState())!;
+    final current = before.entryId!;
+    final removed = before.rewind[1].entryId;
+    expect(before.rewind, hasLength(3));
+
+    await engine.pruneHistory([(entryId: removed, groupId: dcimGroup.id, surface: WallpaperSurface.home)]);
+
+    final after = (await store.readState())!;
+    expect(after.rewind.map((record) => record.entryId), isNot(contains(removed)));
+    expect(after.rewind.first.entryId, current);
+    expect(after.rewindCursor, 0);
+    expect(after.generation, before.generation + 1);
+    expect(platform.reloadCount, greaterThan(0));
+  });
+
+  test('pruning history records ignores another group', () async {
+    serve(entries(12));
+    await engine.prepare();
+    await engine.syncNow();
+    final before = (await store.readState())!;
+
+    await engine.pruneHistory([(entryId: before.rewind.first.entryId, groupId: 'group.2', surface: WallpaperSurface.home)]);
+
+    expect(await store.readState(), before);
+  });
+
+  test('pruning a record the walk does not hold writes nothing', () async {
+    serve(entries(12));
+    await engine.prepare();
+    final before = (await store.readState())!;
+    final reloads = platform.reloadCount;
+
+    await engine.pruneHistory([(entryId: 999, groupId: dcimGroup.id, surface: WallpaperSurface.home)]);
+
+    expect((await store.readState())!.generation, before.generation);
+    expect(platform.reloadCount, reloads);
+  });
+
+  test('pruning lock records trims the lock walk', () async {
+    final homeRange = VisibleRange(id: wallpaperGroupRangeId('group.1'), scope: VisibleRangeScope.wallpaper, ownerId: 'group.1', updatedAt: 1);
+    final lockRange = VisibleRange(id: wallpaperGroupLockRangeId('group.1'), scope: VisibleRangeScope.wallpaper, ownerId: wallpaperGroupLockOwnerId('group.1'), updatedAt: 1);
+    planStore.plan = GroupedWallpaperPlan(group: dcimGroup.copyWith(separateLockRange: true), range: homeRange, lockRange: lockRange);
+    serve(entries(5));
+    await engine.prepare();
+    await engine.refill(advance: true);
+    final lock = (await store.readState())!.lock!;
+    expect(lock.recent.length, greaterThan(1));
+    final removed = lock.recent[1].entryId;
+
+    await engine.pruneHistory([(entryId: removed, groupId: dcimGroup.id, surface: WallpaperSurface.lock)]);
+
+    final after = (await store.readState())!.lock!;
+    expect(after.recent.map((record) => record.entryId), isNot(contains(removed)));
+    expect(after.entryId, lock.entryId);
   });
 
   test('showEntry records the given photo as a new forward step', () async {

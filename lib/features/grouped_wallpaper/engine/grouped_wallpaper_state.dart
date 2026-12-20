@@ -145,19 +145,19 @@ class GroupedWallpaperSlot extends Equatable {
   bool get isRotated => (quarterTurns ?? 0) % 4 != 0;
 
   Map<String, Object?> toJsonMap() => {
-        'id': id,
-        'entryId': entryId,
-        'uri': uri,
-        'title': title,
-        'photo': photo,
-        'effectHome': effectHome,
-        'effectLock': effectLock,
-        'width': width,
-        'height': height,
-        'darkness': darkness,
-        if (rotationSeed != null) 'rotationSeed': rotationSeed,
-        if (quarterTurns != null) 'quarterTurns': quarterTurns! % 4,
-      };
+    'id': id,
+    'entryId': entryId,
+    'uri': uri,
+    'title': title,
+    'photo': photo,
+    'effectHome': effectHome,
+    'effectLock': effectLock,
+    'width': width,
+    'height': height,
+    'darkness': darkness,
+    if (rotationSeed != null) 'rotationSeed': rotationSeed,
+    if (quarterTurns != null) 'quarterTurns': quarterTurns! % 4,
+  };
 
   static GroupedWallpaperSlot? tryFromJsonMap(Map<String, Object?> json) {
     final id = _slotInt(json['id']);
@@ -218,11 +218,11 @@ class GroupedWallpaperRecentEntry extends Equatable {
   });
 
   Map<String, Object?> toJsonMap() => {
-        'entryId': entryId,
-        'uri': uri,
-        'title': title,
-        'groupId': groupId,
-      };
+    'entryId': entryId,
+    'uri': uri,
+    'title': title,
+    'groupId': groupId,
+  };
 
   static GroupedWallpaperRecentEntry? tryFromJsonMap(Map<String, Object?> json) {
     final entryId = GroupedWallpaperSlot._slotInt(json['entryId']);
@@ -280,10 +280,10 @@ class GroupedWallpaperGroup extends Equatable {
   });
 
   Map<String, Object?> toJsonMap() => {
-        'id': id,
-        'number': number,
-        'name': name,
-      };
+    'id': id,
+    'number': number,
+    'name': name,
+  };
 
   static GroupedWallpaperGroup? tryFromJsonMap(Map<String, Object?> json) {
     final id = GroupedWallpaperSlot._slotString(json['id']);
@@ -389,23 +389,23 @@ class GroupedWallpaperLockFrame extends Equatable {
   bool get isRotated => (quarterTurns ?? 0) % 4 != 0;
 
   Map<String, Object?> toJsonMap() => {
-        'entryId': entryId,
-        'uri': uri,
-        'title': title,
-        'photo': photo,
-        'width': width,
-        'height': height,
-        'darkness': darkness,
-        'bakedAt': bakedAt,
-        'cursor': cursor,
-        'newestEntryId': newestEntryId,
-        'markerSeeded': markerSeeded,
-        'recent': recent.map((entry) => entry.toJsonMap()).toList(),
-        'shuffleSeed': shuffleSeed,
-        'shuffleTotal': shuffleTotal,
-        if (rotationSeed != null) 'rotationSeed': rotationSeed,
-        if (quarterTurns != null) 'quarterTurns': quarterTurns! % 4,
-      };
+    'entryId': entryId,
+    'uri': uri,
+    'title': title,
+    'photo': photo,
+    'width': width,
+    'height': height,
+    'darkness': darkness,
+    'bakedAt': bakedAt,
+    'cursor': cursor,
+    'newestEntryId': newestEntryId,
+    'markerSeeded': markerSeeded,
+    'recent': recent.map((entry) => entry.toJsonMap()).toList(),
+    'shuffleSeed': shuffleSeed,
+    'shuffleTotal': shuffleTotal,
+    if (rotationSeed != null) 'rotationSeed': rotationSeed,
+    if (quarterTurns != null) 'quarterTurns': quarterTurns! % 4,
+  };
 
   static GroupedWallpaperLockFrame? tryFromJsonMap(Map<String, Object?> json) {
     final entryId = GroupedWallpaperSlot._slotInt(json['entryId']);
@@ -446,23 +446,23 @@ class GroupedWallpaperLockFrame extends Equatable {
   /// "Previous lock photo" needs to drop records that can no longer be shown
   /// without re-baking the frame, so the bar stops offering a dead step.
   GroupedWallpaperLockFrame withRecent(List<GroupedWallpaperRecentEntry> recent) => GroupedWallpaperLockFrame(
-        entryId: entryId,
-        uri: uri,
-        title: title,
-        photo: photo,
-        width: width,
-        height: height,
-        darkness: darkness,
-        bakedAt: bakedAt,
-        cursor: cursor,
-        newestEntryId: newestEntryId,
-        markerSeeded: markerSeeded,
-        recent: recent,
-        shuffleSeed: shuffleSeed,
-        shuffleTotal: shuffleTotal,
-        rotationSeed: rotationSeed,
-        quarterTurns: quarterTurns,
-      );
+    entryId: entryId,
+    uri: uri,
+    title: title,
+    photo: photo,
+    width: width,
+    height: height,
+    darkness: darkness,
+    bakedAt: bakedAt,
+    cursor: cursor,
+    newestEntryId: newestEntryId,
+    markerSeeded: markerSeeded,
+    recent: recent,
+    shuffleSeed: shuffleSeed,
+    shuffleTotal: shuffleTotal,
+    rotationSeed: rotationSeed,
+    quarterTurns: quarterTurns,
+  );
 
   @override
   List<Object?> get props => [entryId, uri, title, photo, width, height, darkness, bakedAt, cursor, newestEntryId, markerSeeded, recent, shuffleSeed, shuffleTotal, rotationSeed, quarterTurns];
@@ -772,20 +772,65 @@ class GroupedWallpaperState extends Equatable {
   /// must be baked and queued. A locked range still navigates (the lock protects
   /// editing, not the photos), while a turned-off or unavailable wallpaper has
   /// nothing to show.
-  bool get canGoPrevious =>
-      hasPhoto &&
-      historyLimit > 0 &&
-      (status == GroupedWallpaperStatus.ready || status == GroupedWallpaperStatus.locked) &&
-      previous >= 0;
+  bool get canGoPrevious => hasPhoto && historyLimit > 0 && (status == GroupedWallpaperStatus.ready || status == GroupedWallpaperStatus.locked) && previous >= 0;
 
   /// Whether "next" would change the frame.
-  bool get canGoNext =>
-      hasPhoto &&
-      (status == GroupedWallpaperStatus.ready || status == GroupedWallpaperStatus.locked) &&
-      next >= 0;
+  bool get canGoNext => hasPhoto && (status == GroupedWallpaperStatus.ready || status == GroupedWallpaperStatus.locked) && next >= 0;
 
   /// How many slots are queued, current included.
   int get queueLength => [previous, current, next].where((id) => id >= 0).toSet().length;
+
+  /// The state after the user deleted usage records of the playing group.
+  ///
+  /// Both walks that stand for the history are pruned: the home [rewind] stack
+  /// and the lock decoy's [GroupedWallpaperLockFrame.recent]. The photo on
+  /// screen stays as the anchor even when its record is gone, because the queue
+  /// is positioned by it; a queued [previous] frame that names a deleted record
+  /// is dropped so the bar cannot offer a step the history no longer holds.
+  ///
+  /// [homeEntryIds] and [lockEntryIds] are already scoped to this state's
+  /// group by the caller. Returns the same instance when nothing matched, so a
+  /// caller can skip the write.
+  GroupedWallpaperState withoutHistoryRecords({Set<int> homeEntryIds = const {}, Set<int> lockEntryIds = const {}}) {
+    if (homeEntryIds.isEmpty && lockEntryIds.isEmpty) return this;
+    final currentHomeId = currentSlot?.entryId;
+    final currentLockId = lock?.entryId;
+
+    var nextRewind = rewind;
+    var nextCursor = rewindCursor;
+    if (homeEntryIds.isNotEmpty && rewind.isNotEmpty) {
+      final cursorIndex = rewindCursor.clamp(0, rewind.length - 1);
+      final anchorId = rewind[cursorIndex].entryId;
+      final kept = [
+        for (final record in rewind)
+          if (!homeEntryIds.contains(record.entryId) || record.entryId == anchorId || record.entryId == currentHomeId) record,
+      ];
+      if (kept.length != rewind.length) {
+        nextRewind = kept;
+        final anchorIndex = kept.indexWhere((record) => record.entryId == anchorId);
+        nextCursor = anchorIndex >= 0 ? anchorIndex : nextCursor.clamp(0, kept.isEmpty ? 0 : kept.length - 1);
+      }
+    }
+
+    var nextPrevious = previous;
+    if (nextPrevious >= 0) {
+      final queued = slotById(nextPrevious);
+      if (queued != null && homeEntryIds.contains(queued.entryId) && queued.entryId != currentHomeId) nextPrevious = -1;
+    }
+
+    var nextLock = lock;
+    final lockFrame = lock;
+    if (lockFrame != null && lockEntryIds.isNotEmpty) {
+      final kept = [
+        for (final record in lockFrame.recent)
+          if (!lockEntryIds.contains(record.entryId) || record.entryId == currentLockId) record,
+      ];
+      if (kept.length != lockFrame.recent.length) nextLock = lockFrame.withRecent(kept);
+    }
+
+    if (nextRewind == rewind && nextCursor == rewindCursor && nextPrevious == previous && nextLock == lock) return this;
+    return copyWith(rewind: nextRewind, rewindCursor: nextCursor, previous: nextPrevious, lock: nextLock);
+  }
 
   int? get entryId => currentSlot?.entryId;
 
@@ -821,12 +866,12 @@ class GroupedWallpaperState extends Equatable {
   /// Whether the state before anything was baked for [group]: the renderer shows
   /// its placeholder until the first sync.
   factory pending({required WallpaperGroup group, required String groupName, int generation = 0}) => GroupedWallpaperState(
-        generation: generation,
-        status: GroupedWallpaperStatus.unavailable,
-        groupId: group.id,
-        groupNumber: group.number,
-        groupName: groupName,
-      );
+    generation: generation,
+    status: GroupedWallpaperStatus.unavailable,
+    groupId: group.id,
+    groupNumber: group.number,
+    groupName: groupName,
+  );
 
   GroupedWallpaperState copyWith({
     int? version,
@@ -869,45 +914,45 @@ class GroupedWallpaperState extends Equatable {
     String? lockRangeId,
     int? bakedAt,
   }) => GroupedWallpaperState(
-        version: version ?? this.version,
-        generation: generation ?? this.generation,
-        status: status ?? this.status,
-        groupId: groupId ?? this.groupId,
-        groupNumber: groupNumber ?? this.groupNumber,
-        groupName: groupName ?? this.groupName,
-        count: count ?? this.count,
-        current: current ?? this.current,
-        previous: previous ?? this.previous,
-        next: next ?? this.next,
-        slots: slots ?? this.slots,
-        recent: recent ?? this.recent,
-        rewind: rewind ?? this.rewind,
-        rewindCursor: rewindCursor ?? this.rewindCursor,
-        navigated: navigated ?? this.navigated,
-        needsUpgrade: needsUpgrade ?? this.needsUpgrade,
-        cursor: cursor ?? this.cursor,
-        shuffleSeed: shuffleSeed ?? this.shuffleSeed,
-        shuffleTotal: shuffleTotal ?? this.shuffleTotal,
-        newestEntryId: newestEntryId ?? this.newestEntryId,
-        markerSeeded: markerSeeded ?? this.markerSeeded,
-        ordering: ordering ?? this.ordering,
-        gestures: gestures ?? this.gestures,
-        notification: notification ?? this.notification,
-        notificationSurfaces: notificationSurfaces ?? this.notificationSurfaces,
-        notificationActions: notificationActions ?? this.notificationActions,
-        surfaceWidth: surfaceWidth ?? this.surfaceWidth,
-        surfaceHeight: surfaceHeight ?? this.surfaceHeight,
-        scrollEffect: scrollEffect ?? this.scrollEffect,
-        historyLimit: historyLimit ?? this.historyLimit,
-        transitionMs: transitionMs ?? this.transitionMs,
-        frameRetention: frameRetention ?? this.frameRetention,
-        switchLocked: switchLocked ?? this.switchLocked,
-        switchLockedGroupId: switchLockedGroupId ?? this.switchLockedGroupId,
-        groups: groups ?? this.groups,
-        lock: clearLock ? null : (lock ?? this.lock),
-        lockRangeId: lockRangeId ?? this.lockRangeId,
-        bakedAt: bakedAt ?? this.bakedAt,
-      );
+    version: version ?? this.version,
+    generation: generation ?? this.generation,
+    status: status ?? this.status,
+    groupId: groupId ?? this.groupId,
+    groupNumber: groupNumber ?? this.groupNumber,
+    groupName: groupName ?? this.groupName,
+    count: count ?? this.count,
+    current: current ?? this.current,
+    previous: previous ?? this.previous,
+    next: next ?? this.next,
+    slots: slots ?? this.slots,
+    recent: recent ?? this.recent,
+    rewind: rewind ?? this.rewind,
+    rewindCursor: rewindCursor ?? this.rewindCursor,
+    navigated: navigated ?? this.navigated,
+    needsUpgrade: needsUpgrade ?? this.needsUpgrade,
+    cursor: cursor ?? this.cursor,
+    shuffleSeed: shuffleSeed ?? this.shuffleSeed,
+    shuffleTotal: shuffleTotal ?? this.shuffleTotal,
+    newestEntryId: newestEntryId ?? this.newestEntryId,
+    markerSeeded: markerSeeded ?? this.markerSeeded,
+    ordering: ordering ?? this.ordering,
+    gestures: gestures ?? this.gestures,
+    notification: notification ?? this.notification,
+    notificationSurfaces: notificationSurfaces ?? this.notificationSurfaces,
+    notificationActions: notificationActions ?? this.notificationActions,
+    surfaceWidth: surfaceWidth ?? this.surfaceWidth,
+    surfaceHeight: surfaceHeight ?? this.surfaceHeight,
+    scrollEffect: scrollEffect ?? this.scrollEffect,
+    historyLimit: historyLimit ?? this.historyLimit,
+    transitionMs: transitionMs ?? this.transitionMs,
+    frameRetention: frameRetention ?? this.frameRetention,
+    switchLocked: switchLocked ?? this.switchLocked,
+    switchLockedGroupId: switchLockedGroupId ?? this.switchLockedGroupId,
+    groups: groups ?? this.groups,
+    lock: clearLock ? null : (lock ?? this.lock),
+    lockRangeId: lockRangeId ?? this.lockRangeId,
+    bakedAt: bakedAt ?? this.bakedAt,
+  );
 
   /// [recent] with the current photo moved to the front, de-duplicated and
   /// capped at [maxRecent].
@@ -928,45 +973,45 @@ class GroupedWallpaperState extends Equatable {
   }
 
   Map<String, Object?> toJsonMap() => {
-        'version': version,
-        'generation': generation,
-        'status': status.name,
-        'groupId': groupId,
-        'groupNumber': groupNumber,
-        'groupName': groupName,
-        'count': count,
-        'current': current,
-        'previous': previous,
-        'next': next,
-        'slots': slots.map((slot) => slot.toJsonMap()).toList(),
-        'recent': recent.map((entry) => entry.toJsonMap()).toList(),
-        'rewind': rewind.map((entry) => entry.toJsonMap()).toList(),
-        'rewindCursor': rewindCursor,
-        'canPrevious': canGoPrevious,
-        'navigated': navigated,
-        'cursor': cursor,
-        'shuffleSeed': shuffleSeed,
-        'shuffleTotal': shuffleTotal,
-        'newestEntryId': newestEntryId,
-        'markerSeeded': markerSeeded,
-        'ordering': ordering.name,
-        'gestures': gestures.toJsonMap(),
-        'notification': notification,
-        'notificationSurfaces': notificationSurfaces.map((surface) => surface.wireName).toList(),
-        'notificationActions': notificationActions.name,
-        'surfaceWidth': surfaceWidth,
-        'surfaceHeight': surfaceHeight,
-        'scrollEffect': scrollEffect,
-        'historyLimit': historyLimit,
-        'transitionMs': transitionMs,
-        'frameRetention': frameRetention.name,
-        'switchLocked': switchLocked,
-        'switchLockedGroupId': switchLockedGroupId,
-        'groups': groups.map((group) => group.toJsonMap()).toList(),
-        'lock': lock?.toJsonMap(),
-        'lockRangeId': lockRangeId,
-        'bakedAt': bakedAt,
-      };
+    'version': version,
+    'generation': generation,
+    'status': status.name,
+    'groupId': groupId,
+    'groupNumber': groupNumber,
+    'groupName': groupName,
+    'count': count,
+    'current': current,
+    'previous': previous,
+    'next': next,
+    'slots': slots.map((slot) => slot.toJsonMap()).toList(),
+    'recent': recent.map((entry) => entry.toJsonMap()).toList(),
+    'rewind': rewind.map((entry) => entry.toJsonMap()).toList(),
+    'rewindCursor': rewindCursor,
+    'canPrevious': canGoPrevious,
+    'navigated': navigated,
+    'cursor': cursor,
+    'shuffleSeed': shuffleSeed,
+    'shuffleTotal': shuffleTotal,
+    'newestEntryId': newestEntryId,
+    'markerSeeded': markerSeeded,
+    'ordering': ordering.name,
+    'gestures': gestures.toJsonMap(),
+    'notification': notification,
+    'notificationSurfaces': notificationSurfaces.map((surface) => surface.wireName).toList(),
+    'notificationActions': notificationActions.name,
+    'surfaceWidth': surfaceWidth,
+    'surfaceHeight': surfaceHeight,
+    'scrollEffect': scrollEffect,
+    'historyLimit': historyLimit,
+    'transitionMs': transitionMs,
+    'frameRetention': frameRetention.name,
+    'switchLocked': switchLocked,
+    'switchLockedGroupId': switchLockedGroupId,
+    'groups': groups.map((group) => group.toJsonMap()).toList(),
+    'lock': lock?.toJsonMap(),
+    'lockRangeId': lockRangeId,
+    'bakedAt': bakedAt,
+  };
 
   static GroupedWallpaperState? tryFromJsonMap(Map<String, Object?> json) {
     final version = _int(json['version']);
@@ -1153,45 +1198,45 @@ class GroupedWallpaperState extends Equatable {
 
   @override
   List<Object?> get props => [
-        version,
-        generation,
-        status,
-        groupId,
-        groupNumber,
-        groupName,
-        count,
-        current,
-        previous,
-        next,
-        slots,
-        recent,
-        rewind,
-        rewindCursor,
-        navigated,
-        needsUpgrade,
-        cursor,
-        shuffleSeed,
-        shuffleTotal,
-        newestEntryId,
-        markerSeeded,
-        ordering,
-        gestures,
-        notification,
-        notificationSurfaces.toList()..sort((a, b) => a.index.compareTo(b.index)),
-        notificationActions,
-        surfaceWidth,
-        surfaceHeight,
-        scrollEffect,
-        historyLimit,
-        transitionMs,
-        frameRetention,
-        switchLocked,
-        switchLockedGroupId,
-        groups,
-        lock,
-        lockRangeId,
-        bakedAt,
-      ];
+    version,
+    generation,
+    status,
+    groupId,
+    groupNumber,
+    groupName,
+    count,
+    current,
+    previous,
+    next,
+    slots,
+    recent,
+    rewind,
+    rewindCursor,
+    navigated,
+    needsUpgrade,
+    cursor,
+    shuffleSeed,
+    shuffleTotal,
+    newestEntryId,
+    markerSeeded,
+    ordering,
+    gestures,
+    notification,
+    notificationSurfaces.toList()..sort((a, b) => a.index.compareTo(b.index)),
+    notificationActions,
+    surfaceWidth,
+    surfaceHeight,
+    scrollEffect,
+    historyLimit,
+    transitionMs,
+    frameRetention,
+    switchLocked,
+    switchLockedGroupId,
+    groups,
+    lock,
+    lockRangeId,
+    bakedAt,
+  ];
 }
 
 /// Native-owned `runtime.json`.
@@ -1222,11 +1267,11 @@ class GroupedWallpaperRuntime extends Equatable {
   bool matches(GroupedWallpaperState state) => generation == state.generation;
 
   Map<String, Object?> toJsonMap() => {
-        'generation': generation,
-        'current': current,
-        'next': next,
-        'refillRequested': refillRequested,
-      };
+    'generation': generation,
+    'current': current,
+    'next': next,
+    'refillRequested': refillRequested,
+  };
 
   static GroupedWallpaperRuntime? tryFromJsonMap(Map<String, Object?> json) {
     final generation = GroupedWallpaperState._int(json['generation']);

@@ -25,14 +25,14 @@ void main() {
   tearDown(() => db.close());
 
   Future<void> record(int entryId, {String groupId = 'group.1', int usedAt = 1, int limit = 200, WallpaperSurface surface = WallpaperSurface.home}) => store.record(
-        entryId: entryId,
-        groupId: groupId,
-        groupName: '@wallpaperGroupDefaultDcim',
-        groupNumber: 1,
-        usedAt: usedAt,
-        limit: limit,
-        surface: surface,
-      );
+    entryId: entryId,
+    groupId: groupId,
+    groupName: '@wallpaperGroupDefaultDcim',
+    groupNumber: 1,
+    usedAt: usedAt,
+    limit: limit,
+    surface: surface,
+  );
 
   test('records a shown photo with its group snapshot', () async {
     await record(7, usedAt: 100);
@@ -204,6 +204,36 @@ void main() {
     // The new limit only applies to the next shown photo.
     await record(3, usedAt: 300, limit: 1);
     expect((await store.load()).map((row) => row.entryId), [3]);
+  });
+
+  test('deleting records removes only the named rows', () async {
+    await record(1, groupId: 'a', usedAt: 100);
+    await record(2, groupId: 'a', usedAt: 200);
+    await record(1, groupId: 'a', usedAt: 300, surface: WallpaperSurface.lock);
+    await record(1, groupId: 'b', usedAt: 400);
+    final target = (await store.load(groupIds: {'a'}, surfaces: {WallpaperSurface.home})).firstWhere((row) => row.entryId == 1);
+
+    // The same record passed twice is still one row.
+    final deleted = await store.deleteRecords([target, target]);
+
+    expect(deleted, 1);
+    final rows = await store.load();
+    expect(rows, hasLength(3));
+    expect(
+      rows.map((row) => (row.entryId, row.groupId, row.surface)),
+      containsAll([
+        (2, 'a', WallpaperSurface.home),
+        (1, 'a', WallpaperSurface.lock),
+        (1, 'b', WallpaperSurface.home),
+      ]),
+    );
+  });
+
+  test('an empty record selection deletes nothing', () async {
+    await record(1);
+
+    expect(await store.deleteRecords(const []), 0);
+    expect(await store.count(), 1);
   });
 
   test('the condition snapshot unions the selected groups', () async {

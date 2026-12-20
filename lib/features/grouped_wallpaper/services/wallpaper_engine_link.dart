@@ -1,5 +1,6 @@
 import 'package:aves/features/grouped_wallpaper/engine/grouped_wallpaper_state.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_frame_retention.dart';
+import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_history_entry.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_lock_surface_status.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_actions.dart';
 import 'package:aves/features/grouped_wallpaper/model/grouped_wallpaper_notification_surface.dart';
@@ -105,6 +106,12 @@ abstract interface class WallpaperEngineConnection {
 
   /// Drops the rewind stack after the usage history was cleared.
   Future<void> clearRewind();
+
+  /// Drops usage records the user deleted from the history page.
+  ///
+  /// Only the playing group's walks are touched: the home rewind stack and the
+  /// lock decoy's recent list. The photo on screen stays as the anchor.
+  Future<void> pruneHistory(Iterable<GroupedWallpaperHistoryRecordKey> removed);
 
   /// Makes the wallpaper bar reflect the group-switch lock.
   Future<void> refreshLock();
@@ -342,6 +349,8 @@ class WallpaperEngineLink {
   Future<void> setFrameRetention(GroupedWallpaperFrameRetention retention) async => await _connection?.setFrameRetention(retention);
 
   Future<void> clearRewind() async => await _connection?.clearRewind();
+
+  Future<void> pruneHistory(Iterable<GroupedWallpaperHistoryRecordKey> removed) async => await _connection?.pruneHistory(removed);
 
   Future<void> refreshLock() async => await _connection?.refreshLock();
 

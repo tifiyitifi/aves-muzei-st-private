@@ -104,21 +104,15 @@ Future<void> runBatchSelection(
   // the whole selection before the job opens its progress dialog, where a
   // permission prompt has no place.
   const entryActions = BatchEntryActionsService();
-  final fileActions = effectiveActions
-      .where((action) => action.enabled && (action.stage == BatchActionStage.placement || action.kind == BatchToolKind.fileTrash))
-      .toList(growable: false);
+  final fileActions = effectiveActions.where((action) => action.enabled && (action.stage == BatchActionStage.placement || action.kind == BatchToolKind.fileTrash)).toList(growable: false);
   final metadataActions = effectiveActions.where((action) => action.enabled && action.stage == BatchActionStage.metadata).toList(growable: false);
   final outputActionForPermission = outputAction != null && outputAction.outputMode.isAlbum ? outputAction : null;
   if (fileActions.isNotEmpty || metadataActions.isNotEmpty || outputActionForPermission != null) {
     final destinations = {
-      ...fileActions
-          .where((action) => action.kind == BatchToolKind.fileMove || action.kind == BatchToolKind.fileCopy)
-          .map(entryActions.destinationDirectory)
-          .nonNulls,
+      ...fileActions.where((action) => action.kind == BatchToolKind.fileMove || action.kind == BatchToolKind.fileCopy).map(entryActions.destinationDirectory).nonNulls,
       if (outputActionForPermission != null) ?entryActions.outputDirectory(outputActionForPermission),
     };
-    final changesOrigins =
-        fileActions.any((action) => action.kind != BatchToolKind.fileCopy) || metadataActions.isNotEmpty || (outputActionForPermission?.outputMode.isMove ?? false);
+    final changesOrigins = fileActions.any((action) => action.kind != BatchToolKind.fileCopy) || metadataActions.isNotEmpty || (outputActionForPermission?.outputMode.isMove ?? false);
     if (!await batchPlacementPermissions.ensure(
       context,
       destinationDirectories: destinations,
@@ -243,12 +237,16 @@ Future<void> runBatchSelection(
   );
 }
 
-/// Runs the grouped wallpaper pad's share copy for the photo on screen.
+/// Runs the grouped wallpaper pad's share copy for [entries].
 ///
 /// It reads the preset bound to the `groupedWallpaper` entry point, never the
 /// normal share binding. The default is silent; turning the grouped setting off
-/// shows the same confirmation panel with this preset instead.
-Future<void> runGroupedWallpaperShare(BuildContext context, AvesEntry entry) async {
+/// shows the same confirmation panel with this preset instead. The entries are
+/// de-duplicated by id, because the history can hold the same photo in several
+/// records.
+Future<void> runGroupedWallpaperShare(BuildContext context, Iterable<AvesEntry> entries) async {
+  final targets = <int, AvesEntry>{for (final entry in entries) entry.id: entry}.values.toSet();
+  if (targets.isEmpty) return;
   await batchSettings.ensureLoaded();
   if (!await ensureBatchShareIntro(context) || !context.mounted) return;
 
@@ -258,7 +256,7 @@ Future<void> runGroupedWallpaperShare(BuildContext context, AvesEntry entry) asy
   if (!context.mounted) return;
 
   if (batchSettings.groupedShareCopySilent) {
-    await runBatchSelection(context, {entry}, sink: sink, actions: actions);
+    await runBatchSelection(context, targets, sink: sink, actions: actions);
     return;
   }
 
@@ -277,7 +275,7 @@ Future<void> runGroupedWallpaperShare(BuildContext context, AvesEntry entry) asy
       case BatchShareConfirmAction.run:
         if (result.remember) await batchSettings.setGroupedShareCopySilent(true);
         if (!context.mounted) return;
-        await runBatchSelection(context, {entry}, sink: sink, actions: actions);
+        await runBatchSelection(context, targets, sink: sink, actions: actions);
         return;
       case BatchShareConfirmAction.editPreset:
         await Navigator.of(context).push(

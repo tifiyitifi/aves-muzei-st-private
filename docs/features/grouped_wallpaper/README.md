@@ -24,6 +24,8 @@ In scope:
 - keeping the wallpaper alive across an OEM that resets it on update;
 - copy & share from the notification bar through the app's grouped share
   preset;
+- multi-select on the usage history, with range selection and batch actions on
+  the underlying photos or on the records themselves;
 - a portable export/import of the groups and their portable settings;
 - resolving the usage record into a snapshot for the search assist.
 

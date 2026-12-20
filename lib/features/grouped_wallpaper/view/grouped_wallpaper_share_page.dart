@@ -44,7 +44,7 @@ class _GroupedWallpaperSharePageState extends State<GroupedWallpaperSharePage> {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.batchShareNoImageFeedback)));
         return;
       }
-      await runGroupedWallpaperShare(context, entry);
+      await runGroupedWallpaperShare(context, {entry});
     } finally {
       if (mounted) Navigator.of(context).maybePop();
     }

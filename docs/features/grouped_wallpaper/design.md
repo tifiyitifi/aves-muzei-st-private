@@ -32,6 +32,30 @@ the usage history page is the way back through older records. `_moveTo(asNew:)`
 de-duplicates a forced photo and makes it the newest record, so a photo set from
 the viewer or the history page follows the same bookkeeping as a forward step.
 
+## The usage history and its walks
+
+`grouped_wallpaper_history` is the durable record; the walks in `state.json` are
+the navigation copy of it: the home `rewind` stack with `rewindCursor`, and the
+lock frame's `recent` list. `previous` is a baked home slot named by the walk,
+and the decoy's `recent` is what the view page's "previous lock photo" reads.
+
+The history page selects **records**, keyed by `(entryId, groupId, surface)`:
+`usedAt` moves and a reload rebuilds every row, so neither is part of identity.
+Media actions collapse the selected records by entry id (one run per photo);
+record actions keep every row. The page re-resolves the selection against the
+listed rows after every reload and leaves selection mode when nothing survives
+(`decisions/0030`).
+
+Deleting records removes rows only. The playing group's walks are pruned in the
+same flow (`pruneHistory`): records are dropped from `rewind` and from the lock
+`recent`, the photo on screen stays the anchor, the cursor is moved to it, and a
+queued `previous` frame naming a deleted record is dropped. A delete that the
+walk did not hold writes nothing; otherwise one generation bump reloads the
+renderer and refreshes the bar. Another group's walk is untouched because a
+rewind entry carries only an entry id and the walk belongs to the playing group.
+Clearing the whole history resets both walks to the photo on screen
+(`decisions/0031`).
+
 ## Ordering and the random cycle
 
 `inOrder` walks the collection offset, so its cursor is a date-order position.

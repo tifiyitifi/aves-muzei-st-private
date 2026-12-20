@@ -2,6 +2,13 @@ import 'package:aves/features/grouped_wallpaper/model/wallpaper_surface.dart';
 import 'package:equatable/equatable.dart';
 import 'package:flutter/foundation.dart';
 
+/// Stable identity of one usage record: the history table's unique key.
+///
+/// [GroupedWallpaperHistoryEntry.usedAt] is deliberately absent: showing the
+/// same photo again moves the time, and a reload hands back fresh instances,
+/// while the record the user selected is the same one.
+typedef GroupedWallpaperHistoryRecordKey = ({int entryId, String groupId, WallpaperSurface surface});
+
 /// One photo the grouped wallpaper has shown.
 ///
 /// It is a row of the usage history, not a slot: [usedAt] is when the photo was
@@ -30,6 +37,9 @@ class GroupedWallpaperHistoryEntry extends Equatable {
     this.surface = WallpaperSurface.home,
     required this.usedAt,
   });
+
+  /// The record's identity across reloads and time updates.
+  GroupedWallpaperHistoryRecordKey get key => (entryId: entryId, groupId: groupId, surface: surface);
 
   @override
   List<Object?> get props => [entryId, groupId, groupName, groupNumber, surface, usedAt];

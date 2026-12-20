@@ -50,7 +50,11 @@ Which file holds which rule family:
 | `test/features/grouped_wallpaper/wallpaper_group_controller_test.dart` | `SETW-2` (one-entry source, idempotent per surface) |
 | `test/features/grouped_wallpaper/grouped_wallpaper_history_filter_test.dart` | `HIST-5`, `HIST-7`, `HIST-8`, `HIST-9` |
 | `test/features/grouped_wallpaper/grouped_wallpaper_history_content_sheet_test.dart` | `HIST-6` |
-| `test/features/grouped_wallpaper/grouped_wallpaper_history_store_test.dart` | `HIST-1`, `HIST-2`, `HIST-6`, `HIST-8` |
+| `test/features/grouped_wallpaper/grouped_wallpaper_history_store_test.dart` | `HIST-1`, `HIST-2`, `HIST-6`, `HIST-8`, `HIST-13` |
+| `test/features/grouped_wallpaper/grouped_wallpaper_history_selection_test.dart` | `HIST-11`, `HIST-12` |
+| `test/features/selection_xor/selection_xor_test.dart` | `HIST-10` (the shared range rule) |
+| `test/features/grouped_wallpaper/grouped_wallpaper_state_test.dart` | `HIST-15` … `HIST-17` (the walk prune) |
+| `test/features/grouped_wallpaper/grouped_wallpaper_engine_test.dart` | `HIST-15` … `HIST-17` (the engine prune and its no-op) |
 
 Database tests need a full native sqlite3 on a Windows host; see `AGENTS.md`
 (`AVES_SQLITE3_DLL`). The Microsoft `winsqlite3.dll` is not a substitute.
@@ -245,6 +249,28 @@ No host fixture can prove these; `rules.md` marks them `M` or `native`.
   split group it must ask home or lock before changing anything, and without a
   split it must change the home wallpaper directly. The row must move to the top
   of the list after the change.
+- **`HIST-10` – `HIST-14`** — long-press a history row: it must enter selection
+  with a checkbox on every row and a count in the bar. Long-press a far row: the
+  rows between the anchor and it must flip in one range, and ranging back must
+  undo it. Scroll, open a menu and come back: the selection must follow the rows.
+  Select two records of the same photo (home and lock): batch/share must run
+  once for that photo, while the title still counts two records. Run batch
+  process, share, share copy, move and copy: each must go through the existing
+  flow, and the destination picker must appear for move/copy. Choose **Show in
+  collection**: a temporary visible-range group with exactly the selected photos
+  must be created. Choose **Copy record info**: the clipboard must hold one line
+  per record. Delete records: the confirmation must say the photos are kept, the
+  rows must disappear, and the photos must still be in the library. With one
+  record selected, open in viewer and set as wallpaper must be offered; with
+  several they must be greyed. Uncheck every row: the page must leave selection
+  instead of acting on all rows. Press back in selection: it must leave
+  selection, not the page.
+- **`HIST-15` – `HIST-17`** — with several photos walked, delete one record of
+  the playing group and press the bar's previous button repeatedly: the deleted
+  photo must not come back, while records of other groups that were not deleted
+  must stay. Delete a record from another group's scope: the playing group's
+  previous walk must not change. Clear the whole history: both previous (home)
+  and previous lock photo must stop at the photo on screen.
 - **`PAD-4` / `PAD-6`** — open the view page and tap the +1 group button on the
   pad: the panel must name the target, the wallpaper must not move, and the pad
   must keep only the group steps and the cross/check. Tap +1 twice more and the
@@ -285,7 +311,9 @@ native renderer or a rule marked `M`.
 ## Host coverage for the new seams
 
 - `grouped_wallpaper_history_store_test.dart` — the group/surface union used by
-  the search assist (`HIST-1`, `HIST-2`).
+  the search assist (`HIST-1`, `HIST-2`) and the exact-row delete (`HIST-13`).
+- `grouped_wallpaper_history_selection_test.dart` — key-stable selection across
+  a reload, stale-row pruning and photo de-duplication (`HIST-11`, `HIST-12`).
 - `grouped_wallpaper_transfer_test.dart` — export content, device-local
   omissions, append-with-fresh-ids, settings restore, repeated import and an
   unknown schema (`XFER-1`…`XFER-6`).

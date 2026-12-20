@@ -435,6 +435,18 @@ the group scope on the locked group while the screens stay selectable.
 
 Rules: `HIST-5` … `HIST-9`.
 
+### FR-33 — The history page selects records for batch actions
+
+WHEN the user long-presses a history row, THE SYSTEM SHALL enter selection mode with that row selected and anchored. WHEN the user long-presses another row while selecting, THE SYSTEM SHALL flip every row between the anchor and the target, excluding the anchor and including the target, and SHALL move the anchor to the target. WHEN the list reloads or the content scope changes, THE SYSTEM SHALL keep a selection only for records still listed and SHALL leave selection mode when none remain. THE SYSTEM SHALL offer select all over the listed rows, invert selection and select none. WHEN several records are selected, THE SYSTEM SHALL run a media action once per unique photo and SHALL keep every record for a record action. THE SYSTEM SHALL offer batch process, share, share copy, move, copy, show in collection, copy record info and delete records; WHEN exactly one record is selected, THE SYSTEM SHALL also offer open in viewer and set as current wallpaper. Deleting records SHALL remove only the history rows and SHALL NOT delete the photos. The selection SHALL last for the life of the page only.
+
+Rules: `HIST-10` … `HIST-14`.
+
+### FR-34 — Deleting history records prunes the playing walk
+
+WHEN history records of the playing group are deleted, THE SYSTEM SHALL drop the matching records from the home rewind stack and from the lock decoy's recent list, SHALL keep the photo on screen as the anchor, and SHALL drop a queued previous frame that names a deleted record. THE SYSTEM SHALL NOT touch another group's walk, and SHALL write nothing when no walk held a deleted record. WHEN the whole usage history is cleared, THE SYSTEM SHALL reset both walks to the photo on screen.
+
+Rules: `HIST-15` … `HIST-17`.
+
 ## Regression requirements
 
 - WHEN the page and the headless worker write the same state root, THE SYSTEM SHALL serialize the read-modify-write.

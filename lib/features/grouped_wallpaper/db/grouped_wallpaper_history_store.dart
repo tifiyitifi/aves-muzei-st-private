@@ -37,7 +37,9 @@ class GroupedWallpaperHistoryStore {
       // One atomic upsert on the (entryId, groupId, surface) key. A read-then-
       // write would let the UI and the background isolate both see "no row" and
       // make one of them fail its insert on the unique constraint.
-      await db.into(db.groupedWallpaperHistoryRows).insert(
+      await db
+          .into(db.groupedWallpaperHistoryRows)
+          .insert(
             GroupedWallpaperHistoryRowsCompanion.insert(
               entryId: entryId,
               groupId: groupId,
@@ -145,12 +147,42 @@ class GroupedWallpaperHistoryStore {
     return query.go();
   }
 
+  /// Deletes exactly the records named by [records].
+  ///
+  /// Only history rows go: the photos stay in the library. Rows are grouped by
+  /// their `(groupId, surface)` scope and deleted in bounded chunks, so a large
+  /// selection cannot exceed SQLite's bound-variable limit. Returns the number
+  /// of rows actually removed.
+  Future<int> deleteRecords(Iterable<GroupedWallpaperHistoryEntry> records) async {
+    final byScope = <({String groupId, WallpaperSurface surface}), Set<int>>{};
+    for (final record in records) {
+      (byScope[(groupId: record.groupId, surface: record.surface)] ??= <int>{}).add(record.entryId);
+    }
+    if (byScope.isEmpty) return 0;
+    const chunkSize = 400;
+    var deleted = 0;
+    await db.transaction(() async {
+      for (final scope in byScope.entries) {
+        final ids = scope.value.toList(growable: false);
+        for (var start = 0; start < ids.length; start += chunkSize) {
+          final end = start + chunkSize < ids.length ? start + chunkSize : ids.length;
+          final query = db.delete(db.groupedWallpaperHistoryRows)
+            ..where(
+              (t) => t.groupId.equals(scope.key.groupId) & t.surface.equals(scope.key.surface.name) & t.entryId.isIn(ids.sublist(start, end)),
+            );
+          deleted += await query.go();
+        }
+      }
+    });
+    return deleted;
+  }
+
   static GroupedWallpaperHistoryEntry _toEntry(GroupedWallpaperHistoryRow row) => GroupedWallpaperHistoryEntry(
-        entryId: row.entryId,
-        groupId: row.groupId,
-        groupName: row.groupName,
-        groupNumber: row.groupNumber,
-        surface: WallpaperSurface.parse(row.surface),
-        usedAt: row.usedAt,
-      );
+    entryId: row.entryId,
+    groupId: row.groupId,
+    groupName: row.groupName,
+    groupNumber: row.groupNumber,
+    surface: WallpaperSurface.parse(row.surface),
+    usedAt: row.usedAt,
+  );
 }
